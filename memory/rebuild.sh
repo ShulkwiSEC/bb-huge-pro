@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Rebuild the bbhunt knowledge graph after adding/editing notes under memory/.
-# No LLM/API key needed (code-extraction backend resolves [[wikilinks]]).
+# Rebuild the repo-wide graph after code, docs, skills, or memory change.
+# Gitignored private data and .graphifyignore entries are excluded.
 set -e
 cd "$(dirname "$0")/.."
-graphify update memory --no-cluster --force
-echo "Graph: memory/graphify-out/graph.json"
-echo "Query: graphify query \"<question>\" --graph memory/graphify-out/graph.json"
+graphify update . --no-cluster --force
+echo "Graph: graphify-out/graph.json"
+echo "Query: graphify query \"<question>\" --graph graphify-out/graph.json"

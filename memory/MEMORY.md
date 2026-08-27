@@ -1,13 +1,30 @@
-# bbhunt memory — knowledge base
+# bbhunt memory
 
-Graph-indexed vault. Query it instead of re-reading raw files:
-`graphify query "<question>" --graph memory/graphify-out/graph.json`
+This repository is the Obsidian vault and Graphify corpus. Start here, then
+follow links instead of loading whole directories.
 
-## Shared (cross-program)
-- platforms/[[bugbountysa]] — plain-text reports, no markdown
-- platforms/[[hackerone]] — markdown reports
-- techniques/[[techniques-seed]] — reusable web exploitation methods (seed)
-- patterns/[[patterns-seed]] — recognition notes (seed)
+```bash
+memory/rebuild.sh
+graphify query "<question>" --graph graphify-out/graph.json
+```
 
-## Per-program
-- Private program notes live under ignored `programs/<workspace_slug>/` paths.
+## Maps of content
+
+- [[repo-architecture]] — portal, MCP, harness, workspaces, and source-of-truth boundaries
+- [[hunt-lifecycle]] — reusable end-to-end bug bounty workflow
+- [[knowledge-capture]] — what belongs in the portal, workspace, or memory vault
+- [[platforms]] — platform-specific constraints and report formats
+- [[techniques]] — reusable testing methods
+- [[patterns]] — signals suggesting vulnerability classes or attack chains
+- [[research]] — external research and durable conclusions
+- [[decisions]] — architectural and operational decisions
+- [[lessons]] — validated wins, failures, and corrections
+- [[programs]] — private program-specific indexes
+
+## Rules
+
+- One note preserves one reusable idea, decision, or lesson.
+- Link concepts with double-bracket wikilinks; use properties for stable metadata.
+- Portal rows remain authoritative for assets, recon, evidence, and findings.
+- Program workspaces remain authoritative for live hunt continuity.
+- Never track credentials, sessions, private raw responses, or graph output.

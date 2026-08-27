@@ -13,11 +13,11 @@ Both: PoC/exploit code is mandatory, one vuln per report, no raw scanner
 output as the body, must show impact on the in-scope asset.
 
 ## Memory & token discipline
-Source of truth = bb-huge portal + the graph-indexed `memory/` vault, NOT raw
-files or chat. Recall before you read; query the graph before you dump files:
-`graphify query "<q>" --graph memory/graphify-out/graph.json`. Rebuild after
-editing notes: `memory/rebuild.sh`.
-Full architecture (2 tiers, shared + per-program, how to write/query/rebuild):
+Source of truth = bb-huge portal + the repository-wide Obsidian/Graphify vault,
+NOT raw chat. Recall before you read; query the graph before dumping files:
+`graphify query "<q>" --graph graphify-out/graph.json`. Rebuild after code,
+documentation, skill, or memory changes with `memory/rebuild.sh`.
+Full architecture (repo-wide + per-program, how to write/query/rebuild):
 see `.claude/rules/memory.md`.
 
 ## Scope guard

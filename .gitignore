@@ -34,5 +34,9 @@ programs/*
 memory/programs/
 memory/graphify-out/
 memory/platforms/flagyard/
+graphify-out/
+.obsidian/workspace*.json
+.obsidian/cache/
+.obsidian/plugins/
 .bb-hunt-progress
 .bb-hunt-progress.jsonl

@@ -3,46 +3,49 @@
 Two tiers. Recall before you read; query the graph before you dump files.
 
 ## Tier A — always-on (tiny)
-Claude Code auto-memory: `~/.claude/projects/-data-Work-bbhunt/memory/MEMORY.md`
-plus one-fact files beside it. Loaded into every session. Keep it a handful of
-one-liners that *point* at Tier B / the portal — never paste detail here.
+Claude Code auto-memory for this checkout, plus one-fact files beside it. Keep
+it to a handful of one-liners that point at Tier B or the portal.
 
 ## Tier B — on-demand, graph-indexed (the knowledge base)
-`/data/Work/bb-huge/memory/` is a markdown vault, also openable as an Obsidian
-vault. It is graph-indexed by [graphify](https://github.com/Graphify-Labs/graphify)
-into `memory/graphify-out/graph.json`. Query the graph instead of reading raw
-notes — that is the token win.
+`/data/Work/bb-huge/` is the Obsidian vault and Graphify corpus. It covers code,
+documentation, skills, agent instructions, shared hunting knowledge, and safe
+program-memory indexes. Graphify writes the derived graph to
+`graphify-out/graph.json`; query it instead of reading whole directories.
 
 ### Layout (shared + per-program in ONE tree)
 ```
 memory/
-  MEMORY.md              index of the vault
-  platforms/             SHARED — bugbountysa.md (plain text) · hackerone.md (md)
-  techniques/            SHARED — reusable exploitation methods
-  patterns/              SHARED — recon-signal -> vuln-class recognition notes
-  programs/<name>/       PER-PROGRAM — scope, recon, findings context (e.g. nournet/)
-  graphify-out/graph.json  DERIVED index — never hand-edit
-  rebuild.sh             one-command rebuild (no API key)
+  MEMORY.md              vault entrypoint and maps of content
+  architecture/          portal, harness, MCP, and workspace relationships
+  hunting/               general lifecycle, evidence, validation, reporting
+  operations/            source-of-truth and memory discipline
+  platforms/             shared platform behavior
+  techniques/ patterns/  reusable methods and recognition notes
+  research/               sourced durable conclusions
+  decisions/ lessons/    rationale and validated feedback
+  programs/<slug>/       private per-program knowledge (Git-ignored)
+graphify-out/graph.json   derived repo-wide index, never hand-edit
+.obsidian/                shared vault settings; local workspace state ignored
 ```
-One `graph.json` covers **shared + all programs at once**. For a single program,
-filter by its `programs/<name>/` folder. A standalone per-program graph is one
-command on demand: `graphify update memory/programs/<name>`.
+The root graph covers all safe, non-ignored repository content. Private program
+workspaces remain excluded; index one locally on demand with
+`graphify update programs/<workspace_slug>`.
 
 ### Query it
 ```
-graphify query "<question>" --graph memory/graphify-out/graph.json   # BFS leads
-graphify explain "<node>"   --graph memory/graphify-out/graph.json   # node + neighbors
-graphify path "A" "B"       --graph memory/graphify-out/graph.json   # shortest link
-graphify god-nodes          --graph memory/graphify-out/graph.json   # hubs
+graphify query "<question>" --graph graphify-out/graph.json
+graphify explain "<node>"   --graph graphify-out/graph.json
+graphify path "A" "B"       --graph graphify-out/graph.json
+graphify god-nodes          --graph graphify-out/graph.json
 ```
 Treat results as *leads to confirm against the actual note*, not a ranked answer.
 Prefer specific note-title phrasing over vague questions.
 
 ### Write & rebuild
-- One note = one idea. Cross-link with `[[wikilinks]]` — they become graph edges.
+- One note = one idea. Cross-link with double-bracket wikilinks; they become graph edges.
 - After adding/editing/removing notes: run `memory/rebuild.sh`. It re-extracts
   (code-extraction backend, no LLM/API key) and resolves `[[links]]` as edges.
-- Never hand-edit anything under `graphify-out/`; it is regenerated.
+- Never hand-edit or commit anything under any `graphify-out/`; it is regenerated.
 - Semantic (LLM-noticed) cross-links are optional: set `GEMINI_API_KEY` or use
   the `claude-cli` backend on a `graphify label`/extract pass. Not needed for
   `query`/`explain`/`path`.
