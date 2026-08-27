@@ -1,0 +1,18 @@
+---
+type: architecture
+status: current
+tags: [bbhunt, architecture]
+---
+
+# Repo architecture
+
+The `app/` portal stores structured operational facts, `mcp_server.py` exposes
+portal operations to agents, and `.claude/` supplies the shared harness,
+agents, rules, and skills.
+
+Each local `programs/<workspace_slug>/` directory holds a live hunt's policy,
+continuity, and private artifacts. The shared `memory/` tree holds durable
+knowledge. Both are visible in the repository-root Obsidian vault; Graphify
+indexes safe, non-ignored repository content into `graphify-out/`.
+
+See [[knowledge-capture]], [[hunt-lifecycle]], and [[program-workspaces]].

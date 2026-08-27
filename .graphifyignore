@@ -1,0 +1,9 @@
+# Generated and local state must never enter the repository graph.
+graphify-out/
+**/graphify-out/
+.git/
+.obsidian/
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/node_modules/

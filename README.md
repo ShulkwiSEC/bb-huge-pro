@@ -611,6 +611,13 @@ bb-huge/
 ├── .claude/skills/
 │   ├── MANIFEST.md              # Catalog of 350+ community skills
 │   └── install.sh               # Cross-platform skill installer
+├── memory/
+│   ├── MEMORY.md                # Obsidian entrypoint and linked knowledge maps
+│   ├── architecture/            # Portal, harness, MCP, workspace design
+│   ├── hunting/                 # General hunt lifecycle and evidence discipline
+│   └── rebuild.sh               # Rebuild ignored repo-wide Graphify output
+├── .obsidian/                   # Shared root-vault settings
+├── .graphifyignore              # Graph indexing exclusions
 ├── mcp_server.py                # MCP stdio server (35+ tools)
 ├── THEORY_QUIZ.md               # 10-question agent comprehension test
 ├── tests/

@@ -1,4 +1,4 @@
-# graphify's own output at any depth — never re-ingest prior graph.json/labels
+# Compatibility for direct memory-only indexing. Canonical rules are at root.
 graphify-out/
 **/graphify-out/
 .obsidian/

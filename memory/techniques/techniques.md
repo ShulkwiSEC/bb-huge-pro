@@ -1,2 +1,6 @@
-# techniques-seed
-Reusable web exploitation methods. Add one note per technique, linked to the active program and relevant [[patterns]].
+# Techniques
+
+Reusable testing methods across web, API, mobile, binary, source, cloud, and
+AI targets. Add one note per technique, including prerequisites, safe proof,
+false positives, and links to relevant [[patterns]], [[validation]], and
+[[lessons]].

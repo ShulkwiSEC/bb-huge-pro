@@ -22,6 +22,10 @@ Any MCP-compatible agent can drive the portal through it.
 `.claude/skills/` is a separate, large (350+) bundle of community security skills (per vuln class,
 per platform, per technique) that get lazy-loaded on demand — not core to the portal itself.
 
+The repository root is also an Obsidian vault and the safe Graphify corpus.
+Start at `memory/MEMORY.md`; rebuild `graphify-out/graph.json` with
+`memory/rebuild.sh`. Generated graph output and private program workspaces are ignored.
+
 ## Running the portal
 
 ```bash
