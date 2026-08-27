@@ -159,7 +159,7 @@ python run.py
 docker compose up -d
 ```
 
-Open [http://localhost:5000](http://localhost:5000) — enter your `DEV_KEY`.
+Open [http://localhost:5500](http://localhost:5500) — enter your `DEV_KEY`.
 
 #### Install the recon toolkit (subfinder, httpx, katana, gau, nuclei, etc.)
 
@@ -184,6 +184,102 @@ volumes in `docker-compose.yml`.
 
 </details>
 
+## Usage manual
+
+The restored repository uses the Claude Code harness plus the bb-huge portal.
+There is no background automation worker in this version: Claude performs the
+work interactively from the selected program workspace, while the portal stores
+the durable records.
+
+### Start the portal and connect Claude
+
+```bash
+cd /data/Work/bb-huge
+cp .env.example .env                 # first run only; set SECRET_KEY and DEV_KEY
+docker compose up -d
+cd programs/nournet
+claude
+```
+
+The program workspace already contains a generated `CLAUDE.md`, a preserved
+`CLAUDE.local.md`, a `.claude` symlink to the shared harness, and the two
+continuity files. From inside Claude, load the skill and resume with an
+explicit target:
+
+```text
+/bb-huge
+
+Start an authorized bug bounty hunt for NourNet. Resume from
+.bb-hunt-progress. Read CLAUDE.md, CLAUDE.local.md, scope.yaml, Scope.txt,
+Policy.txt, and both progress files. Query the bb-huge brief for program ID 1.
+Work only on the explicitly authorized scope, and record observations,
+recon, evidence, hypotheses, and findings in bb-huge as you work.
+```
+
+`/bb-huge` loads the persona, SOPs, rules, references, skills, and MCP tool
+guidance. It does not start a daemon or automatically choose a target. State
+the program and objective in the same prompt so the scope is unambiguous.
+
+### Initialize a new program
+
+Use the web UI at [http://localhost:5500/programs/add](http://localhost:5500/programs/add)
+when you already know the platform, URL, scope, and exclusions. Saving the
+program creates `programs/<workspace-slug>/` and links the shared `.claude`
+harness automatically.
+
+You can also initialize through Claude from the repository root:
+
+```text
+/bb-huge init
+
+Create a new program named <NAME>. Platform: <PLATFORM>. Program URL: <URL>.
+Authorized in-scope assets: <SCOPE>. Out-of-scope rules: <EXCLUSIONS>.
+Create it in bb-huge, verify the generated workspace, and tell me its path.
+```
+
+Then start a fresh Claude session in the generated workspace:
+
+```bash
+cd programs/<workspace-slug>
+claude
+```
+
+For an existing program, say `load the existing program and resume` instead of
+creating a duplicate. Current platform initialization is manual; the restored
+commit does not include the reverted external-platform importer.
+
+### Daily hunt loop
+
+1. Start in the program workspace and load `/bb-huge`.
+2. Read the managed/local instructions, scope, policy, and progress ledger.
+3. Query `bb_get_program_brief(program_id=...)` before investigating.
+4. Capture weak signals as observations, promote testable leads to hypotheses,
+   and create a finding only after reproducible evidence exists.
+5. Use `bb_attach_http_pair` (or the matching evidence tool) immediately after
+   a meaningful request/response.
+6. Before a report, run the validator gates, call
+   `bb_generate_report_context`, and write one evidence-backed report per bug.
+7. Update `.bb-hunt-progress` and append a concise event to
+   `.bb-hunt-progress.jsonl` before ending the session.
+
+Never expand a wildcard scope by assumption. Report submission and external
+follow-up require your explicit approval.
+
+### Check the portal and MCP connection
+
+Open the dashboard at [http://localhost:5500](http://localhost:5500), or verify
+the MCP server from the repository root:
+
+```bash
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+  | DEV_KEY=your-dev-key python mcp_server.py
+```
+
+The MCP configuration must point `BB_HUGE_URL` at `http://127.0.0.1:5500` when
+using Docker. The portal API and MCP server use the local `DEV_KEY`; platform
+account credentials are separate and are not needed for the manual private
+program workflow.
+
 <details>
 <summary><strong>🤖 Connect my AI agent to bb-huge</strong></summary>
 
@@ -201,7 +297,7 @@ Add to `.gemini/settings.json` (project or global):
       "args": ["/absolute/path/to/bb-huge/mcp_server.py"],
       "env": {
         "DEV_KEY": "your-dev-key",
-        "BB_HUGE_URL": "http://127.0.0.1:5000"
+        "BB_HUGE_URL": "http://127.0.0.1:5500"
       }
     }
   }
@@ -220,7 +316,7 @@ Add to `claude_desktop_config.json`:
       "args": ["/absolute/path/to/bb-huge/mcp_server.py"],
       "env": {
         "DEV_KEY": "your-dev-key",
-        "BB_HUGE_URL": "http://127.0.0.1:5000"
+        "BB_HUGE_URL": "http://127.0.0.1:5500"
       }
     }
   }
@@ -322,7 +418,7 @@ bb_list_findings(q="xss", severity="high")
 bb_get_finding(id=42)
 ```
 
-Or open the web UI: [http://localhost:5000/findings](http://localhost:5000/findings) — filter by severity, status, agent, platform. Full-text search. CSV export.
+Or open the web UI: [http://localhost:5500/findings](http://localhost:5500/findings) — filter by severity, status, agent, platform. Full-text search. CSV export.
 
 </details>
 
@@ -489,7 +585,7 @@ POST   /api/v1/similarity/check
 Example:
 
 ```bash
-curl -X POST http://localhost:5000/api/v1/findings \
+curl -X POST http://localhost:5500/api/v1/findings \
   -H "X-Dev-Key: your-dev-key" \
   -H "Content-Type: application/json" \
   -d '{"title":"Reflected XSS in search","target":"app.example.com","severity":"high","cwe":"CWE-79","cvss":7.2}'
