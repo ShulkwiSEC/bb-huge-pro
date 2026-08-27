@@ -13,7 +13,7 @@ assignees: ''
 <!-- What would you like to see? Be as specific as possible. -->
 
 ## Layer
-- [ ] AI Context Layer (Skill) → `skills/bb-huge/`
+- [ ] AI Context Layer (Skill) → `.claude/skills/bb-huge/`
 - [ ] Portal → `app/`, `mcp_server.py`
 - [ ] Both
 

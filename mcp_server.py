@@ -37,7 +37,7 @@ logging.basicConfig(
 sys.stderr = open(_LOG_FILE, "a", buffering=1)
 
 # ── Config ───────────────────────────────────────────────────────────────────
-BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
 HEADERS = {"Content-Type": "application/json", "X-Dev-Key": DEV_KEY}
 
@@ -420,6 +420,11 @@ TOOLS = [
                 "name": {
                     "type": "string",
                     "description": "Program name e.g. Acme Corp",
+                },
+                "workspace_slug": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                    "description": "Optional immutable local workspace slug; generated from name when omitted",
                 },
                 "platform": {
                     "type": "string",

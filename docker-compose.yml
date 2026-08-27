@@ -4,12 +4,14 @@ services:
     container_name: bb-huge
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "5500:5500"
     environment:
       SECRET_KEY: ${SECRET_KEY:-super-secret-flask-key-change-me}
       DEV_KEY: ${DEV_KEY:-bb-huge-dev-key-change-me}
-      FLASK_PORT: "5000"
+      FLASK_PORT: "5500"
       FLASK_DEBUG: "1"
+      PROGRAMS_ROOT: /app/programs
+      HARNESS_ROOT: /app/.claude
     volumes:
       # Persist the database
       - bb_huge_db:/app/instance
@@ -21,9 +23,10 @@ services:
       - bb_huge_go_path:/home/bbhuge/go
       # Hot-reload mounts — source code reflected instantly
       - ./app:/app/app
-      - ./skills:/app/skills
+      - ./.claude:/app/.claude:ro
+      - ./programs:/app/programs
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/login')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5500/login')"]
       interval: 30s
       timeout: 10s
       retries: 3

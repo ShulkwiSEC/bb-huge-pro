@@ -41,5 +41,6 @@ ENV PATH="/home/bbhuge/.local/go/bin:/home/bbhuge/go/bin:${PATH}"
 
 EXPOSE 5000
 
+RUN ["chmod", "+x", "/app/entrypoint.sh"]
 ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["python", "run.py"]

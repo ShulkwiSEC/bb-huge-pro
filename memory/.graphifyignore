@@ -1,0 +1,4 @@
+# graphify's own output at any depth — never re-ingest prior graph.json/labels
+graphify-out/
+**/graphify-out/
+.obsidian/

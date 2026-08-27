@@ -1,0 +1,9 @@
+{
+  "enableWorkflows": true,
+  "enableAllProjectMcpServers": true,
+  "enabledPlugins": {
+    "zeroize-audit@trailofbits": true,
+    "claude-bughunter@elementalsouls": true,
+    "ywh@yeswehack": true
+  }
+}

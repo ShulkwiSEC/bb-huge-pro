@@ -222,7 +222,7 @@ def share_finding(fid):
     expiration = request.form.get("expiration", "1week")
     burn_after_reading = request.form.get("burn_after_reading") == "true"
 
-    raw_content = finding.description or ""
+    raw_content = f"# Security Research Report — {finding.title}\n\n{finding.description or ''}"
     if finding.poc:
         raw_content += f"\n\n{finding.poc}"
 

@@ -1,0 +1,69 @@
+BUGBOUNTY.SA — REPORT STYLE (PLAIN TEXT ONLY, NO MARKDOWN)
+
+HARD RULE: Bugbounty.sa report fields do NOT render Markdown.
+Never use  #  *  **  _  `  ```  | tables |  or  [text](links).
+They show up as literal characters and make the report look broken.
+
+FORMATTING RULES
+- Section headers: UPPERCASE words on their own line, no # symbol.
+- Separators: a line of dashes  ------------------------------------
+- Emphasis: UPPERCASE the word, or wrap in "quotes". No bold/italic.
+- Code / payloads / requests: indent 4 spaces or put on their own lines
+  between two dashed separators. No backticks, no fenced blocks.
+- Lists: plain  1.  2.  3.  or  -  at line start (the dash is fine as a
+  bullet char, just not as markdown).
+- URLs: paste the raw URL on its own line. Do NOT use [label](url).
+- CVSS: write the vector as plain text, e.g.
+  CVSS 3.1: 7.5 (High) AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+
+TEMPLATE
+====================================================================
+TITLE
+[Vuln type] on [endpoint/feature] at nour.net.sa
+
+SUMMARY
+One or two plain sentences: what the bug is and its impact.
+
+AFFECTED ASSET
+https://nour.net.sa/...
+
+SEVERITY
+[Critical/High/Medium/Low]  |  CVSS 3.1: X.X (Vector string)
+
+STEPS TO REPRODUCE
+1. ...
+2. ...
+3. ...
+
+PROOF OF CONCEPT
+(MANDATORY per program policy — no PoC = rejected)
+Request:
+--------------------------------------------------------------------
+GET /path?param=payload HTTP/1.1
+Host: nour.net.sa
+...
+--------------------------------------------------------------------
+Response (relevant part):
+--------------------------------------------------------------------
+HTTP/1.1 200 OK
+...
+--------------------------------------------------------------------
+Payload used:
+    <payload here, indented 4 spaces>
+
+IMPACT
+Concrete attacker capability and real-world consequence. Tie to CIA.
+
+REMEDIATION
+Short, specific fix.
+
+REFERENCES
+https://owasp.org/...  (raw URLs only)
+====================================================================
+
+PROGRAM POLICY REMINDERS (NourNet on Bugbounty.sa)
+- PoC / exploit code is MANDATORY or the report is rejected.
+- One vulnerability per report.
+- No automated-tool / scanner output as the report body.
+- Must show security impact on the in-scope asset (nour.net.sa).
+- Attach screenshots as image files (they are not markdown, upload them).

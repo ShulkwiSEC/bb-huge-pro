@@ -61,5 +61,9 @@ def create_app(config_object="config.Config"):
         db.create_all()
         from .migrations import run_migrations
         run_migrations()
+        from .models import Program
+        from .workspaces import ensure_program_workspace
+        for program in Program.query.all():
+            ensure_program_workspace(program)
 
     return app

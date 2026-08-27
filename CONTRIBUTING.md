@@ -7,7 +7,7 @@
 > **Commit Format** `feat:` `fix:` `skill:` `docs:`
 
 ## bb-huge🤗 infra (recommended foucs-on)
-- **AI Context Layer(Skill)** → `skills/bb-huge/`
+- **AI Context Layer(Skill)** → `.claude/skills/bb-huge/`
 - **Portal** → `app/`, `mcp_server.py`
 
 No credentials hardcoded. Ever.
