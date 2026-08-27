@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+@.claude/CLAUDE.md
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this repo is
@@ -9,7 +11,7 @@ bb-huge is two things wired together over MCP:
 1. **Portal** (`app/`) — a Flask + SQLAlchemy (SQLite) web app that stores bug bounty findings,
    programs, recon data, observations/hypotheses, evidence, assets, and endpoints. It has a
    dashboard UI and a REST API.
-2. **Skill layer** (`skills/bb-huge/`) — a `SKILL.md` persona + reference docs that, when loaded
+2. **Skill layer** (`.claude/skills/bb-huge/`) — a `SKILL.md` persona + reference docs that, when loaded
    into an AI agent (Claude Code, gemini-cli, codex, etc.), turns it into a disciplined bug bounty
    hunter that calls the portal's API via MCP tools as it works.
 
@@ -17,7 +19,7 @@ bb-huge is two things wired together over MCP:
 (`bb_create_finding`, `bb_get_program_brief`, ...) into REST calls against the running Flask portal.
 Any MCP-compatible agent can drive the portal through it.
 
-`skills/curated/` is a separate, large (350+) bundle of community security skills (per vuln class,
+`.claude/skills/` is a separate, large (350+) bundle of community security skills (per vuln class,
 per platform, per technique) that get lazy-loaded on demand — not core to the portal itself.
 
 ## Running the portal
@@ -88,7 +90,7 @@ hang off a Program directly.
 
 Findings also carry a `field` (`web` / `mobile` / `binary` / `source_code`) that determines which
 methodology/report-template reference the skill layer loads — this is not just metadata, it changes
-agent behavior (see `skills/bb-huge/SKILL.md` "FIELD DISPATCH").
+agent behavior (see `.claude/skills/bb-huge/SKILL.md` "FIELD DISPATCH").
 
 ## `mcp_server.py`
 
@@ -102,15 +104,15 @@ agent behavior (see `skills/bb-huge/SKILL.md` "FIELD DISPATCH").
 - Requires the Flask portal to already be running (`python run.py`) — the MCP server is just an API
   client, not a standalone service.
 
-## Editing the skill layer (`skills/bb-huge/`)
+## Editing the skill layer (`.claude/skills/bb-huge/`)
 
 - `SKILL.md` is the persona + SOPs (SOP-0 through SOP-6) loaded into an agent's context on
   `/bb-huge`. It's long (~1000 lines) and prescriptive by design — read it before changing agent
   behavior, since instructions like "capture first, enrich later" and the field-dispatch table are
   load-bearing for how findings get logged.
-- `skills/bb-huge/references/*.md` are lazy-loaded reference docs (methodology per field, report
+- `.claude/skills/bb-huge/references/*.md` are lazy-loaded reference docs (methodology per field, report
   templates per field, recon playbook, standards, scheduled-mission routing). Keep new methodology
   content here rather than growing `SKILL.md` further.
-- `skills/bb-huge/scripts/bb.py` and `bb-dump-attachments.py` are standalone CLI helpers that hit the
+- `.claude/skills/bb-huge/scripts/bb.py` and `bb-dump-attachments.py` are standalone CLI helpers that hit the
   same `/api/v1` REST API using `BB_HUGE_URL`/`DEV_KEY` env vars — same auth contract as
   `mcp_server.py`.

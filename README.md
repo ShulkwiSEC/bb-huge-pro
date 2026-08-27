@@ -98,7 +98,7 @@ bb-huge now comes bundled with a massive collection of **350+ community-sourced 
 - **Offensive OSINT**: Recon, Shodan, Subdomain discovery.
 - **AI Security**: Prompt injection, RAG poisoning, Model inversion.
 
-**Browse the collection**: [skills/curated/MANIFEST.md](skills/curated/MANIFEST.md)
+**Browse the collection**: [.claude/skills/MANIFEST.md](.claude/skills/MANIFEST.md)
 
 ---
 
@@ -237,7 +237,7 @@ See `mcp_config_examples.txt` for codex, emmu, and other agents.
 Copy the skill into your agent's skill directory:
 
 ```bash
-cp -r skills/bb-huge ~/.gemini/skills/
+cp -r .claude/skills/bb-huge ~/.gemini/skills/
 # Project-local also works: .gemini/skills/bb-huge/
 ```
 
@@ -313,7 +313,7 @@ graph LR
 
 ```bash
 # From terminal (CLI script)
-python skills/bb-huge/scripts/bb.py list --severity critical --status confirmed
+python .claude/skills/bb-huge/scripts/bb.py list --severity critical --status confirmed
 
 # From agent
 bb_list_findings(q="xss", severity="high")
@@ -334,7 +334,7 @@ Or open the web UI: [http://localhost:5000/findings](http://localhost:5000/findi
 bb_get_stats()
 
 # From terminal
-python skills/bb-huge/scripts/bb.py stats
+python .claude/skills/bb-huge/scripts/bb.py stats
 ```
 
 Returns totals by severity, status, and agent. The dashboard also renders bar charts for each dimension.
@@ -349,7 +349,7 @@ Returns totals by severity, status, and agent. The dashboard also renders bar ch
 bb_upload_attachment(id=42, file_path="./burp_request.txt")
 
 # From terminal
-python skills/bb-huge/scripts/bb-dump-attachments.py 42
+python .claude/skills/bb-huge/scripts/bb-dump-attachments.py 42
 ```
 
 Both scripts pull auth from environment variables (`BB_HUGE_URL`, `DEV_KEY`). No credentials hardcoded.
@@ -588,7 +588,7 @@ bb-huge/
 │   ├── utils.py                 # File validation, webhook dispatch
 │   ├── templates/               # 11+ Jinja2 templates (dark theme)
 │   └── static/uploads/          # Attachment storage
-├── skills/bb-huge/
+├── .claude/skills/bb-huge/
 │   ├── SKILL.md                 # The brain — agent instruction
 │   ├── references/
 │   │   ├── mobile-methodology.md        # Android/iOS hunting guide
@@ -608,7 +608,7 @@ bb-huge/
 │   └── scripts/
 │       ├── bb.py                        # CLI helper
 │       └── bb-dump-attachments.py       # Download all evidence
-├── skills/curated/
+├── .claude/skills/
 │   ├── MANIFEST.md              # Catalog of 350+ community skills
 │   └── install.sh               # Cross-platform skill installer
 ├── mcp_server.py                # MCP stdio server (35+ tools)

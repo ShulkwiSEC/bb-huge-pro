@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "skills": {
+    "agent-team-orchestration": {
+      "source": "aaaaqwq/agi-super-team",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/agent-team-orchestration/SKILL.md",
+      "computedHash": "232e0cfeb3c1bb5bbc9635002a2ef9950e18b2b3346cf166e91aed560d2a1b7c"
+    },
+    "api-fuzzing-bug-bounty": {
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/api-fuzzing-bug-bounty/SKILL.md",
+      "computedHash": "ca2b2feb56acb6192b84684903efca7bb130564a1fdc438d32ad668c47ec5f0a"
+    },
+    "bb-methodology": {
+      "source": "elementalsouls/claude-bughunter",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/bb-methodology/SKILL.md",
+      "computedHash": "987f83b6dc1a4b5656fbf223ac0ea29e8018f930c1826f19d2c6afdf20e0d6ba"
+    },
+    "bounty-hunter": {
+      "source": "1sadjlk/bounty-hunter-skill",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "51bd2c98110d57667e5397d4d3ed5ddcee281c2dae9fced04f5ae58ab285ec80"
+    },
+    "bug-bounty": {
+      "source": "mikacr1138/claude-bug-bounty",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "a946906116b34dfec880bc057e6ab2b22d8c8086ae4528116d3a180991821268"
+    },
+    "claude-delegate": {
+      "source": "amelnagdy/delegate-skills",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/claude-delegate/SKILL.md",
+      "computedHash": "8b168c394e97d250e3437d38266538ef6d0246ea8dc3af54590dc073a24f251a"
+    },
+    "recon": {
+      "source": "briiirussell/cybersecurity-skills",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/recon/SKILL.md",
+      "computedHash": "729d59c9c9bab75a0e6e528812d4065c6137f651fbb0b6cef9ba8d4898c43d0f"
+    },
+    "team-agent-orchestration": {
+      "source": "affaan-m/ecc",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/team-agent-orchestration/SKILL.md",
+      "computedHash": "4d686c9077d0df94ba331f3ac87f82eedccf9d5297de322d715bef679ec90aa6"
+    }
+  }
+}

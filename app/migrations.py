@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import inspect, text
 
 from . import db
@@ -13,6 +15,7 @@ MIGRATION_FEATURES_V3 = "20260618_features_v3"
 MIGRATION_WORK_QUEUE = "20260710_work_queue"
 MIGRATION_AUTH_SESSIONS = "20260711_auth_sessions"
 MIGRATION_RECON_JOBS = "20260711_recon_jobs"
+MIGRATION_PROGRAM_WORKSPACES = "20260827_program_workspaces"
 
 
 def run_migrations():
@@ -55,6 +58,7 @@ def _migrations():
         (MIGRATION_WORK_QUEUE, _migration_work_queue),
         (MIGRATION_AUTH_SESSIONS, _migration_auth_sessions),
         (MIGRATION_RECON_JOBS, _migration_recon_jobs),
+        (MIGRATION_PROGRAM_WORKSPACES, _migration_program_workspaces),
     ]
 
 
@@ -359,5 +363,39 @@ def _migration_recon_jobs(conn):
                 finished_at DATETIME
             )
             """
+        )
+    )
+
+
+def _migration_program_workspaces(conn):
+    inspector = inspect(conn)
+    if "programs" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("programs")}
+    _add_column_if_missing(
+        conn,
+        columns,
+        "workspace_slug",
+        "ALTER TABLE programs ADD COLUMN workspace_slug VARCHAR(100)",
+    )
+    used = set()
+    for program_id, name, current in conn.execute(
+        text("SELECT id, name, workspace_slug FROM programs ORDER BY id")
+    ):
+        base = current or re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or f"program-{program_id}"
+        slug = base
+        suffix = 2
+        while slug in used:
+            slug = f"{base}-{suffix}"
+            suffix += 1
+        used.add(slug)
+        conn.execute(
+            text("UPDATE programs SET workspace_slug = :slug WHERE id = :id"),
+            {"slug": slug, "id": program_id},
+        )
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ix_programs_workspace_slug "
+            "ON programs (workspace_slug)"
         )
     )

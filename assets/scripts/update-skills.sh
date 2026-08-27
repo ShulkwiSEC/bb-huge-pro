@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Define the source directory (your updated bb-huge folder)
-SOURCE_DIR="./skills/bb-huge/"
+SOURCE_DIR="./.claude/skills/bb-huge/"
 
 # Define the target skill directories for all your agents
 # Adjust these paths if your agents store skills in a different location

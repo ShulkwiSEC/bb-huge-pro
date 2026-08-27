@@ -1,4 +1,6 @@
 .env
+.mcp.json
+.mcp.json.*
 instance/
 __pycache__/
 *.pyc
@@ -27,3 +29,10 @@ UPGRADE_EXPLAINER.md
 .tmp
 *tmp
 docs
+programs/*
+!programs/README.md
+memory/programs/
+memory/graphify-out/
+memory/platforms/flagyard/
+.bb-hunt-progress
+.bb-hunt-progress.jsonl

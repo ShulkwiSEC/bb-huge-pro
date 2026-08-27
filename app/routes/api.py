@@ -731,8 +731,14 @@ def create_program():
     err = _require_fields(data, "name")
     if err:
         return err
+    from ..workspaces import choose_workspace_slug, ensure_program_workspace
+    try:
+        workspace_slug = choose_workspace_slug(data["name"], data.get("workspace_slug"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     program = Program(
         name=data["name"].strip(),
+        workspace_slug=workspace_slug,
         platform=data.get("platform", "private"),
         program_url=data.get("program_url"),
         logo_url=data.get("logo_url"),
@@ -746,6 +752,7 @@ def create_program():
         active=data.get("active", True),
     )
     _save(program)
+    ensure_program_workspace(program)
     return jsonify(program.to_dict()), 201
 
 
@@ -754,6 +761,8 @@ def create_program():
 def update_program(pid):
     program = Program.query.get_or_404(pid)
     data = request.get_json(force=True) or {}
+    if "workspace_slug" in data:
+        return jsonify({"error": "workspace_slug is immutable"}), 400
     _apply_fields(program, data, [
         "name", "platform", "program_url", "scope_in", "scope_out",
         "field", "summary", "auto_brief", "tech_stack", "notes",
@@ -764,6 +773,8 @@ def update_program(pid):
         program.active = bool(data["active"])
     _touch(program)
     _save()
+    from ..workspaces import ensure_program_workspace
+    ensure_program_workspace(program)
     return jsonify(program.to_dict())
 
 
@@ -871,12 +882,12 @@ def delete_credential(cid):
 
 # ── Auth Sessions (browser-captured, reusable across agents) ──────────────────
 #
-# Populated by skills/bb-huge/scripts/bb-import-har.py after someone logs in
+# Populated by .claude/skills/bb-huge/scripts/bb-import-har.py after someone logs in
 # via a real browser (browsermcp) and exports a HAR. Any other agent calls
 # GET .../sessions/active to get ready-to-use cookies/headers instead of
 # handling login/MFA/CSRF itself. One row per (program_id, label) — saving
 # again with the same label upserts in place. See
-# skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
+# .claude/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
 
 
 @api_bp.get("/programs/<int:pid>/sessions")
@@ -1699,7 +1710,7 @@ def promote_hypothesis(hid):
 # Generic claim mechanism over the three pipeline stages so a coordinator
 # session can dispatch specialist subagents (recon/validate/report) without
 # two dispatches grabbing the same item. See
-# skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
+# .claude/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
 
 _WORK_QUEUE_MODELS = {
     "triage": Observation,

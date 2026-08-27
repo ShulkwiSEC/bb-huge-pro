@@ -145,8 +145,18 @@ def add_program():
         tech_stack_raw = request.form.get("tech_stack", "")
         tech_stack = [t.strip() for t in tech_stack_raw.split(",") if t.strip()]
         
+        from ..workspaces import choose_workspace_slug, ensure_program_workspace
+        try:
+            workspace_slug = choose_workspace_slug(
+                request.form["name"], request.form.get("workspace_slug")
+            )
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("programs.add_program"))
+
         p = Program(
             name        = request.form["name"].strip(),
+            workspace_slug = workspace_slug,
             platform    = request.form.get("platform", "private"),
             field       = request.form.get("field", "web"),
             summary     = request.form.get("summary", ""),
@@ -160,6 +170,7 @@ def add_program():
         )
         db.session.add(p)
         db.session.commit()
+        ensure_program_workspace(p)
         flash(f"Program '{p.name}' created ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 
@@ -191,6 +202,8 @@ def edit_program(pid):
         p.active      = request.form.get("active") == "on"
         p.updated_at  = datetime.now(timezone.utc)
         db.session.commit()
+        from ..workspaces import ensure_program_workspace
+        ensure_program_workspace(p)
         flash("Program updated ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 

@@ -1,0 +1,93 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from app import create_app, db
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.TemporaryDirectory()
+        root = Path(self.tmpdir.name)
+        (root / ".claude").mkdir()
+
+        class Config:
+            TESTING = True
+            SECRET_KEY = "test"
+            DEV_KEY = "test"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{root / 'test.db'}"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            UPLOAD_FOLDER = str(root / "uploads")
+            PROGRAMS_ROOT = str(root / "programs")
+            HARNESS_ROOT = str(root / ".claude")
+            MAX_CONTENT_LENGTH = 1024
+            ALLOWED_EXTENSIONS = {"txt"}
+
+        self.root = root
+        self.app = create_app(Config)
+        self.client = self.app.test_client()
+        self.headers = {"X-Dev-Key": "test"}
+
+    def tearDown(self):
+        with self.app.app_context():
+            db.session.remove()
+            db.engine.dispose()
+        self.tmpdir.cleanup()
+
+    def test_program_creation_materializes_durable_workspace(self):
+        response = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Acme Corp", "scope_in": "https://acme.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["workspace_slug"], "acme-corp")
+
+        workspace = self.root / "programs" / "acme-corp"
+        self.assertEqual((workspace / ".claude").resolve(), self.root / ".claude")
+        self.assertIn("https://acme.test", (workspace / "CLAUDE.md").read_text())
+        self.assertTrue((workspace / ".bb-hunt-progress").is_file())
+        event = json.loads((workspace / ".bb-hunt-progress.jsonl").read_text())
+        self.assertEqual(event["event"], "workspace_initialized")
+
+        local = workspace / "CLAUDE.local.md"
+        local.write_text("keep me")
+        updated = self.client.patch(
+            f"/api/v1/programs/{response.get_json()['id']}",
+            json={"scope_in": "https://new.acme.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(local.read_text(), "keep me")
+        self.assertIn("https://new.acme.test", (workspace / "CLAUDE.md").read_text())
+
+    def test_workspace_slug_is_valid_unique_and_immutable(self):
+        invalid = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Bad", "workspace_slug": "../bad"},
+            headers=self.headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        first = self.client.post(
+            "/api/v1/programs",
+            json={"name": "One", "workspace_slug": "same"},
+            headers=self.headers,
+        )
+        duplicate = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Two", "workspace_slug": "same"},
+            headers=self.headers,
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        immutable = self.client.patch(
+            f"/api/v1/programs/{first.get_json()['id']}",
+            json={"workspace_slug": "changed"},
+            headers=self.headers,
+        )
+        self.assertEqual(immutable.status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

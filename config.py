@@ -45,6 +45,8 @@ class Config:
 
     # ── Uploads ───────────────────────────────────────────────────────────────
     UPLOAD_FOLDER       = os.path.join(BASE_DIR, "app", "static", "uploads")
+    PROGRAMS_ROOT       = os.environ.get("PROGRAMS_ROOT", os.path.join(BASE_DIR, "programs"))
+    HARNESS_ROOT        = os.environ.get("HARNESS_ROOT", os.path.join(BASE_DIR, ".claude"))
     MAX_CONTENT_LENGTH  = 16 * 1024 * 1024
     ALLOWED_EXTENSIONS  = {"png", "jpg", "jpeg", "gif", "pdf", "txt", "md", "xml", "json", "html", "zip"}
 

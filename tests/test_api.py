@@ -2,7 +2,8 @@ import os
 import tempfile
 import unittest
 import warnings
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from app import create_app, db
 from app.models import ReconJob
@@ -29,11 +30,16 @@ class V2ApiTests(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         db_path = os.path.join(self.tmpdir.name, "test.db")
         upload_dir = os.path.join(self.tmpdir.name, "uploads")
+        programs_root = os.path.join(self.tmpdir.name, "programs")
+        harness_root = os.path.join(self.tmpdir.name, ".claude")
         os.makedirs(upload_dir, exist_ok=True)
+        os.makedirs(harness_root, exist_ok=True)
 
         class Config(TestConfig):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{db_path}"
             UPLOAD_FOLDER = upload_dir
+            PROGRAMS_ROOT = programs_root
+            HARNESS_ROOT = harness_root
 
         self.app = create_app(Config)
         self.client = self.app.test_client()
@@ -192,13 +198,12 @@ class V2ApiTests(unittest.TestCase):
         with self.client.session_transaction() as sess:
             sess["authenticated"] = True
 
-        # Mock privatebinapi.send
-        from unittest.mock import patch
         mock_response = {
             "full_url": "https://privatebin.net/?testslug#key"
         }
+        mock_send = Mock(return_value=mock_response)
 
-        with patch("privatebinapi.send", return_value=mock_response) as mock_send:
+        with patch.dict("sys.modules", {"privatebinapi": SimpleNamespace(send=mock_send)}):
             res = self.client.post(
                 f"/findings/{fid}/share",
                 data={
@@ -507,10 +512,9 @@ class V2ApiTests(unittest.TestCase):
             self.assertEqual(job.status, "running")
 
     def test_recon_job_tool_not_found_marks_job_failed(self):
-        """The real subfinder/gau binaries aren't available in this test
-        environment — exercise the realistic path where a tool is missing:
+        """Exercise the realistic path where a tool is missing:
         the job must fail cleanly with a clear error, never hang silently."""
-        from app.recon_runner import run_recon_job
+        from app import recon_runner
 
         program = self._post_json("/api/v1/programs", {"name": "No Tools Co"}).get_json()
         pid = program["id"]
@@ -521,7 +525,10 @@ class V2ApiTests(unittest.TestCase):
             db.session.commit()
             job_id = job.id
 
-        run_recon_job(self.app, job_id)
+        with patch.object(
+            recon_runner, "_run_tool", return_value=([], "tool not found in PATH")
+        ):
+            recon_runner.run_recon_job(self.app, job_id)
 
         with self.app.app_context():
             job = ReconJob.query.get(job_id)

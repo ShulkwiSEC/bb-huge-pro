@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bb-huge": {
+      "command": "python",
+      "args": ["/absolute/path/to/bb-huge/mcp_server.py"],
+      "env": {
+        "DEV_KEY": "set-your-local-dev-key",
+        "BB_HUGE_URL": "http://127.0.0.1:5500"
+      }
+    }
+  }
+}

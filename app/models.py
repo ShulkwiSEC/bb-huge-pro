@@ -161,6 +161,7 @@ class Program(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(200), nullable=False, unique=True)
+    workspace_slug = db.Column(db.String(100), nullable=False, unique=True)
     platform = db.Column(db.String(100), nullable=False, default="private")
     program_url = db.Column(db.String(500), nullable=True)
     logo_url = db.Column(db.String(500), nullable=True)
@@ -213,6 +214,7 @@ class Program(db.Model):
         return {
             "id": self.id,
             "name": self.name,
+            "workspace_slug": self.workspace_slug,
             "platform": self.platform,
             "program_url": self.program_url,
             "logo_url": self.logo_url,
