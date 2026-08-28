@@ -11,6 +11,8 @@ class WorkspaceTests(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         root = Path(self.tmpdir.name)
         (root / ".claude").mkdir()
+        (root / ".mcp.json").write_text("{}")
+        (root / "memory").mkdir()
 
         class Config:
             TESTING = True
@@ -46,8 +48,16 @@ class WorkspaceTests(unittest.TestCase):
 
         workspace = self.root / "programs" / "acme-corp"
         self.assertEqual((workspace / ".claude").resolve(), self.root / ".claude")
+        self.assertEqual((workspace / ".mcp.json").resolve(), self.root / ".mcp.json")
+        self.assertEqual((workspace / "memory").resolve(), self.root / "memory")
+        self.assertEqual((workspace / "graphify-out").resolve(), self.root / "graphify-out")
         self.assertIn("https://acme.test", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("lead orchestrator", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("graphify query", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("bb_ask_operator", (workspace / "CLAUDE.md").read_text())
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
+        self.assertIn("## Memory and Graph", (workspace / ".bb-hunt-progress").read_text())
+        self.assertIn("## Inbox", (workspace / ".bb-hunt-progress").read_text())
         event = json.loads((workspace / ".bb-hunt-progress.jsonl").read_text())
         self.assertEqual(event["event"], "workspace_initialized")
 
@@ -87,6 +97,14 @@ class WorkspaceTests(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(immutable.status_code, 400)
+
+    def test_coordinator_registry_resolves_installed_agents(self):
+        project = Path(__file__).resolve().parents[1]
+        registry = json.loads((project / ".claude/coordinators.json").read_text())
+        definitions = "\n".join(path.read_text() for path in (project / ".claude/agents").glob("*.md"))
+        for coordinator in registry["coordinators"]:
+            self.assertIn(f"name: {coordinator}\n", definitions)
+            self.assertEqual(registry["coordinators"].count(coordinator), 1)
 
 
 if __name__ == "__main__":

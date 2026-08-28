@@ -31,12 +31,14 @@ def create_app(config_object="config.Config"):
     from .routes.api      import api_bp
     from .routes.programs import programs_bp
     from .routes.settings import settings_bp
+    from .routes.inbox import inbox_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(findings_bp)
     app.register_blueprint(api_bp, url_prefix="/api/v1")
     app.register_blueprint(programs_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(inbox_bp)
 
     # Jinja helpers
     from .models import SEVERITY_COLORS, STATUS_COLORS
@@ -47,7 +49,7 @@ def create_app(config_object="config.Config"):
 
     @app.context_processor
     def inject_sidebar_data():
-        from .models import Finding, Program
+        from .models import Finding, InboxMessage, Program
         return dict(
             sidebar_findings=Finding.query.order_by(Finding.created_at.desc()).limit(6).all(),
             sidebar_programs=Program.query.filter_by(active=True).order_by(Program.name).limit(6).all(),
@@ -55,6 +57,7 @@ def create_app(config_object="config.Config"):
             sidebar_crit=Finding.query.filter_by(severity="critical").count(),
             sidebar_confirmed=Finding.query.filter_by(status="confirmed").count(),
             sidebar_rewarded=Finding.query.filter_by(status="rewarded").count(),
+            sidebar_inbox=InboxMessage.query.filter_by(status="pending").count(),
         )
 
     with app.app_context():

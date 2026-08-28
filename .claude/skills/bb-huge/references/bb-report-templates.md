@@ -21,27 +21,18 @@ When writing a report, select the template collection matching the hunting field
 
 ---
 
-Programs in the report pack include metadata such as `name`, `program_url`, and `logo_url`. Templates can reference `program.logo_url` to place a logo in report headers. Example snippet from a report pack:
-
-```json
-"program": { "id": 12, "name": "Acme Corp", "program_url": "https://hackerone.com/acme", "logo_url": "https://example.com/logos/acme.png" }
-
-Report templates can reference `program.logo_url` to place a logo in the report header.
-```
-
 ## Report Preparation Checklist
 
 Before using any template below, run this prep workflow:
 
-1. **`bb_generate_report_context(finding_id)`** — pull the report-ready pack:
-   normalized summary, linked hypothesis data, evidence records, attachments,
-   notes, and unresolved gaps (missing CWE, CVSS, PoC, evidence).
+1. Read `bb_get_finding(finding_id)`, `bb_get_program_brief(program_id)`, and
+   `bb_list_drafts(finding_id)`, then inspect linked evidence, notes, and artifacts.
 2. **Fill the gaps** — use `bb_update_finding()` to add any missing fields
    identified by the report context.
 3. **Attach remaining evidence** — use `bb_upload_attachment()` for screenshots
    or recordings, `bb_attach_http_pair()` for HTTP evidence.
 4. **Select the matching template** below by vulnerability type.
-5. Fill the template from the report context data.
+5. Fill the template only from verified stored evidence.
 6. **Self-review**: is impact clear? are steps reproducible? is every claim
    backed by evidence?
 

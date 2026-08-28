@@ -10,7 +10,6 @@
 * `bb_delete_finding` — Delete a finding
 * `bb_get_stats` — Retrieve statistics by severity, status, agent, and field (`by_field` breakdown)
 * `bb_search_similar` — Search for similar findings. `field` parameter adds +15 similarity weight
-* `bb_generate_report_context` — Generate report-ready context pack
 
 ### Notes & Collaboration
 
@@ -18,6 +17,14 @@
 * `bb_delete_note` — Delete a note from a finding
 * `bb_bulk_update_status` — Bulk update finding statuses
 * `bb_notify` — Send webhook notifications (Discord/Telegram/etc.)
+
+### Operator Inbox
+
+* `bb_ask_operator` — Create a non-blocking operator question/review/blocker/notice. Include program, agent, context, options, recommendation, and priority; persist the returned ID.
+* `bb_list_inbox` — List messages filtered by `program_id`, `agent`, `status`, `kind`, and `priority`.
+* `bb_get_inbox_message` — Read one persisted message and its operator answer by ID.
+
+Discord mirrors are outbound-only. See `inbox.md` for the complete ask/resume contract.
 
 ### Attachments & Evidence
 

@@ -22,8 +22,7 @@ def dump_attachments(finding_id):
         return
 
     finding_data = r.json()
-    # Ensure we look for 'attachments' in the JSON response
-    attachments = finding_data.get('attachments', [])
+    attachments = finding_data.get('artifacts', [])
     
     if not attachments:
         print(f"No attachments found for finding {finding_id}.")

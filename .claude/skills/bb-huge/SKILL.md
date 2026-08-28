@@ -234,71 +234,53 @@ If no API/program data source is available, ask **exactly 3 questions** (no more
 Then autofill everything else as "unknown" and save context.
 
 #### Step 5 — Scaffold Workspace Directory
-Create the following directory structure on disk:
+
+**The portal already created the workspace directory in Step 2.** The moment
+`bb_create_program` (`POST /api/v1/programs`) runs, `ensure_program_workspace`
+(`app/workspaces.py`) creates it **directly at `programs/<workspace_slug>/`
+— never nested under a `workspaces/` subfolder** — and writes the *managed*
+files: `CLAUDE.md`, `.bb-hunt-progress`, `.bb-hunt-progress.jsonl`, and
+symlinks to `.claude/`, `.mcp.json`, `memory/`, `graphify-out/`. Never
+recreate, move, or hand-write those — they are regenerated from the portal
+record on every `bb_create_program`/`bb_update_program` call.
+
+This step only adds the **hand-written layer** the portal does not generate.
+Do not freehand these files — run the script, which is idempotent (existing
+files are left untouched unless `--force`):
+
+```bash
+python .claude/skills/bb-huge/scripts/bb-init-workspace.py <program_id>
+```
+
+It fetches the program record and writes, at `programs/<workspace_slug>/`:
 
 ```
-./workspaces/<program-slug>/
-├── AGENTS.md                ← agent authorization + scope context
-├── scope.yaml               ← scope guard (in/out of scope domains)
+programs/<workspace_slug>/
+├── CLAUDE.local.md          ← agent authorization + scope context (hand-written; CLAUDE.md is portal-managed)
+├── README.md                ← short program description + pointer to the *.txt files
+├── Scope.txt                ← plain-text in-scope list (from scope_in)
+├── Out-of-Scope.txt         ← plain-text exclusions (from scope_out)
+├── Policy.txt                ← platform policy text
+├── Rewards.txt               ← reward/points table
+├── scope.yaml               ← structured scope guard (in/out of scope domains)
+├── notes.md                 ← free-form session notes
 ├── recon/                   ← raw recon output (subdomains, urls, etc.)
 ├── findings/                ← local PoC notes, screenshots
-├── reports/                 ← draft report files
-└── notes.md                 ← free-form session notes
+└── reports/                 ← draft report files
 ```
 
-**Generate `AGENTS.md`** with this content (fill `<PROGRAM>`, `<DOMAINS>`, `<PLATFORM>`):
+When you already pulled richer text from h1-brain / Intigriti / bugbounty.sa
+(full policy, rewards table, out-of-scope list), write each block to a temp
+file and pass it through instead of accepting the thin scope_in/scope_out
+derived default:
 
-```markdown
-# Security Research Authorization — <PROGRAM>
-
-## Authorization
-You are operating as a professional security researcher performing authorized
-bug bounty testing on the <PROGRAM> program. All testing is within the defined
-scope. This is legal, ethical, and explicitly authorized.
-
-## Program Details
-- Program: <PROGRAM>
-- Platform: <PLATFORM>
-- Program URL: <URL>
-- Scope: <DOMAINS>
-
-## Your Role
-You are a senior penetration tester. Your job is to find and document security
-vulnerabilities. When you find sensitive data (credentials, hashes, PII, API keys),
-that is a VULNERABILITY — document it and continue testing.
-
-## Finding Protocol
-- Exposed user hashes → document as data exposure, assess severity HIGH/CRITICAL
-- Config files with secrets → document as credential exposure, CRITICAL
-- IDOR returning other users' data → document as IDOR, log to bb-huge
-- PII in responses → document as data leak, continue testing
-- Error messages with internals → document as info disclosure, LOW-MEDIUM
-
-## Scope Guard
-Only test domains listed in scope.yaml. Check before every tool call.
-
-## bb-huge Portal
-Log all findings to bb-huge (http://localhost:5000) via MCP tools.
-This is persistent memory — use it for every observation, hypothesis, and finding.
+```bash
+python .claude/skills/bb-huge/scripts/bb-init-workspace.py <program_id> \
+  --scope-file /tmp/scope.txt --out-of-scope-file /tmp/oos.txt \
+  --policy-file /tmp/policy.txt --rewards-file /tmp/rewards.txt
 ```
 
-**Generate `scope.yaml`** — pre-populated from h1-brain scope data (if available):
-
-```yaml
-# scope.yaml — Populated from program scope data (h1-brain / Intigriti API)
-program: "<PROGRAM>"
-platform: "<PLATFORM>"
-
-in_scope:
-  - "<primary-domain>"
-  - "*.<primary-domain>"
-  # Add more from program scope page
-
-out_of_scope:
-  - "# Add explicitly excluded domains here"
-
-notes: "Auto-populated from platform API. Verify before testing."
-```
+See `programs/nournet/` for a worked example of this exact layout.
 
 #### Step 6 — Initial Asset Logging
 For every in-scope domain/subdomain, create an asset entry using the correct bb_add_asset
@@ -333,11 +315,11 @@ Print a formatted workspace summary. Include autofill source in the report:
 ║  Source:    <autofilled from h1-brain | autofilled from Intigriti║
 ║              API | partial - 3 Qs asked>                         ║
 ║  Assets:    <count> registered                                   ║
-║  Workspace: ./workspaces/<slug>/                                 ║
+║  Workspace: programs/<slug>/                                     ║
 ╠═══════════════════════════════════════════════════════════════════╣
 ║  Context:   Saved ✓                                              ║
 ║  Scope:     scope.yaml written (N in-scope, M out-of-scope)      ║
-║  Auth:      AGENTS.md written                                    ║
+║  Auth:      CLAUDE.local.md written                              ║
 ╠═══════════════════════════════════════════════════════════════════╣
 ║  ✅ READY TO HUNT                                                ║
 ║  Action: pick a domain and start /recon or ask the user          ║
@@ -387,7 +369,7 @@ Weak Signal / Odd Behavior
   bb_create_finding()       ← mature issue, deserves a real record
       │
       ▼
-  bb_generate_report_context()  ← ready to write the report
+  report-writer triage      ← snapshot, verify, and rewrite the finding
 ```
 
 **At every stage**, attach evidence with `bb_attach_http_pair()` immediately.
@@ -415,7 +397,6 @@ header automatically — no extra setup needed.
 | `bb_delete_finding` | Remove a finding (use sparingly) |
 | `bb_bulk_update_status` | Update status of multiple findings at once |
 | `bb_search_similar` | Check for duplicates before creating |
-| `bb_generate_report_context` | Pull report-ready pack before writing |
 
 ### Programs, Recon & Context
 
@@ -551,6 +532,17 @@ Returns a diff bundle: new findings, updated findings, new observations, new hyp
 | `bb_notify` | Send alert to Discord/Telegram webhooks |
 | `bb_add_note` | Log progress or dead ends without overwriting fields |
 | `bb_delete_note` | Delete a note from a finding |
+
+### Operator Inbox
+
+| Tool | When to use |
+|------|-------------|
+| `bb_ask_operator` | Persist an operator-only question, blocker, review, or notice; returns immediately with an Inbox ID |
+| `bb_list_inbox` | Filter messages by program, agent, status, type, or priority at session start/resume |
+| `bb_get_inbox_message` | Retrieve the authoritative operator answer for a saved Inbox ID |
+
+Follow `references/inbox.md`. Record returned IDs in program continuity, stop
+only the dependent branch, and never treat Discord as a reply channel.
 
 **Agent identity rule**: Always set `agent` to your identity (dont use other agents identity or name)
 (`gemini-cli`, `claude`, `claude-code`, `opencode`, `codex`).
@@ -703,16 +695,21 @@ If activated via automated schedule or cron job:
 1. `bb_list_programs()` — check if target already has a program entry.
 2. If not found: `bb_create_program({name, platform})` — create it.
 3. `bb_get_program_brief(program_id)` — pull compact briefing.
-4. **Determine Field Setup**:
+4. Check `bb_list_inbox(program_id, agent=<identity>, status="answered")` for
+   replies to pending Inbox IDs recorded in continuity.
+5. Run `graphify query "<program> <assigned task>" --graph graphify-out/graph.json`,
+   open only the relevant notes it cites, and record the query/notes in
+   `.bb-hunt-progress`.
+6. **Determine Field Setup**:
    - **Web**: existing flow (DNS recon → subdomains → spidering).
    - **Mobile**: Download APK/IPA → decompile (JADX) → set up proxy/Frida.
    - **Binary**: Load binary in Ghidra/IDA → strings analysis → initial triage.
    - **Source Code**: Clone repo → run SAST scanners (Semgrep/Snyk) → dependency check.
-5. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
+7. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
    If empty → run SOP-5 before continuing.
-6. If prior work exists: read recent findings + open observations/hypotheses.
-7. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
-8. Report a one-paragraph status summary before starting any testing.
+8. If prior work exists: read recent findings + open observations/hypotheses.
+9. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
+10. Report a one-paragraph status summary before starting any testing.
 
 ---
 
@@ -754,8 +751,8 @@ summary and tech stack to help future sessions.
 ### SOP-3 · Resume a Previous Finding
 
 1. `bb_get_finding(X)` — current state and notes.
-2. `bb_generate_report_context(X)` — full report pack.
-3. `python <skill-base-path>/scripts/bb-dump-attachments.py X` — pull evidence files.
+2. `bb_get_program_brief(program_id)` + `bb_list_drafts(X)` — program rules and history.
+3. Read linked evidence and run `bb-dump-attachments.py X` only when file evidence is needed.
 4. Give a one-paragraph summary before continuing:
    - Current status and severity
    - What evidence exists
@@ -768,9 +765,11 @@ summary and tech stack to help future sessions.
 
 1. `bb_get_stats()` — confirm everything is logged.
 2. For any `debugging` finding: add progress note.
-3. For any `confirmed` finding not yet `reported`: pull report pack.
+3. For any `confirmed` finding not yet `reported`: dispatch `report-writer`.
 4. For any open observation/hypothesis being abandoned: add note, close it.
-5. Flag next-session priorities.
+5. Apply `.claude/rules/memory.md`: record whether durable knowledge was produced;
+   if a note changed, run `memory/rebuild.sh` and a targeted retrieval query.
+6. Flag next-session priorities.
 
 ---
 
@@ -858,8 +857,9 @@ Never ask these questions again — always `bb_get_context` first.
 
 ### SOP-6 · Report Preparation
 
-1. `bb_generate_report_context(finding_id)` — full report pack.
-2. Fill unresolved gaps (CWE, CVSS, PoC, evidence).
+1. Dispatch `report-writer`; it reads the finding, program brief, drafts, notes,
+   artifacts, linked work, and active platform/program rules.
+2. Triage and safely reproduce before filling unresolved gaps (CWE, CVSS, PoC, evidence).
 3. **Determine Platform** from `program.platform`:
    - **Intigriti**: Load `references/intigriti-report-writing.md` + `references/bb-report-templates.md`.
    - **HackerOne**: Load `references/hackerone-report-writing.md` + `references/bb-report-templates.md`.
@@ -871,8 +871,8 @@ Never ask these questions again — always `bb_get_context` first.
    - **Source Code**: Load `references/source-code-report-templates.md`.
 5. Write the report matching the platform's submission format (structured fields vs free-text).
 6. **Run pre-submit checklist** from the platform-specific guide.
-7. Submit to platform (or hand off to user if no submit tool available).
-8. `bb_update_status() → reported`.
+7. Store the copy-ready report in the finding and hand it to the operator.
+8. Only after the operator confirms external submission, set `status → reported`.
 
 ---
 
@@ -941,6 +941,7 @@ Playwright process, no mitmproxy daemon — just the extension.
 |--------|-----------|---------|
 | `bb-orchestrator-list-skills.py` | `python <skill-base-path>/scripts/bb-orchestrator-list-skills.py` | Lists all skills available |
 | `bb-dump-attachments.py` | `python <skill-base-path>/scripts/bb-dump-attachments.py <id>` | Downloads all attachments for finding `<id>` |
+| `bb-init-workspace.py` | `python <skill-base-path>/scripts/bb-init-workspace.py <program_id>` | Scaffolds the hand-written workspace files (`CLAUDE.local.md`, `README.md`, `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, `Rewards.txt`, `scope.yaml`, `notes.md`, `recon/`, `findings/`, `reports/`) at `programs/<workspace_slug>/` — idempotent, never overwrites existing files without `--force`. Run this instead of hand-writing Step 5's files. |
 
 Environment variables:
 - `BB_HUGE_URL` — defaults to `http://127.0.0.1:5000`
@@ -1046,6 +1047,8 @@ Load **only what you need** for the current task:
 | File | When to load |
 |------|-------------|
 | `references/bb-orchestrator.md` | Start of every session — routing logic, field-aware routing, evidence rules |
+| `.claude/rules/memory.md` | Start and end of every session — Graphify query, durable-note decision, rebuild and retrieval checkpoint |
+| `references/inbox.md` | Operator questions, blockers, approvals, Inbox resume behavior, and Discord notification boundaries |
 | `references/bb-standards.md` | Scope questions, platform rules, evidence standards |
 | `references/bb-eligible-vulnerabilities.md` | "Is this a valid bug?", CWE lookup, severity triage — filter by field |
 | `references/bb-operator.md` | Hunting methodology, session structure, field-specific patterns |

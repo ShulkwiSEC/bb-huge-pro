@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from app import create_app, db
-from app.models import ReconJob
+from app.models import ReconJob, WebhookConfig
 from sqlalchemy.exc import LegacyAPIWarning
 
 warnings.filterwarnings("ignore", category=LegacyAPIWarning)
@@ -81,6 +81,69 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(data["counts"]["open_hypotheses"], 1)
         self.assertEqual(data["target_context"]["data"]["auth"], "cookie")
 
+    @patch("app.utils.notify_event_async")
+    def test_inbox_create_filter_answer_and_portal_render(self, notify):
+        program = self._post_json("/api/v1/programs", {"name": "Inbox Target"}).get_json()
+        created = self._post_json(
+            "/api/v1/inbox",
+            {
+                "program_id": program["id"],
+                "agent": "validator",
+                "kind": "blocker",
+                "priority": "high",
+                "subject": "Need a second account",
+                "message": "BOLA validation requires another test identity.",
+                "options": [{"label": "Provide account", "description": "Continue validation."}],
+                "recommended": "Provide account",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        message = created.get_json()
+        notify.assert_called_once()
+
+        filtered = self._get(
+            f"/api/v1/inbox?program_id={program['id']}&agent=validator&status=pending&kind=blocker"
+        ).get_json()
+        self.assertEqual(filtered["count"], 1)
+        self.assertEqual(filtered["messages"][0]["priority"], "high")
+
+        answered = self._patch_json(
+            f"/api/v1/inbox/{message['id']}/answer", {"answer": "Use account B"}
+        )
+        self.assertEqual(answered.status_code, 200)
+        self.assertEqual(answered.get_json()["status"], "answered")
+        self.assertEqual(answered.get_json()["answer"], "Use account B")
+
+        self._login()
+        page = self.client.get("/inbox?status=answered&agent=validator")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Need a second account", page.data)
+
+    def test_inbox_discord_routing_toggles_existing_webhook(self):
+        with self.app.app_context():
+            webhook = WebhookConfig(
+                name="Inbox Discord",
+                wtype="discord",
+                url_or_token="https://discord.com/api/webhooks/1/test",
+                active=True,
+            )
+            webhook.events = ["finding.created"]
+            db.session.add(webhook)
+            db.session.commit()
+            webhook_id = webhook.id
+
+        self._login()
+        response = self.client.post(
+            "/inbox/settings", data={"webhook_ids": str(webhook_id)}, follow_redirects=True
+        )
+        self.assertEqual(response.status_code, 200)
+        with self.app.app_context():
+            self.assertIn("inbox.created", db.session.get(WebhookConfig, webhook_id).events)
+
+        self.client.post("/inbox/settings", data={}, follow_redirects=True)
+        with self.app.app_context():
+            self.assertNotIn("inbox.created", db.session.get(WebhookConfig, webhook_id).events)
+
     def test_observation_to_hypothesis_to_finding_promotion_flow(self):
         program = self._post_json("/api/v1/programs", {"name": "Target"}).get_json()
         pid = program["id"]
@@ -124,7 +187,7 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(finding["hypothesis_id"], hypothesis["id"])
         self.assertEqual(promoted_finding.get_json()["hypothesis"]["status"], "promoted")
 
-    def test_similarity_and_report_pack(self):
+    def test_similarity_check(self):
         program = self._post_json("/api/v1/programs", {"name": "Example Program"}).get_json()
         pid = program["id"]
         finding = self._post_json(
@@ -141,21 +204,6 @@ class V2ApiTests(unittest.TestCase):
             },
         ).get_json()
 
-        evidence = self._post_json(
-            "/api/v1/evidence",
-            {
-                "program_id": pid,
-                "finding_id": finding["id"],
-                "evidence_type": "http_exchange",
-                "title": "GET /api/profile/42",
-                "request_method": "GET",
-                "request_url": "https://api.example.test/api/profile/42",
-                "response_status": 200,
-                "response_body_text": '{"id":42}',
-            },
-        )
-        self.assertEqual(evidence.status_code, 201)
-
         similarity = self._post_json(
             "/api/v1/similarity/check",
             {
@@ -169,12 +217,6 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(similarity.status_code, 200)
         similarity_json = similarity.get_json()
         self.assertTrue(similarity_json["exact_matches"] or similarity_json["likely_duplicates"])
-
-        report_pack = self._get(f"/api/v1/findings/{finding['id']}/report-pack")
-        self.assertEqual(report_pack.status_code, 200)
-        report_json = report_pack.get_json()
-        self.assertEqual(report_json["finding"]["id"], finding["id"])
-        self.assertEqual(len(report_json["evidence_summary"]["finding_evidence"]), 1)
 
     def test_share_finding(self):
         # Create a program and finding
@@ -228,6 +270,31 @@ class V2ApiTests(unittest.TestCase):
                 burn_after_reading=False
             )
             self.assertIn("# Security Research Report — SQL Injection in Search", mock_send.call_args[1]["text"])
+
+    def test_finding_detail_renders_every_component_tab(self):
+        finding = self._post_json(
+            "/api/v1/findings",
+            {
+                "title": "Componentized finding",
+                "target": "app.example.test",
+                "severity": "medium",
+                "status": "confirmed",
+                "description": "## Summary\nVerified behavior.",
+                "poc": "```http\nGET / HTTP/1.1\n```",
+            },
+        ).get_json()
+        self._login()
+
+        response = self.client.get(f"/findings/{finding['id']}")
+
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        for tab in ("writeup", "hypothesis", "artifacts", "related", "notes"):
+            self.assertIn(f'id="tab-{tab}"', html)
+        self.assertIn('class="finding-header severity-theme-medium"', html)
+        self.assertNotIn("severity-signal", html)
+        self.assertIn("css/finding-detail.css", html)
+        self.assertIn("js/finding-detail.js", html)
 
     def test_work_queue_next_claim_release_and_drop_off(self):
         program = self._post_json("/api/v1/programs", {"name": "Queue Co"}).get_json()

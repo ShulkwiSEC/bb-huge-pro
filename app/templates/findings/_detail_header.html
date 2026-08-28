@@ -1,0 +1,49 @@
+<header class="finding-header severity-theme-{{ finding.severity }}">
+  <div class="finding-header__top">
+    <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
+    <div class="finding-actions">
+      <button type="button" class="btn btn-ghost btn-sm" data-open-share>Share</button>
+      <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit finding</a>
+    </div>
+  </div>
+
+  <div class="finding-title-row">
+    <span class="severity-label">{{ finding.severity }}</span>
+    <div>
+      <div class="finding-id mono">Finding #{{ finding.id }}</div>
+      <h1>{{ finding.title }}</h1>
+    </div>
+  </div>
+
+  <div class="finding-meta">
+    <span><b>Target</b> {{ finding.target }}</span>
+    <span><b>Platform</b> {{ finding.platform or '—' }}</span>
+    <span><b>Agent</b> {{ finding.agent }}</span>
+    {% if finding.cwe %}<span><b>CWE</b> <code>{{ finding.cwe }}</code></span>{% endif %}
+    {% if finding.program %}<span><b>Program</b> <a href="{{ url_for('programs.detail', pid=finding.program.id) }}">{{ finding.program.name }}</a></span>{% endif %}
+    {% if finding.hypothesis %}<span><b>Source</b> Hypothesis #{{ finding.hypothesis.id }}</span>{% endif %}
+  </div>
+
+  {% set status_class = finding.status.replace('/','').replace('-','') %}
+  <div class="finding-summary" aria-label="Finding summary">
+    <div><span>Status</span><strong class="badge badge-{{ status_class }}">{{ finding.status }}</strong></div>
+    <div><span>Confidence</span><strong>{{ finding.confidence }}</strong></div>
+    <div><span>CVSS</span><strong>{{ '%.1f'|format(finding.cvss) if finding.cvss is not none else '—' }}</strong></div>
+    <div><span>Artifacts</span><strong>{{ artifacts|length }}</strong></div>
+    <div><span>Updated</span><strong>{{ finding.updated_at.strftime('%Y-%m-%d %H:%M') if finding.updated_at else '—' }}</strong></div>
+  </div>
+
+  <div class="finding-controls">
+    <form method="POST" action="{{ url_for('findings.update_status', fid=finding.id) }}">
+      <label for="finding-status">Status</label>
+      <div class="control-row">
+        <select name="status" id="finding-status">{% for status in statuses %}<option value="{{ status }}" {{ 'selected' if finding.status == status }}>{{ status }}</option>{% endfor %}</select>
+        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+      </div>
+    </form>
+    <form method="POST" action="{{ url_for('findings.update_program', fid=finding.id) }}" id="program-form">
+      <label for="program-switch">Program</label>
+      <select name="program_id" id="program-switch" data-auto-submit><option value="">— None —</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if finding.program and finding.program.id == program.id }}>{{ program.name }}</option>{% endfor %}</select>
+    </form>
+  </div>
+</header>

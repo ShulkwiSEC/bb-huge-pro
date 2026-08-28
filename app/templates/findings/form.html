@@ -19,7 +19,7 @@
     background: var(--bg3) !important;
     color: var(--text) !important;
     border-color: var(--border) !important;
-    font-family: var(--mono) !important;
+    font-family: var(--code) !important;
     font-size: 13px !important;
   }
   .EasyMDEContainer .editor-toolbar {
@@ -214,24 +214,23 @@
         <textarea id="poc" name="poc">{{ finding.poc if finding else '' }}</textarea>
       </div>
 
-      <!-- Attachments -->
-      <div class="section-divider">Attachments</div>
+      <!-- Artifacts -->
+      <div class="section-divider">Artifacts</div>
       <div class="form-group">
-        <label>Upload Files (screenshots, logs, etc.)</label>
-        <div class="upload-zone" onclick="document.getElementById('attachments').click()">
+        <label>Upload Files (exploits, HTTP requests, Markdown, output, screenshots, or anything else)</label>
+        <div class="upload-zone" onclick="document.getElementById('artifacts').click()">
           <div>📎 Click to select files</div>
-          <div style="font-size:11px;margin-top:4px">PNG, JPG, PDF, TXT, MD, XML, JSON, HTML, ZIP — max 16 MB each</div>
-          <input type="file" id="attachments" name="attachments" multiple
-                 style="display:none" accept=".png,.jpg,.jpeg,.gif,.pdf,.txt,.md,.xml,.json,.html,.zip">
+          <div style="font-size:11px;margin-top:4px">Any file type — 16 MB request limit</div>
+          <input type="file" id="artifacts" name="artifacts" multiple style="display:none">
         </div>
         <div id="file-list" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
       </div>
 
-      {% if finding and finding.attachments %}
+      {% if finding and finding.artifacts %}
       <div style="margin-top:-8px;margin-bottom:16px">
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Existing attachments:</div>
-        {% for att in finding.attachments %}
-        <span style="font-size:12px;background:var(--bg3);padding:2px 8px;border-radius:4px;margin-right:6px;margin-bottom:4px;display:inline-block">{{ att.original_name }}</span>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Existing artifacts:</div>
+        {% for artifact in finding.artifacts %}
+        <span style="font-size:12px;background:var(--bg3);padding:2px 8px;border-radius:4px;margin-right:6px;margin-bottom:4px;display:inline-block">{{ artifact.original_name }}</span>
         {% endfor %}
       </div>
       {% endif %}
@@ -267,7 +266,7 @@
     });
   });
 
-  document.getElementById('attachments').addEventListener('change', function() {
+  document.getElementById('artifacts').addEventListener('change', function() {
     const names = Array.from(this.files).map(f => f.name).join(', ');
     document.getElementById('file-list').textContent = names || '';
   });

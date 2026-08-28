@@ -1,3 +1,4 @@
+import os
 import threading
 from datetime import datetime, timezone
 from flask import (Blueprint, render_template, request, redirect,
@@ -18,7 +19,7 @@ from ..models import (
     FIELDS,
     Asset,
     Endpoint,
-    EvidenceRecord,
+    Artifact,
     Finding,
     Hypothesis,
     Observation,
@@ -71,9 +72,9 @@ def detail(pid):
         .order_by(Hypothesis.updated_at.desc())
         .all()
     )
-    evidence_records = (
-        EvidenceRecord.query.filter_by(program_id=pid)
-        .order_by(EvidenceRecord.created_at.desc())
+    artifacts = (
+        Artifact.query.filter_by(program_id=pid)
+        .order_by(Artifact.uploaded_at.desc())
         .limit(50)
         .all()
     )
@@ -117,7 +118,7 @@ def detail(pid):
         assets=assets,
         observations=observations,
         hypotheses=hypotheses,
-        evidence_records=evidence_records,
+        artifacts=artifacts,
         target_context=target_context,
         recon_job=recon_job,
         recon_jobs=recon_jobs,
@@ -420,15 +421,19 @@ def delete_hypothesis(hid):
     return redirect(url_for("programs.detail", pid=pid) + "#hypotheses")
 
 
-@programs_bp.route("/evidence/<int:eid>/delete", methods=["POST"])
+@programs_bp.route("/artifacts/<int:artifact_id>/delete", methods=["POST"])
 @login_required
-def delete_evidence(eid):
-    evidence = EvidenceRecord.query.get_or_404(eid)
-    pid = evidence.program_id
-    db.session.delete(evidence)
+def delete_artifact(artifact_id):
+    artifact = Artifact.query.get_or_404(artifact_id)
+    pid = artifact.program_id
+    try:
+        os.remove(artifact.path)
+    except OSError:
+        pass
+    db.session.delete(artifact)
     db.session.commit()
-    flash("Evidence deleted.", "info")
-    return redirect(url_for("programs.detail", pid=pid) + "#evidence")
+    flash("Artifact deleted.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#artifacts")
 
 
 # ── Assets: Add ─────────────────────────────────────────────────────────────

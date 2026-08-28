@@ -11,6 +11,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 ## Maps of content
 
 - [[repo-architecture]] — portal, MCP, harness, workspaces, and source-of-truth boundaries
+- [[operator-inbox]] — durable agent-to-operator questions, replies, and Discord boundary
 - [[hunt-lifecycle]] — reusable end-to-end bug bounty workflow
 - [[knowledge-capture]] — what belongs in the portal, workspace, or memory vault
 - [[platforms]] — platform-specific constraints and report formats

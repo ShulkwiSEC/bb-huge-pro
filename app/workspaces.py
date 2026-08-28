@@ -29,6 +29,16 @@ def choose_workspace_slug(name: str, requested: str | None = None) -> str:
     return slug
 
 
+def _ensure_symlink(link: Path, target: Path, *, directory: bool = False) -> None:
+    if link.is_symlink():
+        if link.resolve() != target:
+            raise RuntimeError(f"{link} points to the wrong target")
+    elif link.exists():
+        raise RuntimeError(f"{link} exists and is not a symlink")
+    else:
+        link.symlink_to(Path(os.path.relpath(target, link.parent)), target_is_directory=directory)
+
+
 def _managed_prompt(program) -> str:
     return f"""# {program.name} — bbhunt program specialist
 
@@ -57,9 +67,16 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 ## Workflow
 
 - Load the shared harness from `.claude/` and use the `bb-huge` MCP tools with program ID {program.id}.
+- The top-level session is the lead orchestrator: route specialist work through
+  `.claude/coordinators.json` and `.claude/rules/orchestration.md` instead of doing it inline.
+- Claim queued work before delegation and release failed or timed-out claims.
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
 - Keep `.bb-hunt-progress` current after every meaningful attempt.
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
+- At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
+- Put evidence-backed durable knowledge in `memory/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
+- Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
+- Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
 - Report submission and external follow-up require operator approval.
 
@@ -93,14 +110,13 @@ def ensure_program_workspace(program) -> Path:
         raise ValueError("program workspace escapes PROGRAMS_ROOT")
 
     workspace.mkdir(parents=True, exist_ok=True)
-    harness_link = workspace / ".claude"
-    if harness_link.is_symlink():
-        if harness_link.resolve() != harness_root:
-            raise RuntimeError(f"{harness_link} points to the wrong harness")
-    elif harness_link.exists():
-        raise RuntimeError(f"{harness_link} exists and is not a symlink")
-    else:
-        harness_link.symlink_to(Path(os.path.relpath(harness_root, workspace)), target_is_directory=True)
+    repo_root = harness_root.parent
+    graph_root = repo_root / "graphify-out"
+    graph_root.mkdir(exist_ok=True)
+    _ensure_symlink(workspace / ".claude", harness_root, directory=True)
+    _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
+    _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
+    _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
 
     prompt = workspace / "CLAUDE.md"
     temporary = workspace / ".CLAUDE.md.tmp"
@@ -134,6 +150,16 @@ Updated at: {datetime.now(timezone.utc).isoformat()}
 
 ## Dead ends (do not retry)
 -
+
+## Memory and Graph
+- Query:
+- Notes used:
+- Notes added:
+- Graph updated:
+
+## Inbox
+- Pending message IDs:
+- Answers applied:
 
 ## Next action
 Load the program brief and local policy files.

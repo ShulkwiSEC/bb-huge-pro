@@ -3,8 +3,9 @@
 ## Platforms & report style
 Two platforms in use. Pick style by where the report goes:
 
-- **Bugbounty.sa** — NO MARKDOWN. Fields render literal text, so `#`, `**`,
-  backticks, code fences and `[](links)` show up broken. Write PLAIN TEXT.
+- **Bugbounty.sa** — Basic Markdown is supported. Use headings, lists, emphasis,
+  blockquotes, inline code, and fenced code blocks. Avoid advanced constructs
+  such as tables or embedded HTML unless the platform preview confirms them.
   Load `.claude/references/report-style-bugbountysa.txt` before writing.
 - **HackerOne** — Markdown IS supported; use it. Load
   `.claude/references/report-style-hackerone.md` before writing.
@@ -19,6 +20,13 @@ NOT raw chat. Recall before you read; query the graph before dumping files:
 documentation, skill, or memory changes with `memory/rebuild.sh`.
 Full architecture (repo-wide + per-program, how to write/query/rebuild):
 see `.claude/rules/memory.md`.
+
+## Operator Inbox
+Use `bb_list_inbox` at session start to recover answered requests. Use
+`bb_ask_operator` only for operator-only knowledge, approval, credentials, or a
+materially ambiguous choice; save the returned ID and continue independent
+work. Full contract: `.claude/rules/operator-questions.md` and
+`.claude/skills/bb-huge/references/inbox.md`.
 
 ## Scope guard
 Only test assets in the active program's scope.yaml. No subdomain wildcard

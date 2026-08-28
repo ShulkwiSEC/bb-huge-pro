@@ -19,6 +19,7 @@ When you receive a task, route it to the correct reference file before acting:
 | "log this finding", "update status", "dump attachments" | → Stay in `SKILL.md` (MCP tools) |
 | "create or look up a program", "add recon to a program" | → Stay in `SKILL.md` (MCP tools) |
 | "log an observation or hypothesis", "attach evidence" | → Stay in `SKILL.md` (MCP tools) |
+| "ask the operator", "request approval", "report a blocker", "resume an operator answer" | → `inbox.md` |
 | "promote observation to hypothesis" / "promote hypothesis to finding" | → Stay in `SKILL.md` (Evidence Pipeline) |
 | "dispatch subagents", "run validator/report-writer in parallel", "split this across specialists" | → `bb-multiagent-orchestration.md` |
 | "browse the site", "explore the live app", "test behind login", "import a HAR", "get an authenticated session" | → `bb-browser-and-sessions.md` |
@@ -56,11 +57,12 @@ When starting any new session or receiving a new target:
 5. bb_get_program_brief(program_id)    — ONE call: scope + recent findings +
                                          open observations + open hypotheses +
                                          recent recon + target context
-6. bb_get_context(program_id)          — load pre-hunt Q&A; if empty, run SOP-5
-7. If prior work exists → bb_get_finding + bb-dump-attachments.py
-8. bb_check_existing_work({field})     — cross-check with field scope
-9. Determine field discriminator       — web, mobile, binary, or source_code
-10. Report a one-paragraph status summary before starting any testing
+6. bb_list_inbox(program_id, agent, status="answered") — apply saved replies
+7. bb_get_context(program_id)          — load pre-hunt Q&A; if empty, run SOP-5
+8. If prior work exists → bb_get_finding + bb-dump-attachments.py
+9. bb_check_existing_work({field})     — cross-check with field scope
+10. Determine field discriminator      — web, mobile, binary, or source_code
+11. Report a one-paragraph status summary before starting any testing
 ```
 
 **`bb_get_program_brief` replaces separate calls to `bb_list_findings(q=…)`,
@@ -89,7 +91,9 @@ Use `bb_upload_attachment()` for binary or visual evidence (screenshots, Burp
 project files, script outputs, nmap/nuclei results).
 
 **Rule 4 — Evidence chain in `description` as it grows.**
-The `description` field is a running log. Append, never overwrite.
+Before final triage, the `description` field is a running log. Append rather than
+discarding evidence. At the report stage, `report-writer` snapshots the prior fields
+with `bb_create_draft` and replaces them with the platform-ready report.
 Format:
 ```
 ## Initial Discovery — [date/session]
@@ -134,7 +138,8 @@ Use `status: n/a` or `status: closed`/`rejected` instead of deleting.
 
 ## Multi-Agent Coordination
 
-When multiple agents are working simultaneously (e.g. gemini-cli + claude-code):
+Follow `.claude/rules/orchestration.md` and
+`bb-multiagent-orchestration.md`. When multiple agents are working simultaneously:
 
 - Each agent sets its own `agent` field — never overwrite another agent's finding
 - If two agents find the same issue → the second calls `bb_update_finding`

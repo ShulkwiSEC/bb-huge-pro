@@ -440,7 +440,7 @@
       <div class="pstat"><div class="pstat-val" style="color:var(--accent2)">{{ s.total }}</div><div class="pstat-label">Findings</div></div>
       <div class="pstat"><div class="pstat-val" style="color:#6bbcff">{{ observations|length }}</div><div class="pstat-label">Observations</div></div>
       <div class="pstat"><div class="pstat-val" style="color:#ffd166">{{ hypotheses|length }}</div><div class="pstat-label">Hypotheses</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:#00ffb3">{{ evidence_records|length }}</div><div class="pstat-label">Evidence</div></div>
+      <div class="pstat"><div class="pstat-val" style="color:#00ffb3">{{ artifacts|length }}</div><div class="pstat-label">Artifacts</div></div>
       <div class="pstat"><div class="pstat-val" style="color:#8a7aff">{{ assets|length }}</div><div class="pstat-label">Assets</div></div>
     </div>
   </div>
@@ -452,7 +452,7 @@
       <button class="tab-btn" onclick="showTab('assets',this)" id="assets-tab-btn">Assets<span class="tab-count">{{ assets|length }}</span></button>
       <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count">{{ observations|length }}</span></button>
       <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('evidence',this)" id="evidence-tab-btn">Evidence<span class="tab-count">{{ evidence_records|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
       <button class="tab-btn" onclick="showTab('recon',this)" id="recon-tab-btn">Recon<span class="tab-count">{{ program.recon|length }}</span></button>
       <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ recon_jobs|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
@@ -914,50 +914,37 @@
 
 
     <!-- ═══════════════════════════════════════════════════════
-         EVIDENCE TAB — unchanged
+         ARTIFACTS TAB
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-evidence" class="tab-panel">
-      {% if evidence_records %}
+    <div id="tab-artifacts" class="tab-panel">
+      {% if artifacts %}
         <div class="stack-list">
-          {% for evidence in evidence_records %}
+          {% for artifact in artifacts %}
             <div class="evidence-card">
               <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
                 <div>
-                  <div style="font-weight:600">{{ evidence.title }}</div>
+                  <div style="font-weight:600"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank">{{ artifact.original_name }}</a></div>
                   <div class="meta-line">
-                    <span class="brief-chip">{{ evidence.evidence_type }}</span>
-                    {% if evidence.finding_id %}<span class="tiny">finding #{{ evidence.finding_id }}</span>{% endif %}
-                    {% if evidence.hypothesis_id %}<span class="tiny">hypothesis #{{ evidence.hypothesis_id }}</span>{% endif %}
-                    {% if evidence.observation_id %}<span class="tiny">observation #{{ evidence.observation_id }}</span>{% endif %}
+                    {% if artifact.media_type %}<span class="brief-chip">{{ artifact.media_type }}</span>{% endif %}
+                    {% if artifact.finding_id %}<span class="tiny">finding #{{ artifact.finding_id }}</span>{% endif %}
+                    {% if artifact.hypothesis_id %}<span class="tiny">hypothesis #{{ artifact.hypothesis_id }}</span>{% endif %}
+                    {% if artifact.observation_id %}<span class="tiny">observation #{{ artifact.observation_id }}</span>{% endif %}
                   </div>
                 </div>
-                <div class="meta-line">
-                  {% if evidence.request_method %}<span class="brief-chip">{{ evidence.request_method }}</span>{% endif %}
-                  {% if evidence.response_status %}<span class="brief-chip">HTTP {{ evidence.response_status }}</span>{% endif %}
-                </div>
               </div>
-              {% if evidence.summary %}<div class="tiny" style="margin-top:8px">{{ evidence.summary }}</div>{% endif %}
-              {% if evidence.request_url %}<div class="mono-tiny" style="margin-top:8px">{{ evidence.request_url }}</div>{% endif %}
+              {% if artifact.description %}<div class="tiny" style="margin-top:8px">{{ artifact.description }}</div>{% endif %}
               <div class="meta-line">
-                {% if evidence.source_tool %}<span class="tiny">source: {{ evidence.source_tool }}</span>{% endif %}
-                {% if evidence.account_label %}<span class="tiny">account: {{ evidence.account_label }}</span>{% endif %}
-                {% if evidence.auth_type %}<span class="tiny">auth: {{ evidence.auth_type }}</span>{% endif %}
-                <span class="tiny">{{ evidence.created_at.strftime('%Y-%m-%d %H:%M') if evidence.created_at }}</span>
+                {% if artifact.source_tool %}<span class="tiny">source: {{ artifact.source_tool }}</span>{% endif %}
+                <span class="tiny">{{ artifact.uploaded_at.strftime('%Y-%m-%d %H:%M') if artifact.uploaded_at }}</span>
               </div>
-              {% if evidence.request_body_text %}
-                <pre>{{ evidence.request_body_text }}</pre>
-              {% endif %}
-              {% if evidence.response_body_text %}
-                <pre>{{ evidence.response_body_text }}</pre>
-              {% endif %}
-              <form method="POST" action="{{ url_for('programs.delete_evidence', eid=evidence.id) }}" onsubmit="return confirm('Delete evidence record?')" style="margin-top:10px">
+              <form method="POST" action="{{ url_for('programs.delete_artifact', artifact_id=artifact.id) }}" onsubmit="return confirm('Delete artifact file?')" style="margin-top:10px">
                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>
               </form>
             </div>
           {% endfor %}
         </div>
       {% else %}
-        <div class="muted-box">No structured evidence records yet. Add them through MCP/API using `bb_attach_http_pair`.</div>
+        <div class="muted-box">No artifact files yet. Add any file through MCP or the API.</div>
       {% endif %}
     </div>
 
@@ -1175,7 +1162,7 @@
     '#recon': 'recon-tab-btn',
     '#observations': 'observations-tab-btn',
     '#hypotheses': 'hypotheses-tab-btn',
-    '#evidence': 'evidence-tab-btn',
+    '#artifacts': 'artifacts-tab-btn',
     '#assets': 'assets-tab-btn',
     '#logs': 'logs-tab-btn'
   };

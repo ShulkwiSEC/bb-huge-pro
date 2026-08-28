@@ -1,9 +1,12 @@
 import json
+import mimetypes
+import os
+import uuid
 from datetime import datetime, timezone
 from functools import wraps
-from urllib.parse import urlparse
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, request, send_file
+from werkzeug.utils import secure_filename
 
 from .. import db
 from ..models import (
@@ -14,9 +17,11 @@ from ..models import (
     AUTH_SESSION_TYPES,
     CONFIDENCE_LEVELS,
     ENDPOINT_PROTOCOLS,
-    EVIDENCE_TYPES,
     FIELDS,
     HYPOTHESIS_STATUSES,
+    INBOX_KINDS,
+    INBOX_PRIORITIES,
+    INBOX_STATUSES,
     OBSERVATION_CATEGORIES,
     OBSERVATION_STATUSES,
     PLATFORMS,
@@ -26,11 +31,11 @@ from ..models import (
     WEBHOOK_EVENTS,
     Asset,
     AuthSession,
-    Attachment,
+    Artifact,
     Endpoint,
-    EvidenceRecord,
     Finding,
     Hypothesis,
+    InboxMessage,
     Note,
     Observation,
     Program,
@@ -40,8 +45,6 @@ from ..models import (
     AlertRule,
     ReportDraft,
 )
-from ..utils import allowed_file
-
 api_bp = Blueprint("api", __name__)
 
 
@@ -59,13 +62,6 @@ def api_key_required(f):
 def _parse_float(value):
     try:
         return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
-def _parse_int(value):
-    try:
-        return int(value)
     except (TypeError, ValueError):
         return None
 
@@ -241,77 +237,7 @@ def _tokenize(value):
 
 
 def _derive_target_from_hypothesis(hypothesis):
-    evidence = (
-        EvidenceRecord.query.filter_by(hypothesis_id=hypothesis.id)
-        .order_by(EvidenceRecord.created_at.desc())
-        .first()
-    )
-    if evidence and evidence.request_url:
-        parsed = urlparse(evidence.request_url)
-        if parsed.netloc:
-            return parsed.netloc
-    if hypothesis.observation_id:
-        evidence = (
-            EvidenceRecord.query.filter_by(observation_id=hypothesis.observation_id)
-            .order_by(EvidenceRecord.created_at.desc())
-            .first()
-        )
-        if evidence and evidence.request_url:
-            parsed = urlparse(evidence.request_url)
-            if parsed.netloc:
-                return parsed.netloc
     return hypothesis.program.name
-
-
-def _build_report_pack(finding):
-    linked_hypothesis = finding.hypothesis
-    related_evidence = finding.evidence_records
-    if linked_hypothesis:
-        hypothesis_evidence = [
-            evidence.to_dict()
-            for evidence in linked_hypothesis.evidence_records
-            if evidence.finding_id is None
-        ]
-    else:
-        hypothesis_evidence = []
-
-    unresolved_gaps = []
-    if not finding.cwe and not (linked_hypothesis and linked_hypothesis.cwe):
-        unresolved_gaps.append("Missing CWE classification")
-    if not finding.cvss:
-        unresolved_gaps.append("Missing CVSS score")
-    if not finding.poc.strip():
-        unresolved_gaps.append("PoC / reproduction steps are incomplete")
-    if not related_evidence and not hypothesis_evidence:
-        unresolved_gaps.append("No structured evidence records attached")
-
-    return {
-        "finding": finding.to_dict(),
-        "program": finding.program.to_dict() if finding.program else None,
-        "linked_hypothesis": linked_hypothesis.to_dict() if linked_hypothesis else None,
-        "summary": {
-            "title": finding.title,
-            "target": finding.target,
-            "severity": finding.severity,
-            "status": finding.status,
-            "confidence": finding.confidence,
-            "cwe": finding.cwe or (linked_hypothesis.cwe if linked_hypothesis else None),
-            "weakness_hint": linked_hypothesis.weakness_hint if linked_hypothesis else None,
-        },
-        "report_inputs": {
-            "description": finding.description,
-            "attack_path": linked_hypothesis.attack_path if linked_hypothesis else "",
-            "impact": linked_hypothesis.impact_hypothesis if linked_hypothesis else "",
-            "repro_steps": finding.poc,
-            "notes": [note.to_dict() for note in finding.notes],
-            "attachments": [attachment.to_dict() for attachment in finding.attachments],
-        },
-        "evidence_summary": {
-            "finding_evidence": [evidence.to_dict() for evidence in related_evidence],
-            "linked_hypothesis_evidence": hypothesis_evidence,
-        },
-        "unresolved_gaps": unresolved_gaps,
-    }
 
 
 def _similarity_score(candidate, query):
@@ -517,13 +443,6 @@ def get_finding(fid):
     return jsonify(Finding.query.get_or_404(fid).to_dict())
 
 
-@api_bp.get("/findings/<int:fid>/report-pack")
-@api_key_required
-def get_report_pack(fid):
-    finding = Finding.query.get_or_404(fid)
-    return jsonify(_build_report_pack(finding))
-
-
 @api_bp.post("/findings")
 @api_key_required
 def create_finding():
@@ -641,46 +560,61 @@ def delete_finding(fid):
     return jsonify({"deleted": fid})
 
 
-@api_bp.post("/findings/<int:fid>/attachments")
+@api_bp.post("/artifacts")
 @api_key_required
-def upload_attachment(fid):
-    Finding.query.get_or_404(fid)
+def upload_artifact():
     data = request.get_json(force=True) or {}
-
     filename = data.get("filename")
     content_b64 = data.get("content")
     if not filename or not content_b64:
         return jsonify({"error": "filename and content (base64) are required"}), 400
-
-    if not allowed_file(filename):
-        return jsonify({"error": "File type not allowed"}), 400
-
     import base64
-    import os
-    import uuid
-    from werkzeug.utils import secure_filename
-
     try:
-        content = base64.b64decode(content_b64)
-    except Exception:
+        content = base64.b64decode(content_b64, validate=True)
+    except (TypeError, ValueError):
         return jsonify({"error": "Invalid base64 content"}), 400
 
     original = secure_filename(filename)
-    ext = original.rsplit(".", 1)[1].lower()
-    stored = f"{uuid.uuid4().hex}.{ext}"
+    if not original:
+        return jsonify({"error": "Invalid filename"}), 400
+    suffix = os.path.splitext(original)[1]
+    stored = f"{uuid.uuid4().hex}{suffix}"
     dest = os.path.join(current_app.config["UPLOAD_FOLDER"], stored)
-
     with open(dest, "wb") as file_out:
         file_out.write(content)
 
-    attachment = Attachment(
-        finding_id=fid,
+    links = {}
+    program_id = data.get("program_id")
+    for key, model in (
+        ("finding_id", Finding),
+        ("hypothesis_id", Hypothesis),
+        ("observation_id", Observation),
+    ):
+        if not data.get(key):
+            continue
+        parent = model.query.get_or_404(data[key])
+        if program_id and parent.program_id != program_id:
+            os.remove(dest)
+            return jsonify({"error": f"{key} does not belong to program_id"}), 400
+        program_id = parent.program_id
+        links[key] = parent.id
+    if not program_id:
+        os.remove(dest)
+        return jsonify({"error": "program_id or a linked record id is required"}), 400
+    _require_program(program_id)
+
+    artifact = Artifact(
+        program_id=program_id,
         filename=stored,
         original_name=original,
         path=dest,
+        media_type=data.get("media_type") or mimetypes.guess_type(original)[0],
+        description=data.get("description", ""),
+        source_tool=data.get("source_tool"),
+        **links,
     )
-    _save(attachment)
-    return jsonify(attachment.to_dict()), 201
+    _save(artifact)
+    return jsonify(artifact.to_dict()), 201
 
 
 @api_bp.get("/enums")
@@ -698,7 +632,6 @@ def get_enums():
             "observation_categories": OBSERVATION_CATEGORIES,
             "observation_statuses": OBSERVATION_STATUSES,
             "hypothesis_statuses": HYPOTHESIS_STATUSES,
-            "evidence_types": EVIDENCE_TYPES,
             "asset_kinds": ASSET_KINDS,
             "asset_environments": ASSET_ENVIRONMENTS,
             "endpoint_protocols": ENDPOINT_PROTOCOLS,
@@ -1229,7 +1162,7 @@ def get_program_brief(pid):
                     Hypothesis.program_id == pid,
                     Hypothesis.status.in_(["open", "testing", "confirmed"]),
                 ).count(),
-                "evidence_records": EvidenceRecord.query.filter_by(program_id=pid).count(),
+                "artifacts": Artifact.query.filter_by(program_id=pid).count(),
                 "by_field": {
                     f: Finding.query.filter_by(program_id=pid, field=f).count()
                     for f in FIELDS
@@ -1793,16 +1726,15 @@ def work_queue_release():
     return jsonify({"kind": kind, "item": item.to_dict()})
 
 
-@api_bp.get("/programs/<int:pid>/evidence")
+@api_bp.get("/programs/<int:pid>/artifacts")
 @api_key_required
-def list_evidence(pid):
+def list_artifacts(pid):
     Program.query.get_or_404(pid)
-    query = EvidenceRecord.query.filter_by(program_id=pid)
+    query = Artifact.query.filter_by(program_id=pid)
 
     finding_id = request.args.get("finding_id", type=int)
     hypothesis_id = request.args.get("hypothesis_id", type=int)
     observation_id = request.args.get("observation_id", type=int)
-    evidence_type = request.args.get("evidence_type", "").strip()
 
     if finding_id:
         query = query.filter_by(finding_id=finding_id)
@@ -1810,117 +1742,39 @@ def list_evidence(pid):
         query = query.filter_by(hypothesis_id=hypothesis_id)
     if observation_id:
         query = query.filter_by(observation_id=observation_id)
-    if evidence_type:
-        query = query.filter_by(evidence_type=evidence_type)
-
-    evidence = query.order_by(EvidenceRecord.created_at.desc()).limit(_limit_arg()).all()
-    return jsonify([record.to_dict() for record in evidence])
+    artifacts = query.order_by(Artifact.uploaded_at.desc()).limit(_limit_arg()).all()
+    return jsonify([artifact.to_dict() for artifact in artifacts])
 
 
-@api_bp.post("/evidence")
+@api_bp.get("/artifacts/<int:artifact_id>")
 @api_key_required
-def create_evidence():
-    data = request.get_json(force=True) or {}
+def get_artifact(artifact_id):
+    return jsonify(Artifact.query.get_or_404(artifact_id).to_dict())
 
-    program_id = data.get("program_id")
-    if not program_id:
-        return jsonify({"error": "program_id is required"}), 400
-    _require_program(program_id)
 
-    title = (data.get("title") or "").strip()
-    if not title:
-        request_method = data.get("request_method")
-        request_url = data.get("request_url")
-        if request_method and request_url:
-            title = f"{request_method} {request_url}"
-        else:
-            return jsonify({"error": "title is required"}), 400
-
-    evidence_type = data.get("evidence_type", "other")
-    err = _validate_from_data(evidence_type, "evidence_type", EVIDENCE_TYPES)
-    if err:
-        return err
-
-    finding_id = data.get("finding_id") or None
-    hypothesis_id = data.get("hypothesis_id") or None
-    observation_id = data.get("observation_id") or None
-
-    if finding_id:
-        finding = Finding.query.get_or_404(finding_id)
-        err = _check_ownership(finding, program_id, "finding_id")
-        if err:
-            return err
-    if hypothesis_id:
-        hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
-        err = _check_ownership(hypothesis, program_id, "hypothesis_id")
-        if err:
-            return err
-    if observation_id:
-        observation = Observation.query.get_or_404(observation_id)
-        err = _check_ownership(observation, program_id, "observation_id")
-        if err:
-            return err
-
-    evidence = EvidenceRecord(
-        program_id=program_id,
-        finding_id=finding_id,
-        hypothesis_id=hypothesis_id,
-        observation_id=observation_id,
-        evidence_type=evidence_type,
-        title=title,
-        summary=data.get("summary", ""),
-        request_method=data.get("request_method"),
-        request_url=data.get("request_url"),
-        request_headers_json=_json_text(data.get("request_headers")),
-        request_body_text=data.get("request_body_text"),
-        response_status=_parse_int(data.get("response_status")),
-        response_headers_json=_json_text(data.get("response_headers")),
-        response_body_text=data.get("response_body_text"),
-        account_label=data.get("account_label"),
-        auth_type=data.get("auth_type"),
-        source_tool=data.get("source_tool"),
-        occurred_at=_parse_datetime(data.get("occurred_at")),
+@api_bp.get("/artifacts/<int:artifact_id>/content")
+@api_key_required
+def get_artifact_content(artifact_id):
+    artifact = Artifact.query.get_or_404(artifact_id)
+    return send_file(
+        artifact.path,
+        mimetype=artifact.media_type,
+        as_attachment=True,
+        download_name=artifact.original_name,
     )
-    _save(evidence)
-    return jsonify(evidence.to_dict()), 201
 
 
-@api_bp.get("/evidence/<int:eid>")
+@api_bp.delete("/artifacts/<int:artifact_id>")
 @api_key_required
-def get_evidence(eid):
-    return jsonify(EvidenceRecord.query.get_or_404(eid).to_dict())
-
-
-@api_bp.patch("/evidence/<int:eid>")
-@api_key_required
-def update_evidence(eid):
-    evidence = EvidenceRecord.query.get_or_404(eid)
-    data = request.get_json(force=True) or {}
-
-    _apply_fields(evidence, data, [
-        "title", "summary", "request_method", "request_url",
-        "request_body_text", "response_body_text", "account_label",
-        "auth_type", "source_tool",
-    ])
-
-    if "evidence_type" in data:
-        err = _validate_from_data(data, "evidence_type", EVIDENCE_TYPES)
-        if err:
-            return err
-        evidence.evidence_type = data["evidence_type"]
-
-    if "response_status" in data:
-        evidence.response_status = _parse_int(data["response_status"])
-
-    if "request_headers" in data:
-        evidence.request_headers_json = _json_text(data["request_headers"])
-    if "response_headers" in data:
-        evidence.response_headers_json = _json_text(data["response_headers"])
-    if "occurred_at" in data:
-        evidence.occurred_at = _parse_datetime(data["occurred_at"])
-
+def delete_artifact(artifact_id):
+    artifact = Artifact.query.get_or_404(artifact_id)
+    try:
+        os.remove(artifact.path)
+    except OSError:
+        pass
+    db.session.delete(artifact)
     _save()
-    return jsonify(evidence.to_dict())
+    return jsonify({"deleted": artifact_id})
 
 
 # ── Assets ─────────────────────────────────────────────────────────────────
@@ -2445,3 +2299,129 @@ def notify():
         return jsonify({"error": "payload is required"}), 400
     notify_event(event, payload)
     return jsonify({"sent": True, "event": event})
+
+
+# ── Operator inbox ─────────────────────────────────────────────────────────
+
+
+@api_bp.post("/inbox")
+@api_key_required
+def create_inbox_message():
+    data = request.get_json(force=True) or {}
+    subject = (data.get("subject") or "").strip()
+    message = (data.get("message") or data.get("question") or "").strip()
+    agent = (data.get("agent") or "").strip()
+    if not subject or not message or not agent:
+        return jsonify({"error": "subject, message, and agent are required"}), 400
+
+    kind = data.get("kind", "question")
+    priority = data.get("priority", "normal")
+    for value, allowed, field in (
+        (kind, INBOX_KINDS, "kind"),
+        (priority, INBOX_PRIORITIES, "priority"),
+    ):
+        error = _validate_choice(value, allowed, field)
+        if error:
+            return error
+
+    program_id = data.get("program_id")
+    if program_id is not None:
+        _require_program(program_id)
+    finding_id = data.get("finding_id")
+    if finding_id is not None:
+        finding = db.session.get(Finding, finding_id)
+        if not finding:
+            return jsonify({"error": "finding not found"}), 404
+        if program_id is not None and finding.program_id != program_id:
+            return jsonify({"error": "finding does not belong to program"}), 400
+        program_id = program_id or finding.program_id
+
+    options = []
+    for option in data.get("options", []):
+        if isinstance(option, str) and option.strip():
+            options.append({"label": option.strip(), "description": ""})
+        elif isinstance(option, dict) and str(option.get("label", "")).strip():
+            options.append({
+                "label": str(option["label"]).strip(),
+                "description": str(option.get("description", "")).strip(),
+            })
+
+    item = InboxMessage(
+        id=uuid.uuid4().hex,
+        program_id=program_id,
+        finding_id=finding_id,
+        agent=agent,
+        kind=kind,
+        priority=priority,
+        subject=subject,
+        message=message,
+        recommended=(data.get("recommended") or "").strip() or None,
+    )
+    item.options = options
+    _save(item)
+
+    from ..utils import notify_event_async
+    notify_event_async("inbox.created", {
+        "title": item.subject,
+        "message": item.message,
+        "program": item.program.name if item.program else "General",
+        "agent": item.agent,
+        "kind": item.kind,
+        "priority": item.priority,
+        "inbox_id": item.id,
+        "suggested replies": ", ".join(option["label"] for option in options),
+        "recommended": item.recommended,
+    })
+    return jsonify(item.to_dict()), 201
+
+
+@api_bp.get("/inbox")
+@api_key_required
+def list_inbox_messages():
+    query = InboxMessage.query
+    filters = {
+        "program_id": request.args.get("program_id", type=int),
+        "agent": request.args.get("agent", "").strip(),
+        "status": request.args.get("status", "").strip(),
+        "kind": request.args.get("kind", "").strip(),
+        "priority": request.args.get("priority", "").strip(),
+    }
+    for field, value in filters.items():
+        if value not in (None, ""):
+            query = query.filter(getattr(InboxMessage, field) == value)
+    items = query.order_by(InboxMessage.created_at.desc()).limit(_limit_arg()).all()
+    return jsonify({"count": len(items), "messages": [item.to_dict() for item in items]})
+
+
+@api_bp.get("/inbox/<message_id>")
+@api_key_required
+def get_inbox_message(message_id):
+    return jsonify(InboxMessage.query.get_or_404(message_id).to_dict())
+
+
+@api_bp.patch("/inbox/<message_id>/answer")
+@api_key_required
+def answer_inbox_message(message_id):
+    item = InboxMessage.query.get_or_404(message_id)
+    answer = ((request.get_json(force=True) or {}).get("answer") or "").strip()
+    if not answer:
+        return jsonify({"error": "answer is required"}), 400
+    if item.status != "pending":
+        return jsonify({"error": "message is no longer pending"}), 409
+    item.status = "answered"
+    item.answer = answer
+    item.answered_at = datetime.now(timezone.utc)
+    _save()
+    return jsonify(item.to_dict())
+
+
+@api_bp.patch("/inbox/<message_id>/dismiss")
+@api_key_required
+def dismiss_inbox_message(message_id):
+    item = InboxMessage.query.get_or_404(message_id)
+    if item.status != "pending":
+        return jsonify({"error": "message is no longer pending"}), 409
+    item.status = "dismissed"
+    item.answered_at = datetime.now(timezone.utc)
+    _save()
+    return jsonify(item.to_dict())

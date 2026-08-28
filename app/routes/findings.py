@@ -17,9 +17,8 @@ from werkzeug.utils import secure_filename
 from .. import db
 from ..models import (
     Finding,
-    Attachment,
+    Artifact,
     Program,
-    EvidenceRecord,
     Hypothesis,
     Observation,
     SEVERITIES,
@@ -28,7 +27,6 @@ from ..models import (
     FIELDS,
 )
 from .auth import login_required
-from ..utils import allowed_file
 
 findings_bp = Blueprint("findings", __name__)
 
@@ -202,14 +200,19 @@ def list_findings():
 def detail(fid):
     finding = Finding.query.get_or_404(fid)
     programs = Program.query.order_by(Program.name).all()
-    report_pack = _build_report_pack(finding)
+    artifacts = list(finding.artifacts)
+    if finding.hypothesis:
+        artifacts.extend(
+            artifact for artifact in finding.hypothesis.artifacts
+            if artifact.finding_id is None
+        )
     related_work = _related_work(finding)
     return render_template(
         "findings/detail.html",
         finding=finding,
         statuses=STATUSES,
         programs=programs,
-        report_pack=report_pack,
+        artifacts=artifacts,
         related_work=related_work,
     )
 
@@ -280,7 +283,7 @@ def add_finding():
         db.session.add(finding)
         db.session.flush()
 
-        _handle_uploads(finding.id)
+        _handle_artifacts(finding)
 
         db.session.commit()
         flash("Finding added ✓", "success")
@@ -420,7 +423,7 @@ def edit_finding(fid):
         finding.program_id = request.form.get("program_id", type=int) or None
         finding.updated_at = datetime.now(timezone.utc)
 
-        _handle_uploads(finding.id)
+        _handle_artifacts(finding)
 
         db.session.commit()
         flash("Finding updated ✓", "success")
@@ -533,21 +536,21 @@ def delete_finding(fid):
     return redirect(url_for("findings.list_findings"))
 
 
-# ── Delete attachment ─────────────────────────────────────────────────────────
+# ── Delete artifact ───────────────────────────────────────────────────────────
 
 
-@findings_bp.route("/attachments/<int:aid>/delete", methods=["POST"])
+@findings_bp.route("/artifacts/<int:artifact_id>/delete", methods=["POST"])
 @login_required
-def delete_attachment(aid):
-    att = Attachment.query.get_or_404(aid)
-    fid = att.finding_id
+def delete_artifact(artifact_id):
+    artifact = Artifact.query.get_or_404(artifact_id)
+    fid = artifact.finding_id
     try:
-        os.remove(att.path)
+        os.remove(artifact.path)
     except OSError:
         pass
-    db.session.delete(att)
+    db.session.delete(artifact)
     db.session.commit()
-    flash("Attachment deleted.", "info")
+    flash("Artifact deleted.", "info")
     return redirect(url_for("findings.detail", fid=fid))
 
 
@@ -568,36 +571,6 @@ def _parse_float(value):
         return float(value)
     except (TypeError, ValueError):
         return None
-
-
-def _build_report_pack(finding):
-    linked_hypothesis = finding.hypothesis
-    related_evidence = list(finding.evidence_records)
-    if linked_hypothesis:
-        hypothesis_evidence = [
-            evidence
-            for evidence in linked_hypothesis.evidence_records
-            if evidence.finding_id is None
-        ]
-    else:
-        hypothesis_evidence = []
-
-    unresolved_gaps = []
-    if not finding.cwe and not (linked_hypothesis and linked_hypothesis.cwe):
-        unresolved_gaps.append("Missing CWE classification")
-    if not finding.cvss:
-        unresolved_gaps.append("Missing CVSS score")
-    if not finding.poc.strip():
-        unresolved_gaps.append("PoC / reproduction steps are incomplete")
-    if not related_evidence and not hypothesis_evidence:
-        unresolved_gaps.append("No structured evidence records attached")
-
-    return {
-        "linked_hypothesis": linked_hypothesis,
-        "finding_evidence": related_evidence,
-        "hypothesis_evidence": hypothesis_evidence,
-        "unresolved_gaps": unresolved_gaps,
-    }
 
 
 def _tokenize(value):
@@ -683,19 +656,22 @@ def _related_work(finding):
     }
 
 
-def _handle_uploads(finding_id):
-    files = request.files.getlist("attachments")
+def _handle_artifacts(finding):
+    files = request.files.getlist("artifacts")
     for f in files:
-        if f and f.filename and allowed_file(f.filename):
+        if f and f.filename:
             original = secure_filename(f.filename)
-            ext = original.rsplit(".", 1)[1].lower()
-            stored = f"{uuid.uuid4().hex}.{ext}"
+            if not original:
+                continue
+            stored = f"{uuid.uuid4().hex}{os.path.splitext(original)[1]}"
             dest = os.path.join(current_app.config["UPLOAD_FOLDER"], stored)
             f.save(dest)
-            att = Attachment(
-                finding_id=finding_id,
+            artifact = Artifact(
+                program_id=finding.program_id,
+                finding_id=finding.id,
                 filename=stored,
                 original_name=original,
                 path=dest,
+                media_type=f.mimetype,
             )
-            db.session.add(att)
+            db.session.add(artifact)
