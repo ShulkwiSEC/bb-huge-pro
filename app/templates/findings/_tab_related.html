@@ -1,0 +1,11 @@
+<section class="finding-panel" id="tab-related" role="tabpanel" aria-labelledby="tab-button-related" tabindex="0" hidden>
+  <div class="panel-intro"><div><span class="panel-kicker">Connected research</span><h2>Related work</h2><p>Nearby findings and hypotheses matched by the workspace.</p></div></div>
+  <div class="related-columns">
+    <section><div class="column-heading"><h3>Findings</h3><span>{{ related_work.findings|length }}</span></div>
+      {% if related_work.findings %}<div class="related-list">{% for related in related_work.findings %}{% set related_status = related.status.replace('/','').replace('-','') %}<a class="related-item" href="{{ url_for('findings.detail', fid=related.id) }}"><span class="related-index">F-{{ related.id }}</span><span class="related-copy"><strong>{{ related.title }}</strong><small>{{ related.target }}</small></span><span class="related-meta"><i class="badge badge-{{ related.severity }}">{{ related.severity }}</i><i class="badge badge-{{ related_status }}">{{ related.status }}</i></span></a>{% endfor %}</div>{% else %}<div class="empty-state"><strong>No related findings</strong><span>Nothing nearby was detected.</span></div>{% endif %}
+    </section>
+    <section><div class="column-heading"><h3>Hypotheses</h3><span>{{ related_work.hypotheses|length }}</span></div>
+      {% if related_work.hypotheses %}<div class="related-list">{% for related in related_work.hypotheses %}<article class="related-item"><span class="related-index">H-{{ related.id }}</span><span class="related-copy"><strong>{{ related.title }}</strong><small>{{ related.cwe or related.weakness_hint or 'Unclassified' }}</small></span><span class="related-meta">{% if related.severity_hint %}<i class="badge badge-{{ related.severity_hint }}">{{ related.severity_hint }}</i>{% endif %}<i>{{ related.status }}</i></span></article>{% endfor %}</div>{% else %}<div class="empty-state"><strong>No related hypotheses</strong><span>Nothing nearby was detected.</span></div>{% endif %}
+    </section>
+  </div>
+</section>

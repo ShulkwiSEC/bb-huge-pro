@@ -533,6 +533,60 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_ask_operator",
+        "description": (
+            "Create a durable bb-huge Inbox message for operator input. This is non-blocking: "
+            "record the returned inbox ID, stop only the blocked branch, and check it later with bb_get_inbox_message."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["subject", "message", "agent"],
+            "properties": {
+                "subject": {"type": "string", "description": "Short action-oriented subject"},
+                "message": {"type": "string", "description": "Exact context, decision needed, and consequence"},
+                "agent": {"type": "string", "description": "Originating agent identity"},
+                "program_id": {"type": "integer", "description": "Related program when applicable"},
+                "finding_id": {"type": "integer", "description": "Related finding when applicable"},
+                "kind": {"type": "string", "enum": ["question", "blocker", "review", "notice"], "default": "question"},
+                "priority": {"type": "string", "enum": ["normal", "high", "urgent"], "default": "normal"},
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["label"],
+                        "properties": {"label": {"type": "string"}, "description": {"type": "string"}},
+                    },
+                    "description": "Two or three mutually exclusive quick replies",
+                },
+                "recommended": {"type": "string", "description": "Recommended option label"},
+            },
+        },
+    },
+    {
+        "name": "bb_list_inbox",
+        "description": "List Inbox messages, classified by program, agent, status, type, and priority.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "program_id": {"type": "integer"},
+                "agent": {"type": "string"},
+                "status": {"type": "string", "enum": ["pending", "answered", "dismissed", ""]},
+                "kind": {"type": "string", "enum": ["question", "blocker", "review", "notice", ""]},
+                "priority": {"type": "string", "enum": ["normal", "high", "urgent", ""]},
+                "limit": {"type": "integer", "default": 50},
+            },
+        },
+    },
+    {
+        "name": "bb_get_inbox_message",
+        "description": "Read one Inbox message and its operator answer. Use the ID returned by bb_ask_operator.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id": {"type": "string"}},
+        },
+    },
+    {
         "name": "bb_get_program_brief",
         "description": "Get a compact briefing for a program: scope, saved context, recent findings, recent recon, open observations, and open hypotheses.",
         "inputSchema": {
@@ -746,17 +800,6 @@ TOOLS = [
                 },
                 "description": {"type": "string"},
                 "poc": {"type": "string"},
-            },
-        },
-    },
-    {
-        "name": "bb_generate_report_context",
-        "description": "Get a report-ready context pack for a finding, including linked hypothesis data, evidence summary, attachments, notes, and unresolved gaps.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["id"],
-            "properties": {
-                "id": {"type": "integer", "description": "Finding ID"},
             },
         },
     },
@@ -1536,8 +1579,8 @@ def dispatch(name: str, args: dict) -> Any:
             with open(path, "rb") as f:
                 content = base64.b64encode(f.read()).decode()
             return api_post(
-                f"/findings/{fid}/attachments",
-                {"filename": os.path.basename(path), "content": content},
+                "/artifacts",
+                {"finding_id": fid, "filename": os.path.basename(path), "content": content},
             )
         except Exception as e:
             return {"error": str(e)}
@@ -1555,6 +1598,16 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_notify":
         return api_post("/notify", args)
+
+    elif name == "bb_ask_operator":
+        return api_post("/inbox", args)
+
+    elif name == "bb_list_inbox":
+        qs = _qs(args)
+        return api_get(f"/inbox{'?' + qs if qs else ''}")
+
+    elif name == "bb_get_inbox_message":
+        return api_get(f"/inbox/{args['id']}")
 
     elif name == "bb_get_config":
         return api_get("/config")
@@ -1636,9 +1689,35 @@ def dispatch(name: str, args: dict) -> Any:
         return api_post(f"/programs/{pid}/hypotheses", args)
 
     elif name == "bb_attach_http_pair":
-        payload = {"evidence_type": "http_exchange"}
-        payload.update(args)
-        return api_post("/evidence", payload)
+        import base64
+
+        lines = [f"{args.get('request_method') or 'GET'} {args.get('request_url') or '/'} HTTP/1.1"]
+        for key, value in (args.get("request_headers") or {}).items():
+            lines.append(f"{key}: {value}")
+        if args.get("request_body_text"):
+            lines += ["", args["request_body_text"]]
+        if args.get("response_status") or args.get("response_headers") or args.get("response_body_text"):
+            lines += ["", "### Response", f"HTTP/1.1 {args.get('response_status') or ''}".rstrip()]
+            for key, value in (args.get("response_headers") or {}).items():
+                lines.append(f"{key}: {value}")
+            if args.get("response_body_text"):
+                lines += ["", args["response_body_text"]]
+        for label, key in (("Account", "account_label"), ("Auth", "auth_type"), ("Occurred at", "occurred_at")):
+            if args.get(key):
+                lines += ["", f"{label}: {args[key]}"]
+        content = "\n".join(lines) + "\n"
+
+        payload = {
+            "filename": f"{(args.get('title') or 'http-pair').strip() or 'http-pair'}.http",
+            "content": base64.b64encode(content.encode()).decode(),
+            "media_type": "message/http",
+            "description": args.get("summary") or args.get("title") or "",
+            "source_tool": args.get("source_tool"),
+        }
+        for key in ("program_id", "finding_id", "hypothesis_id", "observation_id"):
+            if args.get(key):
+                payload[key] = args[key]
+        return api_post("/artifacts", payload)
 
     elif name == "bb_check_existing_work":
         return api_post("/similarity/check", args)
@@ -1650,9 +1729,6 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_promote_hypothesis":
         hid = args.pop("id")
         return api_post(f"/hypotheses/{hid}/promote", args)
-
-    elif name == "bb_generate_report_context":
-        return api_get(f"/findings/{args['id']}/report-pack")
 
     elif name == "bb_list_assets":
         pid = args.pop("program_id")

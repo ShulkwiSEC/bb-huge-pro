@@ -1,0 +1,10 @@
+<section class="finding-panel" id="tab-hypothesis" role="tabpanel" aria-labelledby="tab-button-hypothesis" tabindex="0" hidden>
+  <div class="panel-intro"><div><span class="panel-kicker">Research trail</span><h2>Linked hypothesis</h2><p>The theory that led to this confirmed finding.</p></div></div>
+  {% if finding.hypothesis %}
+    <article class="hypothesis-card"><div class="hypothesis-card__index">H-{{ finding.hypothesis.id }}</div><div><h3>{{ finding.hypothesis.title }}</h3><div class="finding-chips">{% if finding.hypothesis.weakness_hint %}<span>{{ finding.hypothesis.weakness_hint }}</span>{% endif %}{% if finding.hypothesis.cwe %}<span class="mono">{{ finding.hypothesis.cwe }}</span>{% endif %}{% if finding.hypothesis.severity_hint %}<span class="badge badge-{{ finding.hypothesis.severity_hint }}">{{ finding.hypothesis.severity_hint }}</span>{% endif %}<span>{{ finding.hypothesis.confidence }} confidence</span><span>{{ finding.hypothesis.status }}</span></div></div></article>
+    <div class="split-sections">
+      <article class="content-card"><span class="panel-kicker">Route</span><h3>Attack path</h3>{% if finding.hypothesis.attack_path %}<div class="md-body" data-markdown>{{ finding.hypothesis.attack_path }}</div>{% else %}<p class="text-muted">No attack path recorded.</p>{% endif %}</article>
+      <article class="content-card"><span class="panel-kicker">Expected consequence</span><h3>Impact hypothesis</h3>{% if finding.hypothesis.impact_hypothesis %}<div class="md-body" data-markdown>{{ finding.hypothesis.impact_hypothesis }}</div>{% else %}<p class="text-muted">No impact hypothesis recorded.</p>{% endif %}</article>
+    </div>
+  {% else %}<div class="empty-state empty-state--large"><span class="empty-glyph">⌁</span><strong>No linked hypothesis</strong><span>This finding was created directly, without a hypothesis trail.</span></div>{% endif %}
+</section>

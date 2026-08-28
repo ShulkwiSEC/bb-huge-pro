@@ -1,5 +1,9 @@
+import json
+import os
 import re
+import uuid
 
+from flask import current_app
 from sqlalchemy import inspect, text
 
 from . import db
@@ -16,6 +20,8 @@ MIGRATION_WORK_QUEUE = "20260710_work_queue"
 MIGRATION_AUTH_SESSIONS = "20260711_auth_sessions"
 MIGRATION_RECON_JOBS = "20260711_recon_jobs"
 MIGRATION_PROGRAM_WORKSPACES = "20260827_program_workspaces"
+MIGRATION_ARTIFACTS = "20260828_artifacts"
+MIGRATION_INBOX = "20260828_inbox"
 
 
 def run_migrations():
@@ -59,6 +65,8 @@ def _migrations():
         (MIGRATION_AUTH_SESSIONS, _migration_auth_sessions),
         (MIGRATION_RECON_JOBS, _migration_recon_jobs),
         (MIGRATION_PROGRAM_WORKSPACES, _migration_program_workspaces),
+        (MIGRATION_ARTIFACTS, _migration_artifacts),
+        (MIGRATION_INBOX, _migration_inbox),
     ]
 
 
@@ -399,3 +407,128 @@ def _migration_program_workspaces(conn):
             "ON programs (workspace_slug)"
         )
     )
+
+
+def _migration_artifacts(conn):
+    """Collapse legacy attachments and structured records into ordinary files."""
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS artifacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            program_id INTEGER NOT NULL REFERENCES programs(id),
+            finding_id INTEGER REFERENCES findings(id),
+            hypothesis_id INTEGER REFERENCES hypotheses(id),
+            observation_id INTEGER REFERENCES observations(id),
+            filename VARCHAR(255) NOT NULL,
+            original_name VARCHAR(255) NOT NULL,
+            path VARCHAR(500) NOT NULL,
+            media_type VARCHAR(255),
+            description TEXT NOT NULL DEFAULT '',
+            source_tool VARCHAR(100),
+            uploaded_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+
+    tables = set(inspect(conn).get_table_names())
+    if "attachments" in tables:
+        conn.execute(text("""
+            INSERT INTO artifacts
+                (program_id, finding_id, filename, original_name, path, uploaded_at)
+            SELECT findings.program_id, attachments.finding_id, attachments.filename,
+                   attachments.original_name, attachments.path, attachments.uploaded_at
+            FROM attachments JOIN findings ON findings.id = attachments.finding_id
+        """))
+        conn.execute(text("DROP TABLE attachments"))
+
+    if "evidence_records" not in tables:
+        return
+
+    upload_dir = current_app.config["UPLOAD_FOLDER"]
+    for row in conn.execute(text("SELECT * FROM evidence_records")).mappings():
+        is_http = bool(row.get("request_method") or row.get("request_url"))
+        suffix = ".http" if is_http else ".md"
+        original_name = f"imported-artifact-{row['id']}{suffix}"
+        stored_name = f"{uuid.uuid4().hex}{suffix}"
+        path = os.path.join(upload_dir, stored_name)
+        content = _legacy_record_content(row, is_http)
+        with open(path, "w", encoding="utf-8") as artifact_file:
+            artifact_file.write(content)
+        conn.execute(text("""
+            INSERT INTO artifacts
+                (program_id, finding_id, hypothesis_id, observation_id, filename,
+                 original_name, path, media_type, description, source_tool, uploaded_at)
+            VALUES
+                (:program_id, :finding_id, :hypothesis_id, :observation_id, :filename,
+                 :original_name, :path, :media_type, :description, :source_tool, :uploaded_at)
+        """), {
+            "program_id": row["program_id"],
+            "finding_id": row.get("finding_id"),
+            "hypothesis_id": row.get("hypothesis_id"),
+            "observation_id": row.get("observation_id"),
+            "filename": stored_name,
+            "original_name": original_name,
+            "path": path,
+            "media_type": "message/http" if is_http else "text/markdown",
+            "description": row.get("summary") or row.get("title") or "",
+            "source_tool": row.get("source_tool"),
+            "uploaded_at": row.get("created_at"),
+        })
+    conn.execute(text("DROP TABLE evidence_records"))
+
+
+def _migration_inbox(conn):
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS inbox_messages (
+            id VARCHAR(32) PRIMARY KEY,
+            program_id INTEGER REFERENCES programs(id),
+            finding_id INTEGER REFERENCES findings(id),
+            agent VARCHAR(100) NOT NULL,
+            kind VARCHAR(20) NOT NULL DEFAULT 'question',
+            priority VARCHAR(20) NOT NULL DEFAULT 'normal',
+            subject VARCHAR(300) NOT NULL,
+            message TEXT NOT NULL,
+            options TEXT NOT NULL DEFAULT '[]',
+            recommended VARCHAR(300),
+            status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            answer TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            answered_at DATETIME
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_inbox_messages_classification "
+        "ON inbox_messages (status, program_id, agent, kind, created_at)"
+    ))
+
+
+def _legacy_record_content(row, is_http):
+    if not is_http:
+        sections = [f"# {row.get('title') or 'Imported artifact'}"]
+        for label, key in (
+            ("Summary", "summary"),
+            ("Content", "request_body_text"),
+            ("Output", "response_body_text"),
+        ):
+            if row.get(key):
+                sections.append(f"## {label}\n\n{row[key]}")
+        return "\n\n".join(sections) + "\n"
+
+    lines = [f"{row.get('request_method') or 'GET'} {row.get('request_url') or '/'} HTTP/1.1"]
+    for key, value in _json_object(row.get("request_headers_json")).items():
+        lines.append(f"{key}: {value}")
+    if row.get("request_body_text"):
+        lines.extend(("", row["request_body_text"]))
+    if row.get("response_status") or row.get("response_headers_json") or row.get("response_body_text"):
+        lines.extend(("", "### Response", f"HTTP/1.1 {row.get('response_status') or ''}".rstrip()))
+        for key, value in _json_object(row.get("response_headers_json")).items():
+            lines.append(f"{key}: {value}")
+        if row.get("response_body_text"):
+            lines.extend(("", row["response_body_text"]))
+    return "\n".join(lines) + "\n"
+
+
+def _json_object(value):
+    try:
+        parsed = json.loads(value or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}

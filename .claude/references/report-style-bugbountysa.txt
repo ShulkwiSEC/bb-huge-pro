@@ -1,69 +1,77 @@
-BUGBOUNTY.SA — REPORT STYLE (PLAIN TEXT ONLY, NO MARKDOWN)
+BUGBOUNTY.SA — REPORT STYLE (BASIC MARKDOWN)
 
-HARD RULE: Bugbounty.sa report fields do NOT render Markdown.
-Never use  #  *  **  _  `  ```  | tables |  or  [text](links).
-They show up as literal characters and make the report look broken.
+HARD RULE: Bugbounty.sa supports a useful BASIC Markdown subset. Use Markdown
+where it improves scanning, especially headings, lists, emphasis, blockquotes,
+inline code, and fenced code blocks. Do not describe the platform as plain-text
+only or strip supported formatting from a report.
 
-FORMATTING RULES
-- Section headers: UPPERCASE words on their own line, no # symbol.
-- Separators: a line of dashes  ------------------------------------
-- Emphasis: UPPERCASE the word, or wrap in "quotes". No bold/italic.
-- Code / payloads / requests: indent 4 spaces or put on their own lines
-  between two dashed separators. No backticks, no fenced blocks.
-- Lists: plain  1.  2.  3.  or  -  at line start (the dash is fine as a
-  bullet char, just not as markdown).
-- URLs: paste the raw URL on its own line. Do NOT use [label](url).
-- CVSS: write the vector as plain text, e.g.
-  CVSS 3.1: 7.5 (High) AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N
+SAFE FORMATTING
+- Headings: # for the title and ## for report sections.
+- Emphasis: **bold** for key results and *italic* sparingly.
+- Code: `inline code` for parameters and fenced blocks for requests, responses,
+  payloads, and exploit code. Add a language such as http, bash, or python.
+- Lists: numbered reproduction steps and standard - bullets.
+- Quotes: > for a short observed result or important caveat.
+- URLs: raw URLs are safest. Use descriptive Markdown links only when verified
+  in the report preview.
+
+AVOID UNLESS PREVIEWED
+- Tables, embedded HTML, footnotes, task lists, and complex nested formatting.
+- Markdown images for evidence; upload screenshots as platform attachments.
+- Decorative formatting that makes a technical report harder to scan.
 
 TEMPLATE
 ====================================================================
-TITLE
-[Vuln type] on [endpoint/feature] at nour.net.sa
+# [Vulnerability type] in [endpoint/feature] allows [impact]
 
-SUMMARY
-One or two plain sentences: what the bug is and its impact.
+## Summary
+One or two direct sentences explaining the flaw and demonstrated impact.
 
-AFFECTED ASSET
+## Affected Asset
 https://nour.net.sa/...
 
-SEVERITY
-[Critical/High/Medium/Low]  |  CVSS 3.1: X.X (Vector string)
+## Severity
+**[Critical/High/Medium/Low]** — CVSS 3.1: X.X
+`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`
 
-STEPS TO REPRODUCE
-1. ...
-2. ...
-3. ...
+## Steps to Reproduce
+1. State the required account, role, and starting state.
+2. Send the exact request or perform the exact action.
+3. Repeat with the control case when relevant.
+4. Observe the unauthorized result.
 
-PROOF OF CONCEPT
-(MANDATORY per program policy — no PoC = rejected)
-Request:
---------------------------------------------------------------------
+## Proof of Concept
+PoC / exploit code is mandatory when required by the program policy.
+
+```http
 GET /path?param=payload HTTP/1.1
 Host: nour.net.sa
-...
---------------------------------------------------------------------
-Response (relevant part):
---------------------------------------------------------------------
+Cookie: session=REDACTED
+```
+
+Relevant response:
+
+```http
 HTTP/1.1 200 OK
 ...
---------------------------------------------------------------------
-Payload used:
-    <payload here, indented 4 spaces>
+```
 
-IMPACT
-Concrete attacker capability and real-world consequence. Tie to CIA.
+## Impact
+State the concrete attacker capability and the demonstrated real-world
+consequence. Do not inflate beyond the reproduced evidence.
 
-REMEDIATION
-Short, specific fix.
+## Remediation
+Give a short, root-cause fix and a practical validation step.
 
-REFERENCES
-https://owasp.org/...  (raw URLs only)
+## References
+- https://owasp.org/...
 ====================================================================
 
 PROGRAM POLICY REMINDERS (NourNet on Bugbounty.sa)
 - PoC / exploit code is MANDATORY or the report is rejected.
 - One vulnerability per report.
-- No automated-tool / scanner output as the report body.
-- Must show security impact on the in-scope asset (nour.net.sa).
-- Attach screenshots as image files (they are not markdown, upload them).
+- Do not use automated-tool or scanner output as the report body.
+- Show security impact on the in-scope asset (nour.net.sa).
+- Attach screenshots as files rather than relying on embedded Markdown images.
+- Preview the rendered report before submission; simplify any unsupported
+  advanced Markdown without removing headings or code formatting.

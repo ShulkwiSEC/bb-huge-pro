@@ -27,8 +27,10 @@ memory/
 graphify-out/graph.json   derived repo-wide index, never hand-edit
 .obsidian/                shared vault settings; local workspace state ignored
 ```
-The root graph covers all safe, non-ignored repository content. Private program
-workspaces remain excluded; index one locally on demand with
+The root graph covers all safe, non-ignored repository content. Each program
+workspace symlinks `memory/` and `graphify-out/` back to these root directories,
+so the commands below work unchanged from either the repo root or a program.
+Private program workspaces remain excluded; index one locally on demand with
 `graphify update programs/<workspace_slug>`.
 
 ### Query it
@@ -51,10 +53,18 @@ Prefer specific note-title phrasing over vague questions.
   `query`/`explain`/`path`.
 
 ## Discipline (why this exists)
-1. Session start: `bb_get_program_brief` / `bb_session_resume` + read Tier-A
-   MEMORY.md. That IS the state — don't re-dump scope/policy files.
+1. Session start: `bb_get_program_brief` / `bb_session_resume`, then run one
+   specific `graphify query` for the program and task. Open only the cited Tier-B
+   notes; do not dump the vault. Record the query and notes used in
+   `.bb-hunt-progress`.
 2. Structured facts (findings, recon, assets, context) live in the bb-huge
    portal; durable knowledge lives in the Tier-B vault; nothing important lives
    only in chat.
 3. Load `.claude/references/*` and skill references on demand only.
 4. Before re-running recon, check `bb_get_recon_summary` (counts) first.
+5. Before ending a hunt, triage, or report task, decide whether it produced a
+   reusable technique, confirmed program/platform rule, durable dead end, or
+   corrected assumption. If yes, write the smallest useful note. If no, record
+   `Notes added: none` so the checkpoint is observable without manufacturing noise.
+6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
+   that should retrieve it. Record the rebuild and retrieval result in progress.

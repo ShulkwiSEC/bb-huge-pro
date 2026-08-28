@@ -202,9 +202,9 @@ claude
 ```
 
 The program workspace already contains a generated `CLAUDE.md`, a preserved
-`CLAUDE.local.md`, a `.claude` symlink to the shared harness, and the two
-continuity files. From inside Claude, load the skill and resume with an
-explicit target:
+`CLAUDE.local.md`, `.claude` and `.mcp.json` symlinks to the shared harness and
+MCP configuration, and the two continuity files. From inside Claude, load the
+skill and resume with an explicit target:
 
 ```text
 /bb-huge
@@ -253,17 +253,34 @@ commit does not include the reverted external-platform importer.
 1. Start in the program workspace and load `/bb-huge`.
 2. Read the managed/local instructions, scope, policy, and progress ledger.
 3. Query `bb_get_program_brief(program_id=...)` before investigating.
-4. Capture weak signals as observations, promote testable leads to hypotheses,
+4. Check answered Inbox messages for saved request IDs, then apply the operator reply.
+5. Capture weak signals as observations, promote testable leads to hypotheses,
    and create a finding only after reproducible evidence exists.
-5. Use `bb_attach_http_pair` (or the matching evidence tool) immediately after
+6. Use `bb_attach_http_pair` (or the matching evidence tool) immediately after
    a meaningful request/response.
-6. Before a report, run the validator gates, call
-   `bb_generate_report_context`, and write one evidence-backed report per bug.
-7. Update `.bb-hunt-progress` and append a concise event to
+7. Run the `report-writer` agent. It reads the program and platform rules,
+   reproduces safely, triages the finding, and rewrites valid findings as
+   submission-ready reports.
+8. Update `.bb-hunt-progress` and append a concise event to
    `.bb-hunt-progress.jsonl` before ending the session.
 
 Never expand a wildcard scope by assumption. Report submission and external
 follow-up require your explicit approval.
+
+### Operator Inbox
+
+Open [http://localhost:5500/inbox](http://localhost:5500/inbox) to review agent
+questions, blockers, review requests, and notices. Messages can be filtered by
+program, agent, status, type, and priority; answer with a suggested choice or a
+custom reply.
+
+Agents create messages with `bb_ask_operator`, save the returned Inbox ID in
+program continuity, and later retrieve the authoritative answer with
+`bb_get_inbox_message`. The call is non-blocking, so independent work continues.
+
+Discord is optional and outbound-only. Add a Discord destination under Settings,
+then enable or disable it for Inbox messages from Inbox → Discord routing. Answers
+are always entered in the portal, never through the webhook.
 
 ### Check the portal and MCP connection
 
@@ -457,11 +474,10 @@ Both scripts pull auth from environment variables (`BB_HUGE_URL`, `DEV_KEY`). No
 
 SOP-3 handles this. The agent:
 
-1. `bb_get_finding(42)` — reads current state, linked hypothesis & evidence
-2. `bb_generate_report_context(42)` — gets evidence summary, unresolved gaps
-3. `python scripts/bb-dump-attachments.py 42` — pulls all attachments to local disk
-4. Reads every attachment to restore full context
-5. Gives you a one-paragraph summary of where things stand
+1. `bb_get_finding(42)` — reads current state, notes, and artifacts
+2. `python scripts/bb-dump-attachments.py 42` — pulls all attachments to local disk
+3. Reads every attachment to restore full context
+4. Gives you a one-paragraph summary of where things stand
 
 Zero context loss between sessions. Even between different agents.
 
@@ -524,7 +540,6 @@ PATCH  /api/v1/findings/<id>/status
 POST   /api/v1/findings/<id>/notes
 DELETE /api/v1/notes/<id>
 POST   /api/v1/findings/<id>/attachments
-GET    /api/v1/findings/<id>/report-pack
 GET    /api/v1/findings/similar?target=&cwe=&title=
 PATCH  /api/v1/findings/bulk/status
 
@@ -676,7 +691,7 @@ bb-huge/
 │   ├── migrations.py            # Schema migration functions
 │   ├── routes/
 │   │   ├── auth.py              # Login / logout
-│   │   ├── findings.py          # Web UI: CRUD, upload, CSV, report-pack
+│   │   ├── findings.py          # Web UI: CRUD, upload, CSV
 │   │   ├── api.py               # REST API (45+ endpoints)
 │   │   ├── programs.py          # Program management + observations,
 │   │   │                        #   hypotheses, evidence, assets, recon

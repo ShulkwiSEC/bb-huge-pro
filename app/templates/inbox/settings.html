@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Inbox Discord Routing{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/inbox.css') }}">{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Inbox</div>
+      <div class="text-muted" style="font-size:13px;margin-top:1px;display:flex;align-items:center;gap:6px">
+        <span>Operator communications</span>
+        <span>&bull;</span>
+        <span class="inbox-live" style="display:inline-flex;align-items:center;gap:6px">
+          <i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#06d6a0;box-shadow:0 0 0 4px rgba(6, 214, 160, .1)"></i>
+          Outbound only
+        </span>
+      </div>
+    </div>
+  </div>
+  {% include "inbox/_tabs.html" %}
+  <div class="inbox-settings">
+    <section><span class="settings-mark">DC</span><div><span class="inbox-eyebrow">Notification route</span><h2>Discord webhook</h2><p>Mirror new Inbox messages to selected Discord webhooks. Replies remain in bb-huge so the persisted message is the source of truth.</p></div></section>
+    <form method="post">
+      {% for webhook in webhooks %}
+      <label class="webhook-toggle"><input type="checkbox" name="webhook_ids" value="{{ webhook.id }}" {{ 'checked' if 'inbox.created' in webhook.events }}><span><strong>{{ webhook.name }}</strong><small>{{ 'Webhook active' if webhook.active else 'Webhook globally disabled' }}</small></span></label>
+      {% else %}
+      <div class="inbox-empty compact"><p>No Discord webhook is configured.</p><a class="btn btn-primary" href="{{ url_for('settings.index') }}">Add one in Settings</a></div>
+      {% endfor %}
+      {% if webhooks %}<div class="settings-actions"><a class="btn btn-ghost" href="{{ url_for('settings.index') }}">Manage webhooks</a><button class="btn btn-primary" type="submit">Save routing</button></div>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

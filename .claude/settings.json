@@ -1,4 +1,5 @@
 {
+  "autoMemoryDirectory": "/data/Work/bb-huge/.claude/agent-memory/lead-orchestrator",
   "enableWorkflows": true,
   "enableAllProjectMcpServers": true,
   "enabledPlugins": {

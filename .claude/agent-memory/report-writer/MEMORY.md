@@ -1,0 +1,2 @@
+- [Duplicate record hygiene](duplicate-record-hygiene.md) — kept-duplicate findings need titles/CVSS consistent with the primary finding, not submission-pitch framing.
+- [No hypothesis/observation tools](no-hypothesis-observation-tools.md) — report-writer's MCP toolset only mutates findings; flag hypothesis/observation status changes back to the dispatcher instead of skipping them silently.

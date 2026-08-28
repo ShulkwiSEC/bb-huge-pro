@@ -1,5 +1,6 @@
 from flask import current_app
 import json
+import threading
 import urllib.request
 import urllib.error
 
@@ -41,6 +42,17 @@ def notify_event(event: str, payload: dict):
     for w in webhooks:
         if event in w.events or "test" == event:
             send_webhook(w, event, payload)
+
+
+def notify_event_async(event: str, payload: dict):
+    """Best-effort delivery without holding up the agent that created an inbox item."""
+    app = current_app._get_current_object()
+
+    def deliver():
+        with app.app_context():
+            notify_event(event, payload)
+
+    threading.Thread(target=deliver, daemon=True).start()
 
 
 def _send_discord(webhook_url: str, event: str, payload: dict) -> tuple[bool, str]:
@@ -111,6 +123,7 @@ def _event_color(event: str) -> int:
         "finding.denied":        0xff4d6d,
         "finding.status_changed":0xff9a3c,
         "recon.added":           0x6bbcff,
+        "inbox.created":         0xffc942,
         "test":                  0x888888,
     }
     return colors.get(event, 0x7c6aff)

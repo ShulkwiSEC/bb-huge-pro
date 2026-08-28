@@ -67,7 +67,7 @@ Tests spin up a real `create_app()` instance against a temp SQLite DB + temp upl
   rather than relying on `db.create_all()` alone (it won't alter existing tables).
 - `app/routes/`:
   - `auth.py` — dev-key login/logout, session-based `login_required` decorator for UI routes.
-  - `findings.py` — web UI CRUD for findings (list/detail/form/upload/CSV export/report-pack).
+  - `findings.py` — web UI CRUD for findings (list/detail/form/upload/CSV export).
   - `programs.py` — web UI + logic for programs and their nested entities (observations,
     hypotheses, evidence, assets, recon).
   - `api.py` (~2000 lines) — the entire REST API (`/api/v1/...`, ~45 endpoints), all gated by the
@@ -107,6 +107,9 @@ agent behavior (see `.claude/skills/bb-huge/SKILL.md` "FIELD DISPATCH").
   update the corresponding tool wrapper here.
 - Requires the Flask portal to already be running (`python run.py`) — the MCP server is just an API
   client, not a standalone service.
+- Inbox tools are non-blocking: `bb_ask_operator` persists a classified message,
+  while `bb_list_inbox` / `bb_get_inbox_message` recover portal answers. The web
+  Inbox is authoritative; Discord delivery is notification-only.
 
 ## Editing the skill layer (`.claude/skills/bb-huge/`)
 

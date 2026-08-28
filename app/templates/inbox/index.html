@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Inbox{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/inbox.css') }}">{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Inbox</div>
+      <div class="text-muted" style="font-size:13px;margin-top:1px;display:flex;align-items:center;gap:6px">
+        <span>Operator communications</span>
+        <span>&bull;</span>
+        <span class="inbox-live" style="display:inline-flex;align-items:center;gap:6px">
+          <i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#06d6a0;box-shadow:0 0 0 4px rgba(6, 214, 160, .1)"></i>
+          {{ sidebar_inbox }} awaiting action
+        </span>
+      </div>
+    </div>
+  </div>
+  {% include "inbox/_tabs.html" %}
+
+  <form class="inbox-filters" method="get">
+    <label>Program<select name="program_id"><option value="">All programs</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if filters.program_id == program.id }}>{{ program.name }}</option>{% endfor %}</select></label>
+    <label>Agent<select name="agent"><option value="">All agents</option>{% for agent in agents %}<option value="{{ agent }}" {{ 'selected' if filters.agent == agent }}>{{ agent }}</option>{% endfor %}</select></label>
+    <label>Status<select name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {{ 'selected' if filters.status == status }}>{{ status|title }}</option>{% endfor %}</select></label>
+    <label>Type<select name="kind"><option value="">All types</option>{% for kind in kinds %}<option value="{{ kind }}" {{ 'selected' if filters.kind == kind }}>{{ kind|title }}</option>{% endfor %}</select></label>
+    <label>Priority<select name="priority"><option value="">All priorities</option>{% for priority in priorities %}<option value="{{ priority }}" {{ 'selected' if filters.priority == priority }}>{{ priority|title }}</option>{% endfor %}</select></label>
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a class="btn btn-ghost" href="{{ url_for('inbox.index', status='') }}">Reset</a>
+  </form>
+
+  <section class="inbox-list" aria-label="Agent messages">
+    {% for item in messages %}
+    <details class="inbox-message is-{{ item.status }}" {{ 'open' if loop.first }}>
+      <summary>
+        <span class="inbox-dot"></span>
+        <span class="inbox-avatar">{{ item.agent[:2]|upper }}</span>
+        <span class="inbox-origin"><strong>{{ item.agent }}</strong><small>{{ item.program.name if item.program else 'General' }}</small></span>
+        <span class="inbox-subject"><strong>{{ item.subject }}</strong><small>{{ item.message|truncate(110) }}</small></span>
+        <span class="inbox-tags"><i class="tag kind">{{ item.kind }}</i><i class="tag priority-{{ item.priority }}">{{ item.priority }}</i></span>
+        <time>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at }}</time>
+      </summary>
+      <div class="inbox-body">
+        <div class="inbox-context">
+          <span>Program <b>{{ item.program.name if item.program else 'General' }}</b></span>
+          <span>Agent <b>{{ item.agent }}</b></span>
+          <span>Status <b>{{ item.status }}</b></span>
+          {% if item.finding_id %}<a href="{{ url_for('findings.detail', fid=item.finding_id) }}">Finding #{{ item.finding_id }} ↗</a>{% endif %}
+          <code>{{ item.id }}</code>
+        </div>
+        <p class="inbox-copy">{{ item.message }}</p>
+        {% if item.status == 'pending' %}
+          {% if item.options %}
+          <div class="quick-replies">
+            {% for option in item.options %}
+            <form method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="answer" value="{{ option.label }}">
+              <button type="submit"><strong>{{ option.label }}</strong>{% if option.label == item.recommended %}<em>Recommended</em>{% endif %}<small>{{ option.description }}</small></button>
+            </form>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="inbox-actions">
+            <form class="inbox-reply" method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}"><input name="answer" required autocomplete="off" placeholder="Write an operator reply…"><button class="btn btn-primary" type="submit">Send reply</button>
+            </form>
+            <form method="post" action="{{ url_for('inbox.dismiss', message_id=item.id) }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="btn btn-ghost" type="submit">Dismiss</button></form>
+          </div>
+        {% else %}
+          <div class="inbox-answer"><span>{{ 'Operator reply' if item.status == 'answered' else 'Dismissed' }}</span>{% if item.answer %}<p>{{ item.answer }}</p>{% endif %}</div>
+        {% endif %}
+      </div>
+    </details>
+    {% else %}
+    <div class="inbox-empty"><span>✓</span><h2>No matching messages</h2><p>Change the filters or wait for an agent to request operator input.</p></div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

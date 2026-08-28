@@ -1,0 +1,9 @@
+<div class="share-modal" id="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+  <div class="share-dialog"><header><div><span class="panel-kicker">Secure handoff</span><h2 id="share-modal-title">Share finding</h2></div><button type="button" class="icon-button" data-close-share aria-label="Close share dialog">×</button></header>
+    <div id="share-form-body"><div class="modal-field"><label for="share-passphrase">Passphrase <span>optional</span></label><input type="password" id="share-passphrase" placeholder="Protect the shared page" autocomplete="new-password"></div>
+      <div class="modal-grid"><div class="modal-field"><label for="share-expiration">Expiration</label><select id="share-expiration"><option value="1day">1 day</option><option value="1week" selected>1 week</option><option value="1month">1 month</option><option value="1year">1 year</option><option value="never">Never</option></select></div><label class="check-field"><input type="checkbox" id="share-burn-after-reading"> Burn after reading</label></div>
+      <footer><button type="button" class="btn btn-ghost" data-close-share>Cancel</button><button type="button" class="btn btn-primary" id="confirm-share-btn">Generate link</button></footer>
+    </div>
+    <div class="share-result" id="share-result" hidden><span class="success-mark">✓</span><h3>Link generated</h3><p>Anyone with the link and optional passphrase can view this finding.</p><div class="share-link-row"><input type="text" id="share-link-url" readonly><button type="button" class="btn btn-primary" id="copy-share-link">Copy</button></div><p id="share-passphrase-reminder" hidden>Passphrase: <strong id="share-passphrase-value"></strong></p><footer><button type="button" class="btn btn-ghost" data-close-share>Close</button></footer></div>
+  </div>
+</div>

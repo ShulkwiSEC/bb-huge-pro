@@ -29,6 +29,7 @@ AGENTS = [
 
 PLATFORMS = [
     "HackerOne",
+    "Bugbounty.sa",
     "Bugcrowd",
     "Intigriti",
     "YesWeHack",
@@ -55,7 +56,12 @@ WEBHOOK_EVENTS = [
     "finding.denied",
     "finding.status_changed",
     "recon.added",
+    "inbox.created",
 ]
+
+INBOX_KINDS = ["question", "blocker", "review", "notice"]
+INBOX_STATUSES = ["pending", "answered", "dismissed"]
+INBOX_PRIORITIES = ["normal", "high", "urgent"]
 
 ASSET_KINDS = [
     "domain",
@@ -198,8 +204,8 @@ class Program(db.Model):
     hypotheses = db.relationship(
         "Hypothesis", backref="program", lazy=True, cascade="all, delete-orphan"
     )
-    evidence_records = db.relationship(
-        "EvidenceRecord", backref="program", lazy=True, cascade="all, delete-orphan"
+    artifacts = db.relationship(
+        "Artifact", backref="program", lazy=True, cascade="all, delete-orphan"
     )
 
     def stats(self):
@@ -343,6 +349,55 @@ class WebhookConfig(db.Model):
         }
 
 
+class InboxMessage(db.Model):
+    __tablename__ = "inbox_messages"
+
+    id = db.Column(db.String(32), primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=True)
+    agent = db.Column(db.String(100), nullable=False)
+    kind = db.Column(db.String(20), nullable=False, default="question")
+    priority = db.Column(db.String(20), nullable=False, default="normal")
+    subject = db.Column(db.String(300), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    _options = db.Column("options", db.Text, nullable=False, default="[]")
+    recommended = db.Column(db.String(300), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    answer = db.Column(db.Text, nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    answered_at = db.Column(db.DateTime, nullable=True)
+
+    program = db.relationship("Program", backref=db.backref("inbox_messages", lazy=True, cascade="all, delete-orphan"))
+    finding = db.relationship("Finding", backref=db.backref("inbox_messages", lazy=True))
+
+    @property
+    def options(self):
+        return _load_json(self._options, [])
+
+    @options.setter
+    def options(self, value):
+        self._options = _dump_json(value if isinstance(value, list) else [], [])
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "program_id": self.program_id,
+            "program_name": self.program.name if self.program else None,
+            "finding_id": self.finding_id,
+            "agent": self.agent,
+            "kind": self.kind,
+            "priority": self.priority,
+            "subject": self.subject,
+            "message": self.message,
+            "options": self.options,
+            "recommended": self.recommended,
+            "status": self.status,
+            "answer": self.answer,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "answered_at": self.answered_at.isoformat() if self.answered_at else None,
+        }
+
+
 class Observation(db.Model):
     __tablename__ = "observations"
 
@@ -360,12 +415,12 @@ class Observation(db.Model):
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
-    evidence_records = db.relationship(
-        "EvidenceRecord",
+    artifacts = db.relationship(
+        "Artifact",
         backref="observation",
         lazy=True,
         cascade="all, delete-orphan",
-        order_by="EvidenceRecord.created_at.desc()",
+        order_by="Artifact.uploaded_at.desc()",
     )
 
     def to_dict(self):
@@ -411,12 +466,12 @@ class Hypothesis(db.Model):
     observation = db.relationship(
         "Observation", backref=db.backref("hypotheses", lazy=True)
     )
-    evidence_records = db.relationship(
-        "EvidenceRecord",
+    artifacts = db.relationship(
+        "Artifact",
         backref="hypothesis",
         lazy=True,
         cascade="all, delete-orphan",
-        order_by="EvidenceRecord.created_at.desc()",
+        order_by="Artifact.uploaded_at.desc()",
     )
 
     def to_dict(self):
@@ -470,8 +525,8 @@ class Finding(db.Model):
     hypothesis = db.relationship(
         "Hypothesis", backref=db.backref("findings", lazy=True)
     )
-    attachments = db.relationship(
-        "Attachment", backref="finding", lazy=True, cascade="all, delete-orphan"
+    artifacts = db.relationship(
+        "Artifact", backref="finding", lazy=True, cascade="all, delete-orphan"
     )
     notes = db.relationship(
         "Note",
@@ -479,13 +534,6 @@ class Finding(db.Model):
         lazy=True,
         cascade="all, delete-orphan",
         order_by="Note.created_at",
-    )
-    evidence_records = db.relationship(
-        "EvidenceRecord",
-        backref="finding",
-        lazy=True,
-        cascade="all, delete-orphan",
-        order_by="EvidenceRecord.created_at.desc()",
     )
 
     @property
@@ -529,60 +577,8 @@ class Finding(db.Model):
             "claimed_at": self.claimed_at.isoformat() if self.claimed_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
-            "attachments": [attachment.to_dict() for attachment in self.attachments],
+            "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "notes": [note.to_dict() for note in self.notes],
-            "evidence_records": [
-                evidence.to_dict() for evidence in self.evidence_records
-            ],
-        }
-
-
-class EvidenceRecord(db.Model):
-    __tablename__ = "evidence_records"
-
-    id = db.Column(db.Integer, primary_key=True)
-    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
-    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=True)
-    hypothesis_id = db.Column(db.Integer, db.ForeignKey("hypotheses.id"), nullable=True)
-    observation_id = db.Column(db.Integer, db.ForeignKey("observations.id"), nullable=True)
-    evidence_type = db.Column(db.String(50), nullable=False, default="other")
-    title = db.Column(db.String(300), nullable=False)
-    summary = db.Column(db.Text, nullable=False, default="")
-    request_method = db.Column(db.String(20), nullable=True)
-    request_url = db.Column(db.String(1000), nullable=True)
-    request_headers_json = db.Column(db.Text, nullable=True)
-    request_body_text = db.Column(db.Text, nullable=True)
-    response_status = db.Column(db.Integer, nullable=True)
-    response_headers_json = db.Column(db.Text, nullable=True)
-    response_body_text = db.Column(db.Text, nullable=True)
-    account_label = db.Column(db.String(100), nullable=True)
-    auth_type = db.Column(db.String(100), nullable=True)
-    source_tool = db.Column(db.String(100), nullable=True)
-    occurred_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=_now)
-
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "program_id": self.program_id,
-            "finding_id": self.finding_id,
-            "hypothesis_id": self.hypothesis_id,
-            "observation_id": self.observation_id,
-            "evidence_type": self.evidence_type,
-            "title": self.title,
-            "summary": self.summary,
-            "request_method": self.request_method,
-            "request_url": self.request_url,
-            "request_headers": _load_json(self.request_headers_json, None),
-            "request_body_text": self.request_body_text,
-            "response_status": self.response_status,
-            "response_headers": _load_json(self.response_headers_json, None),
-            "response_body_text": self.response_body_text,
-            "account_label": self.account_label,
-            "auth_type": self.auth_type,
-            "source_tool": self.source_tool,
-            "occurred_at": self.occurred_at.isoformat() if self.occurred_at else None,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 
 
@@ -653,23 +649,35 @@ class Endpoint(db.Model):
         }
 
 
-class Attachment(db.Model):
-    __tablename__ = "attachments"
+class Artifact(db.Model):
+    __tablename__ = "artifacts"
 
     id = db.Column(db.Integer, primary_key=True)
-    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=False)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=True)
+    hypothesis_id = db.Column(db.Integer, db.ForeignKey("hypotheses.id"), nullable=True)
+    observation_id = db.Column(db.Integer, db.ForeignKey("observations.id"), nullable=True)
     filename = db.Column(db.String(255), nullable=False)
     original_name = db.Column(db.String(255), nullable=False)
     path = db.Column(db.String(500), nullable=False)
+    media_type = db.Column(db.String(255), nullable=True)
+    description = db.Column(db.Text, nullable=False, default="")
+    source_tool = db.Column(db.String(100), nullable=True)
     uploaded_at = db.Column(db.DateTime, default=_now)
 
     def to_dict(self):
         return {
             "id": self.id,
+            "program_id": self.program_id,
             "finding_id": self.finding_id,
+            "hypothesis_id": self.hypothesis_id,
+            "observation_id": self.observation_id,
             "filename": self.filename,
             "original_name": self.original_name,
             "path": self.path,
+            "media_type": self.media_type,
+            "description": self.description,
+            "source_tool": self.source_tool,
             "uploaded_at": self.uploaded_at.isoformat() if self.uploaded_at else None,
         }
 

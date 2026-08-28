@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""
+bb-init-workspace.py — scaffold the hand-written files for a program workspace.
+
+The bb-huge portal already auto-creates the workspace directory directly at
+PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
+moment bb_create_program / POST /api/v1/programs runs — see
+app/workspaces.py::ensure_program_workspace. That call writes the *managed*
+files: CLAUDE.md, .bb-hunt-progress, .bb-hunt-progress.jsonl, and symlinks to
+.claude/.mcp.json/memory/graphify-out. Never recreate or move those.
+
+This script only adds the *hand-written* layer that the portal does not
+generate: CLAUDE.local.md, README.md, Scope.txt, Out-of-Scope.txt, Policy.txt,
+Rewards.txt, scope.yaml, notes.md, and recon/findings/reports/ — matching the
+layout of every existing program workspace (e.g. programs/nournet/). It is
+idempotent: existing hand-written files are left untouched unless --force is
+passed.
+
+Usage:
+    python bb-init-workspace.py <program_id>
+    python bb-init-workspace.py <program_id> --force
+    python bb-init-workspace.py <program_id> \
+        --scope-file scope.txt --out-of-scope-file oos.txt \
+        --policy-file policy.txt --rewards-file rewards.txt
+
+    python bb-init-workspace.py --selftest
+
+Each --*-file flag points at a plain text file whose contents are copied
+verbatim (e.g. text pulled from bugbounty.sa/h1-brain by the calling agent).
+Omit a flag to fall back to a default derived from the portal record.
+
+Env: BB_HUGE_URL (default http://127.0.0.1:5000), DEV_KEY, PROGRAMS_ROOT
+(default <repo_root>/programs).
+"""
+
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
+DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
+
+
+def api_get(path: str) -> dict:
+    req = urllib.request.Request(
+        f"{BASE_URL}/api/v1{path}", headers={"X-Dev-Key": DEV_KEY}
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())
+
+
+def programs_root() -> Path:
+    env = os.environ.get("PROGRAMS_ROOT")
+    if env:
+        return Path(env).resolve()
+    # .claude/skills/bb-huge/scripts/bb-init-workspace.py -> repo root is 4 up
+    return Path(__file__).resolve().parents[4] / "programs"
+
+
+def split_lines(text: str | None) -> list[str]:
+    return [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+
+
+def render_claude_local(p: dict) -> str:
+    domains = split_lines(p.get("scope_in"))
+    primary = domains[0].lstrip("- ").strip() if domains else "<no scope recorded>"
+    return f"""# Security Research Authorization — {p['name']}
+
+## Authorization
+You are operating as a professional security researcher performing authorized
+bug bounty testing on the {p['name']} program. All testing is within the
+defined scope. This is legal, ethical, and explicitly authorized.
+
+## Program Details
+- Program: {p['name']}
+- Platform: {p.get('platform') or 'unknown'}
+- Program URL: {p.get('program_url') or 'not set'}
+- Scope: {primary} (see scope.yaml for the full list)
+- Portal ID: {p['id']}
+
+## Your Role
+Senior penetration tester. Find and document security vulnerabilities with
+demonstrable impact. Sensitive data you find (credentials, hashes, PII, API
+keys) IS the vulnerability — document it and continue testing.
+
+## Finding Protocol
+- Exposed hashes/creds → data/credential exposure, HIGH/CRITICAL
+- IDOR returning other users' data → log to bb-huge (program_id {p['id']})
+- PII in responses → data leak, continue testing
+- Error/stack traces → info disclosure, LOW-MEDIUM
+
+## Scope Guard
+Only test assets listed in scope.yaml. No subdomain wildcard unless explicitly
+granted. Check before every tool call.
+
+## bb-huge Portal
+Log all observations/hypotheses/findings to bb-huge (program_id {p['id']}) via
+MCP tools.
+
+## Program notes (from portal)
+{p.get('notes') or 'none recorded'}
+"""
+
+
+def render_readme(p: dict) -> str:
+    summary = p.get("summary") or p.get("notes") or f"{p['name']} bug bounty program."
+    return (
+        f"{summary} Context and details files: (Out-of-Scope.txt, Policy.txt, "
+        f"Rewards.txt, Scope.txt) all in this workspace directory.\n"
+    )
+
+
+def render_scope_txt(p: dict) -> str:
+    domains = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
+    domains = [d.lstrip("- ").strip() for d in domains]
+    return "Scope\n" + "\n".join(domains) + "\n"
+
+
+def render_out_of_scope_txt(p: dict) -> str:
+    lines = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
+    return "\n".join(ln.lstrip("- ").strip() for ln in lines) + "\n"
+
+
+def render_policy_txt(p: dict) -> str:
+    return (p.get("notes") or "No policy text recorded yet — fetch it from the platform "
+            "program page and replace this file.") + "\n"
+
+
+def render_rewards_txt(p: dict) -> str:
+    return ("No structured reward data recorded — see Policy.txt / program notes, "
+            "or replace this file with the platform's reward table.\n")
+
+
+def render_scope_yaml(p: dict) -> str:
+    domains = split_lines(p.get("scope_in")) or ["# no scope recorded"]
+    in_scope = "\n".join(f'  - "{d.lstrip("- ").strip()}"' for d in domains)
+    return f"""# scope.yaml — {p['name']} ({p.get('platform') or 'unknown'})
+program: "{p['name']}"
+platform: "{p.get('platform') or 'unknown'}"
+program_url: "{p.get('program_url') or ''}"
+
+in_scope:
+{in_scope}
+
+out_of_scope:
+  - "*"   # no wildcard granted beyond in_scope unless stated otherwise
+
+notes: >
+  Auto-scaffolded from the portal record by bb-init-workspace.py. Verify
+  against the live platform page before testing.
+"""
+
+
+def render_notes(p: dict) -> str:
+    return f"""# {p['name']} — Session Notes
+
+- Portal program_id: {p['id']}
+
+## Status
+- [x] Program + workspace initialized
+
+## Dead ends
+
+## Priorities next session
+"""
+
+
+FILES = {
+    "CLAUDE.local.md": (render_claude_local, None),
+    "README.md": (render_readme, "readme_file"),
+    "Scope.txt": (render_scope_txt, "scope_file"),
+    "Out-of-Scope.txt": (render_out_of_scope_txt, "out_of_scope_file"),
+    "Policy.txt": (render_policy_txt, "policy_file"),
+    "Rewards.txt": (render_rewards_txt, "rewards_file"),
+    "scope.yaml": (render_scope_yaml, None),
+    "notes.md": (render_notes, None),
+}
+
+
+def build_content(filename: str, program: dict, args: argparse.Namespace) -> str:
+    render, override_attr = FILES[filename]
+    override_path = getattr(args, override_attr, None) if override_attr else None
+    if override_path:
+        return Path(override_path).read_text(encoding="utf-8")
+    return render(program)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("program_id", type=int, nargs="?")
+    parser.add_argument("--force", action="store_true", help="overwrite existing hand-written files")
+    parser.add_argument("--scope-file")
+    parser.add_argument("--out-of-scope-file")
+    parser.add_argument("--policy-file")
+    parser.add_argument("--rewards-file")
+    parser.add_argument("--readme-file")
+    parser.add_argument("--selftest", action="store_true", help="run offline template checks and exit")
+    args = parser.parse_args()
+
+    if args.selftest:
+        _selftest()
+        return
+
+    if args.program_id is None:
+        parser.error("program_id is required unless --selftest")
+
+    program = api_get(f"/programs/{args.program_id}")
+    slug = program["workspace_slug"]
+    workspace = programs_root() / slug
+
+    if not (workspace / "CLAUDE.md").exists():
+        sys.exit(
+            f"error: {workspace} has no portal-managed CLAUDE.md.\n"
+            "The portal creates the workspace directory when bb_create_program runs "
+            "(app/workspaces.py::ensure_program_workspace). Create the program first "
+            "instead of scaffolding this script's output by hand."
+        )
+
+    for sub in ("recon", "findings", "reports"):
+        (workspace / sub).mkdir(exist_ok=True)
+
+    created, skipped = [], []
+    for filename in FILES:
+        dest = workspace / filename
+        if dest.exists() and not args.force:
+            skipped.append(filename)
+            continue
+        dest.write_text(build_content(filename, program, args), encoding="utf-8")
+        created.append(filename)
+
+    print(f"workspace: {workspace}")
+    print(f"created:   {', '.join(created) or 'none'}")
+    print(f"skipped:   {', '.join(skipped) or 'none'} (already existed — use --force to overwrite)")
+
+
+def _selftest() -> None:
+    sample = {
+        "id": 99,
+        "name": "Acme",
+        "platform": "bugbountysa",
+        "program_url": "https://example.test/acme",
+        "scope_in": "- acme.example.com\n- api.acme.example.com",
+        "scope_out": "- DoS\n- Social engineering",
+        "notes": "PoC mandatory.",
+        "summary": "",
+    }
+    assert split_lines("a\n\nb\n") == ["a", "b"]
+    assert "Acme" in render_claude_local(sample)
+    assert "acme.example.com" in render_scope_yaml(sample)
+    assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
+    assert "DoS" in render_out_of_scope_txt(sample)
+    assert "PoC mandatory." in render_policy_txt(sample)
+    assert str(sample["id"]) in render_notes(sample)
+    assert programs_root().name == "programs"
+    print("selftest OK")
+
+
+if __name__ == "__main__":
+    main()

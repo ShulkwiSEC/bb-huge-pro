@@ -10,7 +10,7 @@
   <link rel="shortcut icon" href="/static/favicon.ico" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
   <link rel="manifest" href="/static/site.webmanifest" />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg:       #07070d;
@@ -23,8 +23,9 @@
       --accent:   #7c6af5;
       --accent2:  #a898ff;
       --glow:     rgba(124, 106, 245, 0.18);
-      --mono:     'JetBrains Mono', monospace;
-      --sans:     'Syne', sans-serif;
+      --sans:     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono:     var(--sans);
+      --code:     'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
 
       --critical: #ff4060;
       --high:     #ff8c38;
@@ -45,6 +46,8 @@
       font-size: 14px;
       line-height: 1.6;
     }
+
+    code, pre, kbd, samp { font-family: var(--code); }
 
     /* Subtle grid texture */
     body::before {
@@ -525,7 +528,7 @@
     .md-body code {
       background: rgba(124,106,245,.12); color: var(--accent2);
       padding: 1px 6px; border-radius: 4px;
-      font-family: var(--mono); font-size: 12px;
+      font-family: var(--code); font-size: 12px;
     }
     .md-body pre {
       background: var(--bg3); border: 1px solid var(--border);
@@ -545,7 +548,7 @@
     .page-header  { margin-bottom: 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .page-title   { font-size: 22px; font-weight: 800; letter-spacing: -.3px; }
     .text-muted   { color: var(--muted); }
-    .mono         { font-family: var(--mono); }
+    .mono         { font-family: var(--code); }
     .mt-4         { margin-top: 16px; }
     .mt-6         { margin-top: 24px; }
     .gap-2        { gap: 8px; }
@@ -640,6 +643,14 @@
         <span class="nav-label">Findings</span>
         {% if sidebar_confirmed > 0 %}
           <span class="nav-badge badge-confirmed">{{ sidebar_confirmed }}</span>
+        {% endif %}
+      </a>
+      <a href="{{ url_for('inbox.index') }}"
+         class="{{ 'active' if request.blueprint == 'inbox' }}">
+        <span class="nav-icon">✉️</span>
+        <span class="nav-label">Inbox</span>
+        {% if sidebar_inbox > 0 %}
+          <span class="nav-badge badge-medium">{{ sidebar_inbox }}</span>
         {% endif %}
       </a>
       <a href="{{ url_for('settings.index') }}"

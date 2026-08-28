@@ -1,0 +1,8 @@
+<section class="finding-panel" id="tab-artifacts" role="tabpanel" aria-labelledby="tab-button-artifacts" tabindex="0" hidden>
+  <div class="panel-intro"><div><span class="panel-kicker">Evidence locker</span><h2>Artifacts</h2><p>Requests, screenshots, and files used to verify the finding.</p></div><span class="panel-count">{{ artifacts|length }} total</span></div>
+  {% if artifacts %}<div class="artifact-grid">{% for artifact in artifacts %}{% set extension = artifact.original_name.rsplit('.', 1)[-1].lower() %}<article class="artifact-card">
+    <div class="artifact-icon" aria-hidden="true">{% if extension in ['png','jpg','jpeg','gif','webp'] %}IMG{% elif extension == 'pdf' %}PDF{% elif extension in ['txt','md','http'] %}TXT{% else %}FILE{% endif %}</div>
+    <div class="artifact-info"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank" rel="noopener">{{ artifact.original_name }}</a><span>{{ extension|upper }} · {{ artifact.uploaded_at.strftime('%d %b %Y') if artifact.uploaded_at else 'date unknown' }}</span></div>
+    <form method="POST" action="{{ url_for('findings.delete_artifact', artifact_id=artifact.id) }}" onsubmit="return confirm('Delete artifact file?')"><button type="submit" class="icon-button icon-button--danger" title="Delete artifact" aria-label="Delete {{ artifact.original_name }}">×</button></form>
+  </article>{% endfor %}</div>{% else %}<div class="empty-state empty-state--large"><span class="empty-glyph">□</span><strong>No artifacts attached</strong><span>Evidence linked to the finding or its hypothesis will appear here.</span></div>{% endif %}
+</section>
