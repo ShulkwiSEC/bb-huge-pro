@@ -31,3 +31,9 @@ work. Full contract: `.claude/rules/operator-questions.md` and
 ## Scope guard
 Only test assets in the active program's scope.yaml. No subdomain wildcard
 unless explicitly granted.
+
+## Tool-first hunting
+Apply `.claude/rules/scriptkid.md`: fingerprint first, reuse installed specialist
+programs for repetitive breadth, and manually verify every candidate and impact.
+Recall and grow sanitized usage knowledge through `memory/tools/`; scanners never
+replace reasoning, evidence, or scope controls.

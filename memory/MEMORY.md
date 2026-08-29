@@ -14,6 +14,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 - [[operator-inbox]] — durable agent-to-operator questions, replies, and Discord boundary
 - [[hunt-lifecycle]] — reusable end-to-end bug bounty workflow
 - [[knowledge-capture]] — what belongs in the portal, workspace, or memory vault
+- [[tool-playbooks]] — installed-tool selection and reusable usage knowledge
 - [[platforms]] — platform-specific constraints and report formats
 - [[techniques]] — reusable testing methods
 - [[patterns]] — signals suggesting vulnerability classes or attack chains

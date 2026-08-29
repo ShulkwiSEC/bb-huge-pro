@@ -20,6 +20,7 @@ memory/
   hunting/               general lifecycle, evidence, validation, reporting
   operations/            source-of-truth and memory discipline
   platforms/             shared platform behavior
+  tools/                 reusable installed-tool playbooks and caveats
   techniques/ patterns/  reusable methods and recognition notes
   research/               sourced durable conclusions
   decisions/ lessons/    rationale and validated feedback
@@ -63,8 +64,9 @@ Prefer specific note-title phrasing over vague questions.
 3. Load `.claude/references/*` and skill references on demand only.
 4. Before re-running recon, check `bb_get_recon_summary` (counts) first.
 5. Before ending a hunt, triage, or report task, decide whether it produced a
-   reusable technique, confirmed program/platform rule, durable dead end, or
-   corrected assumption. If yes, write the smallest useful note. If no, record
-   `Notes added: none` so the checkpoint is observable without manufacturing noise.
+   reusable technique, tool invocation/caveat/fallback, confirmed program/platform
+   rule, durable dead end, or corrected assumption. If yes, write the smallest
+   useful note. If no, record `Notes added: none` so the checkpoint is observable
+   without manufacturing noise.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
    that should retrieve it. Record the rebuild and retrieval result in progress.
