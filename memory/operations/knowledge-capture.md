@@ -14,6 +14,7 @@ Use the narrowest durable store:
 | Current objective, attempts, dead ends, next action | Program continuity files |
 | Scope, policy, private artifacts, authenticated material | Ignored program workspace |
 | Reusable techniques, patterns, decisions, research, lessons | `memory/` |
+| Reusable tool commands, caveats, false positives, and fallbacks | `memory/tools/` |
 | Code behavior and agent instructions | Repository source and `.claude/` |
 
 Before writing a memory note, remove target identifiers, tokens, cookies,

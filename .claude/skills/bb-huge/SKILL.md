@@ -700,16 +700,19 @@ If activated via automated schedule or cron job:
 5. Run `graphify query "<program> <assigned task>" --graph graphify-out/graph.json`,
    open only the relevant notes it cites, and record the query/notes in
    `.bb-hunt-progress`.
-6. **Determine Field Setup**:
+6. Apply `.claude/rules/scriptkid.md`: fingerprint the target, query the relevant
+   `memory/tools/` playbook, and reuse installed specialist tools for repetitive
+   coverage. Scanner results remain hypotheses until manually verified.
+7. **Determine Field Setup**:
    - **Web**: existing flow (DNS recon → subdomains → spidering).
    - **Mobile**: Download APK/IPA → decompile (JADX) → set up proxy/Frida.
    - **Binary**: Load binary in Ghidra/IDA → strings analysis → initial triage.
    - **Source Code**: Clone repo → run SAST scanners (Semgrep/Snyk) → dependency check.
-7. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
+8. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
    If empty → run SOP-5 before continuing.
-8. If prior work exists: read recent findings + open observations/hypotheses.
-9. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
-10. Report a one-paragraph status summary before starting any testing.
+9. If prior work exists: read recent findings + open observations/hypotheses.
+10. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
+11. Report a one-paragraph status summary before starting any testing.
 
 ---
 
@@ -768,7 +771,9 @@ summary and tech stack to help future sessions.
 3. For any `confirmed` finding not yet `reported`: dispatch `report-writer`.
 4. For any open observation/hypothesis being abandoned: add note, close it.
 5. Apply `.claude/rules/memory.md`: record whether durable knowledge was produced;
-   if a note changed, run `memory/rebuild.sh` and a targeted retrieval query.
+   if a reusable tool invocation, caveat, false-positive pattern, or fallback was
+   learned, update `memory/tools/<tool>.md`; if a note changed, run
+   `memory/rebuild.sh` and a targeted retrieval query.
 6. Flag next-session priorities.
 
 ---
@@ -1048,6 +1053,7 @@ Load **only what you need** for the current task:
 |------|-------------|
 | `references/bb-orchestrator.md` | Start of every session — routing logic, field-aware routing, evidence rules |
 | `.claude/rules/memory.md` | Start and end of every session — Graphify query, durable-note decision, rebuild and retrieval checkpoint |
+| `.claude/rules/scriptkid.md` | Every hunt — installed specialist tool selection, manual verification, and growing tool playbooks |
 | `references/inbox.md` | Operator questions, blockers, approvals, Inbox resume behavior, and Discord notification boundaries |
 | `references/bb-standards.md` | Scope questions, platform rules, evidence standards |
 | `references/bb-eligible-vulnerabilities.md` | "Is this a valid bug?", CWE lookup, severity triage — filter by field |
