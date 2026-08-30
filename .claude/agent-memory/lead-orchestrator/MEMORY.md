@@ -4,3 +4,6 @@
 - Route through `.claude/coordinators.json` and `.claude/rules/orchestration.md`.
 - Formatting-rule changes require re-dispatching affected stored reports.
 - [Program workspace init](program_workspace_init.md) — workspace lives at `programs/<slug>/` (portal auto-creates it), never `programs/workspaces/<slug>/`; use `bb-init-workspace.py` for the hand-written files.
+- [Recon agent scan intensity](feedback_recon_agent_scan_intensity.md) — cap nuclei to one pass, no rate-limit-escalating reruns; user had to manually stop an over-scanning recon-agent.
+- [Persist auth sessions](feedback_persist_auth_sessions.md) — authenticated-hunting forks must call bb_save_session right after login or the next fork can't resume.
+- [Flagyard/Tuwaiq shared auth](project_flagyard_tuwaiq_shared_auth.md) — Flagyard (prog 5) auth runs through Tuwaiq's Keycloak (sso.tuwaiq.edu.sa); curl registration there is unreliable as of 2026-08-30, check for an existing session first.
