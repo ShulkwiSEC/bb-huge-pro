@@ -7,7 +7,7 @@ PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
 moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
 files: CLAUDE.md, .bb-hunt-progress, .bb-hunt-progress.jsonl, and symlinks to
-.claude/.mcp.json/memory/graphify-out. Never recreate or move those.
+.claude/.mcp.json/memory/graphify-out/.agents. Never recreate or move those.
 
 This script only adds the *hand-written* layer that the portal does not
 generate: CLAUDE.local.md, README.md, Scope.txt, Out-of-Scope.txt, Policy.txt,
