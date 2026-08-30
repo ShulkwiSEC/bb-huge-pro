@@ -398,6 +398,8 @@ header automatically — no extra setup needed.
 | `bb_bulk_update_status` | Update status of multiple findings at once |
 | `bb_search_similar` | Check for duplicates before creating |
 
+`status` is a single lifecycle stage (discovered→debugging→confirmed→reported→{rewarded,denied,duplicate,n/a}) and always reflects only the current stage. For facts that need to survive a status change — e.g. a platform triaged a report as `duplicate` but you had already independently confirmed the underlying bug was real — set `status` to the platform's verdict and add a tag such as `confirmed-valid` instead of trying to hold two statuses at once. Use `bb_update_finding(id, add_tags=["confirmed-valid"])` to add without touching existing tags, `remove_tags=[...]` to drop one, or `tags=[...]` only when you intend to replace the whole list.
+
 ### Programs, Recon & Context
 
 | Tool | When to use |

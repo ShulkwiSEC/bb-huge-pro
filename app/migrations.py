@@ -22,6 +22,7 @@ MIGRATION_RECON_JOBS = "20260711_recon_jobs"
 MIGRATION_PROGRAM_WORKSPACES = "20260827_program_workspaces"
 MIGRATION_ARTIFACTS = "20260828_artifacts"
 MIGRATION_INBOX = "20260828_inbox"
+MIGRATION_FINDING_TAGS = "20260830_finding_tags"
 
 
 def run_migrations():
@@ -67,6 +68,7 @@ def _migrations():
         (MIGRATION_PROGRAM_WORKSPACES, _migration_program_workspaces),
         (MIGRATION_ARTIFACTS, _migration_artifacts),
         (MIGRATION_INBOX, _migration_inbox),
+        (MIGRATION_FINDING_TAGS, _migration_finding_tags),
     ]
 
 
@@ -498,6 +500,20 @@ def _migration_inbox(conn):
         "CREATE INDEX IF NOT EXISTS ix_inbox_messages_classification "
         "ON inbox_messages (status, program_id, agent, kind, created_at)"
     ))
+
+
+def _migration_finding_tags(conn):
+    inspector = inspect(conn)
+    if "findings" not in inspector.get_table_names():
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("findings")}
+    _add_column_if_missing(
+        conn,
+        columns,
+        "tags",
+        "ALTER TABLE findings ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+    )
 
 
 def _legacy_record_content(row, is_http):

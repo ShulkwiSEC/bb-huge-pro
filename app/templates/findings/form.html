@@ -173,6 +173,16 @@
         </div>
       </div>
 
+      <div class="form-group">
+        <label for="tags">Tags</label>
+        <input type="text" id="tags" name="tags"
+               value="{{ finding.tags|join(', ') if finding else '' }}"
+               placeholder="comma-separated, e.g. confirmed-valid, platform-duplicate">
+        <div class="tiny" style="margin-top:4px;color:var(--muted)">
+          Independent of status — use to track facts that outlive a single status, e.g. status=duplicate but tags=confirmed-valid when the platform closed it as a dup of a bug you'd already confirmed.
+        </div>
+      </div>
+
       <div class="form-grid-2">
         <div class="form-group">
           <label for="cwe">CWE</label>

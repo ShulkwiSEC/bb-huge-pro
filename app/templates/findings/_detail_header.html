@@ -24,6 +24,22 @@
     {% if finding.hypothesis %}<span><b>Source</b> Hypothesis #{{ finding.hypothesis.id }}</span>{% endif %}
   </div>
 
+  <div class="finding-tags-row" aria-label="Tags">
+    <b>Tags</b>
+    {% for tag in finding.tags %}
+    {% set c = tag_style(tag) %}
+    <form method="POST" action="{{ url_for('findings.remove_tag', fid=finding.id) }}" class="tag-chip-form">
+      <input type="hidden" name="tag" value="{{ tag }}">
+      <span class="tag-chip" style="background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }}">
+        {{ tag }}<button type="submit" class="tag-remove" style="color:{{ c.text }}" title="Remove tag">×</button>
+      </span>
+    </form>
+    {% endfor %}
+    <form method="POST" action="{{ url_for('findings.add_tag', fid=finding.id) }}" class="tag-add-form">
+      <input type="text" name="tags" class="tag-add-input" placeholder="+ add tag">
+    </form>
+  </div>
+
   {% set status_class = finding.status.replace('/','').replace('-','') %}
   <div class="finding-summary" aria-label="Finding summary">
     <div><span>Status</span><strong class="badge badge-{{ status_class }}">{{ finding.status }}</strong></div>

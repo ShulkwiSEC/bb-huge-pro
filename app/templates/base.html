@@ -430,6 +430,13 @@
     .badge-duplicate  { background: rgba(80,80,100,.2);    color: #666;              border: 1px solid rgba(80,80,100,.3); }
     .badge-na         { background: rgba(60,60,80,.2);     color: #555;              border: 1px solid rgba(60,60,80,.3); }
 
+    .tag-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px 3px 9px;
+      border: 1px solid; border-radius: 12px; font: 600 11px var(--sans); line-height: 1.6;
+      transition: filter .15s;
+    }
+    .tag-chip:hover { filter: brightness(1.25); }
+
     /* ══════════════════════════════════════════
        CARDS
     ══════════════════════════════════════════ */

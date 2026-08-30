@@ -387,6 +387,7 @@ def list_findings():
     field = request.args.get("field", "")
     program_id = request.args.get("program_id", type=int)
     cwe = request.args.get("cwe", "").strip()
+    tag = request.args.get("tag", "").strip()
     created_after = request.args.get("created_after", "").strip()
     created_before = request.args.get("created_before", "").strip()
     limit = _limit_arg()
@@ -414,6 +415,8 @@ def list_findings():
         query = query.filter_by(program_id=program_id)
     if cwe:
         query = query.filter(Finding.cwe.ilike(f"%{cwe}%"))
+    if tag:
+        query = query.filter(Finding._tags.ilike(f'%"{tag}"%'))
     if created_after:
         after_dt = _parse_datetime(created_after)
         if after_dt:
@@ -492,6 +495,7 @@ def create_finding():
         program_id=data.get("program_id") or None,
         hypothesis_id=hypothesis_id or None,
         related_finding_ids=_parse_id_list(data.get("related_finding_ids")),
+        tags=data.get("tags", []),
     )
     _save(finding)
     return jsonify(finding.to_dict()), 201
@@ -530,6 +534,20 @@ def update_finding(fid):
 
     if "related_finding_ids" in data:
         finding.related_finding_ids = _parse_id_list(data["related_finding_ids"])
+
+    if "tags" in data:
+        finding.tags = data["tags"]
+    if "add_tags" in data:
+        add = data["add_tags"] if isinstance(data["add_tags"], list) else [data["add_tags"]]
+        current = finding.tags
+        for t in add:
+            t = t.strip() if isinstance(t, str) else t
+            if t and t not in current:
+                current.append(t)
+        finding.tags = current
+    if "remove_tags" in data:
+        remove = data["remove_tags"] if isinstance(data["remove_tags"], list) else [data["remove_tags"]]
+        finding.tags = [t for t in finding.tags if t not in remove]
 
     _touch(finding)
     _save()

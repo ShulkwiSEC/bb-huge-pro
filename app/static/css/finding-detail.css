@@ -40,6 +40,23 @@
 .finding-controls select { height:34px; padding:5px 9px; }
 .control-row { gap:7px; }
 
+.finding-tags-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 18px; }
+.finding-tags-row > b { color:#9696ae; font-size:10px; text-transform:uppercase; margin-right:2px; }
+.tag-chip-form { display:inline-flex; }
+.finding-tags-row .tag-remove {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:15px; height:15px; padding:0; background:none; border:0; opacity:.65;
+  border-radius:50%; font-size:13px; line-height:1; cursor:pointer;
+  transition:opacity .15s, background .15s;
+}
+.finding-tags-row .tag-remove:hover { opacity:1; background:rgba(255,255,255,.14); }
+.tag-add-form { display:inline-flex; }
+.tag-add-input {
+  width:110px; padding:3px 9px; color:var(--muted); background:none;
+  border:1px dashed var(--border2); border-radius:12px; font-size:11px;
+}
+.tag-add-input:focus { width:160px; color:var(--text); border-style:solid; border-color:var(--accent); }
+
 .finding-workbench { overflow:hidden; background:var(--bg2); border:1px solid var(--border); border-radius:10px; }
 .finding-tabs { display:flex; overflow-x:auto; gap:0; padding:0 16px; border-bottom:1px solid var(--border); scrollbar-width:none; }
 .finding-tabs::-webkit-scrollbar { display:none; }
