@@ -695,24 +695,32 @@ If activated via automated schedule or cron job:
 1. `bb_list_programs()` — check if target already has a program entry.
 2. If not found: `bb_create_program({name, platform})` — create it.
 3. `bb_get_program_brief(program_id)` — pull compact briefing.
-4. Check `bb_list_inbox(program_id, agent=<identity>, status="answered")` for
+4. **Check for un-recorded platform reports**: if the program's platform has a
+   connected reports API (e.g. Bugbounty.sa via `bbsa`/`mcp__bugbounty_sa__*`),
+   list reports already submitted for that program (`bbsa reports list` /
+   `mcp__bugbounty_sa__list_reports`, filter by the program's `program_id` in
+   its `notes`) and diff against `bb_list_findings(program_id)`. If any
+   submitted report has no matching finding in the portal, ask the user
+   whether to import it (title + one-line summary per missing report) before
+   continuing — do not import silently.
+5. Check `bb_list_inbox(program_id, agent=<identity>, status="answered")` for
    replies to pending Inbox IDs recorded in continuity.
-5. Run `graphify query "<program> <assigned task>" --graph graphify-out/graph.json`,
+6. Run `graphify query "<program> <assigned task>" --graph graphify-out/graph.json`,
    open only the relevant notes it cites, and record the query/notes in
    `.bb-hunt-progress`.
-6. Apply `.claude/rules/scriptkid.md`: fingerprint the target, query the relevant
+7. Apply `.claude/rules/scriptkid.md`: fingerprint the target, query the relevant
    `memory/tools/` playbook, and reuse installed specialist tools for repetitive
    coverage. Scanner results remain hypotheses until manually verified.
-7. **Determine Field Setup**:
+8. **Determine Field Setup**:
    - **Web**: existing flow (DNS recon → subdomains → spidering).
    - **Mobile**: Download APK/IPA → decompile (JADX) → set up proxy/Frida.
    - **Binary**: Load binary in Ghidra/IDA → strings analysis → initial triage.
    - **Source Code**: Clone repo → run SAST scanners (Semgrep/Snyk) → dependency check.
-8. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
+9. `bb_get_context(program_id)` — check if SOP-5 Q&A already done.
    If empty → run SOP-5 before continuing.
-9. If prior work exists: read recent findings + open observations/hypotheses.
-10. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
-11. Report a one-paragraph status summary before starting any testing.
+10. If prior work exists: read recent findings + open observations/hypotheses.
+11. **Auto-Summarize**: run **Program Auto-Summarization Protocol** (see below).
+12. Report a one-paragraph status summary before starting any testing.
 
 ---
 
