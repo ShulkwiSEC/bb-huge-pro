@@ -222,6 +222,10 @@
               <td>
                 {% set sc = f.status.replace('/','').replace('-','') %}
                 <span class="badge badge-{{ sc }}">{{ f.status }}</span>
+                {% for tag in f.tags %}
+                {% set c = tag_style(tag) %}
+                <span class="tag-chip" style="font-size:9px;padding:1px 5px;background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }};margin-left:4px">{{ tag }}</span>
+                {% endfor %}
               </td>
               <td class="text-muted mono" style="font-size:11px">{{ f.agent }}</td>
               <td class="text-muted" style="font-size:12px">

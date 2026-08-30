@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import zlib
 
 from . import db
 
@@ -143,6 +144,31 @@ STATUS_COLORS = {
     "duplicate": "gray",
     "n/a": "gray",
 }
+
+TAG_PALETTE = [
+    "#7c6af5",  # violet (accent)
+    "#ff5ca8",  # pink
+    "#22d3ee",  # cyan
+    "#06d6a0",  # green
+    "#ff8c38",  # orange
+    "#5ab4ff",  # blue
+    "#ffc942",  # yellow
+    "#ff4060",  # red
+    "#a3e635",  # lime
+    "#c084fc",  # lavender
+]
+
+
+def tag_style(tag):
+    """Deterministic color per tag text, drawn from TAG_PALETTE, styled like the
+    severity/status badges (rgba background/border + solid text)."""
+    hex_color = TAG_PALETTE[zlib.crc32(tag.encode()) % len(TAG_PALETTE)]
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return {
+        "text": hex_color,
+        "bg": f"rgba({r},{g},{b},.14)",
+        "border": f"rgba({r},{g},{b},.32)",
+    }
 
 
 def _now():

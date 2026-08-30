@@ -41,10 +41,11 @@ def create_app(config_object="config.Config"):
     app.register_blueprint(inbox_bp)
 
     # Jinja helpers
-    from .models import SEVERITY_COLORS, STATUS_COLORS
+    from .models import SEVERITY_COLORS, STATUS_COLORS, tag_style
     app.jinja_env.globals.update(
         severity_color=lambda s: SEVERITY_COLORS.get(s, "gray"),
         status_color=lambda s:   STATUS_COLORS.get(s, "gray"),
+        tag_style=tag_style,
     )
 
     @app.context_processor

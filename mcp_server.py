@@ -162,6 +162,16 @@ TOOLS = [
                     "default": "web",
                     "description": "Field of the finding (web, mobile, binary, source_code)",
                 },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Freeform labels that can coexist independently of `status`, "
+                        "e.g. a finding can be status=duplicate while tagged "
+                        "'confirmed-valid' if the platform triaged it as a duplicate "
+                        "of a real bug you had already confirmed."
+                    ),
+                },
             },
         },
     },
@@ -196,6 +206,7 @@ TOOLS = [
                     "enum": ["web", "mobile", "binary", "source_code", ""],
                     "description": "Filter by field",
                 },
+                "tag": {"type": "string", "description": "Filter by a single tag"},
                 "limit": {"type": "integer", "default": 20},
                 "offset": {"type": "integer", "default": 0},
             },
@@ -249,6 +260,27 @@ TOOLS = [
                     "type": "string",
                     "enum": ["web", "mobile", "binary", "source_code"],
                     "description": "Field of the finding (web, mobile, binary, source_code)",
+                },
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Replaces the ENTIRE tag list. Use add_tags/remove_tags instead "
+                        "to change one tag without needing to know the current set."
+                    ),
+                },
+                "add_tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Tags to add, keeping existing ones — e.g. 'confirmed-valid' "
+                        "even as status moves to 'duplicate' after platform triage."
+                    ),
+                },
+                "remove_tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Tags to remove, keeping the rest.",
                 },
             },
         },

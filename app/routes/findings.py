@@ -279,6 +279,7 @@ def add_finding():
             description=request.form.get("description", ""),
             poc=request.form.get("poc", ""),
             program_id=pid,
+            tags=request.form.get("tags", ""),
         )
         db.session.add(finding)
         db.session.flush()
@@ -421,6 +422,7 @@ def edit_finding(fid):
         finding.description = request.form.get("description", "")
         finding.poc = request.form.get("poc", "")
         finding.program_id = request.form.get("program_id", type=int) or None
+        finding.tags = request.form.get("tags", "")
         finding.updated_at = datetime.now(timezone.utc)
 
         _handle_artifacts(finding)
@@ -469,6 +471,35 @@ def update_status(fid):
         finding.updated_at = datetime.now(timezone.utc)
         db.session.commit()
         flash(f"Status updated to '{new_status}' ✓", "success")
+    return redirect(url_for("findings.detail", fid=fid))
+
+
+# ── Quick tags update ────────────────────────────────────────────────────────
+
+
+@findings_bp.route("/findings/<int:fid>/tags/add", methods=["POST"])
+@login_required
+def add_tag(fid):
+    finding = Finding.query.get_or_404(fid)
+    new_tags = [t.strip() for t in request.form.get("tags", "").split(",") if t.strip()]
+    current = finding.tags
+    for t in new_tags:
+        if t not in current:
+            current.append(t)
+    finding.tags = current
+    finding.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return redirect(url_for("findings.detail", fid=fid))
+
+
+@findings_bp.route("/findings/<int:fid>/tags/remove", methods=["POST"])
+@login_required
+def remove_tag(fid):
+    finding = Finding.query.get_or_404(fid)
+    tag = request.form.get("tag", "")
+    finding.tags = [t for t in finding.tags if t != tag]
+    finding.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
     return redirect(url_for("findings.detail", fid=fid))
 
 
