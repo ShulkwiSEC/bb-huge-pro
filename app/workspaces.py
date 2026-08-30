@@ -113,10 +113,13 @@ def ensure_program_workspace(program) -> Path:
     repo_root = harness_root.parent
     graph_root = repo_root / "graphify-out"
     graph_root.mkdir(exist_ok=True)
+    agents_root = repo_root / ".agents"
+    agents_root.mkdir(exist_ok=True)
     _ensure_symlink(workspace / ".claude", harness_root, directory=True)
     _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
+    _ensure_symlink(workspace / ".agents", agents_root, directory=True)
 
     prompt = workspace / "CLAUDE.md"
     temporary = workspace / ".CLAUDE.md.tmp"
