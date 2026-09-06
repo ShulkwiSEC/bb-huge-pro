@@ -50,7 +50,7 @@ that still requires the operator to assemble it.
 
 Before writing, gather:
 ```
-Platform: [HackerOne / Bugcrowd / Intigriti / Immunefi]
+Platform: [Bugbounty.sa / HackerOne / Bugcrowd / Intigriti / Immunefi]
 Bug class: [IDOR / SSRF / XSS / Auth bypass / ...]
 Endpoint: [exact URL]
 Method: [GET/POST/PUT/DELETE]
@@ -84,6 +84,39 @@ IDOR read PII (auth required): AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N = 6.5 Medium
 Auth bypass → admin (no auth): AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H = 9.8 Critical
 SSRF → cloud metadata:         AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:N = 9.1 Critical
 ```
+
+## Bugbounty.sa Format
+
+NOT Markdown, and NOT one blob. Bugbounty.sa report fields are a Quill rich-text
+editor (stored as HTML); pasted Markdown renders literally. A report is split
+into metadata + four rich-text sections. Write each section in Markdown and
+submit through the `bbsa` CLI (`/data/Work/bbsa`), which converts to the correct
+HTML and validates locally — do not hand the operator a single Markdown blob.
+
+Read `.claude/references/report-style-bugbountysa.txt` for the full rules. Fill:
+
+```
+Metadata:
+  title     : [Bug Class] in [endpoint/feature] allows [impact]
+  domain    : https://<in-scope host>        (or bare IPv4)
+  endpoint  : /exact/path
+  type      : <EXACT value from `bbsa reports types` — 228-entry taxonomy>
+  parameter : <name, [A-Za-z0-9_-] only, optional>
+
+Body sections (Markdown → converted; ≤5000 chars HTML each):
+  ## Summary        impact-first, 1-2 sentences; put CVSS vector here (no CVSS field)
+  ## Proof of Concept   exact steps + request/response in fenced blocks; PoC code if policy requires
+  ## Impact         concrete attacker capability, reproduced only
+  ## Remediation    root-cause fix + validation step
+```
+
+Editor limits: h3/h4 only, bold/underline/strike (no italic), inline+block code,
+one-level lists, blockquote, link. No tables, no embedded images (attach files).
+
+Submission is IRREVERSIBLE — a researcher cannot edit/withdraw/delete a filed
+report. Deliver the report as a local draft (`bbsa reports draft ...`) for
+operator review (`bbsa reports show <id>`). Never push; the operator submits with
+`BBSA_ALLOW_PUSH=1 bbsa reports push <id> --agree` after explicit approval.
 
 ## HackerOne Format
 

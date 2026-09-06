@@ -1,47 +1,49 @@
-BUGBOUNTY.SA — REPORT STYLE (BASIC MARKDOWN)
+BUGBOUNTY.SA — REPORT STYLE (RICH TEXT, NOT MARKDOWN)
 
-HARD RULE: Bugbounty.sa supports a useful BASIC Markdown subset. Use Markdown
-where it improves scanning, especially headings, lists, emphasis, blockquotes,
-inline code, and fenced code blocks. Do not describe the platform as plain-text
-only or strip supported formatting from a report.
+HARD RULE: Bugbounty.sa does NOT render Markdown. Its report fields are a Quill
+rich-text editor that stores HTML. Markdown syntax pasted into them shows up as
+literal **asterisks**, ## and backticks. Never describe this platform as
+"basic Markdown".
 
-SAFE FORMATTING
-- Headings: # for the title and ## for report sections.
-- Emphasis: **bold** for key results and *italic* sparingly.
-- Code: `inline code` for parameters and fenced blocks for requests, responses,
-  payloads, and exploit code. Add a language such as http, bash, or python.
-- Lists: numbered reproduction steps and standard - bullets.
-- Quotes: > for a short observed result or important caveat.
-- URLs: raw URLs are safest. Use descriptive Markdown links only when verified
-  in the report preview.
+TWO CORRECT SUBMISSION PATHS
+1. bbsa CLI (preferred): write the report in Markdown, then draft it with the
+   companion tool at /data/Work/bbsa, which converts Markdown to the exact HTML
+   subset Quill stores and validates it locally. See "SUBMITTING VIA bbsa" below.
+2. Web editor by hand: format with the Quill TOOLBAR buttons. Do not paste
+   Markdown and expect it to render.
 
-AVOID UNLESS PREVIEWED
-- Tables, embedded HTML, footnotes, task lists, and complex nested formatting.
-- Markdown images for evidence; upload screenshots as platform attachments.
-- Decorative formatting that makes a technical report harder to scan.
+WHAT THE EDITOR SUPPORTS (Quill toolbar)
+- Headings: h3 and h4 ONLY. No h1/h2. In Markdown source used with bbsa, "#" and
+  "##" both fold into the top available heading, so do not depend on more than
+  two heading levels.
+- Emphasis: bold, underline, strikethrough. NO italic button — use bold.
+- Code: inline `code` and fenced ``` blocks (both supported / converted).
+- Lists: ordered and bullet, ONE LEVEL. Nested lists flatten.
+- Blockquotes, links, text color, alignment.
+- AVOID entirely: tables, footnotes, task lists, embedded Markdown images,
+  raw HTML. Attach screenshots as files.
+- Each body field is capped at 5000 characters of stored HTML.
 
-TEMPLATE
+REPORT FIELDS (not one blob — the platform splits these)
+- title      : plain text
+- domain     : scheme + host (https://nour.net.sa) or a bare IPv4
+- endpoint   : a path (/path/to/thing)
+- type       : EXACT value from the platform taxonomy (run: bbsa reports types)
+- parameter  : [A-Za-z0-9_-] only, optional
+- summary, poc, impact, remediation : rich-text body sections
+
+TEMPLATE (write in Markdown; bbsa converts. "# Title" + "## Section" map to fields)
 ====================================================================
 # [Vulnerability type] in [endpoint/feature] allows [impact]
 
 ## Summary
 One or two direct sentences explaining the flaw and demonstrated impact.
 
-## Affected Asset
-https://nour.net.sa/...
-
-## Severity
-**[Critical/High/Medium/Low]** — CVSS 3.1: X.X
-`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N`
-
-## Steps to Reproduce
+## Proof of Concept
 1. State the required account, role, and starting state.
 2. Send the exact request or perform the exact action.
-3. Repeat with the control case when relevant.
-4. Observe the unauthorized result.
-
-## Proof of Concept
-PoC / exploit code is mandatory when required by the program policy.
+3. Observe the unauthorized result. PoC / exploit code is mandatory when the
+   program policy requires it.
 
 ```http
 GET /path?param=payload HTTP/1.1
@@ -62,16 +64,32 @@ consequence. Do not inflate beyond the reproduced evidence.
 
 ## Remediation
 Give a short, root-cause fix and a practical validation step.
-
-## References
-- https://owasp.org/...
 ====================================================================
+
+NOTE ON FIELDS NOT IN THE MARKDOWN BODY
+Severity/CVSS, affected asset (domain/endpoint), vulnerability type, and
+references are entered as report metadata or in the body prose — there is no
+dedicated "Severity" or "References" field. Keep CVSS in the Summary or Impact
+section. Affected asset is the domain + endpoint metadata.
+
+SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
+- Read-side is always safe: `bbsa reports list`, `bbsa reports show <id>`,
+  `bbsa programs show <id>`, `bbsa reports types --search <kw>`.
+- Draft (writes a local file, sends NOTHING):
+    bbsa reports draft --program <PID> --domain https://nour.net.sa \
+      --endpoint /path --type '<exact type>' --parameter <p> report.md
+- Review: `bbsa reports show d1` (renders it, reports what still blocks a push).
+- Push is DISABLED by default and unretractable. Only the operator submits, with
+  explicit approval, both switches set:
+    BBSA_ALLOW_PUSH=1 bbsa reports push d1 --agree
+  Never set BBSA_ALLOW_PUSH in a profile/.env/allowlist; pass it inline once.
+
+IRREVERSIBLE: a researcher cannot edit, withdraw, or delete a submitted report.
+Preview as a draft, get operator approval, then push. Never file a test report.
 
 PROGRAM POLICY REMINDERS (NourNet on Bugbounty.sa)
 - PoC / exploit code is MANDATORY or the report is rejected.
 - One vulnerability per report.
 - Do not use automated-tool or scanner output as the report body.
 - Show security impact on the in-scope asset (nour.net.sa).
-- Attach screenshots as files rather than relying on embedded Markdown images.
-- Preview the rendered report before submission; simplify any unsupported
-  advanced Markdown without removing headings or code formatting.
+- Attach screenshots as files rather than embedded images.

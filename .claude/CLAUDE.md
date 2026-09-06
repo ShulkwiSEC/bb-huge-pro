@@ -3,9 +3,13 @@
 ## Platforms & report style
 Two platforms in use. Pick style by where the report goes:
 
-- **Bugbounty.sa** — Basic Markdown is supported. Use headings, lists, emphasis,
-  blockquotes, inline code, and fenced code blocks. Avoid advanced constructs
-  such as tables or embedded HTML unless the platform preview confirms them.
+- **Bugbounty.sa** — NOT Markdown. Report fields are a Quill rich-text editor
+  storing HTML; pasted Markdown renders as literal `**asterisks**`. Write the
+  report in Markdown and submit through the `bbsa` CLI (`/data/Work/bbsa`), which
+  converts to the correct HTML and validates locally — or format by hand with the
+  web editor's toolbar. Editor supports h3/h4 only, bold/underline/strike (no
+  italic), code, one-level lists, quotes, links; no tables or embedded images;
+  5000-char/field. Submission is IRREVERSIBLE (no researcher edit/withdraw).
   Load `.claude/references/report-style-bugbountysa.txt` before writing.
 - **HackerOne** — Markdown IS supported; use it. Load
   `.claude/references/report-style-hackerone.md` before writing.

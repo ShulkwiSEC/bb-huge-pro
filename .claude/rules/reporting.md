@@ -11,7 +11,8 @@ Before testing or writing, read:
   rewards, and other local program documents.
 - `bb_get_program_brief` and the complete finding, notes, artifacts, and linked work.
 - The platform reference selected by the program documents:
-  - Bugbounty.sa (basic Markdown, not plain text):
+  - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
+    the `bbsa` CLI convert, or format by hand in the web editor):
     `.claude/references/report-style-bugbountysa.txt`
   - HackerOne: `.claude/references/report-style-hackerone.md`
   - Other platforms: use a matching local `memory/platforms/` reference. If none
@@ -43,6 +44,11 @@ value does not override explicit evidence that the program is hosted elsewhere.
   false, or empty accidental records whose removal loses no useful research trail.
 - Never delete or change the lifecycle status of `reported` or `rewarded` findings.
 - Never submit externally. Submission and follow-up always require operator approval.
+- Bugbounty.sa specifically: submission is irreversible (a researcher cannot edit,
+  withdraw, or delete a filed report). Prepare it as a local draft via
+  `bbsa reports draft`, have the operator review with `bbsa reports show`, and let
+  the operator push it — `bbsa reports push` is disabled unless `BBSA_ALLOW_PUSH=1`
+  and `--agree` are both set. Never push, and never persist `BBSA_ALLOW_PUSH`.
 
 For a confirmed finding, `title` and `description` must be copy-ready for the chosen
 platform. The description includes summary, affected asset, severity justification,
