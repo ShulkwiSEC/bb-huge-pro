@@ -140,10 +140,24 @@ bb_create_program({
   name: "<Program Name>",
   platform: "<hackerone|bugcrowd|intigriti|private|...>",
   program_url: "<link to program page if known>",
+  logo_url: "/static/logos/<slug>.<ext>",   // REQUIRED — real brand logo, self-hosted (see below)
   scope_in: [],   // fill from h1-brain or leave empty for now
   scope_out: []
 })
 ```
+
+**`logo_url` is required — set the REAL brand logo, not a favicon placeholder.**
+Do NOT store the platform's signed `avatar` URL: it expires (~30 min) and 403s
+once the signature is stripped. Instead download the image bytes and self-host:
+1. Fetch the fresh avatar (`bbsa programs show <platform_id> --json` → `.avatar`),
+   download it. If it is NOT the platform's generic default (several programs
+   under one company share an identical placeholder — compare md5), save to
+   `app/static/logos/<slug>.<ext>` and set `logo_url=/static/logos/<slug>.<ext>`
+   (portal serves it same-origin, never expires).
+2. If it IS the generic default, scrape the brand site instead (`og:image`,
+   `apple-touch-icon`, `/assets/img/logo*.png`) and self-host the same way.
+3. Only if no real logo is reachable, fall back to
+   `https://www.google.com/s2/favicons?domain=<primary-domain>&sz=128`.
 
 #### Step 3 — Pull Program Brief
 ```
