@@ -8,3 +8,4 @@
 - [Persist auth sessions](feedback_persist_auth_sessions.md) — authenticated-hunting forks must call bb_save_session right after login or the next fork can't resume.
 - [Flagyard/Tuwaiq shared auth](project_flagyard_tuwaiq_shared_auth.md) — Flagyard (prog 5) auth runs through Tuwaiq's Keycloak (sso.tuwaiq.edu.sa); curl registration there is unreliable as of 2026-08-30, check for an existing session first.
 - [Self-register accounts](feedback_self_register_accounts.md) — don't stop to ask the operator for a target login; use bb_provision_identity/bb_read_inbox (gated by program.self_registration_allowed).
+- [Portal ops: URL & gate](portal_ops_url_and_gate.md) — portal is on :5500 not 5000; flip self_registration_allowed via REST PATCH; program PATCH clobbers .bb-hunt-progress (back it up).
