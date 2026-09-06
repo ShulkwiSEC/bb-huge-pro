@@ -4,10 +4,13 @@ from datetime import datetime, timezone
 from flask import (Blueprint, render_template, request, redirect,
                    url_for, flash, current_app, jsonify)
 from .. import db
+from .. import mailclient
 from ..models import (
     ASSET_ENVIRONMENTS,
     ASSET_KINDS,
     CONFIDENCE_LEVELS,
+    IDENTITY_STATUSES,
+    Identity,
     ENDPOINT_PROTOCOLS,
     HYPOTHESIS_STATUSES,
     OBSERVATION_CATEGORIES,
@@ -78,6 +81,11 @@ def detail(pid):
         .limit(50)
         .all()
     )
+    identities = (
+        Identity.query.filter_by(program_id=pid)
+        .order_by(Identity.label)
+        .all()
+    )
     target_context = TargetContext.query.filter_by(program_id=pid).first()
     recon_jobs = (
         ReconJob.query.filter_by(program_id=pid)
@@ -119,6 +127,8 @@ def detail(pid):
         observations=observations,
         hypotheses=hypotheses,
         artifacts=artifacts,
+        identities=identities,
+        identity_statuses=IDENTITY_STATUSES,
         target_context=target_context,
         recon_job=recon_job,
         recon_jobs=recon_jobs,
@@ -500,6 +510,95 @@ def delete_endpoint(eid):
     db.session.commit()
     flash("Endpoint deleted.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#assets")
+
+
+# ── Identities: self-managed target accounts ──────────────────────────────────
+
+@programs_bp.route("/programs/<int:pid>/self-registration/toggle", methods=["POST"])
+@login_required
+def toggle_self_registration(pid):
+    program = Program.query.get_or_404(pid)
+    program.self_registration_allowed = not program.self_registration_allowed
+    db.session.commit()
+    state = "enabled" if program.self_registration_allowed else "disabled"
+    flash(f"Self-registration {state} for this program.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#identities")
+
+
+@programs_bp.route("/programs/<int:pid>/identities/provision", methods=["POST"])
+@login_required
+def provision_identity(pid):
+    program = Program.query.get_or_404(pid)
+    if not program.self_registration_allowed:
+        flash("Enable self-registration first (creating accounts may violate the target's ToS/scope).", "error")
+        return redirect(url_for("programs.detail", pid=pid) + "#identities")
+    label = (request.form.get("label") or "default").strip() or "default"
+    provider = request.form.get("email_provider") or mailclient.DEFAULT_PROVIDER
+    if Identity.query.filter_by(program_id=pid, label=label).first():
+        flash(f"Identity label '{label}' already exists.", "error")
+        return redirect(url_for("programs.detail", pid=pid) + "#identities")
+    try:
+        mailbox = mailclient.provision(provider=provider)
+    except Exception as exc:
+        flash(f"Email provisioning failed: {exc}", "error")
+        return redirect(url_for("programs.detail", pid=pid) + "#identities")
+    db.session.add(Identity(
+        program_id=pid, label=label,
+        email_address=mailbox["address"], email_provider=mailbox["provider"],
+        email_password_encrypted=mailbox["password"], email_token_encrypted=mailbox.get("token"),
+        login_url=request.form.get("login_url") or None,
+        status="email_ready", created_by="web-ui",
+    ))
+    db.session.commit()
+    flash(f"Provisioned {mailbox['address']} (label: {label}) ✓", "success")
+    return redirect(url_for("programs.detail", pid=pid) + "#identities")
+
+
+@programs_bp.route("/programs/<int:pid>/identities/add", methods=["POST"])
+@login_required
+def add_identity(pid):
+    Program.query.get_or_404(pid)
+    label = (request.form.get("label") or "default").strip() or "default"
+    if Identity.query.filter_by(program_id=pid, label=label).first():
+        flash(f"Identity label '{label}' already exists.", "error")
+        return redirect(url_for("programs.detail", pid=pid) + "#identities")
+    db.session.add(Identity(
+        program_id=pid, label=label,
+        email_address=request.form.get("email_address") or None,
+        email_provider="manual",
+        login_username_encrypted=request.form.get("login_username") or None,
+        login_secret_encrypted=request.form.get("login_secret") or None,
+        login_url=request.form.get("login_url") or None,
+        status=request.form.get("status") or "active", created_by="web-ui",
+        notes=request.form.get("notes", ""),
+    ))
+    db.session.commit()
+    flash(f"Added identity '{label}' ✓", "success")
+    return redirect(url_for("programs.detail", pid=pid) + "#identities")
+
+
+@programs_bp.route("/identities/<int:iid>/update", methods=["POST"])
+@login_required
+def update_identity(iid):
+    identity = Identity.query.get_or_404(iid)
+    if request.form.get("status"):
+        identity.status = request.form["status"]
+    if "notes" in request.form:
+        identity.notes = request.form.get("notes", "")
+    db.session.commit()
+    flash("Identity updated.", "info")
+    return redirect(url_for("programs.detail", pid=identity.program_id) + "#identities")
+
+
+@programs_bp.route("/identities/<int:iid>/delete", methods=["POST"])
+@login_required
+def delete_identity(iid):
+    identity = Identity.query.get_or_404(iid)
+    pid = identity.program_id
+    db.session.delete(identity)
+    db.session.commit()
+    flash("Identity deleted.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#identities")
 
 
 # ── Recon: Edit ───────────────────────────────────────────────────────────────

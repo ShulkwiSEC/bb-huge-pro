@@ -450,6 +450,7 @@
       <button class="tab-btn active" onclick="showTab('brief',this)" id="brief-tab-btn">Brief</button>
       <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count">{{ findings|length }}</span></button>
       <button class="tab-btn" onclick="showTab('assets',this)" id="assets-tab-btn">Assets<span class="tab-count">{{ assets|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count">{{ identities|length }}</span></button>
       <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count">{{ observations|length }}</span></button>
       <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
       <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
@@ -776,6 +777,99 @@
             <button type="submit" class="btn btn-primary btn-sm">Add</button>
           </div>
           <div class="form-group mt-4"><label>Notes</label><textarea name="notes"></textarea></div>
+        </form>
+      </div>
+    </div>
+
+
+    <!-- ═══════════════════════════════════════════════════════
+         IDENTITIES TAB — self-managed target accounts
+    ════════════════════════════════════════════════════════ -->
+    <div id="tab-identities" class="tab-panel">
+      <div class="obs-card" style="margin-bottom:14px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:600">Self-registration
+            {% if program.self_registration_allowed %}
+              <span class="badge badge-low" style="margin-left:6px">ENABLED</span>
+            {% else %}
+              <span class="badge badge-critical" style="margin-left:6px">DISABLED</span>
+            {% endif %}
+          </div>
+          <div class="tiny" style="margin-top:6px;max-width:640px">
+            When enabled, agents may provision disposable inboxes and self-register accounts on this
+            target. Off by default — creating accounts can violate a program's ToS/scope. Enable only
+            when policy allows it.
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}">
+          <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
+            {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
+          </button>
+        </form>
+      </div>
+
+      {% if identities %}
+        {% for i in identities %}
+          <div class="obs-card" style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+              <div>
+                <div style="font-weight:600">
+                  <span class="brief-chip">{{ i.label }}</span>
+                  <span class="badge badge-{{ 'low' if i.status in ['active','verified'] else ('critical' if i.status == 'burned' else 'informational') }}">{{ i.status }}</span>
+                  {% if i.email_address %}<span class="mono-tiny" style="margin-left:6px">{{ i.email_address }}</span>{% endif %}
+                </div>
+                <div class="meta-line" style="margin-top:6px">
+                  {% if i.email_provider %}<span class="tiny">via {{ i.email_provider }}</span>{% endif %}
+                  {% if i.login_url %}<span class="tiny">· {{ i.login_url }}</span>{% endif %}
+                  <span class="mono-tiny">#{{ i.id }}</span>
+                </div>
+                {% if i.notes %}<div class="tiny" style="margin-top:6px">{{ i.notes }}</div>{% endif %}
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                <form method="POST" action="{{ url_for('programs.update_identity', iid=i.id) }}" style="display:flex;gap:4px;align-items:center">
+                  <select name="status" onchange="this.form.submit()" style="font-size:11px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
+                    {% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == i.status }}>{{ s }}</option>{% endfor %}
+                  </select>
+                </form>
+                <form method="POST" action="{{ url_for('programs.delete_identity', iid=i.id) }}" onsubmit="return confirm('Delete identity {{ i.label }}?')">
+                  <button type="submit" class="btn btn-danger btn-sm" style="font-size:10px">Delete</button>
+                </form>
+              </div>
+            </div>
+            <div class="tiny" style="margin-top:8px;color:var(--muted)">
+              Secrets (email password, login secret) are never shown in the UI — read them via the API /
+              MCP with include_secret. The captured cookie session lives under the same label in
+              <a href="#" onclick="document.querySelector('[onclick*=\'brief\']').click();return false" style="color:var(--accent2)">Sessions</a>.
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="muted-box">No accounts tracked yet. Provision a disposable one below, or add an existing account.</div>
+      {% endif %}
+
+      <div class="inline-form" style="margin-top:14px">
+        <div class="brief-label">+ Provision disposable account (temp email)</div>
+        <form method="POST" action="{{ url_for('programs.provision_identity', pid=program.id) }}">
+          <div class="form-row">
+            <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
+            <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
+            <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
+            <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="inline-form" style="margin-top:10px">
+        <div class="brief-label">+ Add existing account (operator-supplied)</div>
+        <form method="POST" action="{{ url_for('programs.add_identity', pid=program.id) }}">
+          <div class="form-row">
+            <div><label>Label</label><input type="text" name="label" required></div>
+            <div><label>Username / email</label><input type="text" name="login_username"></div>
+            <div><label>Secret</label><input type="text" name="login_secret"></div>
+            <div><label>Status</label><select name="status">{% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == 'active' }}>{{ s }}</option>{% endfor %}</select></div>
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </div>
+          <div class="form-row"><div style="flex:2"><label>Login URL</label><input type="text" name="login_url"></div><div style="flex:3"><label>Notes</label><input type="text" name="notes"></div></div>
         </form>
       </div>
     </div>
@@ -1164,6 +1258,7 @@
     '#hypotheses': 'hypotheses-tab-btn',
     '#artifacts': 'artifacts-tab-btn',
     '#assets': 'assets-tab-btn',
+    '#identities': 'identities-tab-btn',
     '#logs': 'logs-tab-btn'
   };
   const btnId = hashToTab[window.location.hash];

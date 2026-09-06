@@ -204,6 +204,9 @@ class Program(db.Model):
     summary = db.Column(db.Text, nullable=False, default="")
     auto_brief = db.Column(db.Text, nullable=False, default="")
     _tech_stack = db.Column("tech_stack", db.Text, nullable=False, default="[]")
+    # Off by default: creating accounts on a target can violate its ToS/scope.
+    # Operator flips this on per-program before agents self-provision identities.
+    self_registration_allowed = db.Column(db.Boolean, nullable=False, default=False)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -257,6 +260,7 @@ class Program(db.Model):
             "summary": self.summary,
             "auto_brief": self.auto_brief,
             "tech_stack": self.tech_stack,
+            "self_registration_allowed": self.self_registration_allowed,
             "active": self.active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "stats": self.stats(),
@@ -792,6 +796,70 @@ class AuthSession(db.Model):
         if include_secret:
             result["cookies"] = _load_json(self.cookies_encrypted, None)
             result["headers"] = _load_json(self.headers_encrypted, None)
+        return result
+
+
+# Lifecycle of a self-managed target account:
+#   email_ready  disposable inbox provisioned, not yet used on the target
+#   registered   signup submitted, awaiting email/OTP verification
+#   verified     email/OTP confirmed, credentials work
+#   active       usable for hunting (session captured via bb_save_session)
+#   expired      inbox/session no longer valid, re-verify before use
+#   burned       account locked/banned/rate-limited — do not reuse
+IDENTITY_STATUSES = ["email_ready", "registered", "verified", "active", "expired", "burned"]
+IDENTITY_PROVIDERS = ["mailtm", "mailgw", "manual"]
+
+
+class Identity(db.Model):
+    """A self-managed account ON A TARGET — the thing agents used to stop and ask
+    the operator for. Bundles the disposable email + inbox access + the target
+    login secret + a lifecycle status. Program+label scoped, so a program can
+    hold many (attacker/victim/admin/low-priv) for IDOR/BOLA/priv-esc testing.
+    The captured cookie session lives in AuthSession under the same label;
+    reusable API keys live in Credential. This is the account record itself."""
+
+    __tablename__ = "identities"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    label = db.Column(db.String(100), nullable=False, default="default")
+    email_address = db.Column(db.String(320), nullable=True)
+    email_provider = db.Column(db.String(20), nullable=False, default="mailtm")
+    # named *_encrypted to match the Credential/AuthSession vault convention
+    # (plaintext at rest today; gated behind include_secret on read).
+    email_password_encrypted = db.Column(db.Text, nullable=True)
+    email_token_encrypted = db.Column(db.Text, nullable=True)
+    login_username_encrypted = db.Column(db.Text, nullable=True)
+    login_secret_encrypted = db.Column(db.Text, nullable=True)
+    login_url = db.Column(db.String(500), nullable=True)
+    phone = db.Column(db.String(40), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="email_ready")
+    created_by = db.Column(db.String(100), nullable=True)
+    notes = db.Column(db.Text, nullable=False, default="")
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    program = db.relationship("Program", backref=db.backref("identities", lazy=True, cascade="all, delete-orphan"))
+
+    def to_dict(self, include_secret=False):
+        result = {
+            "id": self.id,
+            "program_id": self.program_id,
+            "label": self.label,
+            "email_address": self.email_address,
+            "email_provider": self.email_provider,
+            "login_username": self.login_username_encrypted if include_secret else None,
+            "login_url": self.login_url,
+            "phone": self.phone,
+            "status": self.status,
+            "created_by": self.created_by,
+            "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_secret:
+            result["email_password"] = self.email_password_encrypted
+            result["login_secret"] = self.login_secret_encrypted
         return result
 
 

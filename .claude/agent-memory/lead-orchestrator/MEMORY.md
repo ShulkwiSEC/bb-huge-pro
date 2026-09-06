@@ -7,3 +7,4 @@
 - [Recon agent scan intensity](feedback_recon_agent_scan_intensity.md) — cap nuclei to one pass, no rate-limit-escalating reruns; user had to manually stop an over-scanning recon-agent.
 - [Persist auth sessions](feedback_persist_auth_sessions.md) — authenticated-hunting forks must call bb_save_session right after login or the next fork can't resume.
 - [Flagyard/Tuwaiq shared auth](project_flagyard_tuwaiq_shared_auth.md) — Flagyard (prog 5) auth runs through Tuwaiq's Keycloak (sso.tuwaiq.edu.sa); curl registration there is unreliable as of 2026-08-30, check for an existing session first.
+- [Self-register accounts](feedback_self_register_accounts.md) — don't stop to ask the operator for a target login; use bb_provision_identity/bb_read_inbox (gated by program.self_registration_allowed).

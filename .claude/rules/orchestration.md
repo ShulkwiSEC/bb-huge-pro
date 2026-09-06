@@ -15,6 +15,10 @@ matching primary specialist exists in `.claude/coordinators.json`.
    relevant queue summary and do only enough inspection to classify the work.
 2. Choose one primary owner:
    - `recon-agent`: in-scope discovery and attack-surface inventory.
+   - `identity-manager`: establish/maintain authenticated access — self-register
+     accounts (disposable email + OTP), log in, capture the reusable session, and
+     manage the account lifecycle. Dispatch when a target needs a login none is
+     stored, or a second account is needed for authorization testing.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
    - `web3-auditor`: in-scope smart-contract analysis.
@@ -33,6 +37,15 @@ matching primary specialist exists in `.claude/coordinators.json`.
 - Recon, validation, chaining, and Web3 specialists return evidence to the lead.
   The report-writer is the only specialist allowed to make final finding verdicts,
   snapshot drafts, and rewrite submission fields under `.claude/rules/reporting.md`.
+- The `identity-manager` is the only specialist that provisions accounts and mutates
+  identity/session state (`bb_provision_identity`, `bb_save_session`, identity
+  lifecycle). It is gated by `self_registration_allowed`: if that flag is off it must
+  not provision — it returns a blocker and the lead owns the `bb_ask_operator`
+  approval. It never flips the gate. Other specialists consume the result read-only
+  by label (`bb_get_session` / `bb_get_identity`); they never self-register. When
+  dispatching authenticated work, the lead passes the identity label in the handoff
+  and ensures an active account/session exists first (dispatch `identity-manager` if
+  not).
 - The lead reviews specialist output against program policy and stored evidence. It
   merges by proof, not consensus, and sends deficient work back to the same owner.
 - External submission and follow-up always require the operator. Never infer that

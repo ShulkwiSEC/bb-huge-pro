@@ -55,6 +55,18 @@ Discord mirrors are outbound-only. See `inbox.md` for the complete ask/resume co
 * `bb_update_endpoint` — Update endpoint details
 * `bb_delete_endpoint` — Delete an endpoint
 
+### Identities — Self-Managed Target Accounts
+
+Self-register instead of stopping to ask the operator for a login. See
+`references/identity-management.md`.
+
+* `bb_provision_identity` — Mint a disposable inbox + open an account identity (gated by `self_registration_allowed`)
+* `bb_read_inbox` — Read the disposable inbox for OTP / magic link (`extract=true` returns codes+links)
+* `bb_add_identity` — Record an existing/operator-supplied account (`email_provider="manual"`)
+* `bb_list_identities` / `bb_get_identity` — List accounts + status; get one with secrets to log in
+* `bb_update_identity` — Store login secret; advance status registered→verified→active, or mark expired/burned
+* `bb_delete_identity` — Remove a burned/duplicate account
+
 ### Context Persistence
 
 * `bb_get_context` — Retrieve saved pre-hunt context/Q&A
