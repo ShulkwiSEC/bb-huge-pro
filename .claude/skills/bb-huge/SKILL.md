@@ -493,6 +493,36 @@ reusable authenticated session.
 
 **Encryption**: Secrets are encrypted at rest with Fernet (symmetric AES-128-CBC). Credentials survive server restarts. Only the label, type, and URL are visible in listings — secrets require explicit `bb_add_credential` to store and `bb_delete_credential` to remove.
 
+### Identities — Self-Managed Target Accounts
+
+**Do not stop and ask the operator for a test account.** If a target needs a
+login and none is stored, self-register: provision a disposable inbox, sign up,
+pull the verification code from that inbox, and store the result. Full SOP in
+`references/identity-management.md`.
+
+| Tool | When to use |
+|------|-------------|
+| `bb_provision_identity` | Mint a disposable email + open a new account identity so you can self-register. **Gated** by `self_registration_allowed` (see program brief). |
+| `bb_read_inbox` | Read the disposable inbox to pull an OTP / magic link during signup or password reset (`extract=true` returns codes+links). No polling loop. |
+| `bb_add_identity` | Record an account you already have (operator-supplied or hand-registered); `email_provider="manual"`. |
+| `bb_list_identities` / `bb_get_identity` | See a program's accounts + lifecycle status; get one with its secrets to log in. |
+| `bb_update_identity` | Store the login secret after registering; advance status `registered→verified→active`, or mark `expired`/`burned`. |
+| `bb_delete_identity` | Remove a burned/duplicate account. |
+
+- **Gate**: `bb_provision_identity` requires `self_registration_allowed=true` on the
+  program (in the brief). If it's off, the operator hasn't approved creating
+  accounts on this target — creating them can violate ToS/scope. Ask once via
+  `bb_ask_operator`, record the ID, and continue other work; don't loop.
+- **Many accounts per program**: use distinct labels (`attacker`, `victim`,
+  `admin`, `low-priv`). One account can't prove IDOR/BOLA/priv-esc — provision
+  the second before you need it.
+- **After login succeeds**, capture the cookie session with `bb_save_session`
+  under the **same label**, then set the identity `status=active`. Every other
+  fork reuses it via `bb_get_session` — never re-log-in per fork.
+- **Human-only steps** (SMS/phone verification, CAPTCHA, phone-gated 2FA): the
+  agent can't do these — escalate via `bb_ask_operator`, store the phone on the
+  identity, and continue. Secrets are returned only with `include_secret`.
+
 ### Alert Rules
 
 | Tool | When to use |

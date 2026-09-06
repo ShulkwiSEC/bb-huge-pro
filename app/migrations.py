@@ -23,6 +23,7 @@ MIGRATION_PROGRAM_WORKSPACES = "20260827_program_workspaces"
 MIGRATION_ARTIFACTS = "20260828_artifacts"
 MIGRATION_INBOX = "20260828_inbox"
 MIGRATION_FINDING_TAGS = "20260830_finding_tags"
+MIGRATION_IDENTITIES = "20260906_identities"
 
 
 def run_migrations():
@@ -69,6 +70,7 @@ def _migrations():
         (MIGRATION_ARTIFACTS, _migration_artifacts),
         (MIGRATION_INBOX, _migration_inbox),
         (MIGRATION_FINDING_TAGS, _migration_finding_tags),
+        (MIGRATION_IDENTITIES, _migration_identities),
     ]
 
 
@@ -513,6 +515,53 @@ def _migration_finding_tags(conn):
         columns,
         "tags",
         "ALTER TABLE findings ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+    )
+
+
+def _migration_identities(conn):
+    """Self-managed target accounts (disposable email + login + lifecycle),
+    one per (program_id, label). Plus the per-program opt-in gate that must be
+    on before agents self-provision accounts on that target."""
+    inspector = inspect(conn)
+    if "programs" in inspector.get_table_names():
+        columns = {c["name"] for c in inspector.get_columns("programs")}
+        _add_column_if_missing(
+            conn,
+            columns,
+            "self_registration_allowed",
+            "ALTER TABLE programs ADD COLUMN self_registration_allowed BOOLEAN NOT NULL DEFAULT 0",
+        )
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS identities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                program_id INTEGER NOT NULL REFERENCES programs(id),
+                label VARCHAR(100) NOT NULL DEFAULT 'default',
+                email_address VARCHAR(320),
+                email_provider VARCHAR(20) NOT NULL DEFAULT 'mailtm',
+                email_password_encrypted TEXT,
+                email_token_encrypted TEXT,
+                login_username_encrypted TEXT,
+                login_secret_encrypted TEXT,
+                login_url VARCHAR(500),
+                phone VARCHAR(40),
+                status VARCHAR(20) NOT NULL DEFAULT 'email_ready',
+                created_by VARCHAR(100),
+                notes TEXT NOT NULL DEFAULT '',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS ix_identities_program_label
+            ON identities (program_id, label)
+            """
+        )
     )
 
 

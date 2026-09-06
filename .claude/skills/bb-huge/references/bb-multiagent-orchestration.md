@@ -14,6 +14,7 @@ portal queue to the installed primary specialists.
 
 | Queue kind | Ready record | Primary owner | Result |
 |---|---|---|---|
+| `auth-access` | target needs a login / a second test account, none active | `identity-manager` | active account(s) by label + captured reusable session, or exact blocker |
 | `triage` | open observation | `recon-agent` | evidence-backed enrichment or closure recommendation |
 | `validate` | open/testing hypothesis | `validator` | PASS, KILL, DOWNGRADE, or CHAIN REQUIRED |
 | `validate` | confirmed primitive needing a chain | `chain-builder` | reproduced chain or dry-cluster verdict |

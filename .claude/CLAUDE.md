@@ -32,6 +32,17 @@ work. Full contract: `.claude/rules/operator-questions.md` and
 Only test assets in the active program's scope.yaml. No subdomain wildcard
 unless explicitly granted.
 
+## Test accounts (self-service)
+Don't stop and ask the operator for a login. If a target needs an account and
+none is stored, self-register: `bb_provision_identity` (disposable email),
+sign up, `bb_read_inbox` for the OTP/link, store the secret, capture the
+session. Gated by the program's `self_registration_allowed` flag — off by
+default because creating accounts can violate a target's ToS/scope; get
+operator approval once via `bb_ask_operator` if it's off. Use distinct labels
+(attacker/victim/admin) for the multiple accounts an authz bug needs. SMS/phone
+and CAPTCHA are the only steps that still need a human. Full SOP:
+`.claude/skills/bb-huge/references/identity-management.md`.
+
 ## Tool-first hunting
 Apply `.claude/rules/scriptkid.md`: fingerprint first, reuse installed specialist
 programs for repetitive breadth, and manually verify every candidate and impact.

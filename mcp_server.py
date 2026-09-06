@@ -1209,6 +1209,124 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_provision_identity",
+        "description": (
+            "Self-register: mint a disposable email inbox and open a new account IDENTITY for a "
+            "program so you DON'T stop and ask the operator for an account. Returns the email "
+            "address to type into the target's signup form. Then drive signup (browser/curl), call "
+            "bb_read_inbox to pull the OTP/verification link, confirm it, store the login secret "
+            "with bb_update_identity, capture the session with bb_save_session (same label), and set "
+            "status=active. Use distinct labels (attacker/victim/admin/low-priv) for multiple "
+            "accounts on one program (IDOR/BOLA/priv-esc). GATED: the program must have "
+            "self_registration_allowed=true (see program brief); if not, get operator approval via "
+            "bb_ask_operator first — creating accounts can violate a target's ToS/scope."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "label": {"type": "string", "description": "Identity label, e.g. attacker, victim, admin. Defaults to 'default'."},
+                "email_provider": {"type": "string", "enum": ["mailtm", "mailgw"], "default": "mailtm"},
+                "login_url": {"type": "string", "description": "The target's signup/login URL, for your own reference."},
+                "created_by": {"type": "string", "description": "Your agent identity."},
+                "notes": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "bb_add_identity",
+        "description": (
+            "Record an account you already have (operator-supplied credentials, or one you "
+            "registered by hand) as an identity — instead of provisioning a fresh disposable inbox. "
+            "Upserts by (program_id, label). Not gated. Set email_provider='manual' when there is no "
+            "readable disposable inbox."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "label": {"type": "string", "description": "Defaults to 'default'."},
+                "email_address": {"type": "string"},
+                "email_provider": {"type": "string", "enum": ["mailtm", "mailgw", "manual"], "default": "manual"},
+                "email_password": {"type": "string"},
+                "login_username": {"type": "string"},
+                "login_secret": {"type": "string", "description": "The target-account password/token."},
+                "login_url": {"type": "string"},
+                "phone": {"type": "string"},
+                "status": {"type": "string", "enum": ["email_ready", "registered", "verified", "active", "expired", "burned"]},
+                "created_by": {"type": "string"},
+                "notes": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "bb_list_identities",
+        "description": "List self-managed accounts (identities) for a program — labels, emails, and lifecycle status. Secrets omitted unless include_secret=true.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "include_secret": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "bb_get_identity",
+        "description": "Get one identity by ID with its secrets (email password, login secret) so you can log in as it.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id": {"type": "integer"}},
+        },
+    },
+    {
+        "name": "bb_read_inbox",
+        "description": (
+            "Read an identity's disposable inbox to pull a verification code or magic link during "
+            "signup / password-reset — no polling loop, call it when you expect the mail to have "
+            "arrived. `match` filters messages by subject/sender substring; `extract=true` also "
+            "returns the OTP codes and links found in each message body."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+                "id": {"type": "integer", "description": "Identity ID."},
+                "match": {"type": "string", "description": "Substring filter on subject/from/intro, e.g. the target's name."},
+                "extract": {"type": "boolean", "description": "Also pull OTP codes + links out of message bodies."},
+            },
+        },
+    },
+    {
+        "name": "bb_update_identity",
+        "description": "Update an identity — store the login secret after registering, advance the lifecycle status (registered→verified→active, or mark expired/burned), set phone or notes.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+                "id": {"type": "integer"},
+                "login_username": {"type": "string"},
+                "login_secret": {"type": "string"},
+                "login_url": {"type": "string"},
+                "phone": {"type": "string"},
+                "status": {"type": "string", "enum": ["email_ready", "registered", "verified", "active", "expired", "burned"]},
+                "notes": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "bb_delete_identity",
+        "description": "Delete an identity by ID (e.g. a burned/duplicate account). Does not touch the linked AuthSession — delete that separately if needed.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {"id": {"type": "integer"}},
+        },
+    },
+    {
         "name": "bb_list_alerts",
         "description": "List alert rules for a program (including global rules). Shows trigger events and destinations.",
         "inputSchema": {
@@ -1657,6 +1775,32 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_delete_credential":
         return api_delete(f"/credentials/{args['id']}")
+
+    elif name == "bb_provision_identity":
+        pid = args.pop("program_id")
+        return api_post(f"/programs/{pid}/identities/provision", args)
+
+    elif name == "bb_add_identity":
+        pid = args.pop("program_id")
+        return api_post(f"/programs/{pid}/identities", args)
+
+    elif name == "bb_list_identities":
+        qs = _qs({"include_secret": "1" if args.get("include_secret") else None})
+        return api_get(f"/programs/{args['program_id']}/identities{'?' + qs if qs else ''}")
+
+    elif name == "bb_get_identity":
+        return api_get(f"/identities/{args['id']}")
+
+    elif name == "bb_read_inbox":
+        qs = _qs({"match": args.get("match"), "extract": "1" if args.get("extract") else None})
+        return api_get(f"/identities/{args['id']}/inbox{'?' + qs if qs else ''}")
+
+    elif name == "bb_update_identity":
+        iid = args.pop("id")
+        return api_patch(f"/identities/{iid}", args)
+
+    elif name == "bb_delete_identity":
+        return api_delete(f"/identities/{args['id']}")
 
     elif name == "bb_list_alerts":
         return api_get(f"/programs/{args['program_id']}/alerts")

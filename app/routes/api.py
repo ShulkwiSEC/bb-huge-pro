@@ -9,6 +9,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from .. import db
+from .. import mailclient
 from ..models import (
     AGENTS,
     ASSET_ENVIRONMENTS,
@@ -19,6 +20,8 @@ from ..models import (
     ENDPOINT_PROTOCOLS,
     FIELDS,
     HYPOTHESIS_STATUSES,
+    IDENTITY_PROVIDERS,
+    IDENTITY_STATUSES,
     INBOX_KINDS,
     INBOX_PRIORITIES,
     INBOX_STATUSES,
@@ -35,6 +38,7 @@ from ..models import (
     Endpoint,
     Finding,
     Hypothesis,
+    Identity,
     InboxMessage,
     Note,
     Observation,
@@ -319,6 +323,7 @@ def get_config():
         "features": {
             "batch_assets": True,
             "credential_vault": True,
+            "identity_vault": True,
             "session_resume": True,
             "finding_chaining": True,
             "alert_rules": True,
@@ -722,6 +727,8 @@ def update_program(pid):
         program.logo_url = data.get("logo_url")
     if "active" in data:
         program.active = bool(data["active"])
+    if "self_registration_allowed" in data:
+        program.self_registration_allowed = bool(data["self_registration_allowed"])
     _touch(program)
     _save()
     from ..workspaces import ensure_program_workspace
@@ -928,6 +935,181 @@ def update_session(sid):
 def delete_session(sid):
     session_row = AuthSession.query.get_or_404(sid)
     db.session.delete(session_row)
+    _save()
+    return jsonify({"deleted": True})
+
+
+# ── Identities (self-managed target accounts: email + login + lifecycle) ──────
+#
+# The layer that lets an agent self-register instead of stopping to ask the
+# operator for an account. `provision` mints a disposable inbox (app/mailclient.py)
+# and is gated by program.self_registration_allowed — creating accounts on a
+# target can violate its ToS/scope, so the operator opts in per program. The
+# agent then drives the target's signup via browser/curl, reads the OTP/magic
+# link from GET .../inbox, stores the login secret via PATCH, captures the
+# cookie session with bb_save_session (AuthSession, same label), and sets
+# status=active. Many identities per program via distinct labels
+# (attacker/victim/admin) for IDOR/BOLA/priv-esc testing.
+
+
+def _identity_from_data(pid, data):
+    return Identity(
+        program_id=pid,
+        label=(data.get("label") or "default").strip() or "default",
+        email_address=data.get("email_address"),
+        email_provider=data.get("email_provider", "manual"),
+        email_password_encrypted=data.get("email_password"),
+        login_username_encrypted=data.get("login_username"),
+        login_secret_encrypted=data.get("login_secret"),
+        login_url=data.get("login_url"),
+        phone=data.get("phone"),
+        status=data.get("status", "email_ready"),
+        created_by=data.get("created_by"),
+        notes=data.get("notes", ""),
+    )
+
+
+@api_bp.get("/programs/<int:pid>/identities")
+@api_key_required
+def list_identities(pid):
+    _require_program(pid)
+    include_secret = request.args.get("include_secret") == "1"
+    rows = Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()
+    return jsonify([i.to_dict(include_secret=include_secret) for i in rows])
+
+
+@api_bp.post("/programs/<int:pid>/identities")
+@api_key_required
+def create_identity(pid):
+    """Record an account you obtained elsewhere (operator-supplied or manually
+    registered). Not gated — it stores an existing account rather than creating
+    one on the target. Upserts by (program_id, label)."""
+    _require_program(pid)
+    data = request.get_json(force=True) or {}
+    err = _validate_from_data(data, "status", IDENTITY_STATUSES)
+    if err:
+        return err
+    label = (data.get("label") or "default").strip() or "default"
+    row = Identity.query.filter_by(program_id=pid, label=label).first()
+    if row is None:
+        row = _identity_from_data(pid, data)
+        db.session.add(row)
+    else:
+        _apply_identity_fields(row, data)
+    _touch(row)
+    _save()
+    return jsonify(row.to_dict(include_secret=True)), 201
+
+
+@api_bp.post("/programs/<int:pid>/identities/provision")
+@api_key_required
+def provision_identity(pid):
+    """Mint a disposable inbox and open a new identity (status=email_ready).
+    Gated: the program must have self_registration_allowed=True."""
+    program = Program.query.get_or_404(pid)
+    if not program.self_registration_allowed:
+        return jsonify({
+            "error": "self-registration is disabled for this program. Get operator "
+                     "approval (bb_ask_operator) and enable it before provisioning "
+                     "accounts on this target — creating accounts may violate its ToS/scope.",
+            "gate": "self_registration_allowed",
+        }), 403
+
+    data = request.get_json(force=True) or {}
+    provider = data.get("email_provider", mailclient.DEFAULT_PROVIDER)
+    label = (data.get("label") or "default").strip() or "default"
+    if Identity.query.filter_by(program_id=pid, label=label).first():
+        return jsonify({"error": f"identity label '{label}' already exists for this program"}), 409
+
+    try:
+        mailbox = mailclient.provision(provider=provider)
+    except Exception as exc:  # network/API failure — surface, don't crash
+        return jsonify({"error": f"email provisioning failed: {exc}"}), 502
+
+    row = Identity(
+        program_id=pid,
+        label=label,
+        email_address=mailbox["address"],
+        email_provider=mailbox["provider"],
+        email_password_encrypted=mailbox["password"],
+        email_token_encrypted=mailbox.get("token"),
+        login_url=data.get("login_url"),
+        status="email_ready",
+        created_by=data.get("created_by"),
+        notes=data.get("notes", ""),
+    )
+    db.session.add(row)
+    _save()
+    return jsonify(row.to_dict(include_secret=True)), 201
+
+
+@api_bp.get("/identities/<int:iid>")
+@api_key_required
+def get_identity(iid):
+    row = Identity.query.get_or_404(iid)
+    return jsonify(row.to_dict(include_secret=True))
+
+
+@api_bp.get("/identities/<int:iid>/inbox")
+@api_key_required
+def identity_inbox(iid):
+    """Read the disposable inbox to pull an OTP / magic link. `match` filters
+    (subject/from/intro substring); `extract=1` also returns codes+links per
+    message (reads full bodies). No polling loop — call when you expect mail."""
+    row = Identity.query.get_or_404(iid)
+    if not row.email_address or row.email_provider not in mailclient.PROVIDERS:
+        return jsonify({"error": "identity has no readable disposable inbox (provider is 'manual' or unset)"}), 400
+    try:
+        result = mailclient.list_messages(
+            row.email_provider,
+            row.email_address,
+            row.email_password_encrypted,
+            token=row.email_token_encrypted,
+            match=request.args.get("match"),
+            extract=request.args.get("extract") == "1",
+        )
+    except Exception as exc:
+        return jsonify({"error": f"inbox read failed: {exc}"}), 502
+    return jsonify(result)
+
+
+def _apply_identity_fields(row, data):
+    mapping = {
+        "email_address": "email_address",
+        "email_provider": "email_provider",
+        "email_password": "email_password_encrypted",
+        "login_username": "login_username_encrypted",
+        "login_secret": "login_secret_encrypted",
+        "login_url": "login_url",
+        "phone": "phone",
+        "status": "status",
+        "notes": "notes",
+        "label": "label",
+    }
+    for key, attr in mapping.items():
+        if key in data:
+            setattr(row, attr, data[key])
+
+
+@api_bp.patch("/identities/<int:iid>")
+@api_key_required
+def update_identity(iid):
+    row = Identity.query.get_or_404(iid)
+    data = request.get_json(force=True) or {}
+    err = _validate_from_data(data, "status", IDENTITY_STATUSES)
+    if err:
+        return err
+    _apply_identity_fields(row, data)
+    _touch(row)
+    _save()
+    return jsonify(row.to_dict(include_secret=True))
+
+
+@api_bp.delete("/identities/<int:iid>")
+@api_key_required
+def delete_identity(iid):
+    row = Identity.query.get_or_404(iid)
+    db.session.delete(row)
     _save()
     return jsonify({"deleted": True})
 
@@ -1181,6 +1363,7 @@ def get_program_brief(pid):
                     Hypothesis.status.in_(["open", "testing", "confirmed"]),
                 ).count(),
                 "artifacts": Artifact.query.filter_by(program_id=pid).count(),
+                "identities": Identity.query.filter_by(program_id=pid).count(),
                 "by_field": {
                     f: Finding.query.filter_by(program_id=pid, field=f).count()
                     for f in FIELDS
@@ -1195,6 +1378,11 @@ def get_program_brief(pid):
                 _hypothesis_summary(hypothesis) for hypothesis in open_hypotheses
             ],
             "duplicate_hotspots": _top_duplicate_hotspots(pid),
+            "self_registration_allowed": program.self_registration_allowed,
+            "identities": [
+                i.to_dict()
+                for i in Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()
+            ],
         }
     )
 
