@@ -110,6 +110,39 @@ full object; list items carry at least `id`, `name`, `is_active`):
 | GET  | `/reports/{id}/comments`, `/reports/{id}/comments/thread` | comments |
 | DELETE| `/comments/{id}` | delete comment |
 
+### Report submission body (`POST /programs/{pid}/reports`)
+
+JSON body observed in the SPA's report form:
+
+```
+title, domain, endpoint, type, parameter,
+summary, poc, impact, remediation,
+attachments: [<upload id>...], agreement1, agreement2, agreement3,
+recaptchaToken
+```
+
+- `summary`/`poc`/`impact`/`remediation` are **rich text (Quill HTML)**, not
+  Markdown or plain text, capped at **5000 chars of HTML each**. The editor's
+  toolbar exposes h3/h4, bold/underline/strike (no italic), inline+block code,
+  one-level ordered/bullet lists, blockquote, link, color, image. Anything
+  outside that subset (tables, nested lists, h1/h2) will not round-trip.
+- `domain` = scheme+host or bare IPv4; `endpoint` = a path; `parameter` =
+  `[A-Za-z0-9_-]`; `type` = an exact name from a **fixed 228-entry taxonomy**
+  hardcoded in the frontend (no endpoint serves it).
+- `agreement1..3` are three required boolean acknowledgements.
+- `recaptchaToken` is sent on every mutation; the `bbsa` CLI sends `null`
+  (UNVERIFIED against a real submission — first suspect if a push 422s).
+- Attachments/images upload separately via `POST /uploads`
+  (multipart `file` + `type`), returning an id placed in `attachments`.
+
+**Edit permission is role-gated.** `PUT /reports/{id}` and the `PATCH` status/
+title routes are for admins/triagers; a **researcher cannot edit, withdraw, or
+delete a report once submitted**. Submission is effectively irreversible.
+
+The companion `bbsa` CLI (`/data/Work/bbsa`) wraps read access plus a
+draft→push submission flow (Markdown→Quill-HTML conversion, local validation,
+`BBSA_ALLOW_PUSH`-gated push). Prefer it over hand-crafting this request.
+
 ## Companies
 
 | Method | Path | Notes |
