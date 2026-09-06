@@ -43,7 +43,8 @@ programs_bp = Blueprint("programs", __name__)
 @login_required
 def list_programs():
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
-    return render_template("programs/list.html", programs=programs)
+    return render_template("programs/list.html", programs=programs,
+                           program_stats={p.id: p.stats() for p in programs})
 
 
 # ── Detail ────────────────────────────────────────────────────────────────────
