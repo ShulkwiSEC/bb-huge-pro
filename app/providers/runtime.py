@@ -14,6 +14,8 @@ module wires their *configuration*, not their in-loop execution (that's the SDK'
 from __future__ import annotations
 
 import os
+from pathlib import Path
+from shutil import which
 
 from .instructions import hunt_instructions, field_role
 
@@ -37,6 +39,22 @@ def sdk_available(backend: str = "claude") -> bool:
 
 def api_key_present() -> bool:
     return any(os.environ.get(k) for k in _API_KEY_ENV)
+
+
+def device_auth_present() -> bool:
+    """True when the Claude Code CLI on this device is authenticated — no API key
+    needed. Covers running inside Claude Code (env markers) and a stored CLI
+    credentials file. This is the common local path for the operator."""
+    if os.environ.get("CLAUDECODE") or os.environ.get("CLAUDE_CODE_ENTRYPOINT"):
+        return True
+    if which("claude") and (Path.home() / ".claude" / ".credentials.json").exists():
+        return True
+    return False
+
+
+def auth_available() -> bool:
+    """Either an API key in env OR device (Claude Code CLI) auth is enough."""
+    return api_key_present() or device_auth_present()
 
 
 def _global_ceiling() -> float | None:
@@ -118,8 +136,8 @@ def preflight(
     if live:
         if not sdk_available(backend):
             return False, f"{backend} SDK not installed — cannot start a live run"
-        if not api_key_present():
-            return False, "no API key in environment — cannot start a live run"
+        if not auth_available():
+            return False, "no auth available — need Claude Code device auth or an API key"
 
     return True, "ok"
 
@@ -136,3 +154,118 @@ def describe_plan(program: dict, workspace_path: str, **kwargs) -> dict:
         "backend": backend,
         "options": options,
     }
+
+
+# ── Live run wiring (Claude Agent SDK) ───────────────────────────────────────
+# Imports of claude_agent_sdk are LAZY (inside functions) so this module still
+# imports where the SDK isn't installed. The scope hook is the in-loop half of
+# gap G1: the worker cannot send a request to an out-of-scope host.
+
+import re as _re
+from ..scope_guard import check_target
+
+_URL_RE = _re.compile(r"https?://[^\s'\"<>]+")
+_TARGET_FIELDS = ("url", "target", "host", "endpoint", "uri", "base_url")
+
+
+def candidate_targets(tool_name: str, tool_input: dict) -> list[str]:
+    """Best-effort extraction of external targets a tool call would reach, for the
+    scope hook. Returns raw url/host strings (deduped). Local portal tools
+    (mcp__bb-huge__*) are handled by the caller and skipped.
+    ponytail: Bash host extraction is URL-regex only — the primary guard is the
+    scope allow-list + the agent instruction; upgrade to arg parsing if needed."""
+    ti = tool_input or {}
+    out: list[str] = []
+    for k in _TARGET_FIELDS:
+        v = ti.get(k)
+        if isinstance(v, str) and v.strip():
+            out.append(v.strip())
+    if tool_name == "Bash":
+        out.extend(_URL_RE.findall(ti.get("command", "") or ""))
+    return list(dict.fromkeys(out))
+
+
+def make_scope_hook(scope_in: str, scope_out: str = "", on_deny=None):
+    """Return an async PreToolUse hook that denies any tool call reaching an
+    out-of-scope host. Portal (mcp__bb-huge__*) tools are always allowed (local)."""
+
+    async def _hook(input_data, tool_use_id, context):
+        tool_name = (input_data or {}).get("tool_name", "") or ""
+        tool_input = (input_data or {}).get("tool_input", {}) or {}
+        if tool_name.startswith("mcp__bb-huge__"):
+            return {}
+        for target in candidate_targets(tool_name, tool_input):
+            allowed, reason = check_target(target, scope_in, scope_out)
+            if not allowed:
+                if on_deny:
+                    try:
+                        on_deny(tool_name, target, reason)
+                    except Exception:
+                        pass
+                return {
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "permissionDecision": "deny",
+                        "permissionDecisionReason": f"scope guard: {reason}",
+                    }
+                }
+        return {}
+
+    return _hook
+
+
+def to_sdk_options(program: dict, workspace_path: str, *, on_deny=None, **kwargs):
+    """Build a claude_agent_sdk.ClaudeAgentOptions from a program (lazy SDK import).
+    Wires the scope-guard PreToolUse hook."""
+    from claude_agent_sdk import ClaudeAgentOptions, HookMatcher
+
+    base = build_run_options(program, workspace_path, **kwargs)
+    scope_hook = make_scope_hook(program.get("scope_in", ""), program.get("scope_out", ""), on_deny=on_deny)
+    opts = ClaudeAgentOptions(
+        cwd=base["cwd"],
+        system_prompt=base["systemPrompt"],
+        setting_sources=base["settingSources"],
+        mcp_servers=base["mcpServers"],
+        allowed_tools=base["allowedTools"],
+        permission_mode=base["permissionMode"],
+        max_budget_usd=base["maxBudgetUsd"],
+        hooks={"PreToolUse": [HookMatcher(hooks=[scope_hook])]},
+    )
+    if base.get("resume"):
+        opts.resume = base["resume"]
+    return opts
+
+
+async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event, **kwargs):
+    """Run one autonomous hunt turn-set, forwarding each SDK message to `on_event`
+    (a callable taking a {type, subtype?, payload} dict — wire it to the portal
+    event API). Returns a summary. Requires the SDK + device/API auth."""
+    from claude_agent_sdk import (
+        query, AssistantMessage, ResultMessage, SystemMessage, TextBlock, ToolUseBlock,
+    )
+
+    def _deny(tool_name, target, reason):
+        on_event({"type": "scope_denied", "subtype": tool_name, "payload": {"target": target, "reason": reason}})
+
+    options = to_sdk_options(program, workspace_path, on_deny=_deny, **kwargs)
+    summary = {"session_id": None, "cost": 0.0, "turns": 0, "subtype": None}
+
+    async for message in query(prompt=prompt, options=options):
+        if isinstance(message, SystemMessage):
+            on_event({"type": "system", "subtype": getattr(message, "subtype", None), "payload": {}})
+        elif isinstance(message, AssistantMessage):
+            for block in message.content:
+                if isinstance(block, TextBlock):
+                    on_event({"type": "assistant", "payload": {"text": block.text}})
+                elif isinstance(block, ToolUseBlock):
+                    on_event({"type": "tool_call", "subtype": block.name, "payload": {"input": block.input}})
+        elif isinstance(message, ResultMessage):
+            summary.update(
+                session_id=message.session_id,
+                cost=message.total_cost_usd or 0.0,
+                turns=getattr(message, "num_turns", 0),
+                subtype=message.subtype,
+            )
+            on_event({"type": "result", "subtype": message.subtype,
+                      "payload": {"cost": message.total_cost_usd, "turns": getattr(message, "num_turns", 0)}})
+    return summary
