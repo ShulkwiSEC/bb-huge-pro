@@ -59,10 +59,16 @@ class RuntimeOptionAssemblyTests(unittest.TestCase):
         self.assertIn("SDK", reason)
 
         with patch("app.providers.runtime.sdk_available", return_value=True), \
-             patch("app.providers.runtime.api_key_present", return_value=False):
+             patch("app.providers.runtime.auth_available", return_value=False):
             ok, reason = preflight(PROGRAM, live=True)
         self.assertFalse(ok)
-        self.assertIn("API key", reason)
+        self.assertIn("auth", reason)
+
+    def test_device_auth_counts_as_auth(self):
+        from app.providers import auth_available
+        with patch("app.providers.runtime.device_auth_present", return_value=True), \
+             patch("app.providers.runtime.api_key_present", return_value=False):
+            self.assertTrue(auth_available())
 
     def test_global_spend_ceiling_blocks(self):
         with patch.dict(os.environ, {"BB_HUGE_GLOBAL_SPEND_CEILING_USD": "10"}, clear=False):
@@ -78,5 +84,43 @@ class RuntimeOptionAssemblyTests(unittest.TestCase):
         self.assertEqual(plan["options"]["cwd"], "/ws/acme")
 
 
+class ScopeHookTests(unittest.TestCase):
+    IN = "example.com\n*.example.com"
+    OUT = "admin.example.com"
+
+    def test_candidate_targets_extraction(self):
+        from app.providers.runtime import candidate_targets
+        self.assertEqual(candidate_targets("WebFetch", {"url": "https://api.example.com/x"}),
+                         ["https://api.example.com/x"])
+        # Bash: pull URLs out of the command
+        self.assertEqual(
+            candidate_targets("Bash", {"command": "curl -s https://evil.com/a && echo hi"}),
+            ["https://evil.com/a"],
+        )
+        # local read tools carry no target
+        self.assertEqual(candidate_targets("Read", {"file_path": "/etc/hosts"}), [])
+
+    def test_scope_hook_denies_out_of_scope_and_allows_in_scope(self):
+        import asyncio
+        from app.providers.runtime import make_scope_hook
+        denials = []
+        hook = make_scope_hook(self.IN, self.OUT, on_deny=lambda *a: denials.append(a))
+
+        async def run(tool, ti):
+            return await hook({"tool_name": tool, "tool_input": ti}, "tid", {})
+
+        # out of scope → deny
+        out = asyncio.run(run("WebFetch", {"url": "https://evil.com/"}))
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertTrue(denials)
+        # excluded host → deny (out-of-scope wins)
+        out = asyncio.run(run("WebFetch", {"url": "https://admin.example.com/"}))
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        # in scope → allow (empty dict = no objection)
+        self.assertEqual(asyncio.run(run("WebFetch", {"url": "https://api.example.com/"})), {})
+        # portal tools always allowed
+        self.assertEqual(asyncio.run(run("mcp__bb-huge__bb_log_observation", {"url": "https://evil.com"})), {})
+        # local tool, no target → allow
+        self.assertEqual(asyncio.run(run("Read", {"file_path": "x"})), {})
 if __name__ == "__main__":
     unittest.main()

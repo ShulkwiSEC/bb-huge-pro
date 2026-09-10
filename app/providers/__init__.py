@@ -19,4 +19,6 @@ from .runtime import (  # noqa: F401
     describe_plan,
     sdk_available,
     api_key_present,
+    device_auth_present,
+    auth_available,
 )
