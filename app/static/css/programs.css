@@ -1,10 +1,13 @@
 .programs-page { --program-muted: #a0a0b8; }
-.programs-page .page-header { justify-content: space-between; }
-.programs-overview { padding: 16px 20px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); }
+.program-add { margin-left: auto; }
+.program-count { padding: 3px 10px; border-radius: 5px; color: var(--accent2); background: rgba(124,106,255,.15); font-family: var(--mono); font-size: 12px; }
 .programs-empty p { color: var(--program-muted); font-size: 13px; }
-.portfolio-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.portfolio-stats dt, .pc-stats dt { font-size: 11px; color: var(--program-muted); }
-.portfolio-stats dd { font-size: 20px; font-weight: 600; line-height: 1.6; font-variant-numeric: tabular-nums; }
+.portfolio-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 24px; }
+.portfolio-stats > div { position: relative; overflow: hidden; padding: 16px 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg2); }
+.portfolio-stats > div::before { content: ''; position: absolute; top: 0; right: 0; left: 0; height: 2px; background: var(--accent); }
+.portfolio-stats > div:nth-child(3)::before { background: #06d6a0; }
+.portfolio-stats dt, .pc-stats dt { font-size: 10px; color: var(--program-muted); text-transform: uppercase; letter-spacing: .06em; }
+.portfolio-stats dd { margin-top: 5px; font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .portfolio-stats small { font-size: 12px; color: var(--program-muted); font-weight: 400; }
 .stat-confirmed { color: #5be0b9; }
 .programs-controls { display: grid; grid-template-columns: minmax(180px, 1fr) 160px 170px; gap: 12px; }
@@ -16,19 +19,28 @@
 .fopt:hover { background: var(--bg3); color: var(--text); }
 .fopt[aria-pressed="true"] { background: var(--glow); color: var(--accent2); border-color: var(--accent); }
 #programs-count { font-size: 11px; color: var(--program-muted); }
-.programs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; }
-.program-card { display: flex; flex-direction: column; min-width: 0; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; transition: border-color .15s; }
-.program-card:hover, .program-card:focus-within { border-color: var(--accent); }
+.programs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
+.program-card { --platform-color: var(--accent2); position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 17px 20px; transition: border-color .15s, transform .15s; }
+.program-card::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--platform-color); }
+.program-card[data-platform="HackerOne" i] { --platform-color: #ff7a4d; }
+.program-card[data-platform="Bugbounty.sa" i] { --platform-color: #4fd1a1; }
+.program-card[data-platform="Bugcrowd" i] { --platform-color: #f4b942; }
+.program-card[data-platform="Intigriti" i] { --platform-color: #5aa9ff; }
+.program-card[data-platform="YesWeHack" i] { --platform-color: #e75d8d; }
+.program-card[data-platform="Synack" i] { --platform-color: #43c6db; }
+.program-card[data-platform="private" i] { --platform-color: #a898ff; }
+.program-card:hover, .program-card:focus-within { border-color: var(--border2); transform: translateY(-2px); }
 .programs-page [hidden] { display: none; }
-.pc-head { display: flex; align-items: center; gap: 11px; margin-bottom: 16px; }
-.pc-logo { position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg3); color: var(--accent2); font-size: 14px; font-weight: 600; }
+.pc-platform-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.pc-platform { color: var(--platform-color); font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.pc-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.pc-logo { position: relative; display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--bg3); color: var(--platform-color); font-size: 15px; font-weight: 700; }
 .pc-logo img { position: absolute; width: 100%; height: 100%; object-fit: contain; padding: 6px; background: var(--bg3); border-radius: inherit; }
 .pc-identity { flex: 1; min-width: 0; }
-.pc-identity h2 { font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.pc-identity h2 { font-size: 17px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
 .pc-identity a { color: var(--text); text-decoration: none; }
 .pc-identity a:hover { color: var(--accent2); }
 .pc-identity p { color: var(--program-muted); font-size: 11px; text-transform: capitalize; }
-.pc-identity p span { margin: 0 4px; color: var(--border2); }
 .pc-status { color: var(--program-muted); font-size: 10px; white-space: nowrap; }
 .pc-status::before { content: '●'; margin-right: 5px; }
 .pc-status.is-active { color: #5be0b9; }
@@ -48,5 +60,5 @@
 .programs-empty h2 { font-size: 16px; font-weight: 600; margin: 8px 0; }
 .programs-empty .btn { margin-top: 20px; }
 .programs-page a:focus-visible, .programs-page button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 4px; }
-@media (max-width: 600px) { .programs-overview { padding: 16px; } .portfolio-stats { grid-template-columns: repeat(2, 1fr); gap: 18px; } .programs-controls { grid-template-columns: 1fr 1fr; } .programs-search { grid-column: 1 / -1; } }
-@media (prefers-reduced-motion: reduce) { .program-card { transition: none; } }
+@media (max-width: 600px) { .portfolio-stats { grid-template-columns: repeat(2, 1fr); } .programs-controls { grid-template-columns: 1fr 1fr; } .programs-search { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .program-card { transition: none; } .program-card:hover, .program-card:focus-within { transform: none; } }

@@ -11,18 +11,17 @@
   {% if p.active and s.by_status.confirmed %}{% set totals.ready = totals.ready + 1 %}{% endif %}
 {% endfor %}
 <div class="container programs-page">
-  <header class="page-header">
-    <h1 class="page-title">Programs</h1>
-    <a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ New Program</a>
-  </header>
-  <section class="programs-overview" aria-label="Portfolio overview">
-    <dl class="portfolio-stats">
-      <div><dt>Active programs</dt><dd>{{ programs|selectattr('active')|list|length }}<small> / {{ programs|length }}</small></dd></div>
-      <div><dt>Total findings</dt><dd>{{ totals.findings }}</dd></div>
-      <div><dt>Confirmed</dt><dd class="stat-confirmed">{{ totals.confirmed }}</dd></div>
-      <div><dt>Rewarded findings</dt><dd>{{ totals.rewarded }}</dd></div>
-    </dl>
-  </section>
+  <div class="page-header">
+    <div class="page-title">Programs</div>
+    <span class="program-count">{{ programs|length }}</span>
+    <div class="program-add"><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add Program</a></div>
+  </div>
+  <dl class="portfolio-stats" aria-label="Portfolio overview">
+    <div><dt>Active programs</dt><dd>{{ programs|selectattr('active')|list|length }}<small> / {{ programs|length }}</small></dd></div>
+    <div><dt>Total findings</dt><dd>{{ totals.findings }}</dd></div>
+    <div><dt>Confirmed</dt><dd class="stat-confirmed">{{ totals.confirmed }}</dd></div>
+    <div><dt>Rewarded findings</dt><dd>{{ totals.rewarded }}</dd></div>
+  </dl>
   {% if programs %}
   <form class="programs-controls" id="programs-controls" role="search" aria-label="Filter programs">
     <div class="programs-search"><label for="prog-search">Search portfolio</label><input type="text" id="prog-search" placeholder="Name, technology, platform, or scope…" autocomplete="off"></div>
@@ -44,10 +43,13 @@
     <article class="program-card" data-name="{{ p.name|lower }}" data-search="{{ (p.name ~ ' ' ~ p.platform ~ ' ' ~ p.field ~ ' ' ~ p.summary ~ ' ' ~ p.scope_in ~ ' ' ~ p.tech_stack|join(' '))|lower }}"
       data-platform="{{ p.platform }}" data-active="{{ 'true' if p.active else 'false' }}" data-order="{{ loop.index }}"
       data-findings="{{ s.total }}" data-critical="{{ s.by_severity.critical }}" data-confirmed="{{ s.by_status.confirmed }}" data-rewarded="{{ s.by_status.rewarded }}" data-created="{{ p.created_at.strftime('%Y%m%d%H%M%S') if p.created_at else '0' }}">
+      <div class="pc-platform-row">
+        <span class="pc-platform">{{ p.platform }}</span>
+        <span class="pc-status {{ 'is-active' if p.active }}">{{ 'Active' if p.active else 'Inactive' }}</span>
+      </div>
       <div class="pc-head">
         <div class="pc-logo" aria-hidden="true"><span>{{ p.name[:1]|upper }}</span>{% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</div>
-        <div class="pc-identity"><h2><a href="{{ url_for('programs.detail', pid=p.id) }}">{{ p.name }}</a></h2><p>{{ p.platform }} <span> / </span> {{ p.field }}</p></div>
-        <span class="pc-status {{ 'is-active' if p.active }}">{{ 'Active' if p.active else 'Inactive' }}</span>
+        <div class="pc-identity"><h2><a href="{{ url_for('programs.detail', pid=p.id) }}">{{ p.name }}</a></h2><p>{{ p.field }} program</p></div>
       </div>
       <p class="pc-summary">{{ p.summary or 'No brief yet. Add a summary to capture your research focus.' }}</p>
       <div class="pc-tech" aria-label="Technologies">{% for tech in p.tech_stack[:3] %}<span>{{ tech }}</span>{% else %}<span class="pc-unset">Tech stack not added</span>{% endfor %}{% if p.tech_stack|length > 3 %}<span title="{{ p.tech_stack[3:]|join(', ') }}">+{{ p.tech_stack|length - 3 }}</span>{% endif %}</div>
