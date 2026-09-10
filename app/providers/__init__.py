@@ -21,4 +21,5 @@ from .runtime import (  # noqa: F401
     api_key_present,
     device_auth_present,
     auth_available,
+    make_portal_sink,
 )

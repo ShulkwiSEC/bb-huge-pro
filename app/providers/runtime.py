@@ -269,3 +269,33 @@ async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event, **
             on_event({"type": "result", "subtype": message.subtype,
                       "payload": {"cost": message.total_cost_usd, "turns": getattr(message, "num_turns", 0)}})
     return summary
+
+
+def make_portal_sink(program_id: int, post):
+    """Return an `on_event` callable for run_hunt that persists each event to the
+    portal (POST /programs/<pid>/events) and, on a `result` event, upserts the
+    program's agent session (cost + back to idle). `post` is injected as
+    (path, json_body)->response so this is testable without HTTP.
+
+    The portal redacts secrets on write; this just forwards {type, subtype, payload}."""
+
+    def on_event(event: dict):
+        try:
+            post(f"/programs/{program_id}/events", {
+                "type": event.get("type", "event"),
+                "subtype": event.get("subtype"),
+                "payload": event.get("payload") or {},
+            })
+        except Exception:
+            pass  # never let telemetry break the hunt loop
+        if event.get("type") == "result":
+            payload = event.get("payload") or {}
+            body = {"status": "idle"}
+            if payload.get("cost") is not None:
+                body["total_cost_usd"] = payload["cost"]
+            try:
+                post(f"/programs/{program_id}/agent-session", body)
+            except Exception:
+                pass
+
+    return on_event
