@@ -99,6 +99,17 @@ def append_continuity_event(workspace: Path, program, event: str, result: str) -
         ledger.write(json.dumps(record, separators=(",", ":")) + "\n")
 
 
+def append_console_event(program, event: dict) -> None:
+    """Keep the human-readable console transcript beside the program workspace."""
+    root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
+    workspace = (root / program.workspace_slug).resolve()
+    if workspace.parent != root:
+        raise ValueError("program workspace escapes PROGRAMS_ROOT")
+    workspace.mkdir(parents=True, exist_ok=True)
+    with (workspace / ".bb-console-history.jsonl").open("a", encoding="utf-8") as history:
+        history.write(json.dumps(event, separators=(",", ":"), ensure_ascii=False) + "\n")
+
+
 def ensure_program_workspace(program) -> Path:
     if not SLUG_RE.fullmatch(program.workspace_slug or ""):
         raise ValueError("invalid program workspace_slug")

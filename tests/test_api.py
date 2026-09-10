@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 import unittest
 import warnings
@@ -513,6 +514,14 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(red["payload"]["token"], "[redacted]")
         self.assertEqual(red["payload"]["nested"]["cookie"], "[redacted]")
         self.assertEqual(red["payload"]["cost"], 0.5)  # non-secret preserved
+
+        history_path = os.path.join(
+            self.app.config["PROGRAMS_ROOT"], program["workspace_slug"], ".bb-console-history.jsonl"
+        )
+        with open(history_path, encoding="utf-8") as history:
+            persisted = [json.loads(line) for line in history]
+        self.assertEqual([event["seq"] for event in persisted], [1, 2, 3, 4])
+        self.assertEqual(persisted[-1]["payload"]["token"], "[redacted]")
 
     def test_console_page_and_controls(self):
         program = self._post_json("/api/v1/programs", {"name": "Console Co", "scope_in": "example.com"}).get_json()

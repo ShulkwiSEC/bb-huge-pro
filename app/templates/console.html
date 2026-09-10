@@ -1,99 +1,105 @@
 {% extends "base.html" %}
 {% block title %}{{ program.name }} — Console{% endblock %}
-
 {% block extra_head %}
 <style>
-  .cx-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 120px); }
-  .cx-main { display: flex; flex-direction: column; min-width: 0; background: var(--bg2, #14161c); border: 1px solid var(--border, #262a33); border-radius: 12px; overflow: hidden; }
-  .cx-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border, #262a33); flex-wrap: wrap; }
-  .cx-title { font-weight: 700; }
-  .cx-ref { color: var(--muted, #8b93a7); font: 600 12px/1 "JetBrains Mono", monospace; }
-  .cx-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font: 600 12px/1 "JetBrains Mono", monospace; background: rgba(139,147,167,.14); color: var(--muted,#8b93a7); }
-  .cx-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-  .cx-pill.is-running { color: #06d6a0; } .cx-pill.is-error { color: #ff4060; } .cx-pill.is-idle { color: #5ab4ff; } .cx-pill.is-stopped { color: #8b93a7; }
-  .cx-controls { display: flex; gap: 8px; align-items: center; }
-  .cx-controls button, .cx-controls select { font: 600 12px/1 "JetBrains Mono", monospace; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border,#262a33); background: var(--bg3,#1b1e26); color: var(--text,#e6e9f0); cursor: pointer; }
-  .cx-controls .start { background: #06d6a0; color: #04110c; border-color: #06d6a0; }
-  .cx-controls .stop { background: #ff4060; color: #1a0409; border-color: #ff4060; }
-  .cx-log { flex: 1; overflow-y: auto; padding: 12px 16px; font: 400 13px/1.5 "JetBrains Mono", monospace; }
-  .cx-entry { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--border,#262a33); background: rgba(255,255,255,.02); border-radius: 0 6px 6px 0; }
-  .cx-entry .lbl { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .8; margin-right: 8px; }
-  .cx-entry.assistant { border-left-color: #7c6af5; } .cx-entry.tool_call { border-left-color: #22d3ee; }
-  .cx-entry.result { border-left-color: #06d6a0; } .cx-entry.system { border-left-color: #5ab4ff; }
-  .cx-entry.you { border-left-color: #ffc942; } .cx-entry.scope_denied { border-left-color: #ff4060; background: rgba(255,64,96,.08); }
-  .cx-entry.error { border-left-color: #ff4060; }
-  .cx-entry pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--muted,#8b93a7); font-size: 12px; }
-  .cx-chat { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border,#262a33); }
-  .cx-chat input { flex: 1; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border,#262a33); background: var(--bg3,#1b1e26); color: var(--text,#e6e9f0); font: 400 13px "JetBrains Mono", monospace; }
-  .cx-rail { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-  .cx-card { background: var(--bg2,#14161c); border: 1px solid var(--border,#262a33); border-radius: 12px; padding: 14px; }
-  .cx-card h3 { margin: 0 0 10px; font: 700 11px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted,#8b93a7); }
-  .cx-metric { display: flex; justify-content: space-between; font: 500 13px/1.8 "JetBrains Mono", monospace; }
-  .cx-metric .v { color: var(--text,#e6e9f0); font-weight: 700; }
-  .cx-scope { font: 400 12px/1.5 "JetBrains Mono", monospace; color: var(--muted,#8b93a7); white-space: pre-wrap; }
-  .cx-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font: 700 11px/1.6 "JetBrains Mono", monospace; }
-  .cx-badge.hot { background: rgba(255,64,96,.16); color: #ff4060; } .cx-badge.warm { background: rgba(255,201,66,.16); color: #ffc942; } .cx-badge.cold { background: rgba(90,180,255,.16); color: #5ab4ff; }
-  .cx-empty { color: var(--muted,#8b93a7); text-align: center; padding: 40px 12px; }
-  @media (max-width: 1000px) { .cx-wrap { grid-template-columns: 1fr; height: auto; } }
+  .console-shell { width:100%; max-width:1600px; height:100vh; margin:auto; padding:24px clamp(16px,2.2vw,36px); display:flex; flex-direction:column; gap:16px; overflow:hidden }
+  .console-topbar { display:flex; align-items:center; gap:14px; min-width:0 }
+  .console-back { width:38px; height:38px; flex:0 0 38px; display:grid; place-items:center; border:1px solid var(--border); border-radius:9px; color:var(--muted); text-decoration:none; transition:.15s }
+  .console-back:hover { color:var(--text); border-color:var(--border2); background:var(--bg3) }
+  .console-heading { min-width:0 }
+  .console-heading h1 { font-size:clamp(18px,2vw,24px); line-height:1.2; letter-spacing:-.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .console-heading p { margin-top:3px; color:var(--muted); font:600 11px/1.3 var(--code); text-transform:uppercase; letter-spacing:.65px }
+  .cx-pill { margin-left:auto; flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; min-height:32px; padding:0 11px; border:1px solid var(--border); border-radius:999px; background:var(--bg2); color:var(--muted); font:700 11px/1 var(--code); text-transform:uppercase; letter-spacing:.5px }
+  .cx-pill .dot { width:7px; height:7px; border-radius:50%; background:currentColor; box-shadow:0 0 8px currentColor }
+  .cx-pill.is-running { color:#06d6a0; border-color:rgba(6,214,160,.25) }
+  .cx-pill.is-error { color:var(--critical); border-color:rgba(255,64,96,.25) }
+  .cx-pill.is-reconnecting { color:var(--medium) }
+  .console-layout { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 292px; gap:16px }
+  .console-panel { min-width:0; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:var(--bg2); border:1px solid var(--border); border-radius:12px; box-shadow:0 18px 50px rgba(0,0,0,.18) }
+  .console-toolbar { min-height:58px; padding:10px 14px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border); background:rgba(255,255,255,.012) }
+  .budget-field { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; font-weight:700 }
+  .budget-field select { height:36px; padding:0 30px 0 10px; border:1px solid var(--border); border-radius:8px; background:var(--bg3); color:var(--text); font:600 12px var(--code); outline:none }
+  .budget-field select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--glow) }
+  .toolbar-spacer { flex:1 }
+  .console-toolbar .btn { min-height:36px; white-space:nowrap }
+  .console-toolbar .btn-icon { width:36px; padding:0; display:grid; place-items:center; font-size:14px }
+  .cx-log { flex:1; min-height:0; overflow:auto; padding:18px clamp(14px,2vw,24px) 28px; scroll-behavior:smooth; scrollbar-width:thin; scrollbar-color:var(--border2) transparent }
+  .cx-entry { position:relative; max-width:92%; margin:0 0 12px; padding:11px 13px; border:1px solid var(--border); border-radius:9px; background:rgba(255,255,255,.018) }
+  .cx-entry.you { margin-left:auto; border-color:rgba(124,106,245,.3); background:rgba(124,106,245,.09) }
+  .cx-entry.assistant { border-left:3px solid var(--accent) }
+  .cx-entry.tool_call { border-left:3px solid #22d3ee; background:rgba(34,211,238,.035) }
+  .cx-entry.result { border-left:3px solid #06d6a0 }
+  .cx-entry.scope_denied,.cx-entry.error { border-left:3px solid var(--critical); background:rgba(255,64,96,.055) }
+  .cx-entry .lbl { color:var(--muted); font:700 10px/1 var(--code); text-transform:uppercase; letter-spacing:.7px }
+  .cx-entry pre { margin:7px 0 0; color:#c9c9da; font:400 12px/1.65 var(--code); white-space:pre-wrap; overflow-wrap:anywhere }
+  .cx-empty { height:100%; min-height:280px; display:grid; place-items:center; text-align:center; color:var(--muted) }
+  .cx-empty-inner { max-width:360px }
+  .cx-empty-icon { width:48px; height:48px; margin:0 auto 14px; display:grid; place-items:center; border:1px solid var(--border2); border-radius:12px; background:var(--bg3); color:var(--accent2); font-size:20px }
+  .cx-empty strong { display:block; margin-bottom:5px; color:var(--text); font-size:14px }
+  .cx-empty span { font-size:12px }
+  .composer-wrap { flex:0 0 auto; padding:10px 14px 14px; border-top:1px solid var(--border); background:var(--bg2) }
+  .cx-quick { display:flex; gap:6px; margin-bottom:9px; overflow-x:auto; scrollbar-width:none }
+  .cx-quick::-webkit-scrollbar { display:none }
+  .cx-quick button { flex:0 0 auto; padding:5px 9px; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--muted); font:600 10px/1.2 var(--sans); cursor:pointer; transition:.15s }
+  .cx-quick button:hover { color:var(--accent2); border-color:rgba(124,106,245,.4); background:rgba(124,106,245,.07) }
+  .cx-chat { width:100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:9px; padding:7px; border:1px solid var(--border2); border-radius:11px; background:var(--bg3); transition:.15s }
+  .cx-chat:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--glow) }
+  .cx-chat textarea { width:100%; min-width:0; max-height:132px; resize:none; padding:7px 8px; border:0; outline:0; background:transparent; color:var(--text); font:400 13px/1.5 var(--sans) }
+  .cx-chat textarea::placeholder { color:var(--muted) }
+  .cx-send { min-width:76px; height:38px; align-self:end; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:700 12px var(--sans); cursor:pointer; transition:.15s }
+  .cx-send:hover { background:var(--accent2); box-shadow:0 0 18px var(--glow) }
+  .cx-send:disabled,.console-toolbar button:disabled { opacity:.5; cursor:wait }
+  .composer-hint { margin:7px 3px 0; color:var(--muted); font-size:10px }
+  .cx-rail { min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; scrollbar-width:thin }
+  .cx-card { padding:15px; background:var(--bg2); border:1px solid var(--border); border-radius:11px }
+  .cx-card h2 { margin-bottom:12px; color:var(--muted); font:700 10px/1 var(--code); text-transform:uppercase; letter-spacing:.8px }
+  .cx-metric { min-height:31px; display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--muted); font-size:12px; border-bottom:1px solid rgba(255,255,255,.035) }
+  .cx-metric:last-child { border-bottom:0 }
+  .cx-metric .v { max-width:150px; overflow:hidden; color:var(--text); font:700 12px var(--code); text-overflow:ellipsis; white-space:nowrap }
+  .pipeline-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:7px }
+  .pipeline-item { padding:10px 5px; text-align:center; border:1px solid var(--border); border-radius:8px; background:var(--bg3) }
+  .pipeline-item strong { display:block; color:var(--text); font:700 18px/1.2 var(--code) }
+  .pipeline-item span { color:var(--muted); font-size:9px; text-transform:uppercase }
+  .cx-scope { max-height:140px; overflow:auto; color:var(--muted); font:400 11px/1.6 var(--code); white-space:pre-wrap; overflow-wrap:anywhere }
+  @media (max-width:1100px) { .console-shell { height:auto; min-height:100vh; overflow:visible } .console-layout { grid-template-columns:1fr } .console-panel { min-height:680px } .cx-rail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible } }
+  @media (max-width:700px) { .console-shell { padding:68px 10px 10px; gap:10px } .console-heading p { white-space:nowrap; overflow:hidden; text-overflow:ellipsis } .console-toolbar { align-items:stretch; flex-wrap:wrap } .budget-field { flex:1 } .budget-field select { width:100% } .toolbar-spacer { display:none } .console-toolbar .btn { flex:1 1 auto } .console-toolbar .btn-icon { flex:0 0 38px } .console-panel { min-height:calc(100vh - 145px) } .cx-entry { max-width:100% } .cx-rail { grid-template-columns:1fr } .cx-chat { grid-template-columns:minmax(0,1fr) 44px } .cx-send { min-width:44px; width:44px } .cx-send-label { display:none } }
 </style>
 {% endblock %}
-
 {% block content %}
-<div class="cx-wrap">
-  <div class="cx-main">
-    <div class="cx-head">
-      <span class="cx-title">{{ program.name }}</span>
-      <span class="cx-ref">PROGRAM-{{ "%03d"|format(program.id) }} · {{ program.field }} · {{ program.platform }}</span>
-      <span id="cx-pill" class="cx-pill is-{{ (session.status if session else 'idle') }}"><span class="dot"></span><span id="cx-pill-text">{{ session.status if session else 'idle' }}</span></span>
-      <div class="cx-controls">
-        <select id="cx-budget" title="Budget cap (USD)">
-          <option value="3">$3</option><option value="10">$10</option><option value="25" selected>$25</option>
-        </select>
-        <button class="start" id="cx-start">▶ Start</button>
-        <button class="stop" id="cx-stop">■ Stop</button>
+<div class="console-shell">
+  <header class="console-topbar">
+    <a class="console-back" href="{{ url_for('programs.detail', pid=program.id) }}" aria-label="Back to program">←</a>
+    <div class="console-heading"><h1>{{ program.name }}</h1><p>PROGRAM-{{ "%03d"|format(program.id) }} · {{ program.field }} · {{ program.platform }} · Live console</p></div>
+    <span id="cx-pill" class="cx-pill is-{{ session.status if session else 'idle' }}"><span class="dot"></span><span id="cx-pill-text">{{ session.status if session else 'idle' }}</span></span>
+  </header>
+  <div class="console-layout">
+    <section class="console-panel" aria-label="Hunt activity console">
+      <div class="console-toolbar">
+        <label class="budget-field">Budget <select id="cx-budget" aria-label="Budget cap in US dollars"><option value="3">$3</option><option value="10">$10</option><option value="25" selected>$25</option></select></label>
+        <button class="btn btn-primary" id="cx-start" type="button">▶ {{ 'Resume hunt' if session and session.provider_session_id else 'Start hunt' }}</button>
+        <button class="btn btn-danger" id="cx-stop" type="button">■ Stop</button>
+        <span class="toolbar-spacer"></span>
+        <button class="btn btn-ghost btn-icon" id="cx-copy" type="button" title="Copy transcript" aria-label="Copy transcript">⧉</button>
+        <button class="btn btn-ghost btn-icon" id="cx-clear" type="button" title="Clear this view" aria-label="Clear this view">⌫</button>
+        <button class="btn btn-ghost btn-icon" id="cx-latest" type="button" title="Jump to latest" aria-label="Jump to latest">↓</button>
       </div>
-    </div>
-    <div class="cx-log" id="cx-log"><div class="cx-empty" id="cx-empty">Start the hunt to stream reasoning, tool calls, and findings here.</div></div>
-    <form class="cx-chat" id="cx-chat">
-      <input id="cx-msg" type="text" placeholder="Message the agent (applied on the next turn)…" autocomplete="off">
-      <button type="submit">Send ↗</button>
-    </form>
+      <div class="cx-log" id="cx-log" role="log" aria-live="polite" aria-label="Hunt transcript"><div class="cx-empty" id="cx-empty"><div class="cx-empty-inner"><div class="cx-empty-icon">⌁</div><strong>No activity yet</strong><span>Start the hunt or send an instruction below. Activity will appear here live.</span></div></div></div>
+      <div class="composer-wrap">
+        <div class="cx-quick" aria-label="Quick prompts"><button type="button" data-prompt="Summarize the hunt so far and list the next three actions.">Summarize progress</button><button type="button" data-prompt="Identify the current blocker and the smallest safe way around it.">Find blocker</button><button type="button" data-prompt="Review the collected evidence and call out any missing proof.">Review evidence</button><button type="button" data-prompt="Chain the strongest observation into a higher-impact finding.">Chain for impact</button></div>
+        <form class="cx-chat" id="cx-chat"><textarea id="cx-msg" rows="1" placeholder="Ask the agent to focus, summarize, or continue…" autocomplete="off" aria-label="Message the agent"></textarea><button class="cx-send" id="cx-send" type="submit"><span class="cx-send-label">Send</span><span aria-hidden="true">↗</span></button></form>
+        <p class="composer-hint">Enter to send · Shift + Enter for a new line · Messages resume an idle session</p>
+      </div>
+    </section>
+    <aside class="cx-rail" aria-label="Hunt intelligence">
+      <section class="cx-card"><h2>Session</h2><div class="cx-metric"><span>Status</span><span class="v" id="rail-status">{{ session.status if session else 'idle' }}</span></div><div class="cx-metric"><span>Model</span><span class="v" id="rail-model">{{ session.model if session else '—' }}</span></div><div class="cx-metric"><span>Cost</span><span class="v" id="rail-cost">${{ '%.2f'|format(session.total_cost_usd) if session else '0.00' }}</span></div><div class="cx-metric"><span>Backend</span><span class="v" id="rail-backend">{{ session.backend if session else 'claude' }}</span></div></section>
+      <section class="cx-card"><h2>Signal pipeline</h2><div class="pipeline-grid"><div class="pipeline-item"><strong id="rail-obs">–</strong><span>Observed</span></div><div class="pipeline-item"><strong id="rail-hyp">–</strong><span>Testing</span></div><div class="pipeline-item"><strong id="rail-find">–</strong><span>Findings</span></div></div></section>
+      <section class="cx-card"><h2>Scope guard</h2><div class="cx-scope">{{ program.scope_in or 'No scope recorded — hunts refuse to start.' }}</div></section>
+      <section class="cx-card"><h2>Current goal</h2><div class="cx-scope">Advance the first incomplete, currently-safe goal in the program workspace.</div></section>
+    </aside>
   </div>
-
-  <aside class="cx-rail">
-    <div class="cx-card">
-      <h3>Session</h3>
-      <div class="cx-metric"><span>Status</span><span class="v" id="rail-status">{{ session.status if session else 'idle' }}</span></div>
-      <div class="cx-metric"><span>Model</span><span class="v" id="rail-model">{{ session.model if session else '—' }}</span></div>
-      <div class="cx-metric"><span>Cost</span><span class="v" id="rail-cost">${{ '%.2f'|format(session.total_cost_usd) if session else '0.00' }}</span></div>
-      <div class="cx-metric"><span>Backend</span><span class="v" id="rail-backend">{{ session.backend if session else 'claude' }}</span></div>
-    </div>
-    <div class="cx-card">
-      <h3>Pipeline</h3>
-      <div class="cx-metric"><span>Observations</span><span class="v" id="rail-obs">–</span></div>
-      <div class="cx-metric"><span>Hypotheses</span><span class="v" id="rail-hyp">–</span></div>
-      <div class="cx-metric"><span>Findings</span><span class="v" id="rail-find">–</span></div>
-    </div>
-    <div class="cx-card">
-      <h3>Scope guard</h3>
-      <div class="cx-scope">{{ program.scope_in or 'No scope recorded — hunts refuse to start.' }}</div>
-    </div>
-    <div class="cx-card">
-      <h3>Goal</h3>
-      <div class="cx-scope">Long/short-term goals live in the program workspace. The worker advances the short-term list one item at a time.</div>
-    </div>
-  </aside>
 </div>
 {% endblock %}
-
 {% block extra_scripts %}
-<script>
-  window.BB = {
-    pid: {{ program.id }},
-    lastSeq: {{ last_seq }},
-    history: {{ history|tojson }},
-    session: {{ (session or None)|tojson }},
-  };
-</script>
+<script>window.BB = { pid: {{ program.id }}, lastSeq: {{ last_seq }}, history: {{ history|tojson }}, session: {{ (session or None)|tojson }} };</script>
 <script src="{{ url_for('static', filename='js/console.js') }}"></script>
 {% endblock %}

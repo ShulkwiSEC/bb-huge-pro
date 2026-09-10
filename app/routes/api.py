@@ -2840,7 +2840,16 @@ def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
     if programs_root:
         env.setdefault("PROGRAMS_ROOT", programs_root)
 
-    proc = subprocess.Popen(cmd, cwd=_repo_root(), env=env)
+    # Capture the worker's stdout/stderr to a log so an immediate failure (e.g.
+    # preflight refused because the SDK/device auth aren't present in this
+    # environment) is diagnosable instead of vanishing.
+    log_dir = programs_root or _repo_root()
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+        log = open(os.path.join(log_dir, f".worker-{pid}.log"), "ab")
+    except Exception:
+        log = None
+    proc = subprocess.Popen(cmd, cwd=_repo_root(), env=env, stdout=log, stderr=log)
     _WORKERS[pid] = proc
     return {"outcome": "started", "program_id": pid, "pid": proc.pid}
 
