@@ -28,6 +28,10 @@ from ..models import (
     OBSERVATION_CATEGORIES,
     OBSERVATION_STATUSES,
     OBSERVATION_PRIORITIES,
+    AgentSession,
+    RuntimeEvent,
+    AGENT_SESSION_STATUSES,
+    AGENT_BACKENDS,
     PLATFORMS,
     RECON_CATEGORIES,
     SEVERITIES,
@@ -2660,3 +2664,126 @@ def dismiss_inbox_message(message_id):
     item.answered_at = datetime.now(timezone.utc)
     _save()
     return jsonify(item.to_dict())
+
+
+# ── Autonomous worker: agent session + ordered activity stream ───────────────
+# One AgentSession per program holds the resumable provider session id + running
+# cost/status; runtime_events is the ordered, replayable activity log the console
+# consumes over SSE with ?after=<seq>. Single-writer path per program (the worker),
+# so per-program seq = max+1 is race-safe. See documentations/system/07-sdk-harness.md.
+
+_EVENT_SECRET_KEYS = {
+    "token", "password", "passwd", "secret", "cookie", "cookies", "authorization",
+    "auth", "api_key", "apikey", "access_token", "refresh_token", "session", "flag",
+}
+
+
+def _redact_event_payload(value):
+    """Never let a secret land in the activity log. Redacts values whose key
+    looks sensitive, recursively; leaves everything else intact."""
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if isinstance(k, str) and k.lower() in _EVENT_SECRET_KEYS:
+                out[k] = "[redacted]"
+            else:
+                out[k] = _redact_event_payload(v)
+        return out
+    if isinstance(value, list):
+        return [_redact_event_payload(v) for v in value]
+    return value
+
+
+def _get_or_create_agent_session(pid):
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    if session is None:
+        session = AgentSession(program_id=pid)
+        db.session.add(session)
+        db.session.commit()
+    return session
+
+
+@api_bp.get("/programs/<int:pid>/agent-session")
+@api_key_required
+def get_agent_session(pid):
+    _require_program(pid)
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    return jsonify(session.to_dict() if session else None)
+
+
+@api_bp.post("/programs/<int:pid>/agent-session")
+@api_key_required
+def upsert_agent_session(pid):
+    _require_program(pid)
+    data = request.get_json(force=True) or {}
+    session = _get_or_create_agent_session(pid)
+
+    if "backend" in data:
+        if data["backend"] not in AGENT_BACKENDS:
+            return jsonify({"error": f"backend must be one of {AGENT_BACKENDS}"}), 400
+        session.backend = data["backend"]
+    if "status" in data:
+        if data["status"] not in AGENT_SESSION_STATUSES:
+            return jsonify({"error": f"status must be one of {AGENT_SESSION_STATUSES}"}), 400
+        session.status = data["status"]
+        if data["status"] == "running" and session.started_at is None:
+            session.started_at = datetime.now(timezone.utc)
+    for field in ("provider_session_id", "model"):
+        if field in data:
+            setattr(session, field, data[field])
+    if "total_cost_usd" in data:
+        session.total_cost_usd = float(data["total_cost_usd"])
+    if "total_tokens" in data:
+        session.total_tokens = int(data["total_tokens"])
+
+    _touch(session)
+    _save()
+    return jsonify(session.to_dict())
+
+
+@api_bp.post("/programs/<int:pid>/events")
+@api_key_required
+def append_runtime_event(pid):
+    _require_program(pid)
+    data = request.get_json(force=True) or {}
+    event_type = (data.get("type") or "").strip()
+    if not event_type:
+        return jsonify({"error": "type is required"}), 400
+
+    session = _get_or_create_agent_session(pid)
+    # Per-program monotonic cursor (single writer → max+1 is safe).
+    session.last_seq = (session.last_seq or 0) + 1
+    event = RuntimeEvent(
+        program_id=pid,
+        agent_session_id=session.id,
+        seq=session.last_seq,
+        type=event_type,
+        subtype=data.get("subtype"),
+    )
+    event.payload = _redact_event_payload(data.get("payload") or {})
+    db.session.add(event)
+    _touch(session)
+    _save()
+    return jsonify(event.to_dict()), 201
+
+
+@api_bp.get("/programs/<int:pid>/events")
+@api_key_required
+def list_runtime_events(pid):
+    _require_program(pid)
+    after = request.args.get("after", default=0, type=int)
+    limit = min(request.args.get("limit", default=200, type=int), 1000)
+    events = (
+        RuntimeEvent.query.filter(RuntimeEvent.program_id == pid, RuntimeEvent.seq > after)
+        .order_by(RuntimeEvent.seq.asc())
+        .limit(limit)
+        .all()
+    )
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    return jsonify(
+        {
+            "events": [e.to_dict() for e in events],
+            "last_seq": session.last_seq if session else 0,
+            "session": session.to_dict() if session else None,
+        }
+    )

@@ -445,6 +445,71 @@ class V2ApiTests(unittest.TestCase):
         )
         self.assertEqual(fine.status_code, 200)
 
+    def test_agent_session_persists_for_resume(self):
+        program = self._post_json("/api/v1/programs", {"name": "Runtime Co"}).get_json()
+        pid = program["id"]
+
+        # No session yet
+        self.assertIsNone(self._get(f"/api/v1/programs/{pid}/agent-session").get_json())
+
+        # Start: store the backend's resumable session id + running state
+        started = self._post_json(
+            f"/api/v1/programs/{pid}/agent-session",
+            {"backend": "claude", "status": "running", "provider_session_id": "sess-abc", "model": "claude-opus-5"},
+        ).get_json()
+        self.assertEqual(started["provider_session_id"], "sess-abc")
+        self.assertEqual(started["status"], "running")
+        self.assertIsNotNone(started["started_at"])
+
+        # Upsert accumulates cost + is idempotent on program (one row)
+        self._post_json(f"/api/v1/programs/{pid}/agent-session", {"total_cost_usd": 1.25, "total_tokens": 4200})
+        again = self._get(f"/api/v1/programs/{pid}/agent-session").get_json()
+        self.assertEqual(again["provider_session_id"], "sess-abc")  # survives → resumable
+        self.assertEqual(again["total_cost_usd"], 1.25)
+
+        # Bad backend / status rejected
+        self.assertEqual(
+            self._post_json(f"/api/v1/programs/{pid}/agent-session", {"backend": "bogus"}).status_code, 400
+        )
+        self.assertEqual(
+            self._post_json(f"/api/v1/programs/{pid}/agent-session", {"status": "nope"}).status_code, 400
+        )
+
+    def test_runtime_events_ordered_replayable_and_redacted(self):
+        program = self._post_json("/api/v1/programs", {"name": "Stream Co"}).get_json()
+        pid = program["id"]
+
+        # Append events → monotonic per-program seq starting at 1
+        seqs = []
+        for i in range(3):
+            ev = self._post_json(
+                f"/api/v1/programs/{pid}/events",
+                {"type": "tool_call", "subtype": f"step{i}", "payload": {"i": i}},
+            ).get_json()
+            seqs.append(ev["seq"])
+        self.assertEqual(seqs, [1, 2, 3])
+
+        # Replay from a cursor returns only newer events, ordered, bounded
+        after1 = self._get(f"/api/v1/programs/{pid}/events?after=1").get_json()
+        self.assertEqual([e["seq"] for e in after1["events"]], [2, 3])
+        self.assertEqual(after1["last_seq"], 3)
+        bounded = self._get(f"/api/v1/programs/{pid}/events?after=0&limit=2").get_json()
+        self.assertEqual([e["seq"] for e in bounded["events"]], [1, 2])
+
+        # Type is required
+        self.assertEqual(
+            self._post_json(f"/api/v1/programs/{pid}/events", {"payload": {}}).status_code, 400
+        )
+
+        # Secrets in a payload are redacted before storage
+        red = self._post_json(
+            f"/api/v1/programs/{pid}/events",
+            {"type": "result", "payload": {"cost": 0.5, "token": "SECRET123", "nested": {"cookie": "abc"}}},
+        ).get_json()
+        self.assertEqual(red["payload"]["token"], "[redacted]")
+        self.assertEqual(red["payload"]["nested"]["cookie"], "[redacted]")
+        self.assertEqual(red["payload"]["cost"], 0.5)  # non-secret preserved
+
     def test_session_save_upserts_and_redacts_by_default(self):
         program = self._post_json("/api/v1/programs", {"name": "Session Co"}).get_json()
         pid = program["id"]
