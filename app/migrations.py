@@ -25,6 +25,7 @@ MIGRATION_INBOX = "20260828_inbox"
 MIGRATION_FINDING_TAGS = "20260830_finding_tags"
 MIGRATION_IDENTITIES = "20260906_identities"
 MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
+MIGRATION_RUNTIME = "20260910_runtime"
 
 
 def run_migrations():
@@ -73,6 +74,7 @@ def _migrations():
         (MIGRATION_FINDING_TAGS, _migration_finding_tags),
         (MIGRATION_IDENTITIES, _migration_identities),
         (MIGRATION_OBSERVATION_PRIORITY, _migration_observation_priority),
+        (MIGRATION_RUNTIME, _migration_runtime),
     ]
 
 
@@ -539,6 +541,55 @@ def _migration_observation_priority(conn):
         columns,
         "rationale",
         "ALTER TABLE observations ADD COLUMN rationale TEXT NOT NULL DEFAULT ''",
+    )
+
+
+def _migration_runtime(conn):
+    """Durable execution for the autonomous worker: one agent_sessions row per
+    program (resumable provider session id + running cost/status), and an ordered
+    runtime_events log (per-program monotonic `seq`) the console replays over SSE.
+    See documentations/system/07-sdk-harness.md."""
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS agent_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                program_id INTEGER NOT NULL UNIQUE REFERENCES programs(id),
+                backend VARCHAR(20) NOT NULL DEFAULT 'claude',
+                provider_session_id VARCHAR(200),
+                status VARCHAR(20) NOT NULL DEFAULT 'idle',
+                model VARCHAR(100),
+                total_cost_usd FLOAT NOT NULL DEFAULT 0,
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                last_seq INTEGER NOT NULL DEFAULT 0,
+                started_at DATETIME,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS runtime_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                program_id INTEGER NOT NULL REFERENCES programs(id),
+                agent_session_id INTEGER REFERENCES agent_sessions(id),
+                seq INTEGER NOT NULL,
+                type VARCHAR(40) NOT NULL,
+                subtype VARCHAR(40),
+                payload TEXT NOT NULL DEFAULT '{}',
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            "CREATE INDEX IF NOT EXISTS ix_runtime_events_program_seq "
+            "ON runtime_events (program_id, seq)"
+        )
     )
 
 

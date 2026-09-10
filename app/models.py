@@ -979,3 +979,86 @@ class AlertRule(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
+
+AGENT_SESSION_STATUSES = ["idle", "running", "stopped", "error"]
+AGENT_BACKENDS = ["claude", "codex", "opencode"]
+
+
+class AgentSession(db.Model):
+    """One autonomous-worker session per program. Stores the backend's
+    resumable session/thread id so a run resumes after a process restart, plus
+    running cost/token/status for the console. `last_seq` is the per-program
+    monotonic activity cursor (single-writer path — see
+    documentations/system/07-sdk-harness.md)."""
+
+    __tablename__ = "agent_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False, unique=True)
+    backend = db.Column(db.String(20), nullable=False, default="claude")
+    provider_session_id = db.Column(db.String(200), nullable=True)
+    status = db.Column(db.String(20), nullable=False, default="idle")
+    model = db.Column(db.String(100), nullable=True)
+    total_cost_usd = db.Column(db.Float, nullable=False, default=0.0)
+    total_tokens = db.Column(db.Integer, nullable=False, default=0)
+    last_seq = db.Column(db.Integer, nullable=False, default=0)
+    started_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "program_id": self.program_id,
+            "backend": self.backend,
+            "provider_session_id": self.provider_session_id,
+            "status": self.status,
+            "model": self.model,
+            "total_cost_usd": self.total_cost_usd,
+            "total_tokens": self.total_tokens,
+            "last_seq": self.last_seq,
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class RuntimeEvent(db.Model):
+    """One ordered, replayable activity event for a program's worker. `seq` is
+    per-program monotonic so the console (SSE) can resume with ?after=<seq>
+    without gaps or duplicates. Payload must be secret-free (redacted on write)."""
+
+    __tablename__ = "runtime_events"
+    __table_args__ = (
+        db.Index("ix_runtime_events_program_seq", "program_id", "seq"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    agent_session_id = db.Column(db.Integer, db.ForeignKey("agent_sessions.id"), nullable=True)
+    seq = db.Column(db.Integer, nullable=False)
+    type = db.Column(db.String(40), nullable=False)
+    subtype = db.Column(db.String(40), nullable=True)
+    _payload = db.Column("payload", db.Text, nullable=False, default="{}")
+    created_at = db.Column(db.DateTime, default=_now)
+
+    @property
+    def payload(self):
+        return _load_json(self._payload, {})
+
+    @payload.setter
+    def payload(self, value):
+        self._payload = _dump_json(value, {})
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "program_id": self.program_id,
+            "agent_session_id": self.agent_session_id,
+            "seq": self.seq,
+            "type": self.type,
+            "subtype": self.subtype,
+            "payload": self.payload,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
