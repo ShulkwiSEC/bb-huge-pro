@@ -81,7 +81,7 @@ def _workspace_path(program: dict) -> str:
 
 
 async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float | None = None,
-               backend: str = "claude", max_turns: int | None = None) -> dict:
+               backend: str = "claude", max_turns: int | None = None, model: str | None = None) -> dict:
     base = _base_url()
     dev_key = os.environ.get("DEV_KEY", "")
     program = _get_program(base, dev_key, program_id)
@@ -116,6 +116,8 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
         kwargs["resume_session_id"] = previous_session.get("provider_session_id")
     if budget_usd is not None:
         kwargs["budget_usd"] = budget_usd
+    if model:
+        kwargs["model"] = model
     # Launch the bb-huge MCP server under THIS interpreter (the .venv python, which
     # has mcp + requests) with an absolute path — the default "python mcp_server.py"
     # would resolve against the workspace cwd and the wrong interpreter.
@@ -146,6 +148,7 @@ def main(argv=None) -> int:
     parser.add_argument("--budget", type=float, default=None, help="per-hunt USD cap")
     parser.add_argument("--max-turns", type=int, default=None)
     parser.add_argument("--backend", default="claude", choices=["claude", "codex", "opencode"])
+    parser.add_argument("--model", default=None, help="optional model override, e.g. claude-sonnet-5 (cheaper breadth)")
     parser.add_argument("--prompt", default=None)
     parser.add_argument("--dry-run", action="store_true", help="preflight only, do not run")
     args = parser.parse_args(argv)
@@ -159,7 +162,7 @@ def main(argv=None) -> int:
 
     result = asyncio.run(
         hunt(args.program_id, prompt=args.prompt, budget_usd=args.budget,
-             backend=args.backend, max_turns=args.max_turns)
+             backend=args.backend, max_turns=args.max_turns, model=args.model)
     )
     return 0 if result.get("started") else 1
 

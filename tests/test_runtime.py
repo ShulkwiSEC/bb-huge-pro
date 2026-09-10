@@ -31,6 +31,13 @@ class RuntimeOptionAssemblyTests(unittest.TestCase):
         self.assertIn("hunt-graphql", opts["systemPrompt"]["append"])  # tech skill routed in
         self.assertNotIn("resume", opts)
 
+    def test_model_option_is_optional(self):
+        # no model -> use CLI/device default (key absent)
+        self.assertNotIn("model", build_run_options(PROGRAM, "/ws/acme"))
+        # model set -> passed through for cost tuning
+        opts = build_run_options(PROGRAM, "/ws/acme", model="claude-sonnet-5")
+        self.assertEqual(opts["model"], "claude-sonnet-5")
+
     def test_resume_and_budget_override(self):
         opts = build_run_options(PROGRAM, "/ws/acme", budget_usd=5.0, resume_session_id="sess-9")
         self.assertEqual(opts["maxBudgetUsd"], 5.0)
