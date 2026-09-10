@@ -51,6 +51,7 @@ class OpsSafetyTests(unittest.TestCase):
             def terminate(self): self._done = 0
             def wait(self, timeout=None): return 0
         with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()), \
+             patch("app.routes.api.os.getpgid", return_value=1), \
              patch("app.routes.api.os.killpg") as killpg:
             self.c.post(f"/api/v1/programs/{pid}/hunt/start", json={}, headers=self.h)
             self.c.post(f"/api/v1/programs/{pid}/agent-session", json={"status": "running"}, headers=self.h)
@@ -96,6 +97,29 @@ class OpsSafetyTests(unittest.TestCase):
         self.c.post("/login", data={"dev_key": "t"}, follow_redirects=True)
         page = self.c.get(f"/programs/{pid}/console")
         self.assertEqual(page.status_code, 200)
+
+
+    def test_prepare_submission_snapshots_draft_and_gates(self):
+        prog = self._prog(name="Submit Co")
+        pid = prog["id"]
+        f = self.c.post("/api/v1/findings", json={
+            "title": "IDOR on /api/orders", "target": "api.example.com",
+            "severity": "high", "program_id": pid, "platform": "HackerOne",
+            "description": "d", "poc": "p",
+        }, headers=self.h).get_json()
+        fid = f["id"]
+        r1 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission", json={}, headers=self.h).get_json()
+        self.assertEqual(r1["action"], "save_local")
+        self.assertEqual(r1["draft_version"], 1)
+        drafts = self.c.get(f"/api/v1/findings/{fid}/drafts", headers=self.h).get_json()
+        self.assertEqual(len(drafts), 1)
+        r2 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
+                         json={"operator_approved": True, "platform": "HackerOne"}, headers=self.h).get_json()
+        self.assertEqual(r2["action"], "submit")
+        self.assertEqual(r2["draft_version"], 2)
+        r3 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
+                         json={"operator_approved": True, "platform": "Bugbounty.sa", "agree": True}, headers=self.h).get_json()
+        self.assertEqual(r3["action"], "blocked")
 
 
 if __name__ == "__main__":
