@@ -86,5 +86,14 @@ class OpsSafetyTests(unittest.TestCase):
         self.assertEqual([e["seq"] for e in remaining], [8, 9, 10])
 
 
+    def test_console_page_renders_with_events_present(self):
+        pid = self._prog()["id"]
+        # events present is the case that 500'd (RuntimeEvent not subscriptable)
+        self.c.post(f"/api/v1/programs/{pid}/events", json={"type": "system", "payload": {}}, headers=self.h)
+        self.c.post("/login", data={"dev_key": "t"}, follow_redirects=True)
+        page = self.c.get(f"/programs/{pid}/console")
+        self.assertEqual(page.status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
