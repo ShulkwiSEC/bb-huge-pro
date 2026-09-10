@@ -46,6 +46,10 @@ class V2ApiTests(unittest.TestCase):
         self.headers = {"X-Dev-Key": Config.DEV_KEY, "Content-Type": "application/json"}
 
     def tearDown(self):
+        # the worker registry is a module global — clear it so a mocked worker in
+        # one test doesn't leak into another (fresh DBs reuse program id 1).
+        from app.routes.api import _WORKERS
+        _WORKERS.clear()
         with self.app.app_context():
             db.session.remove()
             db.engine.dispose()
@@ -509,6 +513,39 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(red["payload"]["token"], "[redacted]")
         self.assertEqual(red["payload"]["nested"]["cookie"], "[redacted]")
         self.assertEqual(red["payload"]["cost"], 0.5)  # non-secret preserved
+
+    def test_console_page_and_controls(self):
+        program = self._post_json("/api/v1/programs", {"name": "Console Co", "scope_in": "example.com"}).get_json()
+        pid = program["id"]
+        self._login()
+
+        page = self.client.get(f"/programs/{pid}/console")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        self.assertIn("Console Co", body)
+        self.assertIn("js/console.js", body)
+        self.assertIn('id="cx-start"', body)
+
+        # session-authed start reuses the shared spawn helper (subprocess mocked)
+        class FakeProc:
+            pid = 77
+            def poll(self): return None
+            def terminate(self): pass
+            def wait(self, timeout=None): return 0
+        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()):
+            started = self.client.post(f"/programs/{pid}/console/start", json={"budget_usd": 3})
+            self.assertEqual(started.status_code, 200)
+            self.assertEqual(started.get_json()["outcome"], "started")
+
+        # operator message is recorded as a 'you' activity event
+        msg = self.client.post(f"/programs/{pid}/console/message", json={"text": "focus the admin API"})
+        self.assertEqual(msg.status_code, 201)
+        self.assertEqual(msg.get_json()["type"], "you")
+        # it shows up in the ordered event log the console streams
+        events = self._get(f"/api/v1/programs/{pid}/events?after=0").get_json()["events"]
+        self.assertTrue(any(e["type"] == "you" for e in events))
+        # empty message rejected
+        self.assertEqual(self.client.post(f"/programs/{pid}/console/message", json={"text": "  "}).status_code, 400)
 
     def test_hunt_control_start_stop_status(self):
         program = self._post_json("/api/v1/programs", {"name": "Hunt Ctl", "scope_in": "example.com"}).get_json()

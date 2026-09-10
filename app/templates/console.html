@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ program.name }} — Console{% endblock %}
+
+{% block extra_head %}
+<style>
+  .cx-wrap { display: grid; grid-template-columns: 1fr 320px; gap: 16px; height: calc(100vh - 120px); }
+  .cx-main { display: flex; flex-direction: column; min-width: 0; background: var(--bg2, #14161c); border: 1px solid var(--border, #262a33); border-radius: 12px; overflow: hidden; }
+  .cx-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border, #262a33); flex-wrap: wrap; }
+  .cx-title { font-weight: 700; }
+  .cx-ref { color: var(--muted, #8b93a7); font: 600 12px/1 "JetBrains Mono", monospace; }
+  .cx-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font: 600 12px/1 "JetBrains Mono", monospace; background: rgba(139,147,167,.14); color: var(--muted,#8b93a7); }
+  .cx-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .cx-pill.is-running { color: #06d6a0; } .cx-pill.is-error { color: #ff4060; } .cx-pill.is-idle { color: #5ab4ff; } .cx-pill.is-stopped { color: #8b93a7; }
+  .cx-controls { display: flex; gap: 8px; align-items: center; }
+  .cx-controls button, .cx-controls select { font: 600 12px/1 "JetBrains Mono", monospace; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border,#262a33); background: var(--bg3,#1b1e26); color: var(--text,#e6e9f0); cursor: pointer; }
+  .cx-controls .start { background: #06d6a0; color: #04110c; border-color: #06d6a0; }
+  .cx-controls .stop { background: #ff4060; color: #1a0409; border-color: #ff4060; }
+  .cx-log { flex: 1; overflow-y: auto; padding: 12px 16px; font: 400 13px/1.5 "JetBrains Mono", monospace; }
+  .cx-entry { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--border,#262a33); background: rgba(255,255,255,.02); border-radius: 0 6px 6px 0; }
+  .cx-entry .lbl { font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; opacity: .8; margin-right: 8px; }
+  .cx-entry.assistant { border-left-color: #7c6af5; } .cx-entry.tool_call { border-left-color: #22d3ee; }
+  .cx-entry.result { border-left-color: #06d6a0; } .cx-entry.system { border-left-color: #5ab4ff; }
+  .cx-entry.you { border-left-color: #ffc942; } .cx-entry.scope_denied { border-left-color: #ff4060; background: rgba(255,64,96,.08); }
+  .cx-entry.error { border-left-color: #ff4060; }
+  .cx-entry pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--muted,#8b93a7); font-size: 12px; }
+  .cx-chat { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border,#262a33); }
+  .cx-chat input { flex: 1; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border,#262a33); background: var(--bg3,#1b1e26); color: var(--text,#e6e9f0); font: 400 13px "JetBrains Mono", monospace; }
+  .cx-rail { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  .cx-card { background: var(--bg2,#14161c); border: 1px solid var(--border,#262a33); border-radius: 12px; padding: 14px; }
+  .cx-card h3 { margin: 0 0 10px; font: 700 11px/1 "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: .06em; color: var(--muted,#8b93a7); }
+  .cx-metric { display: flex; justify-content: space-between; font: 500 13px/1.8 "JetBrains Mono", monospace; }
+  .cx-metric .v { color: var(--text,#e6e9f0); font-weight: 700; }
+  .cx-scope { font: 400 12px/1.5 "JetBrains Mono", monospace; color: var(--muted,#8b93a7); white-space: pre-wrap; }
+  .cx-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font: 700 11px/1.6 "JetBrains Mono", monospace; }
+  .cx-badge.hot { background: rgba(255,64,96,.16); color: #ff4060; } .cx-badge.warm { background: rgba(255,201,66,.16); color: #ffc942; } .cx-badge.cold { background: rgba(90,180,255,.16); color: #5ab4ff; }
+  .cx-empty { color: var(--muted,#8b93a7); text-align: center; padding: 40px 12px; }
+  @media (max-width: 1000px) { .cx-wrap { grid-template-columns: 1fr; height: auto; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cx-wrap">
+  <div class="cx-main">
+    <div class="cx-head">
+      <span class="cx-title">{{ program.name }}</span>
+      <span class="cx-ref">PROGRAM-{{ "%03d"|format(program.id) }} · {{ program.field }} · {{ program.platform }}</span>
+      <span id="cx-pill" class="cx-pill is-{{ (session.status if session else 'idle') }}"><span class="dot"></span><span id="cx-pill-text">{{ session.status if session else 'idle' }}</span></span>
+      <div class="cx-controls">
+        <select id="cx-budget" title="Budget cap (USD)">
+          <option value="3">$3</option><option value="10">$10</option><option value="25" selected>$25</option>
+        </select>
+        <button class="start" id="cx-start">▶ Start</button>
+        <button class="stop" id="cx-stop">■ Stop</button>
+      </div>
+    </div>
+    <div class="cx-log" id="cx-log"><div class="cx-empty" id="cx-empty">Start the hunt to stream reasoning, tool calls, and findings here.</div></div>
+    <form class="cx-chat" id="cx-chat">
+      <input id="cx-msg" type="text" placeholder="Message the agent (applied on the next turn)…" autocomplete="off">
+      <button type="submit">Send ↗</button>
+    </form>
+  </div>
+
+  <aside class="cx-rail">
+    <div class="cx-card">
+      <h3>Session</h3>
+      <div class="cx-metric"><span>Status</span><span class="v" id="rail-status">{{ session.status if session else 'idle' }}</span></div>
+      <div class="cx-metric"><span>Model</span><span class="v" id="rail-model">{{ session.model if session else '—' }}</span></div>
+      <div class="cx-metric"><span>Cost</span><span class="v" id="rail-cost">${{ '%.2f'|format(session.total_cost_usd) if session else '0.00' }}</span></div>
+      <div class="cx-metric"><span>Backend</span><span class="v" id="rail-backend">{{ session.backend if session else 'claude' }}</span></div>
+    </div>
+    <div class="cx-card">
+      <h3>Pipeline</h3>
+      <div class="cx-metric"><span>Observations</span><span class="v" id="rail-obs">–</span></div>
+      <div class="cx-metric"><span>Hypotheses</span><span class="v" id="rail-hyp">–</span></div>
+      <div class="cx-metric"><span>Findings</span><span class="v" id="rail-find">–</span></div>
+    </div>
+    <div class="cx-card">
+      <h3>Scope guard</h3>
+      <div class="cx-scope">{{ program.scope_in or 'No scope recorded — hunts refuse to start.' }}</div>
+    </div>
+    <div class="cx-card">
+      <h3>Goal</h3>
+      <div class="cx-scope">Long/short-term goals live in the program workspace. The worker advances the short-term list one item at a time.</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  window.BB = {
+    pid: {{ program.id }},
+    lastSeq: {{ last_seq }},
+    history: {{ history|tojson }},
+    session: {{ (session or None)|tojson }},
+  };
+</script>
+<script src="{{ url_for('static', filename='js/console.js') }}"></script>
+{% endblock %}

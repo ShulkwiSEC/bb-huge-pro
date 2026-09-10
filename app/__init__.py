@@ -32,6 +32,7 @@ def create_app(config_object="config.Config"):
     from .routes.programs import programs_bp
     from .routes.settings import settings_bp
     from .routes.inbox import inbox_bp
+    from .routes.console import console_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(findings_bp)
@@ -39,6 +40,7 @@ def create_app(config_object="config.Config"):
     app.register_blueprint(programs_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(inbox_bp)
+    app.register_blueprint(console_bp)
 
     # Jinja helpers
     from .models import SEVERITY_COLORS, STATUS_COLORS, tag_style
