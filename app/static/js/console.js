@@ -41,12 +41,28 @@
     if (ev.type === "scope_denied") return `${p.target || ""} — ${p.reason || "out of scope"}`;
     if (ev.type === "result") return `cost $${(p.cost ?? 0).toFixed ? p.cost.toFixed(4) : p.cost} · ${p.turns ?? 0} turns`;
     if (ev.type === "error") return p.text || "error";
-    return "";
+    return p.text || ev.subtype || (Object.keys(p).length ? JSON.stringify(p) : "");
   }
+
+  let ctxTokens = 0;
+  function setMetric(id, v) { const el = document.getElementById(id); if (el && v != null) el.textContent = v; }
 
   function render(ev) {
     if (ev.seq && seen.has(ev.seq)) return;
     if (ev.seq) seen.add(ev.seq);
+    // Meter-only events: update the rail, never a transcript line (no spam).
+    if (ev.type === "thinking") {
+      ctxTokens += Number((ev.payload || {}).tokens || 0);
+      setMetric("rail-tokens", ctxTokens.toLocaleString());
+      return;
+    }
+    if (ev.type === "rate_limit") {
+      const p = ev.payload || {};
+      setMetric("rail-rate", p.utilization != null ? Math.round(p.utilization) + "% " + (p.window || "") : (p.status || "—"));
+      return;
+    }
+    // Drop empty/noisy system lines that carry no useful text.
+    if (ev.type === "system" && !bodyFor(ev) && !ev.subtype) return;
     clearEmpty();
     const stick = atBottom();
     const div = document.createElement("div");
@@ -105,7 +121,9 @@
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body || {}),
     });
-    return r.json().catch(() => ({}));
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `Request failed (${r.status})`);
+    return data;
   }
 
   (BB.history || []).forEach(render);
@@ -129,7 +147,10 @@
     try {
       const res = await control("stop", {});
       render({ type: "system", payload: { text: `Stop: ${res.outcome}` } });
-      notify("info", "Hunt stopped");
+      notify("info", res.outcome === "stopped" ? "Hunt stopped" : "Hunt is already stopped");
+    } catch (error) {
+      render({ type: "error", payload: { text: error.message } });
+      notify("error", "Could not stop hunt");
     } finally { button.disabled = false; }
   });
   document.getElementById("cx-chat").addEventListener("submit", async (e) => {
