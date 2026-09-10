@@ -89,7 +89,7 @@ a36387e Phase 0 — Observation priority + full plan & system docs
 scope hook, run loop, event sink, worker), Phase 2 (agent-session + ordered activity + replay),
 Phase 3 (web console core + UI polish), Phase 4 (CLI console), Phase 5 (submit gate + `POST /findings/<fid>/prepare-submission`: draft snapshot + fail-closed gate), Phase S
 (kill-switch/recover/prune), plus **LLMOps** (no cost cap; prompt caching via
-`exclude_dynamic_sections`; native compaction; event filtering; token/rate meters).
+`exclude_dynamic_sections`; native compaction; event filtering; token/rate meters; **configurable model** via `app.worker --model` / options for cost tuning).
 
 **Remaining (for you to continue):**
 1. **Authenticated hunt** — the agent hit Flagyard's auth wall; the operator answered the Inbox
@@ -104,8 +104,6 @@ Phase 3 (web console core + UI polish), Phase 4 (CLI console), Phase 5 (submit g
    `evaluate_solver_*.py`); wire/adapt them to bb-huge, or build the reasoning evaluator per doc 13.
 4. **Memory cognitive re-cut (Phase 8)** and **multi-SDK harness (Phase 6)** — `.codex/` exists
    (mirrored harness); needs the `scripts/sync_*_harness.py` + provider adapters.
-5. **Model/cost tuning** — the on-device default appears to be an expensive model (~$3/short hunt).
-   oh-my-ctf runs Sonnet. Consider defaulting the worker to a cheaper model (`--model` / options).
 
 ## Known issues / caveats
 - `.codex/` and `scripts/` are **untracked** (operator copied `scripts/` from oh-my-ctf; `.codex/`
