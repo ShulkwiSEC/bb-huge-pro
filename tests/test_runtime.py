@@ -23,7 +23,8 @@ class RuntimeOptionAssemblyTests(unittest.TestCase):
         self.assertEqual(opts["settingSources"], ["project", "user"])
         self.assertIn("bb-huge", opts["mcpServers"])
         self.assertIn("mcp__bb-huge__*", opts["allowedTools"])
-        self.assertEqual(opts["maxBudgetUsd"], 25.0)  # default
+        self.assertNotIn("maxBudgetUsd", opts)  # no cost cap by default (LLMOps + caching + compaction)
+        self.assertTrue(opts["systemPrompt"]["exclude_dynamic_sections"])  # prompt caching
         # system prompt is the claude_code preset + the assembled append
         self.assertEqual(opts["systemPrompt"]["preset"], "claude_code")
         self.assertIn("Field: **web**", opts["systemPrompt"]["append"])

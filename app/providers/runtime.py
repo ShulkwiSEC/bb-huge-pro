@@ -19,7 +19,6 @@ from shutil import which
 
 from .instructions import hunt_instructions, field_role
 
-DEFAULT_PROGRAM_BUDGET_USD = 25.0
 _API_KEY_ENV = ("ANTHROPIC_API_KEY", "CLAUDE_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
 
 
@@ -83,8 +82,6 @@ def build_run_options(
         backend=backend,
         platform=program.get("platform"),
     )
-    budget = budget_usd if budget_usd is not None else DEFAULT_PROGRAM_BUDGET_USD
-
     # The bb-huge MCP server (stdio). BB_HUGE_URL/DEV_KEY are read from env by
     # mcp_server.py; the runtime forwards them so the child process reaches the
     # right portal (see the :5500 vs :5000 port truth in doc 09/12).
@@ -101,7 +98,14 @@ def build_run_options(
     options: dict = {
         "cwd": workspace_path,
         "backend": backend,
-        "systemPrompt": {"type": "preset", "preset": "claude_code", "append": append},
+        # exclude_dynamic_sections keeps the system prompt identical across runs/
+        # machines so the big claude_code prefix is prompt-cached (LLMOps: pay the
+        # full prefix once). Context is managed by the SDK's native auto-compaction,
+        # NOT by a spend cap — see documentations/system/06 & 13.
+        "systemPrompt": {
+            "type": "preset", "preset": "claude_code", "append": append,
+            "exclude_dynamic_sections": True,
+        },
         "settingSources": ["project", "user"],
         "mcpServers": {"bb-huge": server},
         "allowedTools": [
@@ -109,9 +113,12 @@ def build_run_options(
             "Read", "Grep", "Glob", "Bash", "WebFetch", "WebSearch", "Agent", "Skill",
         ],
         "permissionMode": "acceptEdits",
-        "maxBudgetUsd": budget,
         "field": role,
     }
+    # No cost cap by default (token/context management + prompt caching + LLMOps
+    # observability handle efficiency). A budget is an OPTIONAL operator guardrail.
+    if budget_usd is not None:
+        options["maxBudgetUsd"] = budget_usd
     if resume_session_id:
         options["resume"] = resume_session_id
     return options
@@ -228,9 +235,10 @@ def to_sdk_options(program: dict, workspace_path: str, *, on_deny=None, **kwargs
         mcp_servers=base["mcpServers"],
         allowed_tools=base["allowedTools"],
         permission_mode=base["permissionMode"],
-        max_budget_usd=base["maxBudgetUsd"],
         hooks={"PreToolUse": [HookMatcher(hooks=[scope_hook])]},
     )
+    if base.get("maxBudgetUsd") is not None:  # optional guardrail only
+        opts.max_budget_usd = base["maxBudgetUsd"]
     if base.get("resume"):
         opts.resume = base["resume"]
     return opts
@@ -243,32 +251,76 @@ async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event, **
     from claude_agent_sdk import (
         query, AssistantMessage, ResultMessage, SystemMessage, TextBlock, ToolUseBlock,
     )
+    try:
+        from claude_agent_sdk import RateLimitEvent
+    except Exception:  # older SDKs
+        RateLimitEvent = ()
 
     def _deny(tool_name, target, reason):
         on_event({"type": "scope_denied", "subtype": tool_name, "payload": {"target": target, "reason": reason}})
 
     options = to_sdk_options(program, workspace_path, on_deny=_deny, **kwargs)
-    summary = {"session_id": None, "cost": 0.0, "turns": 0, "subtype": None}
+    summary = {"session_id": None, "cost": 0.0, "turns": 0, "subtype": None, "tokens": 0}
 
     async for message in query(prompt=prompt, options=options):
-        if isinstance(message, SystemMessage):
-            on_event({"type": "system", "subtype": getattr(message, "subtype", None), "payload": {}})
-        elif isinstance(message, AssistantMessage):
+        if isinstance(message, AssistantMessage):
             for block in message.content:
                 if isinstance(block, TextBlock):
                     on_event({"type": "assistant", "payload": {"text": block.text}})
                 elif isinstance(block, ToolUseBlock):
                     on_event({"type": "tool_call", "subtype": block.name, "payload": {"input": block.input}})
         elif isinstance(message, ResultMessage):
+            usage = getattr(message, "usage", None) or {}
+            tokens = _sum_usage_tokens(usage)
             summary.update(
                 session_id=message.session_id,
                 cost=message.total_cost_usd or 0.0,
                 turns=getattr(message, "num_turns", 0),
                 subtype=message.subtype,
+                tokens=tokens,
             )
             on_event({"type": "result", "subtype": message.subtype,
-                      "payload": {"cost": message.total_cost_usd, "turns": getattr(message, "num_turns", 0)}})
+                      "payload": {"cost": message.total_cost_usd, "turns": getattr(message, "num_turns", 0),
+                                  "tokens": tokens}})
+        elif RateLimitEvent and isinstance(message, RateLimitEvent):
+            info = getattr(message, "rate_limit_info", None)
+            on_event({"type": "rate_limit", "payload": {
+                "status": getattr(info, "status", None),
+                "window": getattr(info, "rate_limit_type", None),
+                "utilization": getattr(info, "utilization", None),
+            }})
+        elif isinstance(message, SystemMessage):
+            _forward_system(message, on_event)
     return summary
+
+
+# System-event policy (mirrors oh-my-ctf): thinking_tokens becomes a token-meter
+# signal (type "thinking"), a small whitelist of subtypes become real entries, and
+# everything else (hook_started/hook_response/status ticks, ...) is DROPPED so the
+# console isn't flooded with empty "system" lines.
+_KEEP_SYSTEM_SUBTYPES = {"init", "compact_boundary", "model_refusal_fallback", "worker_shutting_down"}
+
+
+def _forward_system(message, on_event) -> None:
+    subtype = getattr(message, "subtype", None)
+    data = getattr(message, "data", None) or {}
+    if subtype == "thinking_tokens":
+        # a meter signal, not a transcript line
+        on_event({"type": "thinking", "payload": {"tokens": data.get("estimated_tokens", 0)}})
+        return
+    if subtype in _KEEP_SYSTEM_SUBTYPES:
+        on_event({"type": "system", "subtype": subtype, "payload": {}})
+    # else: drop (no empty-system spam)
+
+
+def _sum_usage_tokens(usage: dict) -> int:
+    def n(*keys):
+        for k in keys:
+            v = usage.get(k) if isinstance(usage, dict) else None
+            if v is not None:
+                return int(v)
+        return 0
+    return n("input_tokens", "inputTokens") + n("output_tokens", "outputTokens")
 
 
 def make_portal_sink(program_id: int, post):
