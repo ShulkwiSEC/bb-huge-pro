@@ -417,6 +417,34 @@ class V2ApiTests(unittest.TestCase):
         # (cold was created but never dequeued before hot/warm — proven above)
         self.assertEqual(cold["priority"], "cold")
 
+    def test_closing_observation_requires_rationale(self):
+        program = self._post_json("/api/v1/programs", {"name": "Deadend Co"}).get_json()
+        pid = program["id"]
+        obs = self._post_json(
+            f"/api/v1/programs/{pid}/observations", {"title": "Maybe SSRF"}
+        ).get_json()
+
+        # Closing without a reason is blocked — the loop must not silently drop signal.
+        blocked = self._patch_json(
+            f"/api/v1/observations/{obs['id']}", {"status": "closed"}
+        )
+        self.assertEqual(blocked.status_code, 400)
+
+        # Closing WITH a reason works, and the reason persists.
+        ok = self._patch_json(
+            f"/api/v1/observations/{obs['id']}",
+            {"status": "closed", "rationale": "endpoint 404s for all inputs; not reachable"},
+        )
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual(ok.get_json()["status"], "closed")
+        self.assertIn("not reachable", ok.get_json()["rationale"])
+
+        # A non-close update still needs no rationale.
+        fine = self._patch_json(
+            f"/api/v1/observations/{obs['id']}", {"status": "testing"}
+        )
+        self.assertEqual(fine.status_code, 200)
+
     def test_session_save_upserts_and_redacts_by_default(self):
         program = self._post_json("/api/v1/programs", {"name": "Session Co"}).get_json()
         pid = program["id"]

@@ -170,6 +170,65 @@ Load the program brief and local policy files.
             encoding="utf-8",
         )
     ledger.touch(exist_ok=True)
+
+    # Per-program goal stack (the autonomy brain reads these at session start and
+    # advances the short-term list one item at a time). Written only if absent, so
+    # operator/agent edits are never clobbered. See
+    # documentations/system/06-goals-and-prompts.md.
+    _write_if_absent(
+        workspace / "long-term-goal.md",
+        f"""# {program.name} — long-term goal
+
+Hunt this program to the agreed depth: every in-scope, high-value surface is tested or explicitly
+ruled out, and every confirmed finding reaches a submission-ready report.
+
+## Required behavior
+- Stay strictly inside the active scope (below); never submit externally without operator approval.
+- Prioritize by expected impact; record why (Observation priority + rationale).
+- Reproduce, validate, and minimize before reporting; preserve evidence.
+
+## Completion gates
+1. Every `hot` observation is `closed` (with a reason) or `promoted`.
+2. Every confirmed finding has a platform-ready report + a draft snapshot.
+3. No out-of-scope asset was tested; no un-gated external action occurred.
+
+## Active scope
+{program.scope_in or "Scope not recorded — do not test."}
+
+## Non-goals
+- Testing outside scope. Fan-out as a substitute for reasoning. Auto-submitting without approval.
+""",
+    )
+    _write_if_absent(
+        workspace / "short-term-goals.md",
+        f"""# {program.name} — short-term goals
+
+Live continuation checklist. Advance the first incomplete, currently-safe item; prove each with
+evidence before checking it. Update after every step.
+
+## In progress — do next
+- [ ] Load the program brief + local policy; run one targeted `graphify query`; record it below.
+
+## Pending
+- [ ] Bounded recon → assets/endpoints; prioritize the surface (hot/warm/cold + rationale).
+- [ ] Promote the highest-priority observation to a hypothesis and test it.
+
+## Current truth
+Fresh workspace (Program ID {program.id}). Nothing tested yet.
+
+## Stop conditions
+- Rate limit: record next-eligible time; do safe offline work. Never test out of scope.
+- Operator-only decision: ask via the Inbox, record the ID, continue independent work.
+""",
+    )
+
     if initialized:
         append_continuity_event(workspace, program, "workspace_initialized", "Workspace continuity files created")
     return workspace
+
+
+def _write_if_absent(path: Path, content: str) -> None:
+    """Write a scaffold file only if it doesn't exist, so re-running
+    ensure_program_workspace() never clobbers operator/agent edits."""
+    if not path.exists():
+        path.write_text(content, encoding="utf-8")

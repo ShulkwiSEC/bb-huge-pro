@@ -1627,6 +1627,13 @@ def update_observation(oid):
                 return err
             setattr(observation, field, data[field])
 
+    # Dead-end guard: closing an observation must record WHY, so the autonomous
+    # loop has a durable reason and won't silently re-test a ruled-out surface.
+    if observation.status == "closed" and not (observation.rationale or "").strip():
+        return jsonify(
+            {"error": "closing an observation requires a rationale (why it's a dead end)"}
+        ), 400
+
     _touch(observation)
     _save()
     return jsonify(observation.to_dict())
