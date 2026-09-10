@@ -129,6 +129,8 @@ item. Phases are ordered by dependency; within a phase, items can parallelize ac
   violations. Then complete [definition-of-done.md](definition-of-done.md).
 
 ## Current truth (updated)
+**→ Full session handoff for the next agent/Codex: [HANDOFF.md](HANDOFF.md) (state, what changed, how to run, remaining work).**
+
 Plan hardened ([plan-review.md](plan-review.md): 8 gaps resolved). Building on branch
 `feat/autonomous-live-upgrade`. **Full suite 62 passed; compileall OK. 9 commits.**
 
