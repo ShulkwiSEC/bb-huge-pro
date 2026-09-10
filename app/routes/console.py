@@ -14,7 +14,7 @@ import time
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, stream_with_context
 
 from .. import db
-from ..models import AgentSession, Finding, Hypothesis, Observation, Program, RuntimeEvent
+from ..models import AgentSession, Artifact, Finding, Hypothesis, Observation, Program, RuntimeEvent
 from .auth import login_required
 
 console_bp = Blueprint("console", __name__)
@@ -43,11 +43,17 @@ def console(pid):
         .all()
     )
     recent = list(reversed(recent))
+    artifacts = (
+        Artifact.query.filter_by(program_id=pid)
+        .order_by(Artifact.uploaded_at.desc())
+        .all()
+    )
     return render_template(
         "console.html",
         program=program,
         session=session.to_dict() if session else None,
         history=[e.to_dict() for e in recent],
+        artifacts=artifacts,
         last_seq=(recent[-1].seq if recent else 0),
     )
 

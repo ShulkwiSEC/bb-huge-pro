@@ -1,5 +1,6 @@
 import os
 import json
+import signal
 import tempfile
 import unittest
 import warnings
@@ -526,6 +527,9 @@ class V2ApiTests(unittest.TestCase):
     def test_console_page_and_controls(self):
         program = self._post_json("/api/v1/programs", {"name": "Console Co", "scope_in": "example.com"}).get_json()
         pid = program["id"]
+        self._post_json("/api/v1/artifacts", {
+            "program_id": pid, "filename": "evidence.txt", "content": "cHJvb2Y=",
+        })
         self._login()
 
         page = self.client.get(f"/programs/{pid}/console")
@@ -534,6 +538,8 @@ class V2ApiTests(unittest.TestCase):
         self.assertIn("Console Co", body)
         self.assertIn("js/console.js", body)
         self.assertIn('id="cx-start"', body)
+        self.assertIn('id="cx-tab-artifacts"', body)
+        self.assertIn("evidence.txt", body)
 
         # session-authed start reuses the shared spawn helper (subprocess mocked)
         class FakeProc:
@@ -572,7 +578,8 @@ class V2ApiTests(unittest.TestCase):
             def poll(self): return self._done
             def terminate(self): self._done = 0
             def wait(self, timeout=None): return 0
-        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()) as popen:
+        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()) as popen, \
+             patch("app.routes.api.os.killpg") as killpg:
             started = self._post_json(f"/api/v1/programs/{pid}/hunt/start", {"budget_usd": 3})
             self.assertEqual(started.status_code, 200)
             self.assertEqual(started.get_json()["outcome"], "started")
@@ -589,8 +596,13 @@ class V2ApiTests(unittest.TestCase):
 
             # status shows running, then stop terminates
             self.assertTrue(self._get(f"/api/v1/programs/{pid}/hunt/status").get_json()["process_running"])
+            self._post_json(f"/api/v1/programs/{pid}/agent-session", {"status": "running"})
             stopped = self._post_json(f"/api/v1/programs/{pid}/hunt/stop", {})
             self.assertEqual(stopped.get_json()["outcome"], "stopped")
+            killpg.assert_called_once_with(4242, signal.SIGTERM)
+            self.assertTrue(popen.call_args.kwargs["start_new_session"])
+            session = self._get(f"/api/v1/programs/{pid}/agent-session").get_json()
+            self.assertEqual(session["status"], "stopped")
 
     def test_session_save_upserts_and_redacts_by_default(self):
         program = self._post_json("/api/v1/programs", {"name": "Session Co"}).get_json()

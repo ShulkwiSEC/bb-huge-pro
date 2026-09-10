@@ -407,7 +407,7 @@
     <div class="prog-hero-banner">
       <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">← Programs</a>
       <div class="prog-banner-actions">
-        <a href="{{ url_for('console.console', pid=program.id) }}" class="btn btn-primary btn-sm">🖥 Console</a>
+        <a href="{{ url_for('console.console', pid=program.id) }}" class="btn btn-primary btn-sm">AGENT</a>
         <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-ghost btn-sm">+ Finding</a>
         <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit</a>
       </div>

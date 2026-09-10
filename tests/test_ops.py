@@ -1,4 +1,5 @@
 import os
+import signal
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -49,12 +50,14 @@ class OpsSafetyTests(unittest.TestCase):
             def poll(self): return self._done
             def terminate(self): self._done = 0
             def wait(self, timeout=None): return 0
-        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()):
+        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()), \
+             patch("app.routes.api.os.killpg") as killpg:
             self.c.post(f"/api/v1/programs/{pid}/hunt/start", json={}, headers=self.h)
             self.c.post(f"/api/v1/programs/{pid}/agent-session", json={"status": "running"}, headers=self.h)
             res = self.c.post("/api/v1/hunt/stop-all", headers=self.h).get_json()
             self.assertEqual(res["outcome"], "stopped_all")
             self.assertIn(pid, res["programs"])
+            killpg.assert_called_once_with(1, signal.SIGTERM)
         # session marked stopped
         sess = self.c.get(f"/api/v1/programs/{pid}/agent-session", headers=self.h).get_json()
         self.assertEqual(sess["status"], "stopped")

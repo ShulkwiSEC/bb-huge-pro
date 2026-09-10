@@ -1,6 +1,7 @@
 import json
 import mimetypes
 import os
+import signal
 import subprocess
 import sys
 import uuid
@@ -2849,7 +2850,12 @@ def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
         log = open(os.path.join(log_dir, f".worker-{pid}.log"), "ab")
     except Exception:
         log = None
-    proc = subprocess.Popen(cmd, cwd=_repo_root(), env=env, stdout=log, stderr=log)
+    # Give the worker and every provider/MCP process it launches one process
+    # group so the stop control can cancel the whole hunt, not just its wrapper.
+    proc = subprocess.Popen(
+        cmd, cwd=_repo_root(), env=env, stdout=log, stderr=log,
+        start_new_session=True,
+    )
     _WORKERS[pid] = proc
     return {"outcome": "started", "program_id": pid, "pid": proc.pid}
 
@@ -2858,11 +2864,17 @@ def terminate_hunt_worker(pid):
     proc = _WORKERS.get(pid)
     if not proc or proc.poll() is not None:
         return {"outcome": "already_stopped", "program_id": pid}
-    proc.terminate()
+    os.killpg(proc.pid, signal.SIGTERM)
     try:
         proc.wait(timeout=10)
-    except Exception:
-        proc.kill()
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=10)
+    _WORKERS.pop(pid, None)
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    if session:
+        session.status = "stopped"
+        db.session.commit()
     return {"outcome": "stopped", "program_id": pid}
 
 
@@ -2909,13 +2921,8 @@ def hunt_status(pid):
 def terminate_all_workers():
     """Global kill switch: stop every running worker. Returns the pids stopped."""
     stopped = []
-    for pid, proc in list(_WORKERS.items()):
-        if proc and proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=10)
-            except Exception:
-                proc.kill()
+    for pid in list(_WORKERS):
+        if terminate_hunt_worker(pid)["outcome"] == "stopped":
             stopped.append(pid)
     return stopped
 
