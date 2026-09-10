@@ -7,6 +7,9 @@ item. Phases are ordered by dependency; within a phase, items can parallelize ac
 > Legend: `[ ]` todo · `[~]` in progress · `[x]` done (with evidence). Each item names its owner
 > agent and its acceptance signal.
 
+## ⚠️ Status reconciliation (read first)
+The per-phase `[ ]` boxes below are the **original plan**. Actual built/tested status (authoritative): **Phases 0–5 + S are implemented and tested; web + CLI consoles are live; LLMOps (no cost cap, prompt caching, event filtering) is applied.** Remaining: authenticated BOLA hunt, full console parity, eval/benchmarks (Phase 7), multi-SDK harness (Phase 6), memory re-cut (Phase 8), model/cost tuning. See **[HANDOFF.md](HANDOFF.md)** and `## Current truth` for the precise state, the 24-commit changelog, and next steps.
+
 ## Phase 0 — Autonomy brain foundations
 - [x] **Observation `priority`** (`dev-lifecycle-architect`): added `priority` (`hot|warm|cold`,
   default `warm`) + `rationale` to `Observation` (`app/models.py`, `OBSERVATION_PRIORITIES`);
