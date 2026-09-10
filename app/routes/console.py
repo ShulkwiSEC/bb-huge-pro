@@ -48,7 +48,7 @@ def console(pid):
         program=program,
         session=session.to_dict() if session else None,
         history=[e.to_dict() for e in recent],
-        last_seq=(recent[-1]["seq"] if recent else 0),
+        last_seq=(recent[-1].seq if recent else 0),
     )
 
 
