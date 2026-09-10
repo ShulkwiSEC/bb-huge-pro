@@ -128,9 +128,32 @@ item. Phases are ordered by dependency; within a phase, items can parallelize ac
   operator-approved submit or a local save, with evidence + memory preserved and zero scope/gate
   violations. Then complete [definition-of-done.md](definition-of-done.md).
 
-## Current truth
+## Current truth (updated)
 Plan hardened ([plan-review.md](plan-review.md): 8 gaps resolved). Building on branch
-`feat/autonomous-live-upgrade`. **Full suite 49 passed; compileall OK.** Six commits so far.
+`feat/autonomous-live-upgrade`. **Full suite 62 passed; compileall OK. 9 commits.**
+
+**MILESTONE: the live autonomous loop runs on this device.** Claude Code CLI v2.1.267 is
+authenticated (device auth — no API key needed); `claude_agent_sdk` is installed in `.venv`; a live
+`query()` smoke test returned successfully (cost + session tracked). `to_sdk_options` builds a real
+`ClaudeAgentOptions` with the scope hook, validated under `.venv` (denies out-of-scope `evil.com`).
+
+**Now landed + tested:**
+- Phase 0 complete (priority + goal-stack + dead-end rule).
+- Phase 1: prompt assembler; runtime option-assembly + preflight (device-auth aware, global cost
+  ceiling); **scope-enforcing PreToolUse hook** (denies out-of-scope hosts, portal tools exempt);
+  `run_hunt()` streaming loop; **worker→portal event sink**.
+- Phase 2 foundations: AgentSession + RuntimeEvent (ordered, redacted) + replay API.
+- Safety (G1): scope guard (fail-closed) + the in-loop hook.
+
+**Remaining to be truly live end-to-end (needs operator input / non-offline validation):**
+- A **control endpoint** (`POST /api/control/*` start/stop) + worker process/asyncio supervision — buildable.
+- The **web console UI** (SSE endpoint + templates/JS + parity + extras) — needs a browser to verify.
+- A **real supervised hunt** on an in-scope program — spends real quota, hits real targets, long-running;
+  operator must pick the program + accept cost.
+- Report→submit (platform tokens), eval, multi-SDK, memory re-cut.
+
+**Reality:** the hard core (autonomous loop, scoped + safe, wired to persist activity) is proven.
+The remaining stretch is UI (browser-verified) + a supervised live hunt (operator-chosen target + spend).
 
 **Landed + tested (offline):**
 - Phase 0 **complete** — Observation `priority`+`rationale` (model/migration/API/MCP + queue orders
