@@ -129,21 +129,37 @@ item. Phases are ordered by dependency; within a phase, items can parallelize ac
   violations. Then complete [definition-of-done.md](definition-of-done.md).
 
 ## Current truth
-Plan hardened (see [plan-review.md](plan-review.md): 8 gaps found, resolved at plan level — target
-safety envelope, secrets-from-env, SQLite/WAL, global cost ceiling, SSE transport decided, event
-retention, offline/live gate split, finding-rate honesty). Implementation started on branch
-`feat/autonomous-live-upgrade`.
+Plan hardened ([plan-review.md](plan-review.md): 8 gaps resolved). Building on branch
+`feat/autonomous-live-upgrade`. **Full suite 49 passed; compileall OK.** Six commits so far.
 
-**Done:** Phase 0 → Observation `priority`+`rationale` (model + migration + API + queue ordering +
-MCP schemas + test). Full suite 33 passed, compileall OK. Uncommitted → commit after this checkpoint.
+**Landed + tested (offline):**
+- Phase 0 **complete** — Observation `priority`+`rationale` (model/migration/API/MCP + queue orders
+  hot>warm>cold); goal-stack files scaffolded on program init (write-if-absent); dead-end rule
+  (closing an Observation requires a rationale).
+- Phase 1 (partial) — **dynamic system-prompt assembler** (`app/providers/instructions.py`):
+  field/tech_stack/backend/platform → persona + role methodology + preloaded skills + harness ns.
+- Phase 2 (foundations) — **AgentSession** (resumable provider_session_id + cost/status) +
+  **RuntimeEvent** (ordered, per-program monotonic `seq`, secret-redacted) + `?after=&limit=` replay
+  API. This is what the console (Phase 3) consumes.
+- Safety (G1) — **scope guard** (`app/scope_guard.py`): fail-closed allow/deny, out-of-scope wins,
+  wildcard/suffix-bypass safe. The core of the `PreToolUse` hook.
 
-**Next action:** Phase 0 → **goal-stack files on program init** (scaffold
-`programs/<slug>/long-term-goal.md` + `short-term-goals.md` from templates), then dead-end/re-entry
-rules. Then Phase 1 (autonomous worker) — the largest phase.
+**Needs your live environment to build trustworthily (not fabricated blind):**
+- Phase 1 rest — the real `AgentRuntime` that calls the SDK `query()`/`runStreamed`, wires the hooks,
+  and manages start/stop/resume/interrupt processes. Needs `claude-agent-sdk` installed + an API key
+  to validate the loop.
+- Phase 3 — the web console UI (SSE endpoint + templates/JS + parity + extras): needs a browser to
+  verify UX/parity, and Phase 2's stream (done) underneath.
+- Phase 4 CLI console, Phase 5 report→submit (needs platform tokens), Phase 6 multi-SDK, Phase 7
+  eval (needs keys + targets), Phase 8 memory re-cut, and the ship-gate live run (needs a real
+  in-scope program).
 
-**Reality note:** this is a multi-phase build; each phase is landed as a tested slice and checkpointed
-here. Offline gates (schema/tests) run per change; live gates (real-program run, reasoning eval) run
-at the ship gate and need API keys + an in-scope target.
+**Next offline-buildable actions (no keys):** AgentRuntime *option-assembly* (build the SDK options
+dict from a program, guard the actual `query()` behind key-present) + the submit-gating logic (bbsa
+push guard) — both unit-testable. Live-integration bricks should be built with the operator's env.
+
+**Reality note:** each phase lands as a tested slice and is checkpointed here. Offline gates run per
+change; live gates (real-program run, reasoning eval) need API keys + an in-scope target at the ship gate.
 
 ## Stop conditions
 - Rate limit/outage: record next-eligible time; do offline schema/tests/docs; never lower the bar.
