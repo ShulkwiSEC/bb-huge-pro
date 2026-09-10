@@ -13,3 +13,10 @@ from .instructions import (  # noqa: F401
     report_reference,
     methodology_reference,
 )
+from .runtime import (  # noqa: F401
+    build_run_options,
+    preflight,
+    describe_plan,
+    sdk_available,
+    api_key_present,
+)
