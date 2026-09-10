@@ -4,6 +4,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -2814,9 +2815,30 @@ def _worker_python():
     return venv_py if os.path.exists(venv_py) else sys.executable
 
 
-def worker_running(pid):
+def _worker_pid_path(pid, programs_root=None):
+    root = programs_root or current_app.config.get("PROGRAMS_ROOT") or _repo_root()
+    return os.path.join(root, f".worker-{pid}.pid")
+
+
+def _saved_worker_pid(pid):
+    try:
+        worker_pid = int(open(_worker_pid_path(pid), encoding="utf-8").read().strip())
+        cmdline = open(f"/proc/{worker_pid}/cmdline", "rb").read().split(b"\0")
+    except (OSError, ValueError):
+        return None
+    expected = [b"-m", b"app.worker", str(pid).encode()]
+    return worker_pid if all(part in cmdline for part in expected) else None
+
+
+def _known_worker_pid(pid):
     proc = _WORKERS.get(pid)
-    return bool(proc and proc.poll() is None)
+    if proc and proc.poll() is None:
+        return proc.pid
+    return _saved_worker_pid(pid)
+
+
+def worker_running(pid):
+    return _known_worker_pid(pid) is not None
 
 
 def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
@@ -2824,7 +2846,7 @@ def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
     """Start the autonomous worker subprocess for a program (shared by the dev-key
     API and the session-authed console). Returns a result dict; caller sets status."""
     if worker_running(pid):
-        return {"outcome": "already_running", "program_id": pid, "pid": _WORKERS[pid].pid}
+        return {"outcome": "already_running", "program_id": pid, "pid": _known_worker_pid(pid)}
 
     cmd = [_worker_python(), "-m", "app.worker", str(pid)]
     if budget_usd is not None:
@@ -2857,20 +2879,37 @@ def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
         start_new_session=True,
     )
     _WORKERS[pid] = proc
+    with open(_worker_pid_path(pid, programs_root), "w", encoding="utf-8") as pid_file:
+        pid_file.write(str(proc.pid))
     return {"outcome": "started", "program_id": pid, "pid": proc.pid}
 
 
 def terminate_hunt_worker(pid):
     proc = _WORKERS.get(pid)
-    if not proc or proc.poll() is not None:
+    worker_pid = _known_worker_pid(pid)
+    if worker_pid is None:
         return {"outcome": "already_stopped", "program_id": pid}
-    os.killpg(proc.pid, signal.SIGTERM)
-    try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait(timeout=10)
+    process_group = os.getpgid(worker_pid)
+    os.killpg(process_group, signal.SIGTERM)
+    if proc and proc.poll() is None:
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            os.killpg(process_group, signal.SIGKILL)
+            proc.wait(timeout=10)
+    else:
+        # A restarted portal cannot wait() on a worker it did not spawn.
+        for _ in range(100):
+            if not os.path.exists(f"/proc/{worker_pid}"):
+                break
+            time.sleep(0.1)
+        else:
+            os.killpg(process_group, signal.SIGKILL)
     _WORKERS.pop(pid, None)
+    try:
+        os.remove(_worker_pid_path(pid))
+    except OSError:
+        pass
     session = AgentSession.query.filter_by(program_id=pid).first()
     if session:
         session.status = "stopped"
@@ -2911,7 +2950,7 @@ def hunt_status(pid):
     return jsonify({
         "program_id": pid,
         "process_running": running,
-        "pid": _WORKERS[pid].pid if running else None,
+        "pid": _known_worker_pid(pid) if running else None,
         "session": session.to_dict() if session else None,
     })
 
@@ -2977,3 +3016,55 @@ def prune_events(pid):
         )
         db.session.commit()
     return jsonify({"outcome": "pruned", "deleted": deleted, "kept_after_seq": max(0, threshold)})
+
+
+# ── Report prepare-submission: snapshot a draft + apply the fail-closed gate ──
+# Completes the hunt→report→submit pipeline end. bb-huge NEVER submits externally;
+# this snapshots the current finding as a ReportDraft and returns the submit-guard
+# decision (save_local | submit | blocked). Actual publishing stays operator+bbsa.
+# See app/submit_guard.py and documentations/rules/reporting.md.
+
+@api_bp.post("/findings/<int:fid>/prepare-submission")
+@api_key_required
+def prepare_submission(fid):
+    from ..submit_guard import decide_submission
+
+    finding = Finding.query.get_or_404(fid)
+    data = request.get_json(silent=True) or {}
+
+    # 1) snapshot the current finding fields as a new draft version (never lose the
+    #    pre-submission state).
+    prev = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
+    draft = ReportDraft(
+        finding_id=fid,
+        version=(prev.version + 1) if prev else 1,
+        title=getattr(finding, "title", ""),
+        description=getattr(finding, "description", "") or "",
+        poc=getattr(finding, "poc", "") or "",
+        summary=getattr(finding, "summary", "") or "",
+        impact=getattr(finding, "impact", "") or "",
+        cwe=getattr(finding, "cwe", None),
+        cvss=getattr(finding, "cvss", None),
+    )
+    db.session.add(draft)
+    _save()
+
+    # 2) platform: explicit override, else the program's platform.
+    platform = data.get("platform")
+    if not platform:
+        program = Program.query.get(finding.program_id) if getattr(finding, "program_id", None) else None
+        platform = getattr(program, "platform", None)
+
+    # 3) fail-closed decision (default: save_local — external submission never automatic).
+    action, reason = decide_submission(
+        platform,
+        operator_approved=bool(data.get("operator_approved", False)),
+        agree=bool(data.get("agree", False)),
+    )
+    return jsonify({
+        "finding_id": fid,
+        "platform": platform,
+        "draft_version": draft.version,
+        "action": action,
+        "reason": reason,
+    })
