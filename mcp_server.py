@@ -668,6 +668,16 @@ TOOLS = [
                     "enum": ["low", "medium", "high"],
                     "default": "medium",
                 },
+                "priority": {
+                    "type": "string",
+                    "enum": ["hot", "warm", "cold"],
+                    "default": "warm",
+                    "description": "How worth-my-time this signal is — orders the triage work queue (hot first). A different axis from confidence (is it real?).",
+                },
+                "rationale": {
+                    "type": "string",
+                    "description": "One line: why this priority. This is what must survive between sessions (e.g. 'admin API, no rate limit, reflects user input').",
+                },
             },
         },
     },
@@ -1045,6 +1055,15 @@ TOOLS = [
                 "confidence": {
                     "type": "string",
                     "enum": ["low", "medium", "high"],
+                },
+                "priority": {
+                    "type": "string",
+                    "enum": ["hot", "warm", "cold"],
+                    "description": "Re-rank how worth-my-time this signal is (orders the triage queue).",
+                },
+                "rationale": {
+                    "type": "string",
+                    "description": "One line explaining the priority; also record the dead-end reason when setting status=closed.",
                 },
             },
         },

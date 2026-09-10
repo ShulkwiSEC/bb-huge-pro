@@ -1,0 +1,43 @@
+# CHANGELOG — system documentation & build agents
+
+## 2026-09-10 — Initial system doc set + system-build agents
+
+Created the top-level system documentation (biggest workflow → smallest primitive, plus how to
+upgrade / debug / troubleshoot / evaluate) and the specialist agents that build and run bb-huge
+without the operator. Consolidated the earlier `documents/` folder into the repo's `documentations/`
+root (house style: numbered files + README router).
+
+### Docs added — `documentations/system/`
+- `README.md` — router / map of content, quickstart, doc conventions.
+- `01-architecture.md` — whole-system view: portal + MCP bridge + skill layer + memory + goals + harness.
+- `02-lifecycles.md` — the 5 lifecycles (onboarding, hunt-unauth, hunt-auth, development, deployment).
+- `03-workflows.md` — biggest→smallest: queue loop → dispatch/handoff → specialist SOP → tool call → record.
+- `04-components.md` — the 18 models, package ownership, REST surface, the ~77 MCP tools, the priority gap.
+- `05-memory.md` — memory architecture + the cognitive-purpose upgrade + mandatory-retention discipline.
+- `06-goals-and-prompts.md` — the priority-field fill, the long/short-term goal stack, dynamic prompt assembly.
+- `07-sdk-harness.md` — multi-SDK harness, tri-harness sync, the autonomous per-program worker + hooks.
+- `08-development-lifecycle.md` — SDLC of bb-huge itself (owned by dev-lifecycle-architect).
+- `09-deployment.md` — deployment architecture, config/env/ports, docker, rollback (owned by deployment-architect).
+- `10-upgrading.md` — every extension point and the smallest correct way to grow it.
+- `11-debugging.md` — logs, request/tool/agent tracing, DB inspection.
+- `12-troubleshooting.md` — symptom→cause→fix (ports, PATCH-clobbers-progress, stdout-breaks-MCP, migrations, …).
+- `13-evaluation-and-benchmarking.md` — correctness tests + agent-reasoning eval + provider benchmarks + metrics.
+- `14-ux-and-interfaces.md` — dual-audience (human + agent) UX for the web app and CLI.
+- `CHANGELOG.md` — this file.
+
+### Moved
+- `documents/sdk-references/*` → `documentations/sdk-references/*` (one doc root). Path references in
+  the lead-orchestrator memory + the prior-art doc updated accordingly.
+
+### Agents added — `.claude/agents/` (system-build, NOT hunting; not in coordinators.json)
+- `dev-lifecycle-architect.md` — owns the software lifecycle (design→code→test→docs→memory→commit).
+- `deployment-architect.md` — owns deploy/infra/runtime/health/rollback.
+- `ux-lead.md` — owns dual-audience design principles, the design system, cross-interface review.
+- `ux-web-architect.md` — owns the Flask/Jinja web app UX.
+- `ux-cli-architect.md` — owns the `bb.py`/`bb-*.py` CLI UX.
+
+### Notes
+- Forward-looking design (the autonomous SDK worker, goal stack, dynamic prompt, priority field,
+  cognitive-purpose memory re-cut, tri-harness sync scripts) is marked **[design]** throughout — the
+  current system is agent-in-the-loop via Claude Code; these are the roadmap ([../AUTOMATION_ROADMAP.md](../AUTOMATION_ROADMAP.md)).
+- Prior art for the autonomous design is `/data/Work/oh-my-ctf` — see `../sdk-references/oh-my-ctf-prior-art.md`.

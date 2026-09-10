@@ -357,6 +357,66 @@ class V2ApiTests(unittest.TestCase):
         res = self._get("/api/v1/work-queue/next?kind=bogus")
         self.assertEqual(res.status_code, 400)
 
+    def test_observation_priority_orders_triage_queue(self):
+        program = self._post_json("/api/v1/programs", {"name": "Priority Co"}).get_json()
+        pid = program["id"]
+
+        # Created out of priority order (cold first, hot last) to prove the queue
+        # sorts by priority, not insertion/updated order.
+        cold = self._post_json(
+            f"/api/v1/programs/{pid}/observations",
+            {"title": "Cold signal", "priority": "cold"},
+        ).get_json()
+        self._post_json(
+            f"/api/v1/programs/{pid}/observations",
+            {"title": "Warm signal", "priority": "warm", "rationale": "maybe"},
+        )
+        hot = self._post_json(
+            f"/api/v1/programs/{pid}/observations",
+            {
+                "title": "Hot signal",
+                "priority": "hot",
+                "rationale": "admin API, no rate limit, reflects user input",
+            },
+        ).get_json()
+
+        # priority + rationale persist on create
+        self.assertEqual(hot["priority"], "hot")
+        self.assertEqual(hot["rationale"], "admin API, no rate limit, reflects user input")
+
+        # Triage dequeues hot first, then warm, then cold — regardless of insert order
+        seen = []
+        for expected in ("hot", "warm", "cold"):
+            res = self._get(f"/api/v1/work-queue/next?kind=triage&program_id={pid}")
+            item = res.get_json()["item"]
+            self.assertEqual(item["priority"], expected)
+            seen.append(item["priority"])
+            self._post_json(
+                "/api/v1/work-queue/claim",
+                {"kind": "triage", "id": item["id"], "claimed_by": "t"},
+            )
+        self.assertEqual(seen, ["hot", "warm", "cold"])
+
+        # Re-prioritising via PATCH works, and default priority is warm
+        default = self._post_json(
+            f"/api/v1/programs/{pid}/observations", {"title": "No priority given"}
+        ).get_json()
+        self.assertEqual(default["priority"], "warm")
+        bumped = self._patch_json(
+            f"/api/v1/observations/{default['id']}",
+            {"priority": "hot", "rationale": "escalated"},
+        ).get_json()
+        self.assertEqual(bumped["priority"], "hot")
+
+        # An invalid priority is rejected
+        bad = self._post_json(
+            f"/api/v1/programs/{pid}/observations",
+            {"title": "bad", "priority": "nuclear"},
+        )
+        self.assertEqual(bad.status_code, 400)
+        # (cold was created but never dequeued before hot/warm — proven above)
+        self.assertEqual(cold["priority"], "cold")
+
     def test_session_save_upserts_and_redacts_by_default(self):
         program = self._post_json("/api/v1/programs", {"name": "Session Co"}).get_json()
         pid = program["id"]

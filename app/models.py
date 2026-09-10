@@ -96,6 +96,12 @@ OBSERVATION_CATEGORIES = [
 
 OBSERVATION_STATUSES = ["open", "testing", "closed", "promoted"]
 
+# How worth-my-time a raw signal is — a different axis from `confidence`
+# (is the signal real?). Drives work-queue ordering so the autonomous loop
+# tests the most promising surface first. See
+# documentations/system/06-goals-and-prompts.md.
+OBSERVATION_PRIORITIES = ["hot", "warm", "cold"]
+
 HYPOTHESIS_STATUSES = [
     "open",
     "testing",
@@ -440,6 +446,10 @@ class Observation(db.Model):
     agent = db.Column(db.String(50), nullable=False, default="manual")
     source_tool = db.Column(db.String(100), nullable=True)
     confidence = db.Column(db.String(20), nullable=False, default="medium")
+    # Worth-my-time ranking (hot > warm > cold) + the one-line reason that must
+    # survive between sessions. Orders the triage work queue.
+    priority = db.Column(db.String(20), nullable=False, default="warm")
+    rationale = db.Column(db.Text, nullable=False, default="")
     claimed_by = db.Column(db.String(50), nullable=True)
     claimed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
@@ -464,6 +474,8 @@ class Observation(db.Model):
             "agent": self.agent,
             "source_tool": self.source_tool,
             "confidence": self.confidence,
+            "priority": self.priority,
+            "rationale": self.rationale,
             "claimed_by": self.claimed_by,
             "claimed_at": self.claimed_at.isoformat() if self.claimed_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
