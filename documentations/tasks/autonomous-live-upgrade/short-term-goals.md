@@ -155,6 +155,23 @@ authenticated (device auth — no API key needed); `claude_agent_sdk` is install
 **Reality:** the hard core (autonomous loop, scoped + safe, wired to persist activity) is proven.
 The remaining stretch is UI (browser-verified) + a supervised live hunt (operator-chosen target + spend).
 
+---
+### Update 2 — spine complete + control + console core (13 commits, 64 tests)
+- **Live control**: `POST /programs/<pid>/hunt/{start,stop}` + `/hunt/status` (dev-key) and session-authed
+  `/console/{start,stop,message}`; shared `spawn_hunt_worker`/`terminate_hunt_worker`; `app/worker.py`
+  launcher (runs under `.venv`, loads program over REST, preflight, run_hunt + portal sink). Verified:
+  worker dry-run preflight OK on real program Flagyard; live schema present on the running :5500 portal.
+- **Phase 3 console (core built)**: `/programs/<pid>/console` cockpit + SSE `/stream` (cursor replay,
+  reconnect), transcript by type, session/cost/model + pipeline meters, scope-guard panel, Start/Stop +
+  budget, operator chat; "🖥 Console" entry on program detail. Rendered + control-tested (64 passed).
+- **Directive from operator:** BUILD EVERYTHING end-to-end first, THEN test one-by-one. No live hunt yet.
+
+**Still to build (breadth):** finish console parity (context/rate meters, evidence locker, per-agent
+color, provider-fallback/validation rows — needs run_hunt to forward more SDK message types); CLI
+console (Phase 4); report→submit gating (Phase 5); Phase S hardening (rate-limit accounting, kill
+switch, retention/prune, stale-claim recovery); eval harness (Phase 7); memory re-cut (Phase 8);
+multi-SDK adapters + harness sync (Phase 6). Then the operator-supervised live hunt.
+
 **Landed + tested (offline):**
 - Phase 0 **complete** — Observation `priority`+`rationale` (model/migration/API/MCP + queue orders
   hot>warm>cold); goal-stack files scaffolded on program init (write-if-absent); dead-end rule
