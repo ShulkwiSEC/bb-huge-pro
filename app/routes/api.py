@@ -1,6 +1,8 @@
 import json
 import mimetypes
 import os
+import subprocess
+import sys
 import uuid
 from datetime import datetime, timezone
 from functools import wraps
@@ -2787,3 +2789,80 @@ def list_runtime_events(pid):
             "session": session.to_dict() if session else None,
         }
     )
+
+
+# ── Hunt control: start/stop the autonomous worker subprocess ────────────────
+# One worker process per program (app.worker). Tracked in-process; the durable
+# state is AgentSession.status (the worker sets running/idle). Runs under the
+# .venv interpreter where claude_agent_sdk is installed. See
+# documentations/system/07-sdk-harness.md.
+
+_WORKERS = {}  # program_id -> subprocess.Popen
+
+
+def _repo_root():
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _worker_python():
+    """Prefer the repo .venv interpreter (has claude_agent_sdk); fall back to the
+    current interpreter."""
+    venv_py = os.path.join(_repo_root(), ".venv", "bin", "python")
+    return venv_py if os.path.exists(venv_py) else sys.executable
+
+
+@api_bp.post("/programs/<int:pid>/hunt/start")
+@api_key_required
+def start_hunt(pid):
+    _require_program(pid)
+    data = request.get_json(silent=True) or {}
+    existing = _WORKERS.get(pid)
+    if existing and existing.poll() is None:
+        return jsonify({"error": "hunt already running", "program_id": pid, "pid": existing.pid}), 409
+
+    cmd = [_worker_python(), "-m", "app.worker", str(pid)]
+    if data.get("budget_usd") is not None:
+        cmd += ["--budget", str(data["budget_usd"])]
+    if data.get("backend"):
+        cmd += ["--backend", str(data["backend"])]
+    if data.get("prompt"):
+        cmd += ["--prompt", str(data["prompt"])]
+
+    env = dict(os.environ)
+    env.setdefault("BB_HUGE_URL", request.host_url.rstrip("/"))
+    env.setdefault("DEV_KEY", current_app.config.get("DEV_KEY", ""))
+    env.setdefault("PROGRAMS_ROOT", current_app.config.get("PROGRAMS_ROOT", ""))
+
+    proc = subprocess.Popen(cmd, cwd=_repo_root(), env=env)
+    _WORKERS[pid] = proc
+    return jsonify({"outcome": "started", "program_id": pid, "pid": proc.pid})
+
+
+@api_bp.post("/programs/<int:pid>/hunt/stop")
+@api_key_required
+def stop_hunt(pid):
+    _require_program(pid)
+    proc = _WORKERS.get(pid)
+    if not proc or proc.poll() is not None:
+        return jsonify({"outcome": "already_stopped", "program_id": pid})
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except Exception:
+        proc.kill()
+    return jsonify({"outcome": "stopped", "program_id": pid})
+
+
+@api_bp.get("/programs/<int:pid>/hunt/status")
+@api_key_required
+def hunt_status(pid):
+    _require_program(pid)
+    proc = _WORKERS.get(pid)
+    running = bool(proc and proc.poll() is None)
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    return jsonify({
+        "program_id": pid,
+        "process_running": running,
+        "pid": proc.pid if running else None,
+        "session": session.to_dict() if session else None,
+    })
