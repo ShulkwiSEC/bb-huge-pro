@@ -510,6 +510,42 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(red["payload"]["nested"]["cookie"], "[redacted]")
         self.assertEqual(red["payload"]["cost"], 0.5)  # non-secret preserved
 
+    def test_hunt_control_start_stop_status(self):
+        program = self._post_json("/api/v1/programs", {"name": "Hunt Ctl", "scope_in": "example.com"}).get_json()
+        pid = program["id"]
+
+        # no worker yet
+        st = self._get(f"/api/v1/programs/{pid}/hunt/status").get_json()
+        self.assertFalse(st["process_running"])
+        stop0 = self._post_json(f"/api/v1/programs/{pid}/hunt/stop", {})
+        self.assertEqual(stop0.get_json()["outcome"], "already_stopped")
+
+        # start spawns a worker subprocess (mocked)
+        class FakeProc:
+            def __init__(self): self.pid = 4242; self._done = None
+            def poll(self): return self._done
+            def terminate(self): self._done = 0
+            def wait(self, timeout=None): return 0
+        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()) as popen:
+            started = self._post_json(f"/api/v1/programs/{pid}/hunt/start", {"budget_usd": 3})
+            self.assertEqual(started.status_code, 200)
+            self.assertEqual(started.get_json()["outcome"], "started")
+            self.assertEqual(started.get_json()["pid"], 4242)
+            # the worker command targets app.worker with the program id + budget
+            cmd = popen.call_args[0][0]
+            self.assertIn("app.worker", cmd)
+            self.assertIn(str(pid), cmd)
+            self.assertIn("--budget", cmd)
+
+            # double-start rejected while running
+            dup = self._post_json(f"/api/v1/programs/{pid}/hunt/start", {})
+            self.assertEqual(dup.status_code, 409)
+
+            # status shows running, then stop terminates
+            self.assertTrue(self._get(f"/api/v1/programs/{pid}/hunt/status").get_json()["process_running"])
+            stopped = self._post_json(f"/api/v1/programs/{pid}/hunt/stop", {})
+            self.assertEqual(stopped.get_json()["outcome"], "stopped")
+
     def test_session_save_upserts_and_redacts_by_default(self):
         program = self._post_json("/api/v1/programs", {"name": "Session Co"}).get_json()
         pid = program["id"]
