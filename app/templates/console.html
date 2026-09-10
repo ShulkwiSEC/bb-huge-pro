@@ -23,6 +23,12 @@
   .toolbar-spacer { flex:1 }
   .console-toolbar .btn { min-height:36px; white-space:nowrap }
   .console-toolbar .btn-icon { width:36px; padding:0; display:grid; place-items:center; font-size:14px }
+  .cx-tabs { display:flex; gap:18px; padding:0 16px; border-bottom:1px solid var(--border) }
+  .cx-tab { padding:10px 1px 9px; border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); font:700 11px/1 var(--code); cursor:pointer }
+  .cx-tab.active { color:var(--accent2); border-bottom-color:var(--accent2) }
+  .cx-tab-count { margin-left:5px; padding:1px 5px; border-radius:4px; background:rgba(124,106,245,.14) }
+  .cx-view { flex:1; min-height:0; display:none; flex-direction:column }
+  .cx-view.active { display:flex }
   .cx-log { flex:1; min-height:0; overflow:auto; padding:18px clamp(14px,2vw,24px) 28px; scroll-behavior:smooth; scrollbar-width:thin; scrollbar-color:var(--border2) transparent }
   .cx-entry { position:relative; max-width:92%; margin:0 0 12px; padding:11px 13px; border:1px solid var(--border); border-radius:9px; background:rgba(255,255,255,.018) }
   .cx-entry.you { margin-left:auto; border-color:rgba(124,106,245,.3); background:rgba(124,106,245,.09) }
@@ -50,6 +56,12 @@
   .cx-send:hover { background:var(--accent2); box-shadow:0 0 18px var(--glow) }
   .cx-send:disabled,.console-toolbar button:disabled { opacity:.5; cursor:wait }
   .composer-hint { margin:7px 3px 0; color:var(--muted); font-size:10px }
+  .cx-artifacts { overflow:auto; padding:18px; display:grid; align-content:start; gap:9px }
+  .cx-artifact { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--border); border-radius:9px; background:var(--bg3) }
+  .cx-artifact-icon { width:38px; height:38px; flex:0 0 38px; display:grid; place-items:center; border-radius:8px; background:rgba(124,106,245,.12); color:var(--accent2); font:700 10px var(--code) }
+  .cx-artifact-info { min-width:0; flex:1 }
+  .cx-artifact-info a { display:block; overflow:hidden; color:var(--text); font-size:12px; font-weight:700; text-overflow:ellipsis; white-space:nowrap }
+  .cx-artifact-info small { display:block; margin-top:4px; color:var(--muted); font:10px var(--code) }
   .cx-rail { min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px; scrollbar-width:thin }
   .cx-card { padding:15px; background:var(--bg2); border:1px solid var(--border); border-radius:11px }
   .cx-card h2 { margin-bottom:12px; color:var(--muted); font:700 10px/1 var(--code); text-transform:uppercase; letter-spacing:.8px }
@@ -83,11 +95,28 @@
         <button class="btn btn-ghost btn-icon" id="cx-clear" type="button" title="Clear this view" aria-label="Clear this view">⌫</button>
         <button class="btn btn-ghost btn-icon" id="cx-latest" type="button" title="Jump to latest" aria-label="Jump to latest">↓</button>
       </div>
-      <div class="cx-log" id="cx-log" role="log" aria-live="polite" aria-label="Hunt transcript"><div class="cx-empty" id="cx-empty"><div class="cx-empty-inner"><div class="cx-empty-icon">⌁</div><strong>No activity yet</strong><span>Start the hunt or send an instruction below. Activity will appear here live.</span></div></div></div>
-      <div class="composer-wrap">
-        <div class="cx-quick" aria-label="Quick prompts"><button type="button" data-prompt="Summarize the hunt so far and list the next three actions.">Summarize progress</button><button type="button" data-prompt="Identify the current blocker and the smallest safe way around it.">Find blocker</button><button type="button" data-prompt="Review the collected evidence and call out any missing proof.">Review evidence</button><button type="button" data-prompt="Chain the strongest observation into a higher-impact finding.">Chain for impact</button></div>
-        <form class="cx-chat" id="cx-chat"><textarea id="cx-msg" rows="1" placeholder="Ask the agent to focus, summarize, or continue…" autocomplete="off" aria-label="Message the agent"></textarea><button class="cx-send" id="cx-send" type="submit"><span class="cx-send-label">Send</span><span aria-hidden="true">↗</span></button></form>
-        <p class="composer-hint">Enter to send · Shift + Enter for a new line · Messages resume an idle session</p>
+      <div class="cx-tabs" role="tablist" aria-label="Console view">
+        <button class="cx-tab active" id="cx-tab-activity" type="button" role="tab" aria-selected="true" aria-controls="cx-view-activity">Activity</button>
+        <button class="cx-tab" id="cx-tab-artifacts" type="button" role="tab" aria-selected="false" aria-controls="cx-view-artifacts">Artifacts <span class="cx-tab-count">{{ artifacts|length }}</span></button>
+      </div>
+      <div class="cx-view active" id="cx-view-activity" role="tabpanel" aria-labelledby="cx-tab-activity">
+        <div class="cx-log" id="cx-log" role="log" aria-live="polite" aria-label="Hunt transcript"><div class="cx-empty" id="cx-empty"><div class="cx-empty-inner"><div class="cx-empty-icon">⌁</div><strong>No activity yet</strong><span>Start the hunt or send an instruction below. Activity will appear here live.</span></div></div></div>
+        <div class="composer-wrap">
+          <div class="cx-quick" aria-label="Quick prompts"><button type="button" data-prompt="Summarize the hunt so far and list the next three actions.">Summarize progress</button><button type="button" data-prompt="Identify the current blocker and the smallest safe way around it.">Find blocker</button><button type="button" data-prompt="Review the collected evidence and call out any missing proof.">Review evidence</button><button type="button" data-prompt="Chain the strongest observation into a higher-impact finding.">Chain for impact</button></div>
+          <form class="cx-chat" id="cx-chat"><textarea id="cx-msg" rows="1" placeholder="Ask the agent to focus, summarize, or continue…" autocomplete="off" aria-label="Message the agent"></textarea><button class="cx-send" id="cx-send" type="submit"><span class="cx-send-label">Send</span><span aria-hidden="true">↗</span></button></form>
+          <p class="composer-hint">Enter to send · Shift + Enter for a new line · Messages resume an idle session</p>
+        </div>
+      </div>
+      <div class="cx-view cx-artifacts" id="cx-view-artifacts" role="tabpanel" aria-labelledby="cx-tab-artifacts">
+        {% for artifact in artifacts %}
+        {% set extension = artifact.original_name.rsplit('.', 1)[-1].upper() if '.' in artifact.original_name else 'FILE' %}
+        <article class="cx-artifact">
+          <span class="cx-artifact-icon" aria-hidden="true">{{ extension[:4] }}</span>
+          <div class="cx-artifact-info"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank" rel="noopener">{{ artifact.original_name }}</a><small>{{ artifact.media_type or 'file' }}{% if artifact.source_tool %} · {{ artifact.source_tool }}{% endif %} · {{ artifact.uploaded_at.strftime('%Y-%m-%d %H:%M') if artifact.uploaded_at else 'date unknown' }}</small></div>
+        </article>
+        {% else %}
+        <div class="cx-empty"><div class="cx-empty-inner"><div class="cx-empty-icon">□</div><strong>No artifacts collected yet</strong><span>Files captured by the agent will appear here after refresh.</span></div></div>
+        {% endfor %}
       </div>
     </section>
     <aside class="cx-rail" aria-label="Hunt intelligence">

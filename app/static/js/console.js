@@ -131,6 +131,15 @@
   scroll();
   connect();
 
+  document.querySelectorAll(".cx-tab").forEach((tab) => tab.addEventListener("click", () => {
+    document.querySelectorAll(".cx-tab").forEach((item) => {
+      const active = item === tab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll(".cx-view").forEach((view) => view.classList.toggle("active", view.id === tab.getAttribute("aria-controls")));
+  }));
+
   document.getElementById("cx-start").addEventListener("click", async () => {
     const button = document.getElementById("cx-start");
     const budget = document.getElementById("cx-budget").value;
