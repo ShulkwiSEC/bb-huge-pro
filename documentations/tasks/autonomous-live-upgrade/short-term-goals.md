@@ -15,11 +15,14 @@ item. Phases are ordered by dependency; within a phase, items can parallelize ac
   (`work_queue_next` `db.case`); exposed via `bb_log_observation`/`bb_update_observation` schemas
   (`mcp_server.py`). **Evidence (offline):** `tests.test_api.V2ApiTests.test_observation_priority_orders_triage_queue`
   passes; full suite 33 passed; `compileall` OK.
-- [ ] **Goal-stack files** (`dev-lifecycle-architect`): on program init, scaffold
-  `programs/<slug>/long-term-goal.md` + `short-term-goals.md` from templates; document the read/
-  advance contract. **Accept:** onboarding a program creates both files; the worker reads them.
-- [ ] **Dead-end + re-entry rules** (`dev-lifecycle-architect`): `closed` Observation requires a
-  `rationale`; new asset re-enters as a fresh prioritized Observation. **Accept:** tests for both.
+- [x] **Goal-stack files** (`dev-lifecycle-architect`): `ensure_program_workspace` scaffolds
+  `programs/<slug>/long-term-goal.md` + `short-term-goals.md` (write-if-absent, never clobbered).
+  **Evidence (offline):** `tests.test_workspaces.WorkspaceTests.test_goal_stack_files_scaffolded_and_not_clobbered`.
+- [x] **Dead-end rule** (`dev-lifecycle-architect`): closing an Observation requires a `rationale`
+  (400 otherwise), so the loop can't silently drop signal. **Evidence (offline):**
+  `tests.test_api.V2ApiTests.test_closing_observation_requires_rationale`. New-asset **re-entry** is
+  worker behavior (assemble a fresh prioritized Observation for new surface) — enforced in Phase 1
+  hooks, not a schema rule.
 
 ## Phase 1 — Autonomous worker (Claude SDK reference backend)
 - [ ] **AgentRuntime + per-program session** (`dev-lifecycle-architect`): one resumable Claude SDK

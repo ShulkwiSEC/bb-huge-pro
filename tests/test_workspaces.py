@@ -72,6 +72,33 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(local.read_text(), "keep me")
         self.assertIn("https://new.acme.test", (workspace / "CLAUDE.md").read_text())
 
+    def test_goal_stack_files_scaffolded_and_not_clobbered(self):
+        response = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Goal Co", "scope_in": "https://goal.test"},
+            headers=self.headers,
+        )
+        pid = response.get_json()["id"]
+        workspace = self.root / "programs" / "goal-co"
+        lt = workspace / "long-term-goal.md"
+        st = workspace / "short-term-goals.md"
+
+        self.assertTrue(lt.is_file())
+        self.assertTrue(st.is_file())
+        self.assertIn("Completion gates", lt.read_text())
+        self.assertIn("https://goal.test", lt.read_text())
+        self.assertIn("In progress — do next", st.read_text())
+
+        # Operator/agent edits survive a program PATCH (re-runs ensure_workspace).
+        st.write_text("# my own plan\n- [ ] custom item\n")
+        updated = self.client.patch(
+            f"/api/v1/programs/{pid}",
+            json={"scope_in": "https://new.goal.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(st.read_text(), "# my own plan\n- [ ] custom item\n")
+
     def test_workspace_slug_is_valid_unique_and_immutable(self):
         invalid = self.client.post(
             "/api/v1/programs",
