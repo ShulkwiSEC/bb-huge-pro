@@ -47,3 +47,27 @@ class ScopeGuardTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealWorldScopeFormatTests(unittest.TestCase):
+    # the exact format from the live portal that fail-closed-denied everything
+    IN = "- https://*.flagyard.com  (Flagyard platform and prod subdomains)\n"
+    OUT = "- https://sso.tuwaiq.edu.sa  (shared SSO, out of scope)\n"
+
+    def _c(self, url):
+        return check_target(url, self.IN, self.OUT)
+
+    def test_bulleted_wildcard_url_with_label_parses(self):
+        # subdomains in scope
+        self.assertTrue(self._c("https://api.flagyard.com/v1/challenges")[0])
+        self.assertTrue(self._c("https://app.flagyard.com/")[0])
+        # apex is included by a granted wildcard
+        self.assertTrue(self._c("https://flagyard.com/")[0])
+
+    def test_out_of_scope_sso_denied(self):
+        allowed, reason = self._c("https://sso.tuwaiq.edu.sa/realms/main/.well-known/openid-configuration")
+        self.assertFalse(allowed)
+
+    def test_unrelated_still_denied(self):
+        self.assertFalse(self._c("https://evil.com/")[0])
+        self.assertFalse(self._c("https://flagyard.com.evil.com/")[0])

@@ -35,19 +35,44 @@ def _host_of(target: str) -> str | None:
     return host or None
 
 
+import re as _re
+
+_BULLETS = ("- ", "* ", "+ ", "• ", "– ")
+
+
+def _clean_scope_line(raw: str) -> str | None:
+    """Normalize a real-world scope line into a single host/URL token. Handles the
+    formats operators actually use: markdown bullets (`- https://…`), a trailing
+    ` (label)`, and extra trailing words. Returns None for blank/comment lines."""
+    line = raw.strip()
+    for b in _BULLETS:
+        if line.startswith(b):
+            line = line[len(b):].strip()
+            break
+    if not line or line.startswith("#"):
+        return None
+    # drop a trailing "(label)" annotation, e.g. "https://*.x.com (prod subdomains)"
+    line = _re.sub(r"\s*\(.*?\)\s*$", "", line).strip()
+    # keep only the first whitespace-delimited token (the host/URL)
+    parts = line.split()
+    return parts[0] if parts else None
+
+
 def _parse_lines(scope_text: str | None) -> list[tuple[bool, str]]:
-    """Return [(is_wildcard, host)] for each usable scope line."""
+    """Return [(is_wildcard, host)] for each usable scope line. Detects a `*.`
+    wildcard whether it's at the start (`*.x.com`) or after a scheme
+    (`https://*.x.com`)."""
     out: list[tuple[bool, str]] = []
     for raw in (scope_text or "").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#"):
+        token = _clean_scope_line(raw)
+        if not token:
             continue
-        wildcard = False
-        probe = line
-        if probe.lower().lstrip().startswith("*."):
-            wildcard = True
-            probe = probe.lower().replace("*.", "", 1)
-        host = _host_of(probe)
+        host = _host_of(token)
+        if not host:
+            continue
+        wildcard = host.startswith("*.")
+        if wildcard:
+            host = host[2:]
         if host:
             out.append((wildcard, host))
     return out
@@ -57,9 +82,9 @@ def _matches(host: str, entries: list[tuple[bool, str]]) -> bool:
     host = host.lower()
     for wildcard, entry in entries:
         if wildcard:
-            # *.example.com → any proper subdomain, NOT the apex. To include the
-            # apex, list it separately as a non-wildcard entry.
-            if host != entry and host.endswith("." + entry):
+            # *.example.com → the apex AND any subdomain. A granted wildcard scope
+            # in bug bounty conventionally includes the base domain itself.
+            if host == entry or host.endswith("." + entry):
                 return True
         elif host == entry:
             return True
