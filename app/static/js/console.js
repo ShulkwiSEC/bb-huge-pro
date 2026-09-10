@@ -4,13 +4,23 @@
   const empty = document.getElementById("cx-empty");
   const pill = document.getElementById("cx-pill");
   const pillText = document.getElementById("cx-pill-text");
+  const input = document.getElementById("cx-msg");
+  const send = document.getElementById("cx-send");
   let cursor = BB.lastSeq || 0;
   let es = null;
+  const seen = new Set();
 
   function clearEmpty() { if (empty) { empty.remove(); } }
 
   function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 60; }
   function scroll() { log.scrollTop = log.scrollHeight; }
+  function notify(kind, message) {
+    if (typeof window.showToast === "function") window.showToast(kind, message);
+  }
+  function resizeInput() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 132) + "px";
+  }
 
   function labelFor(ev) {
     if (ev.type === "tool_call") return ev.subtype || "tool";
@@ -35,6 +45,8 @@
   }
 
   function render(ev) {
+    if (ev.seq && seen.has(ev.seq)) return;
+    if (ev.seq) seen.add(ev.seq);
     clearEmpty();
     const stick = atBottom();
     const div = document.createElement("div");
@@ -85,7 +97,7 @@
       render(ev);
     });
     es.addEventListener("session", (e) => applySession(JSON.parse(e.data)));
-    es.onerror = () => { /* our stream ends every 5 min; reopen from the cursor */ es.close(); setTimeout(connect, 1000); };
+    es.onerror = () => { es.close(); setStatus("reconnecting"); setTimeout(connect, 1500); };
   }
 
   async function control(path, body) {
@@ -102,19 +114,45 @@
   connect();
 
   document.getElementById("cx-start").addEventListener("click", async () => {
+    const button = document.getElementById("cx-start");
     const budget = document.getElementById("cx-budget").value;
-    const res = await control("start", { budget_usd: Number(budget) });
-    render({ type: "system", payload: { text: res.outcome === "started" ? `Hunt started (pid ${res.pid}, budget $${budget}).` : (res.outcome || "already running") } });
+    button.disabled = true;
+    try {
+      const res = await control("start", { budget_usd: Number(budget) });
+      render({ type: "system", payload: { text: res.outcome === "started" ? `Hunt started (pid ${res.pid}, budget $${budget}).` : (res.outcome || "already running") } });
+      notify("success", res.outcome === "started" ? "Hunt started" : "Hunt is already running");
+    } finally { button.disabled = false; }
   });
   document.getElementById("cx-stop").addEventListener("click", async () => {
-    const res = await control("stop", {});
-    render({ type: "system", payload: { text: `Stop: ${res.outcome}` } });
+    const button = document.getElementById("cx-stop");
+    button.disabled = true;
+    try {
+      const res = await control("stop", {});
+      render({ type: "system", payload: { text: `Stop: ${res.outcome}` } });
+      notify("info", "Hunt stopped");
+    } finally { button.disabled = false; }
   });
   document.getElementById("cx-chat").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = document.getElementById("cx-msg");
     const text = input.value.trim(); if (!text) return;
-    input.value = "";
-    await control("message", { text });
+    send.disabled = true;
+    try {
+      const res = await control("message", { text });
+      if (res.error) return render({ type: "error", payload: { text: res.error } });
+      input.value = ""; resizeInput();
+      notify("success", res.resumed ? "Message sent and hunt resumed" : "Message sent");
+    } finally { send.disabled = false; input.focus(); }
+  });
+  document.querySelectorAll("[data-prompt]").forEach((button) => button.addEventListener("click", () => {
+    input.value = button.dataset.prompt; resizeInput(); input.focus();
+  }));
+  document.getElementById("cx-clear").addEventListener("click", () => { log.replaceChildren(); });
+  document.getElementById("cx-latest").addEventListener("click", scroll);
+  document.getElementById("cx-copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(log.innerText); notify("success", "Transcript copied");
+  });
+  input.addEventListener("input", resizeInput);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form.requestSubmit(); }
   });
 })();

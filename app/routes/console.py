@@ -92,7 +92,9 @@ def stream(pid):
     return Response(
         gen(),
         mimetype="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", "Connection": "keep-alive"},
+        # NB: no "Connection" header — it's a hop-by-hop header that waitress
+        # rejects under PEP 3333 (WSGI). The server manages keep-alive itself.
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
@@ -127,10 +129,8 @@ def console_stop(pid):
 @console_bp.route("/programs/<int:pid>/console/message", methods=["POST"])
 @login_required
 def console_message(pid):
-    """Record an operator message into the activity log. (Mid-loop injection into a
-    running SDK session is a future enhancement; for now the message is captured and
-    shown, and picked up on the next hunt turn.)"""
-    Program.query.get_or_404(pid)
+    """Record a message and resume an idle session with it as the next prompt."""
+    program = Program.query.get_or_404(pid)
     text = (request.get_json(silent=True) or {}).get("text", "").strip()
     if not text:
         return jsonify({"error": "empty message"}), 400
@@ -145,4 +145,20 @@ def console_message(pid):
     event.payload = {"text": text}
     db.session.add(event)
     db.session.commit()
-    return jsonify(event.to_dict()), 201
+    from ..workspaces import append_console_event
+    append_console_event(program, event.to_dict())
+
+    resumed = False
+    from .api import spawn_hunt_worker, worker_running
+    if not worker_running(pid):
+        result = spawn_hunt_worker(
+            pid,
+            prompt=text,
+            base_url=request.host_url,
+            dev_key=current_app.config.get("DEV_KEY", ""),
+            programs_root=current_app.config.get("PROGRAMS_ROOT", ""),
+        )
+        resumed = result.get("outcome") == "started"
+    response = event.to_dict()
+    response["resumed"] = resumed
+    return jsonify(response), 201

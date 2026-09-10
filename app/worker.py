@@ -65,6 +65,16 @@ def _get_program(base_url: str, dev_key: str, program_id: int) -> dict:
     return resp.json()
 
 
+def _get_agent_session(base_url: str, dev_key: str, program_id: int) -> dict | None:
+    resp = requests.get(
+        f"{base_url}/api/v1/programs/{program_id}/agent-session",
+        headers={"X-Dev-Key": dev_key},
+        timeout=30,
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
 def _workspace_path(program: dict) -> str:
     root = os.environ.get("PROGRAMS_ROOT") or os.path.join(os.getcwd(), "programs")
     return os.path.join(root, program["workspace_slug"])
@@ -75,14 +85,25 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
     base = _base_url()
     dev_key = os.environ.get("DEV_KEY", "")
     program = _get_program(base, dev_key, program_id)
+    previous_session = _get_agent_session(base, dev_key, program_id)
     workspace = _workspace_path(program)
+
+    post = build_portal_poster(base, dev_key)
 
     ok, reason = rt.preflight(program, backend=backend, live=True)
     if not ok:
+        # Surface the refusal in the console instead of dying silently (the #1
+        # "says started but nothing happens" cause is running the worker where the
+        # SDK / device auth aren't present — e.g. inside the Docker container).
         print(f"[worker] preflight refused: {reason}", file=sys.stderr)
+        try:
+            post(f"/programs/{program_id}/events",
+                 {"type": "error", "subtype": "preflight_refused", "payload": {"reason": reason}})
+            post(f"/programs/{program_id}/agent-session", {"status": "error"})
+        except Exception as exc:
+            print(f"[worker] could not report refusal: {exc}", file=sys.stderr)
         return {"started": False, "reason": reason}
 
-    post = build_portal_poster(base, dev_key)
     # mark running + capture backend
     try:
         post(f"/programs/{program_id}/agent-session", {"backend": backend, "status": "running"})
@@ -91,6 +112,8 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
 
     sink = rt.make_portal_sink(program_id, post)
     kwargs = {"backend": backend}
+    if previous_session and previous_session.get("backend") == backend:
+        kwargs["resume_session_id"] = previous_session.get("provider_session_id")
     if budget_usd is not None:
         kwargs["budget_usd"] = budget_usd
     # Launch the bb-huge MCP server under THIS interpreter (the .venv python, which
@@ -103,6 +126,11 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
           f"backend={backend} budget=${budget_usd} scope={program.get('scope_in','')[:60]!r}")
     try:
         summary = await rt.run_hunt(program, workspace, prompt or DEFAULT_PROMPT, sink, **kwargs)
+        if summary.get("session_id"):
+            post(f"/programs/{program_id}/agent-session", {
+                "provider_session_id": summary["session_id"],
+                "status": "idle",
+            })
     finally:
         try:
             post(f"/programs/{program_id}/agent-session", {"status": "idle"})
