@@ -1,0 +1,90 @@
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from app import create_app, db
+
+
+class OpsSafetyTests(unittest.TestCase):
+    """Phase S: global kill switch, stale-claim recovery, event retention."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.tmp.name
+        os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+        os.makedirs(os.path.join(root, "up"), exist_ok=True)
+
+        class C:
+            TESTING = True; SECRET_KEY = "t"; DEV_KEY = "t"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/t.db"
+            UPLOAD_FOLDER = f"{root}/up"; PROGRAMS_ROOT = f"{root}/programs"
+            HARNESS_ROOT = f"{root}/.claude"; MAX_CONTENT_LENGTH = 999999
+            ALLOWED_EXTENSIONS = {"txt"}
+            SESSION_COOKIE_NAME = "s"; SESSION_COOKIE_HTTPONLY = True
+            SESSION_COOKIE_SAMESITE = "Lax"; SESSION_COOKIE_SECURE = False
+
+        self.app = create_app(C)
+        self.c = self.app.test_client()
+        self.h = {"X-Dev-Key": "t", "Content-Type": "application/json"}
+
+    def tearDown(self):
+        from app.routes.api import _WORKERS
+        _WORKERS.clear()
+        with self.app.app_context():
+            db.session.remove(); db.engine.dispose()
+        self.tmp.cleanup()
+
+    def _prog(self, name="Ops Co", scope="example.com"):
+        return self.c.post("/api/v1/programs", json={"name": name, "scope_in": scope}, headers=self.h).get_json()
+
+    def test_global_kill_switch_stops_all_workers(self):
+        pid = self._prog()["id"]
+
+        class FakeProc:
+            pid = 1
+            def __init__(self): self._done = None
+            def poll(self): return self._done
+            def terminate(self): self._done = 0
+            def wait(self, timeout=None): return 0
+        with patch("app.routes.api.subprocess.Popen", return_value=FakeProc()):
+            self.c.post(f"/api/v1/programs/{pid}/hunt/start", json={}, headers=self.h)
+            self.c.post(f"/api/v1/programs/{pid}/agent-session", json={"status": "running"}, headers=self.h)
+            res = self.c.post("/api/v1/hunt/stop-all", headers=self.h).get_json()
+            self.assertEqual(res["outcome"], "stopped_all")
+            self.assertIn(pid, res["programs"])
+        # session marked stopped
+        sess = self.c.get(f"/api/v1/programs/{pid}/agent-session", headers=self.h).get_json()
+        self.assertEqual(sess["status"], "stopped")
+
+    def test_recover_stale_claims(self):
+        pid = self._prog()["id"]
+        obs = self.c.post(f"/api/v1/programs/{pid}/observations", json={"title": "x"}, headers=self.h).get_json()
+        # claim it, then backdate the claim to look stale
+        self.c.post("/api/v1/work-queue/claim", json={"kind": "triage", "id": obs["id"], "claimed_by": "dead"}, headers=self.h)
+        from app.models import Observation
+        with self.app.app_context():
+            o = db.session.get(Observation, obs["id"])
+            o.claimed_at = datetime.now(timezone.utc) - timedelta(minutes=120)
+            db.session.commit()
+        res = self.c.post("/api/v1/work-queue/recover?older_than_minutes=30", headers=self.h).get_json()
+        self.assertEqual(res["released"]["triage"], 1)
+        # now reclaimable
+        nxt = self.c.get(f"/api/v1/work-queue/next?kind=triage&program_id={pid}", headers=self.h).get_json()
+        self.assertEqual(nxt["item"]["id"], obs["id"])
+
+    def test_event_prune_keeps_recent_window(self):
+        pid = self._prog()["id"]
+        for i in range(10):
+            self.c.post(f"/api/v1/programs/{pid}/events", json={"type": "tool_call", "payload": {"i": i}}, headers=self.h)
+        res = self.c.post(f"/api/v1/programs/{pid}/events/prune?keep=3", headers=self.h).get_json()
+        self.assertEqual(res["outcome"], "pruned")
+        self.assertEqual(res["deleted"], 7)
+        remaining = self.c.get(f"/api/v1/programs/{pid}/events?after=0", headers=self.h).get_json()["events"]
+        self.assertEqual([e["seq"] for e in remaining], [8, 9, 10])
+
+
+if __name__ == "__main__":
+    unittest.main()

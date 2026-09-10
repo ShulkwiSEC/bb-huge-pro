@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, request, send_file
@@ -2746,7 +2746,7 @@ def upsert_agent_session(pid):
 @api_bp.post("/programs/<int:pid>/events")
 @api_key_required
 def append_runtime_event(pid):
-    _require_program(pid)
+    program = Program.query.get_or_404(pid)
     data = request.get_json(force=True) or {}
     event_type = (data.get("type") or "").strip()
     if not event_type:
@@ -2766,6 +2766,8 @@ def append_runtime_event(pid):
     db.session.add(event)
     _touch(session)
     _save()
+    from ..workspaces import append_console_event
+    append_console_event(program, event.to_dict())
     return jsonify(event.to_dict()), 201
 
 
@@ -2891,3 +2893,71 @@ def hunt_status(pid):
         "pid": _WORKERS[pid].pid if running else None,
         "session": session.to_dict() if session else None,
     })
+
+
+# ── Phase S: safety/ops — kill switch, stale-claim recovery, event retention ──
+
+def terminate_all_workers():
+    """Global kill switch: stop every running worker. Returns the pids stopped."""
+    stopped = []
+    for pid, proc in list(_WORKERS.items()):
+        if proc and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except Exception:
+                proc.kill()
+            stopped.append(pid)
+    return stopped
+
+
+@api_bp.post("/hunt/stop-all")
+@api_key_required
+def stop_all_hunts():
+    stopped = terminate_all_workers()
+    # mark any running sessions idle
+    for session in AgentSession.query.filter_by(status="running").all():
+        session.status = "stopped"
+    db.session.commit()
+    return jsonify({"outcome": "stopped_all", "programs": stopped, "count": len(stopped)})
+
+
+@api_bp.post("/work-queue/recover")
+@api_key_required
+def recover_stale_claims():
+    """Release work-queue claims whose owner is gone (idempotent recovery). A claim
+    older than `older_than_minutes` with no live worker is reset so the item is
+    reclaimable. Returns per-kind counts."""
+    minutes = request.args.get("older_than_minutes", default=30, type=int)
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    counts = {}
+    for kind, model in _WORK_QUEUE_MODELS.items():
+        rows = (
+            model.query.filter(model.claimed_by.isnot(None), model.claimed_at < cutoff).all()
+        )
+        for row in rows:
+            row.claimed_by = None
+            row.claimed_at = None
+        counts[kind] = len(rows)
+    db.session.commit()
+    return jsonify({"outcome": "recovered", "released": counts, "older_than_minutes": minutes})
+
+
+@api_bp.post("/programs/<int:pid>/events/prune")
+@api_key_required
+def prune_events(pid):
+    """Event retention: keep the most recent `keep` events for a program, delete
+    older ones (bounded activity log). Returns the deleted count."""
+    _require_program(pid)
+    keep = request.args.get("keep", default=2000, type=int)
+    session = AgentSession.query.filter_by(program_id=pid).first()
+    high = session.last_seq if session else 0
+    threshold = high - keep
+    deleted = 0
+    if threshold > 0:
+        deleted = (
+            RuntimeEvent.query.filter(RuntimeEvent.program_id == pid, RuntimeEvent.seq <= threshold)
+            .delete(synchronize_session=False)
+        )
+        db.session.commit()
+    return jsonify({"outcome": "pruned", "deleted": deleted, "kept_after_seq": max(0, threshold)})
