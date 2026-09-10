@@ -87,7 +87,7 @@ a36387e Phase 0 — Observation priority + full plan & system docs
 ## Done vs remaining (against short-term-goals.md)
 **Done + tested:** Phase 0 (priority/goal-stack/dead-end), Phase 1 (prompt assembler, runtime,
 scope hook, run loop, event sink, worker), Phase 2 (agent-session + ordered activity + replay),
-Phase 3 (web console core + UI polish), Phase 4 (CLI console), Phase 5 (submit gate), Phase S
+Phase 3 (web console core + UI polish), Phase 4 (CLI console), Phase 5 (submit gate + `POST /findings/<fid>/prepare-submission`: draft snapshot + fail-closed gate), Phase S
 (kill-switch/recover/prune), plus **LLMOps** (no cost cap; prompt caching via
 `exclude_dynamic_sections`; native compaction; event filtering; token/rate meters).
 
