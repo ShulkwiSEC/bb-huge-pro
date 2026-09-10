@@ -72,9 +72,13 @@ def build_run_options(
     budget_usd: float | None = None,
     resume_session_id: str | None = None,
     mcp_command: list[str] | None = None,
+    model: str | None = None,
 ) -> dict:
     """Assemble the SDK run options for one program's hunt. Pure — no network, no
-    SDK import. `program` is a Program.to_dict() (or any dict with those keys)."""
+    SDK import. `program` is a Program.to_dict() (or any dict with those keys).
+
+    `model` is optional (LLMOps cost tuning): leave None to use the CLI/device
+    default, or set e.g. 'claude-sonnet-5' for cheaper breadth hunts."""
     role = field_role(program.get("field"))
     append = hunt_instructions(
         field=role,
@@ -119,6 +123,8 @@ def build_run_options(
     # observability handle efficiency). A budget is an OPTIONAL operator guardrail.
     if budget_usd is not None:
         options["maxBudgetUsd"] = budget_usd
+    if model:
+        options["model"] = model
     if resume_session_id:
         options["resume"] = resume_session_id
     return options
@@ -239,6 +245,8 @@ def to_sdk_options(program: dict, workspace_path: str, *, on_deny=None, **kwargs
     )
     if base.get("maxBudgetUsd") is not None:  # optional guardrail only
         opts.max_budget_usd = base["maxBudgetUsd"]
+    if base.get("model"):
+        opts.model = base["model"]
     if base.get("resume"):
         opts.resume = base["resume"]
     return opts
