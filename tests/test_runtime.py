@@ -124,3 +124,26 @@ class ScopeHookTests(unittest.TestCase):
         self.assertEqual(asyncio.run(run("Read", {"file_path": "x"})), {})
 if __name__ == "__main__":
     unittest.main()
+
+
+class PortalSinkTests(unittest.TestCase):
+    def test_sink_posts_events_and_upserts_session_on_result(self):
+        from app.providers.runtime import make_portal_sink
+        calls = []
+        sink = make_portal_sink(5, post=lambda path, body: calls.append((path, body)))
+
+        sink({"type": "tool_call", "subtype": "WebFetch", "payload": {"input": {"url": "x"}}})
+        sink({"type": "result", "subtype": "success", "payload": {"cost": 0.42, "turns": 3}})
+
+        # event posts go to the program's events endpoint
+        self.assertEqual(calls[0][0], "/programs/5/events")
+        self.assertEqual(calls[0][1]["type"], "tool_call")
+        # result also upserts the agent session with the cost, back to idle
+        self.assertIn(("/programs/5/agent-session", {"status": "idle", "total_cost_usd": 0.42}), calls)
+
+    def test_sink_never_raises_on_post_failure(self):
+        from app.providers.runtime import make_portal_sink
+        def boom(path, body):
+            raise RuntimeError("portal down")
+        sink = make_portal_sink(1, post=boom)
+        sink({"type": "assistant", "payload": {"text": "hi"}})  # must not raise
