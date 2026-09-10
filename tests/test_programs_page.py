@@ -47,7 +47,7 @@ class ProgramsPageTests(unittest.TestCase):
             db.session.commit()
         page = self.client.get("/programs")
         self.assertEqual(page.status_code, 200)
-        for text in [b"Atlas &lt;Cloud&gt;", b"Python", b"1 confirmed", b"Research paused", b"Add scope", b"3 of 3 programs", b"status=confirmed", b'data-confirmed="1"']:
+        for text in [b"Atlas &lt;Cloud&gt;", b"Python", b"1 confirmed", b"Research paused", b"Add scope", b"3 of 3 programs", b"status=confirmed", b'data-confirmed="1"', b'class="pc-platform">hackerone</span>', b"web program"]:
             self.assertIn(text, page.data)
         self.assertNotIn(b"Atlas <Cloud>", page.data)
         self.assertEqual(page.data.count(b'class="program-card"'), 3)
