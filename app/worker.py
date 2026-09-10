@@ -93,6 +93,11 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
     kwargs = {"backend": backend}
     if budget_usd is not None:
         kwargs["budget_usd"] = budget_usd
+    # Launch the bb-huge MCP server under THIS interpreter (the .venv python, which
+    # has mcp + requests) with an absolute path — the default "python mcp_server.py"
+    # would resolve against the workspace cwd and the wrong interpreter.
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    kwargs["mcp_command"] = [sys.executable, os.path.join(repo_root, "mcp_server.py")]
 
     print(f"[worker] starting live hunt: program={program_id} ({program['name']}) "
           f"backend={backend} budget=${budget_usd} scope={program.get('scope_in','')[:60]!r}")
