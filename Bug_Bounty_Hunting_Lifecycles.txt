@@ -1,0 +1,145 @@
+• Installation and initial program
+◦ User request
+◦ Explore existing bug bounty programs on both workspace and bb-huge
+◦ Identify whether the requested program already exists and whether it has an existing initialized state
+◦ Fetch program details from the bug bounty platform using available tools and MCPs
+◦ Normalize and validate program scope, rules, exclusions, technologies, and relevant program metadata
+◦ Get installation/resume instructions and program lifecycle context from the programs/ agent context file
+◦ Determine whether to initialize a new program or resume an existing program
+◦ Run initialization and installation scripts to initialize the program at the file-system level
+◦ Run bb-huge initialization tools (MCP, CLI in the near future)
+◦ Verify that the program was successfully initialized across all required layers
+◦ Optional, based on user preference, fetch the user's existing program reports
+◦ Process and initialize existing reports at both the program and bb-huge/file-system levels
+◦ Build or update the program's initial knowledge and hunting context
+◦ Establish the program's initial state, available assets, known findings, and pending tasks
+◦ Review and validate the Definition of Done checklist
+◦ Mark the program as initialized and ready for the appropriate hunting lifecycle
+
+• Hunting (unauthenticated)
+◦ Scope and program understanding
+◦ Passive and active recon and asset discovery
+◦ Attack surface mapping
+◦ Enumeration
+◦ Identifying and mapping technologies, architecture, and trust boundaries
+◦ Sorting promising gates (prioritize the most promising attack surfaces)
+◦ Hypothesis generation based on the discovered attack surface
+◦ Passive discovery and active fuzzing
+◦ Techstack-based vulnerability hunting
+◦ Parameter-based vulnerability hunting
+◦ Authorization and trust-boundary testing
+◦ State and workflow-based vulnerability hunting
+◦ Business logic-based vulnerability hunting
+◦ Differential testing (anonymous vs authenticated, objects, methods, states, etc.)
+◦ Using specialized tools based on the techstack and attack surface
+◦ Vulnerability chaining and impact escalation
+◦ Post-exploitation / privilege escalation where applicable
+◦ Validation, reproduction, and false-positive elimination
+◦ Reporting and triage feedback
+◦ Continuous monitoring for newly discovered assets, endpoints, and changes
+◦ Continuous learning and session resume availability (memorizing)
+◦ Updating knowledge with discovered patterns, successful techniques, failed hypotheses, and negative results
+
+• Hunting (authenticated, self-registration, self-service)
+◦ Scope and program understanding
+◦ Self-registration and account creation
+◦ Email verification and account activation
+◦ Password reset and account recovery
+◦ Self-service profile and account management
+◦ Session and authentication-state management
+◦ Multi-account identity setup and management
+◦ Creating multiple users for horizontal authorization testing
+◦ Creating users with different roles, states, and account conditions
+◦ Passive and active recon and asset discovery
+◦ Attack surface mapping
+◦ Enumeration of authenticated functionality and endpoints
+◦ Mapping user roles, permissions, objects, and trust boundaries
+◦ Mapping authenticated application workflows and state transitions
+◦ Sorting promising gates (prioritize the most promising attack surfaces)
+◦ Comparing anonymous vs authenticated attack surfaces
+◦ Comparing multiple authenticated identities and privilege levels
+◦ Hypothesis generation based on the discovered attack surface
+◦ Passive discovery and active fuzzing
+◦ Techstack-based vulnerability hunting
+◦ Parameter-based vulnerability hunting
+◦ Object and resource-based vulnerability hunting
+◦ Horizontal authorization testing (user → another user)
+◦ Vertical authorization testing (user → privileged functionality)
+◦ Cross-account and cross-tenant authorization testing
+◦ Function-level authorization testing
+◦ Session-based vulnerability hunting
+◦ Authentication and account lifecycle vulnerability hunting
+◦ Self-service functionality abuse testing
+◦ Password reset and recovery-flow testing
+◦ Email verification and account-state manipulation testing
+◦ Business logic-based vulnerability hunting
+◦ State and workflow-based vulnerability hunting
+◦ Race condition and concurrency-based testing
+◦ Rate-limit and resource-consumption testing
+◦ Differential testing between users, roles, objects, methods, and states
+◦ Testing direct API access to functionality hidden from the UI
+◦ Testing client-side restrictions against server-side enforcement
+◦ Using specialized tools based on the techstack and attack surface
+◦ Vulnerability chaining and impact escalation
+◦ Post-exploitation / privilege escalation where applicable
+◦ Testing account takeover and identity-bound impact where applicable
+◦ Validation, reproduction, and false-positive elimination
+◦ Minimizing the attack chain and identifying the root cause
+◦ Reporting and triage feedback
+◦ Continuous monitoring for newly discovered authenticated functionality and application changes
+◦ Continuous learning and session resume availability (memorizing)
+◦ Updating knowledge with discovered authorization patterns, account states, successful techniques, failed hypotheses, and negative results
+────────────────────────────────────────
+DESIGN GAPS (architecture, not yet built)
+────────────────────────────────────────
+
+GAP 1 — Prioritization has no home ("sorting promising gates", lines 25 & 58)
+  Problem: every other step maps to an existing record (recon → recon,
+    "hypothesis generation" → Hypothesis, "validation" → validator). But
+    deciding WHICH surface is worth the effort lives only in the agent's
+    head and vanishes between sessions.
+  Note: Observation already has `confidence` (is this signal real?) — that
+    is NOT priority (is this worth my time?). Two different axes.
+  Recommendation: add `priority` (hot/warm/cold) + one-line `rationale` to
+    Observation — the record that already holds raw attack surface. The
+    number lets the queue order work; the rationale is why, and that is what
+    must survive between sessions. No scoring engine — agent sets it by
+    judgment.
+
+GAP 2 — Dead ends / negative results ("failed hypotheses", lines 41 & 91)
+  Reality check: mostly already solved.
+    - Hypothesis.status already has `rejected` → a failed ATTACK PATH is
+      captured and queryable.
+    - Observation.status has `closed`.
+  Residual hole: `closed` is ambiguous (dead-end vs promoted-onward) and
+    there is no rule stopping re-test of a surface already explored.
+  Decision (no schema change): treat a `closed` Observation as a dead end and
+    REQUIRE a one-line rationale on close ("tested authz on /admin, all 403,
+    enforced server-side"). Retest-guard is a BEHAVIOR rule, not a column:
+    before generating hypotheses on a surface, check for an existing `closed`
+    Observation on it. Query "don't retest" = observations where status=closed.
+  => This is an orchestration/behavior gap, not a missing record.
+
+GAP 3 — Continuous-monitoring re-entry ("new assets", lines 39 & 89)
+  Reality check: infra already exists.
+    - AlertRule (trigger_event, filter_expression, last_fired_at) can notify.
+    - Asset/Endpoint carry created_at → "new since last recon" = query
+      created_at > last_recon_time. Diffing needs no new field.
+  Residual hole: a newly discovered Endpoint does NOT re-enter the hunt — it
+    sits as inventory, never becoming signal the queue can pick up.
+  Decision (no schema change): recon diff → agent files an Observation for each
+    new in-scope surface → that Observation gets a priority (GAP 1) → the queue
+    picks it up. Optional AlertRule on asset-created for notify-only.
+  => Loop-back is behavior, and it CHAINS INTO GAP 1: new surface re-enters as
+     a prioritized Observation. The linear checklist becomes a loop here.
+
+────────────────────────────────────────
+SUMMARY DECISION
+  - Only GAP 1 needs a schema change: add `priority` + `rationale` to
+    Observation. (confidence != priority; keep both.)
+  - GAP 2 and GAP 3 are BEHAVIOR/ORCHESTRATION rules, not new tables.
+  - All three converge on Observation as the pivot record: raw surface enters,
+    gets prioritized, is tested, and is closed with a reason (dead) or promoted.
+    Observation IS the hunt lifecycle's state, and priority is what was missing
+    to make the queue drive it.
+────────────────────────────────────────

@@ -24,6 +24,7 @@ MIGRATION_ARTIFACTS = "20260828_artifacts"
 MIGRATION_INBOX = "20260828_inbox"
 MIGRATION_FINDING_TAGS = "20260830_finding_tags"
 MIGRATION_IDENTITIES = "20260906_identities"
+MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
 
 
 def run_migrations():
@@ -71,6 +72,7 @@ def _migrations():
         (MIGRATION_INBOX, _migration_inbox),
         (MIGRATION_FINDING_TAGS, _migration_finding_tags),
         (MIGRATION_IDENTITIES, _migration_identities),
+        (MIGRATION_OBSERVATION_PRIORITY, _migration_observation_priority),
     ]
 
 
@@ -515,6 +517,28 @@ def _migration_finding_tags(conn):
         columns,
         "tags",
         "ALTER TABLE findings ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'",
+    )
+
+
+def _migration_observation_priority(conn):
+    """Add the worth-my-time ranking to observations: `priority` (hot/warm/cold)
+    orders the triage work queue, `rationale` records why. Different axis from the
+    existing `confidence`. See documentations/system/06-goals-and-prompts.md."""
+    inspector = inspect(conn)
+    if "observations" not in inspector.get_table_names():
+        return
+    columns = {c["name"] for c in inspector.get_columns("observations")}
+    _add_column_if_missing(
+        conn,
+        columns,
+        "priority",
+        "ALTER TABLE observations ADD COLUMN priority VARCHAR(20) NOT NULL DEFAULT 'warm'",
+    )
+    _add_column_if_missing(
+        conn,
+        columns,
+        "rationale",
+        "ALTER TABLE observations ADD COLUMN rationale TEXT NOT NULL DEFAULT ''",
     )
 
 

@@ -11,3 +11,5 @@
 - [Portal ops: URL & gate](portal_ops_url_and_gate.md) — portal is on :5500 not 5000; flip self_registration_allowed via REST PATCH; program PATCH clobbers .bb-hunt-progress (back it up).
 - [Init-workspace env](tool_init_workspace_env.md) — bb-init-workspace.py defaults to :5000 and 404s; pass BB_HUGE_URL=:5500 + DEV_KEY in subprocess env.
 - [Program logo url](feedback_program_logo_url.md) — program init must set a REAL self-hosted brand logo (app/static/logos/<slug>), not a favicon/expiring avatar; scrape site if platform avatar is the shared generic default.
+- [oh-my-ctf prior art](reference_oh_my_ctf_prior_art.md) — /data/Work/oh-my-ctf is the built-out CTF version; reuse its tri-harness sync, dynamic prompt (providers/instructions.py), file-based goal stack, and cognitive-purpose memory. Full: documentations/sdk-references/.
+- [System-build agents](project_system_build_agents.md) — dev-lifecycle-architect, deployment-architect, ux-lead/web/cli build bb-huge itself (NOT in coordinators.json); docs in documentations/system/.

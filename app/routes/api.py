@@ -27,6 +27,7 @@ from ..models import (
     INBOX_STATUSES,
     OBSERVATION_CATEGORIES,
     OBSERVATION_STATUSES,
+    OBSERVATION_PRIORITIES,
     PLATFORMS,
     RECON_CATEGORIES,
     SEVERITIES,
@@ -1579,6 +1580,11 @@ def create_observation(pid):
     if err:
         return err
 
+    priority = data.get("priority", "warm")
+    err = _validate_from_data(priority, "priority", OBSERVATION_PRIORITIES)
+    if err:
+        return err
+
     observation = Observation(
         program_id=pid,
         title=title,
@@ -1588,6 +1594,8 @@ def create_observation(pid):
         agent=data.get("agent", "manual"),
         source_tool=data.get("source_tool"),
         confidence=confidence,
+        priority=priority,
+        rationale=data.get("rationale", ""),
     )
     _save(observation)
     return jsonify(observation.to_dict()), 201
@@ -1605,12 +1613,13 @@ def update_observation(oid):
     observation = Observation.query.get_or_404(oid)
     data = request.get_json(force=True) or {}
 
-    _apply_fields(observation, data, ["title", "summary", "agent", "source_tool"])
+    _apply_fields(observation, data, ["title", "summary", "agent", "source_tool", "rationale"])
 
     for field, allowed in [
         ("category", OBSERVATION_CATEGORIES),
         ("status", OBSERVATION_STATUSES),
         ("confidence", CONFIDENCE_LEVELS),
+        ("priority", OBSERVATION_PRIORITIES),
     ]:
         if field in data:
             err = _validate_from_data(data, field, allowed)
@@ -1882,7 +1891,20 @@ def work_queue_next():
     if program_id:
         query = query.filter_by(program_id=program_id)
 
-    item = query.order_by(model.updated_at.asc()).first()
+    # Triage dequeues by priority (hot > warm > cold), then oldest-first within a
+    # tier — so the autonomous loop tests the most promising surface first.
+    order_cols = []
+    if kind == "triage":
+        order_cols.append(
+            db.case(
+                (model.priority == "hot", 0),
+                (model.priority == "warm", 1),
+                (model.priority == "cold", 2),
+                else_=3,
+            )
+        )
+    order_cols.append(model.updated_at.asc())
+    item = query.order_by(*order_cols).first()
     return jsonify({"kind": kind, "item": item.to_dict() if item else None})
 
 
