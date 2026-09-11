@@ -1,12 +1,9 @@
 <div class="console-toolbar">
-  <span class="cx-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-  <label class="budget-field">Provider <select id="cx-backend" aria-label="Agent provider"><option value="claude"{% if not session or session.backend == 'claude' %} selected{% endif %}>Claude</option><option value="codex"{% if session and session.backend == 'codex' %} selected{% endif %}>Codex</option><option value="opencode"{% if session and session.backend == 'opencode' %} selected{% endif %}>OpenCode</option></select></label>
-  <label class="budget-field">Cost cap <select id="cx-budget" aria-label="Optional cost cap in US dollars"><option value="" selected>None</option><option value="3">$3</option><option value="10">$10</option><option value="25">$25</option></select></label>
-  <button class="btn btn-primary" id="cx-start" type="button">▶ {{ 'Resume hunt' if session and session.provider_session_id else 'Start hunt' }}</button>
-  <button class="btn btn-danger" id="cx-stop" type="button">■ Stop</button>
-  <button class="btn btn-ghost btn-icon" id="cx-reset" type="button" title="Reset SDK session" aria-label="Reset SDK session">↺</button>
   <span class="toolbar-spacer"></span>
-  <button class="btn btn-ghost btn-icon" id="cx-copy" type="button" title="Copy transcript" aria-label="Copy transcript">⧉</button>
-  <button class="btn btn-ghost btn-icon" id="cx-clear" type="button" title="Clear this view" aria-label="Clear this view">⌫</button>
-  <button class="btn btn-ghost btn-icon" id="cx-latest" type="button" title="Jump to latest" aria-label="Jump to latest">↓</button>
+  <div class="toolbar-config">
+    <label class="budget-field"><span>Provider</span><select id="cx-backend" aria-label="Agent provider"><option value="claude"{% if not session or session.backend == 'claude' %} selected{% endif %}>Claude</option><option value="codex"{% if session and session.backend == 'codex' %} selected{% endif %}>Codex</option><option value="opencode"{% if session and session.backend == 'opencode' %} selected{% endif %}>OpenCode</option></select></label>
+    <label class="budget-field"><span>Cap</span><select id="cx-budget" aria-label="Optional cost cap in US dollars"><option value="" selected>None</option><option value="3">$3</option><option value="10">$10</option><option value="25">$25</option></select></label>
+  </div>
+  <div class="toolbar-actions"><button class="cx-action cx-action-primary" id="cx-start" type="button" title="Start or resume the hunt"><span aria-hidden="true">▶</span>{{ 'Resume' if session and session.provider_session_id else 'Start' }}</button><button class="cx-action cx-action-danger" id="cx-stop" type="button" title="Stop the running hunt"><span aria-hidden="true">■</span>Stop</button><button class="cx-icon-action" id="cx-reset" type="button" title="Reset the provider session without deleting history or evidence" aria-label="Reset provider session">↺</button></div>
+  <div class="toolbar-tools" aria-label="Transcript tools"><button class="cx-icon-action" id="cx-copy" type="button" title="Copy the visible transcript" aria-label="Copy visible transcript">⧉</button><button class="cx-icon-action" id="cx-clear" type="button" title="Clear the transcript from this view only" aria-label="Clear transcript view">⌫</button><button class="cx-icon-action" id="cx-latest" type="button" title="Scroll to the latest activity" aria-label="Scroll to latest activity">↓</button></div>
 </div>

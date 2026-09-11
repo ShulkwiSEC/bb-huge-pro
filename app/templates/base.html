@@ -369,6 +369,47 @@
       position: relative; z-index: 1;
     }
 
+    body.sidebar-collapsed .sidebar { width: 48px; }
+    body.sidebar-collapsed .sidebar-header,
+    body.sidebar-collapsed .sidebar-search,
+    body.sidebar-collapsed .nav-label-group,
+    body.sidebar-collapsed .sidebar-stats { display: none; }
+    body.sidebar-collapsed .sidebar-nav { padding: 58px 6px 6px; gap: 5px; }
+    body.sidebar-collapsed .sidebar-nav a { width: 36px; height: 36px; padding: 0; justify-content: center; }
+    body.sidebar-collapsed .sidebar-nav .nav-label,
+    body.sidebar-collapsed .sidebar-nav .nav-badge { display: none; }
+    body.sidebar-collapsed .sidebar-nav .nav-icon { font-size: 16px; }
+    body.sidebar-collapsed .sidebar-section { display: block; margin-top: 6px; border-color: var(--border); }
+    body.sidebar-collapsed .sidebar-section .section-header { display: none; }
+    body.sidebar-collapsed .sidebar-section .section-items,
+    body.sidebar-collapsed .sidebar-section.collapsed .section-items { max-height: 190px; padding: 6px; gap: 5px; }
+    body.sidebar-collapsed .sidebar-section .section-item { width: 36px; height: 36px; padding: 0; justify-content: center; }
+    body.sidebar-collapsed .sidebar-section .item-text,
+    body.sidebar-collapsed .sidebar-section .item-badge { display: none; }
+    body.sidebar-collapsed .sidebar-section .section-item img { width: 22px !important; height: 22px !important; }
+    body.sidebar-collapsed .sidebar-section .badge { min-width: 28px !important; margin: 0; }
+    body.sidebar-collapsed .program-rail-initial { display: grid; }
+    body.sidebar-collapsed .sidebar-footer { display: flex; padding: 7px 6px; gap: 6px; }
+    body.sidebar-collapsed .sidebar-footer a { width: 36px; height: 36px; padding: 0; justify-content: center; font-size: 14px; }
+    body.sidebar-collapsed .sidebar-footer a > span:nth-child(2),
+    body.sidebar-collapsed .sidebar-footer .kbd { display: none; }
+    body.sidebar-collapsed .main-content { margin-left: 0; }
+    .program-rail-initial { display: none; width: 22px; height: 22px; place-items: center; border-radius: 5px; background: var(--bg3); color: var(--accent2); font: 700 10px var(--code); text-transform: uppercase; }
+    .section-item:has(img) .program-rail-initial { display: none; }
+    @media (min-width: 861px) {
+      body.sidebar-collapsed .main-content:has(.console-shell) { padding-left: 48px; }
+    }
+    .layout-sidebar-toggle {
+      position: absolute; top: 23px; right: 12px; z-index: 2;
+      width: 28px; height: 28px; display: grid; place-items: center;
+      border: 1px solid var(--border2); border-radius: 7px;
+      background: var(--bg2); color: var(--muted); cursor: pointer;
+      transition: left .2s ease, color .15s, border-color .15s;
+    }
+    .layout-sidebar-toggle:hover { color: var(--text); border-color: var(--accent); }
+    body.sidebar-collapsed .layout-sidebar-toggle { top: 14px; right: 9px; }
+    .sidebar, .main-content { transition: width .2s ease, margin-left .2s ease; }
+
     .container {
       max-width: 80%;
       width: 100%;
@@ -582,6 +623,7 @@
        MOBILE
     ══════════════════════════════════════════ */
     @media (max-width: 860px) {
+      .layout-sidebar-toggle { display: none; }
       .sidebar {
         transform: translateX(-100%);
         transition: transform .28s cubic-bezier(.4,0,.2,1);
@@ -630,13 +672,15 @@
   <div class="sidebar-body">
 
     <div class="nav-label-group">Navigate</div>
-    <nav class="sidebar-nav">
+    <nav class="sidebar-nav" aria-label="Primary navigation">
       <a href="{{ url_for('findings.dashboard') }}"
+         title="Dashboard"
          class="{{ 'active' if request.endpoint == 'findings.dashboard' }}">
         <span class="nav-icon">📊</span>
         <span class="nav-label">Dashboard</span>
       </a>
       <a href="{{ url_for('programs.list_programs') }}"
+         title="Programs"
          class="{{ 'active' if request.blueprint == 'programs' }}">
         <span class="nav-icon">📁</span>
         <span class="nav-label">Programs</span>
@@ -645,6 +689,7 @@
         {% endif %}
       </a>
       <a href="{{ url_for('findings.list_findings') }}"
+         title="Findings"
          class="{{ 'active' if request.endpoint in ['findings.list_findings', 'findings.detail'] }}">
         <span class="nav-icon">🔍</span>
         <span class="nav-label">Findings</span>
@@ -653,6 +698,7 @@
         {% endif %}
       </a>
       <a href="{{ url_for('inbox.index') }}"
+         title="Inbox"
          class="{{ 'active' if request.blueprint == 'inbox' }}">
         <span class="nav-icon">✉️</span>
         <span class="nav-label">Inbox</span>
@@ -661,6 +707,7 @@
         {% endif %}
       </a>
       <a href="{{ url_for('settings.index') }}"
+         title="Settings"
          class="{{ 'active' if request.blueprint == 'settings' }}">
         <span class="nav-icon">⚙️</span>
         <span class="nav-label">Settings</span>
@@ -676,7 +723,7 @@
       </div>
       <div class="section-items">
         {% for f in sidebar_findings %}
-        <a href="{{ url_for('findings.detail', fid=f.id) }}" class="section-item" title="{{ f.title }}">
+        <a href="{{ url_for('findings.detail', fid=f.id) }}" class="section-item" title="{{ f.severity|capitalize }} finding: {{ f.title }}">
           <span class="badge badge-{{ f.severity }}" style="font-size:9px;padding:1px 5px;flex-shrink:0;min-width:28px;text-align:center">{{ f.severity[:3] }}</span>
           <span class="item-text">{{ f.title }}</span>
         </a>
@@ -702,6 +749,7 @@
           {% elif p.program_url %}
             <img src="https://www.google.com/s2/favicons?domain={{ p.program_url }}&sz=32" alt="" style="width:18px;height:18px;border-radius:4px;flex-shrink:0" onerror="this.style.display='none'">
           {% endif %}
+          <span class="program-rail-initial" aria-hidden="true">{{ p.name[:1] }}</span>
           <span class="item-text">{{ p.name }}</span>
           {% if sc.critical > 0 %}
             <span class="item-badge crit">{{ sc.critical }}C</span>
@@ -742,16 +790,17 @@
   </div>
 
   <div class="sidebar-footer">
-    <a href="{{ url_for('findings.add_finding') }}" class="btn-new-finding">
+    <a href="{{ url_for('findings.add_finding') }}" class="btn-new-finding" title="Create a new finding" aria-label="Create a new finding">
       <span>📝</span>
       <span>New Finding</span>
       <span class="kbd">N</span>
     </a>
-    <a href="{{ url_for('auth.logout') }}" class="btn-logout">
+    <a href="{{ url_for('auth.logout') }}" class="btn-logout" title="Log out" aria-label="Log out">
       <span>🚪</span>
       <span>Logout</span>
     </a>
   </div>
+  <button class="layout-sidebar-toggle" id="layout-sidebar-toggle" type="button" title="Collapse navigation" aria-label="Collapse navigation" aria-pressed="false">⇤</button>
 </aside>
 
 <!-- Overlay -->
@@ -823,6 +872,21 @@
   const overlay  = document.getElementById('sidebar-overlay');
   const hamburger = document.getElementById('hamburger');
   const closeBtn = document.getElementById('sidebar-close');
+  const layoutSidebarToggle = document.getElementById('layout-sidebar-toggle');
+
+  function setDesktopSidebar(collapsed) {
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    layoutSidebarToggle.setAttribute('aria-pressed', String(collapsed));
+    layoutSidebarToggle.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+    layoutSidebarToggle.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+    layoutSidebarToggle.textContent = collapsed ? '⇥' : '⇤';
+    try { localStorage.setItem('bbhuge_sidebar_collapsed', collapsed ? '1' : ''); } catch(e) {}
+  }
+
+  let desktopSidebarCollapsed = false;
+  try { desktopSidebarCollapsed = localStorage.getItem('bbhuge_sidebar_collapsed') === '1'; } catch(e) {}
+  setDesktopSidebar(desktopSidebarCollapsed);
+  layoutSidebarToggle?.addEventListener('click', () => setDesktopSidebar(!document.body.classList.contains('sidebar-collapsed')));
 
   function openSidebar()  {
     sidebar.classList.add('active');
