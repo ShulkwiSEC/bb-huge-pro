@@ -160,14 +160,15 @@ def stream(pid):
 @console_bp.route("/programs/<int:pid>/console/start", methods=["POST"])
 @login_required
 def console_start(pid):
-    Program.query.get_or_404(pid)
+    program = Program.query.get_or_404(pid)
     from .api import spawn_hunt_worker
 
+    # Provider + cost cap live on the program settings page, not the console.
     data = request.get_json(silent=True) or {}
     result = spawn_hunt_worker(
         pid,
-        budget_usd=data.get("budget_usd"),
-        backend=data.get("backend"),
+        budget_usd=data.get("budget_usd", program.agent_budget_usd),
+        backend=data.get("backend") or program.agent_backend,
         prompt=data.get("prompt"),
         base_url=request.host_url,
         dev_key=current_app.config.get("DEV_KEY", ""),

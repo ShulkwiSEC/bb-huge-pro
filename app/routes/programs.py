@@ -6,6 +6,7 @@ from flask import (Blueprint, render_template, request, redirect,
 from .. import db
 from .. import mailclient
 from ..models import (
+    AGENT_BACKENDS,
     ASSET_ENVIRONMENTS,
     ASSET_KINDS,
     CONFIDENCE_LEVELS,
@@ -35,6 +36,19 @@ from ..recon_runner import run_recon_job
 from .auth import login_required
 
 programs_bp = Blueprint("programs", __name__)
+
+
+def _agent_config_from_form(form):
+    """Read the program's default provider + optional cost cap from the settings
+    form. Unknown backend falls back to claude; blank/invalid cap → no cap."""
+    backend = form.get("agent_backend", "claude")
+    if backend not in AGENT_BACKENDS:
+        backend = "claude"
+    try:
+        budget = float(form.get("agent_budget_usd") or "")
+    except ValueError:
+        budget = None
+    return backend, (budget if budget and budget > 0 else None)
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
@@ -166,6 +180,7 @@ def add_program():
             flash(str(exc), "error")
             return redirect(url_for("programs.add_program"))
 
+        backend, budget = _agent_config_from_form(request.form)
         p = Program(
             name        = request.form["name"].strip(),
             workspace_slug = workspace_slug,
@@ -178,6 +193,8 @@ def add_program():
             scope_in    = request.form.get("scope_in", ""),
             scope_out   = request.form.get("scope_out", ""),
             notes       = request.form.get("notes", ""),
+            agent_backend    = backend,
+            agent_budget_usd = budget,
             active      = request.form.get("active") == "on",
         )
         db.session.add(p)
@@ -187,7 +204,7 @@ def add_program():
         return redirect(url_for("programs.detail", pid=p.id))
 
     return render_template("programs/form.html",
-                           program=None, platforms=PLATFORMS, fields=FIELDS)
+                           program=None, platforms=PLATFORMS, fields=FIELDS, backends=AGENT_BACKENDS)
 
 
 # ── Edit ──────────────────────────────────────────────────────────────────────
@@ -211,6 +228,7 @@ def edit_program(pid):
         p.scope_in    = request.form.get("scope_in", "")
         p.scope_out   = request.form.get("scope_out", "")
         p.notes       = request.form.get("notes", "")
+        p.agent_backend, p.agent_budget_usd = _agent_config_from_form(request.form)
         p.active      = request.form.get("active") == "on"
         p.updated_at  = datetime.now(timezone.utc)
         db.session.commit()
@@ -220,7 +238,7 @@ def edit_program(pid):
         return redirect(url_for("programs.detail", pid=p.id))
 
     return render_template("programs/form.html",
-                           program=p, platforms=PLATFORMS, fields=FIELDS)
+                           program=p, platforms=PLATFORMS, fields=FIELDS, backends=AGENT_BACKENDS)
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
