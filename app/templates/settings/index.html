@@ -38,9 +38,6 @@
     <div class="page-title">Settings</div>
   </div>
 
-  <!-- Existing webhooks -->
-  <div class="section-title">Webhooks</div>
-
   {% if webhooks %}
     {% for w in webhooks %}
     <div class="webhook-card {{ 'inactive' if not w.active }}">
