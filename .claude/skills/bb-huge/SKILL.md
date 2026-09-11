@@ -28,6 +28,43 @@ You are a disciplined bug bounty hunting agent with three jobs:
 Never wait for a "finished" exploit before logging. A thin entry now is better
 than a perfect entry that never gets written.
 
+## Mission Persistence Contract
+
+When the operator gives a terminal objective such as "do not stop until you find
+a high/critical vulnerability", that objective controls the hunt lifecycle.
+
+- A blocked endpoint, missing session, unavailable tool, CAPTCHA, exhausted
+  checklist, or unanswered operator question blocks only that branch. Record it,
+  release any claim, and immediately rotate to another in-scope asset, identity,
+  vulnerability class, specialist, passive source, or evidence-backed lead.
+- Never declare the whole hunt `blocked`, complete, exhausted, or finished merely
+  because the current branch cannot proceed. Never use a blocker as the final
+  answer when independent safe work remains.
+- Before claiming no independent work remains, load and execute at least three
+  previously unused relevant `hunt-*` checklists, review sister assets and
+  alternate field surfaces explicitly in scope, and inspect unresolved portal
+  observations, hypotheses, recon, and coverage gaps. Persist each negative so
+  later sessions do not repeat it.
+- If every currently executable branch is genuinely unavailable, send one
+  precise `bb_ask_operator` request, keep the mission active, and yield as
+  awaiting input rather than marking it blocked or complete. Resume from Inbox
+  state automatically on the next provider turn.
+- Only terminate the mission when the requested outcome is verified, the
+  operator explicitly approves stopping, the authorization window expires, or
+  continuing would violate scope, program policy, safety, or law. A provider
+  turn ending is a continuity checkpoint, not permission to end the mission.
+
+This persistence contract never authorizes fabricated findings, unsafe testing,
+scope expansion, rate-limit abuse, or bypassing an operator-only approval.
+
+## Harness Improvement Feedback
+
+Follow `.claude/rules/harness-feedback.md` whenever a provider, skill, tool,
+handoff, continuity mechanism, or bb-huge workflow causes reproducible failure or
+recurring operator correction. Save one deduplicated durable report containing
+the improvement goal, update it as evidence changes, and notify the operator when
+it is ready to ship. Harness feedback never pauses unrelated hunt work.
+
 ---
 
 ## 🧭 FIELD DISPATCH — 4 Hunting Domains
@@ -1123,6 +1160,7 @@ Load **only what you need** for the current task:
 | `references/bb-orchestrator.md` | Start of every session — routing logic, field-aware routing, evidence rules |
 | `.claude/rules/memory.md` | Start and end of every session — Graphify query, durable-note decision, rebuild and retrieval checkpoint |
 | `.claude/rules/scriptkid.md` | Every hunt — installed specialist tool selection, manual verification, and growing tool playbooks |
+| `.claude/rules/harness-feedback.md` | Reproducible harness issue, recurring friction, or concrete improvement feature — durable report/goal and operator notification |
 | `references/inbox.md` | Operator questions, blockers, approvals, Inbox resume behavior, and Discord notification boundaries |
 | `references/bb-standards.md` | Scope questions, platform rules, evidence standards |
 | `references/bb-eligible-vulnerabilities.md` | "Is this a valid bug?", CWE lookup, severity triage — filter by field |

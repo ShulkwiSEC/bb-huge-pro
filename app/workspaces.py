@@ -68,6 +68,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 - Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
 - Start or resume with the provider-neutral checklist in `.claude/skills/bb-huge/references/interactive-session-resume.md`.
+- If the operator supplied a terminal objective, keep it active across provider turns. A missing session, CAPTCHA, tool failure, empty queue, or blocked endpoint pauses only that branch: record it and rotate to independent in-scope work. Do not declare the hunt blocked, complete, exhausted, or finished without verified success or explicit operator approval; scope, policy, safety, authorization expiry, and legal boundaries still apply.
 - The top-level session is the lead orchestrator: route specialist work through
   its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
@@ -77,6 +78,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
 - At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
 - Put evidence-backed durable knowledge in `memory/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
+- If the harness causes a reproducible issue, repeated friction, or a concrete improvement opportunity, follow `.claude/rules/harness-feedback.md`: save/update one deduplicated report with its goal and notify the operator when it is ready to ship.
 - Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.

@@ -73,6 +73,24 @@ matching primary specialist exists in `.claude/coordinators.json`.
   `.claude/rules/operator-questions.md`; record the returned ID and continue
   independent work instead of waiting in chat.
 
+## Persistent mission ownership
+
+An operator's terminal objective (such as "do not stop until high/critical")
+belongs to the lead across provider turns. A specialist failure, missing login,
+CAPTCHA, tool failure, empty queue, or unavailable endpoint blocks only that
+branch. The lead records and releases it, then rotates to a different in-scope
+asset, vulnerability class, specialist, passive source, or unresolved portal
+lead. Before reporting that no independent work exists, the lead must execute at
+least three relevant previously unused `hunt-*` checklists and persist the
+negative coverage.
+
+When only operator input can unlock remaining branches, ask once through Inbox
+and preserve the mission as awaiting input; do not declare it blocked, complete,
+exhausted, or finished. Mission termination requires verified completion,
+explicit operator approval to stop, expired authorization, or a scope/policy/
+safety/legal boundary that makes every remaining action impermissible. Ending a
+provider turn is only a continuity checkpoint.
+
 ## Queue loop
 
 For each independent item:
