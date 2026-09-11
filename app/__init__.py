@@ -64,6 +64,19 @@ def create_app(config_object="config.Config"):
         )
 
     with app.app_context():
+        # SQLite: WAL so readers (SSE console polls) don't block the runtime
+        # writer, and a busy_timeout so a momentary lock waits instead of
+        # raising "database is locked". No-op for non-sqlite backends.
+        if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
+            from sqlalchemy import event
+
+            @event.listens_for(db.engine, "connect")
+            def _sqlite_pragmas(dbapi_conn, _rec):
+                cur = dbapi_conn.cursor()
+                cur.execute("PRAGMA journal_mode=WAL")
+                cur.execute("PRAGMA busy_timeout=5000")
+                cur.close()
+
         db.create_all()
         from .migrations import run_migrations
         run_migrations()
