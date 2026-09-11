@@ -56,6 +56,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("graphify query", (workspace / "CLAUDE.md").read_text())
         self.assertIn("bb_ask_operator", (workspace / "CLAUDE.md").read_text())
         self.assertIn("interactive-session-resume.md", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("Do not declare the hunt blocked", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("harness-feedback.md", (workspace / "CLAUDE.md").read_text())
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
         self.assertIn("## Memory and Graph", (workspace / ".bb-hunt-progress").read_text())
         self.assertIn("## Inbox", (workspace / ".bb-hunt-progress").read_text())

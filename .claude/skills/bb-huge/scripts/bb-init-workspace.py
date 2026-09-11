@@ -224,6 +224,11 @@ answered Inbox messages for this program at session start. Need a target login?
 Read secrets.md in this workspace (plaintext read-mirror of stored accounts/
 sessions; save new ones via bb_save_session / bb_update_identity).
 
+If the harness causes a reproducible issue, recurring friction, or a concrete
+improvement opportunity, follow the active provider's
+`rules/harness-feedback.md`: save/update one deduplicated report containing its
+goal and notify the operator when it is ready to ship.
+
 ## Program notes (from portal)
 {p.get('notes') or 'none recorded'}
 """

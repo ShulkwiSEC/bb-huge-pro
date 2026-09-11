@@ -52,3 +52,8 @@ Apply `.claude/rules/scriptkid.md`: fingerprint first, reuse installed specialis
 programs for repetitive breadth, and manually verify every candidate and impact.
 Recall and grow sanitized usage knowledge through `memory/tools/`; scanners never
 replace reasoning, evidence, or scope controls.
+
+## Harness feedback
+Follow `.claude/rules/harness-feedback.md`. Persist reproducible harness issues,
+recurring friction, and concrete improvement features as deduplicated reports with
+durable goals; notify the operator when each report is ready to ship.

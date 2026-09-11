@@ -57,6 +57,24 @@ class HarnessParityTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0,
                              f"{script} reports stale — run it. {r.stdout}{r.stderr}")
 
+    def test_mission_persistence_contract_exists_in_all_providers(self):
+        for provider in (".claude", ".codex", ".opencode"):
+            skill = (REPO / provider / "skills" / "bb-huge" / "SKILL.md").read_text()
+            resume = (REPO / provider / "skills" / "bb-huge" / "references" /
+                      "interactive-session-resume.md").read_text()
+            orchestration = (REPO / provider / "rules" / "orchestration.md").read_text()
+            self.assertIn("Mission Persistence Contract", skill)
+            self.assertIn("do not mark the hunt blocked", resume)
+            self.assertIn("Persistent mission ownership", orchestration)
+
+    def test_harness_feedback_rule_exists_in_all_providers(self):
+        for provider in (".claude", ".codex", ".opencode"):
+            rule = (REPO / provider / "rules" / "harness-feedback.md").read_text()
+            skill = (REPO / provider / "skills" / "bb-huge" / "SKILL.md").read_text()
+            self.assertIn("Durable report and goal", rule)
+            self.assertIn("Harness feedback ready to ship", rule)
+            self.assertIn("Harness Improvement Feedback", skill)
+
 
 if __name__ == "__main__":
     unittest.main()

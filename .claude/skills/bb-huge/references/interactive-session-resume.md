@@ -43,8 +43,21 @@ Start a fresh interactive session when context becomes noisy. The next session
 rebuilds this situation report from durable state instead of depending on a
 provider-specific resume API.
 
-## Stop conditions
+## Persistence and terminal conditions
 
-Stop cleanly when there is no actionable queued work, the program's time/rate
-limit is reached, testing needs an operator-only decision, or the next action is
-outside scope. Record the reason and a precise resume action before ending.
+If the operator supplied a terminal objective (for example, "do not stop until
+high/critical"), an empty queue or blocked branch is not a mission stop condition.
+
+1. Record the branch blocker and release its claim.
+2. Rotate to another in-scope asset, vulnerability class, specialist, passive
+   source, or unresolved observation/hypothesis/coverage gap.
+3. Before saying no independent work remains, execute at least three relevant
+   `hunt-*` checklists not yet used in this program and record their results.
+4. For operator-only input, send one precise `bb_ask_operator` request and keep
+   the mission active. End the provider turn only as an awaiting-input continuity
+   checkpoint; do not mark the hunt blocked, complete, exhausted, or finished.
+
+Terminate the mission only after the requested outcome is verified, the operator
+explicitly approves stopping, the authorization window expires, or every further
+action would violate scope, policy, safety, or law. A rate limit pauses active
+requests; use the interval for passive/offline work and resume afterward.
