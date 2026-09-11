@@ -18,6 +18,8 @@
 .console-toolbar { flex:0 0 auto; min-height:58px; padding:9px 11px 9px 15px; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--cx-line) }
 .toolbar-spacer { flex:1 }
 .toolbar-config,.toolbar-actions,.toolbar-tools { display:flex; align-items:center; gap:5px }.toolbar-actions,.toolbar-tools { padding-left:7px; border-left:1px solid var(--cx-line) }
+.toolbar-config-link { color:#9297a4; font:600 10px var(--code); text-transform:uppercase; letter-spacing:.05em; text-decoration:none; padding:0 8px; height:28px; display:flex; align-items:center; border:1px solid var(--cx-line); border-radius:6px; background:var(--cx-soft) }
+.toolbar-config-link:hover { color:#dfe1e8; border-color:var(--accent) }
 .budget-field { display:flex; align-items:center; gap:5px; margin:0; color:#737785; font:700 9px var(--code); text-transform:uppercase; letter-spacing:.05em }
 .budget-field select { width:auto; height:28px; padding:0 22px 0 8px; border:1px solid var(--cx-line); border-radius:6px; background:var(--cx-soft); color:#dfe1e8; font:600 10px var(--code); outline:none; cursor:pointer }
 .budget-field select:focus { border-color:var(--accent) }

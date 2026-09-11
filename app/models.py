@@ -216,6 +216,10 @@ class Program(db.Model):
     # Off by default: creating accounts on a target can violate its ToS/scope.
     # Operator flips this on per-program before agents self-provision identities.
     self_registration_allowed = db.Column(db.Boolean, nullable=False, default=False)
+    # Default autonomous-hunt config, set on the program settings page. The
+    # console reads these when starting/resuming instead of picking per-run.
+    agent_backend = db.Column(db.String(20), nullable=False, default="claude")
+    agent_budget_usd = db.Column(db.Float, nullable=True)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -271,6 +275,8 @@ class Program(db.Model):
             "auto_brief": self.auto_brief,
             "tech_stack": self.tech_stack,
             "self_registration_allowed": self.self_registration_allowed,
+            "agent_backend": self.agent_backend,
+            "agent_budget_usd": self.agent_budget_usd,
             "active": self.active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "stats": self.stats(),

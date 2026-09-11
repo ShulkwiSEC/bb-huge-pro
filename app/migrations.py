@@ -31,6 +31,7 @@ MIGRATION_AGENT_USAGE_IDEMPOTENCY = "20260911_agent_usage_idempotency"
 MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
 MIGRATION_AUTH_EGRESS = "20260911_auth_egress"
 MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
+MIGRATION_PROGRAM_AGENT_CONFIG = "20260911_program_agent_config"
 
 
 def run_migrations():
@@ -85,7 +86,20 @@ def _migrations():
         (MIGRATION_COVERAGE_CHECKS, _migration_coverage_checks),
         (MIGRATION_AUTH_EGRESS, _migration_auth_egress),
         (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
+        (MIGRATION_PROGRAM_AGENT_CONFIG, _migration_program_agent_config),
     ]
+
+
+def _migration_program_agent_config(conn):
+    columns = {column["name"] for column in inspect(conn).get_columns("programs")}
+    _add_column_if_missing(
+        conn, columns, "agent_backend",
+        "ALTER TABLE programs ADD COLUMN agent_backend VARCHAR(20) NOT NULL DEFAULT 'claude'",
+    )
+    _add_column_if_missing(
+        conn, columns, "agent_budget_usd",
+        "ALTER TABLE programs ADD COLUMN agent_budget_usd FLOAT",
+    )
 
 
 def _migration_coverage_checks(conn):

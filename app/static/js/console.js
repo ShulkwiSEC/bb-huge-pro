@@ -224,12 +224,11 @@
 
   document.getElementById("cx-start").addEventListener("click", async () => {
     const button = document.getElementById("cx-start");
-    const budget = document.getElementById("cx-budget").value;
-    const backend = document.getElementById("cx-backend").value;
     button.disabled = true;
     try {
-      const res = await control("start", { backend, ...(budget ? { budget_usd: Number(budget) } : {}) });
-      render({ type: "system", payload: { text: res.outcome === "started" ? `Hunt started with ${backend} (pid ${res.pid}${budget ? `, cap $${budget}` : ""}).` : (res.outcome || "already running") } });
+      // Provider + cost cap come from program settings, not the console.
+      const res = await control("start", {});
+      render({ type: "system", payload: { text: res.outcome === "started" ? `Hunt started (pid ${res.pid}).` : (res.outcome || "already running") } });
       notify("success", res.outcome === "started" ? "Hunt started" : "Hunt is already running");
     } finally { button.disabled = false; }
   });
