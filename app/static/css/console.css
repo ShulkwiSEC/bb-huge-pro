@@ -44,3 +44,19 @@
 @media (max-width:1350px) { .console-layout { grid-template-columns:minmax(430px,1fr) minmax(380px,.85fr) } }
 @media (max-width:1120px) { .console-shell { height:auto; min-height:100vh; overflow:visible }.console-layout { grid-template-columns:1fr }.console-panel { height:720px }.cx-intelligence { overflow:visible } }
 @media (max-width:700px) { .console-shell { padding:58px 9px 9px; gap:9px }.console-topbar { min-height:48px }.console-heading p { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }.console-description { display:none }.console-toolbar { align-items:flex-end; flex-wrap:wrap }.toolbar-spacer { display:none }.toolbar-config { flex:1 }.budget-field { flex:1; display:block }.budget-field span { display:block; margin-bottom:4px }.budget-field select { width:100% }.toolbar-tools { margin-left:auto }.console-panel { height:calc(100vh - 125px); min-height:620px }.cx-entry,.cx-tool { max-width:100% }.cx-card-grid { grid-template-columns:1fr }.cx-overview-grid .cx-card:nth-child(3),.cx-overview-grid .cx-card:nth-child(4) { grid-column:auto }.cx-send { min-width:38px;width:38px}.cx-send-label { display:none } }
+
+/* Intelligence panel collapse */
+.cx-intelligence-head-actions { display:flex; align-items:center; gap:10px }
+.cx-intel-toggle { display:flex; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:1px solid var(--cx-line); border-radius:6px; background:transparent; color:#9aa0ac; font-size:15px; line-height:1; cursor:pointer }
+.cx-intel-toggle:hover { color:#f1f2f6; border-color:#4a4d59 }
+.cx-intel-expand { display:none }
+.console-layout.intel-collapsed .cx-intelligence { padding:0; overflow:hidden }
+.console-layout.intel-collapsed .cx-intelligence > *:not(.cx-intel-expand) { display:none }
+.console-layout.intel-collapsed .cx-intel-expand { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:100%; min-height:44px; padding:12px 0; border:none; background:transparent; color:#9aa0ac; font-size:15px; cursor:pointer }
+.console-layout.intel-collapsed .cx-intel-expand:hover { color:#f1f2f6; background:rgba(255,255,255,.03) }
+.console-layout.intel-collapsed .cx-intel-expand span { font-size:11px; font-weight:650; text-transform:uppercase; letter-spacing:.08em }
+@media (min-width:1121px) {
+  .console-layout.intel-collapsed { grid-template-columns:1fr 34px }
+  .console-layout.intel-collapsed .cx-intel-expand { flex-direction:column; padding:14px 0; writing-mode:vertical-rl }
+  .console-layout.intel-collapsed .cx-intel-expand span { writing-mode:vertical-rl }
+}
