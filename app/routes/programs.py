@@ -12,6 +12,7 @@ from ..models import (
     CONFIDENCE_LEVELS,
     IDENTITY_STATUSES,
     Identity,
+    AuthSession,
     ENDPOINT_PROTOCOLS,
     HYPOTHESIS_STATUSES,
     OBSERVATION_CATEGORIES,
@@ -34,6 +35,18 @@ from ..models import (
 )
 from ..recon_runner import run_recon_job
 from .auth import login_required
+
+
+def _refresh_secrets(pid):
+    """Rewrite the workspace secrets.md mirror after a UI identity change."""
+    from ..workspaces import write_program_secrets
+    program = Program.query.get(pid)
+    if program is None:
+        return
+    try:
+        write_program_secrets(program)
+    except Exception:  # noqa: BLE001 - mirror is best-effort
+        current_app.logger.exception("failed to refresh secrets.md for program %s", pid)
 
 programs_bp = Blueprint("programs", __name__)
 
@@ -101,6 +114,14 @@ def detail(pid):
         .order_by(Identity.label)
         .all()
     )
+    # Personal single-operator portal: surface captured sessions (cookies/headers)
+    # in the UI, masked behind a Show toggle. include_secret decodes the JSON blobs.
+    sessions = [
+        s.to_dict(include_secret=True)
+        for s in AuthSession.query.filter_by(program_id=pid)
+        .order_by(AuthSession.label)
+        .all()
+    ]
     target_context = TargetContext.query.filter_by(program_id=pid).first()
     recon_jobs = (
         ReconJob.query.filter_by(program_id=pid)
@@ -143,6 +164,7 @@ def detail(pid):
         hypotheses=hypotheses,
         artifacts=artifacts,
         identities=identities,
+        sessions=sessions,
         identity_statuses=IDENTITY_STATUSES,
         target_context=target_context,
         recon_job=recon_job,
@@ -533,24 +555,10 @@ def delete_endpoint(eid):
 
 # ── Identities: self-managed target accounts ──────────────────────────────────
 
-@programs_bp.route("/programs/<int:pid>/self-registration/toggle", methods=["POST"])
-@login_required
-def toggle_self_registration(pid):
-    program = Program.query.get_or_404(pid)
-    program.self_registration_allowed = not program.self_registration_allowed
-    db.session.commit()
-    state = "enabled" if program.self_registration_allowed else "disabled"
-    flash(f"Self-registration {state} for this program.", "info")
-    return redirect(url_for("programs.detail", pid=pid) + "#identities")
-
-
 @programs_bp.route("/programs/<int:pid>/identities/provision", methods=["POST"])
 @login_required
 def provision_identity(pid):
-    program = Program.query.get_or_404(pid)
-    if not program.self_registration_allowed:
-        flash("Enable self-registration first (creating accounts may violate the target's ToS/scope).", "error")
-        return redirect(url_for("programs.detail", pid=pid) + "#identities")
+    Program.query.get_or_404(pid)
     label = (request.form.get("label") or "default").strip() or "default"
     provider = request.form.get("email_provider") or mailclient.DEFAULT_PROVIDER
     if Identity.query.filter_by(program_id=pid, label=label).first():
@@ -569,6 +577,7 @@ def provision_identity(pid):
         status="email_ready", created_by="web-ui",
     ))
     db.session.commit()
+    _refresh_secrets(pid)
     flash(f"Provisioned {mailbox['address']} (label: {label}) ✓", "success")
     return redirect(url_for("programs.detail", pid=pid) + "#identities")
 
@@ -592,6 +601,7 @@ def add_identity(pid):
         notes=request.form.get("notes", ""),
     ))
     db.session.commit()
+    _refresh_secrets(pid)
     flash(f"Added identity '{label}' ✓", "success")
     return redirect(url_for("programs.detail", pid=pid) + "#identities")
 
@@ -605,6 +615,7 @@ def update_identity(iid):
     if "notes" in request.form:
         identity.notes = request.form.get("notes", "")
     db.session.commit()
+    _refresh_secrets(identity.program_id)
     flash("Identity updated.", "info")
     return redirect(url_for("programs.detail", pid=identity.program_id) + "#identities")
 
@@ -616,6 +627,7 @@ def delete_identity(iid):
     pid = identity.program_id
     db.session.delete(identity)
     db.session.commit()
+    _refresh_secrets(pid)
     flash("Identity deleted.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#identities")
 

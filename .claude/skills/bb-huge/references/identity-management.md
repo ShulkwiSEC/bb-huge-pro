@@ -12,20 +12,24 @@ access + login secret + a lifecycle status, scoped to `(program, label)`.
 - An existing account got locked/rate-limited (`status=burned`) and you need a fresh one.
 
 Don't use it to farm accounts for volume, to evade a target's abuse controls, or
-on any program where policy forbids account creation. That's what the gate enforces.
+on any program where policy forbids account creation.
 
-## The gate (check first, every time)
+## Always available (no gate)
 
-`bb_provision_identity` only works when the program's `self_registration_allowed`
-is `true`. It's in the program brief. Off by default because **creating accounts
-on a target can violate its ToS/scope** — a real, program-specific decision.
+`bb_provision_identity` is always available — no operator approval needed. Just
+register a disposable test account and get on with the hunt; don't stop to ask.
+Keep account creation within the program's scope/ToS, and save the captured
+session with `bb_save_session` so later runs reuse it. Recording an
+operator-*supplied* account with `bb_add_identity` is likewise unrestricted.
 
-- Gate on → provision freely within policy.
-- Gate off → this is operator-only knowledge. Ask **once**:
-  `bb_ask_operator(kind="approval", subject="Self-register on <target>?", ...)`,
-  record the returned Inbox ID in `.bb-hunt-progress`, and continue independent
-  work. Do not loop or re-ask. Recording an operator-*supplied* account with
-  `bb_add_identity` needs no gate.
+## Reading stored accounts & sessions
+
+Every account and captured session for a program is mirrored in plaintext to
+`secrets.md` in the program workspace (`programs/<slug>/secrets.md`, git-ignored),
+refreshed by the portal on every change. Just `cat` it — no MCP call needed — to
+get email/login creds and reusable cookies/headers. It is a READ mirror of the
+portal DB: save new state with `bb_save_session` / `bb_update_identity` (which
+refresh the file); hand edits to it are overwritten.
 
 ## Registration flow (the loop)
 

@@ -787,26 +787,13 @@
          IDENTITIES TAB — self-managed target accounts
     ════════════════════════════════════════════════════════ -->
     <div id="tab-identities" class="tab-panel">
-      <div class="obs-card" style="margin-bottom:14px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:600">Self-registration
-            {% if program.self_registration_allowed %}
-              <span class="badge badge-low" style="margin-left:6px">ENABLED</span>
-            {% else %}
-              <span class="badge badge-critical" style="margin-left:6px">DISABLED</span>
-            {% endif %}
-          </div>
-          <div class="tiny" style="margin-top:6px;max-width:640px">
-            When enabled, agents may provision disposable inboxes and self-register accounts on this
-            target. Off by default — creating accounts can violate a program's ToS/scope. Enable only
-            when policy allows it.
-          </div>
+      <div class="obs-card" style="margin-bottom:14px">
+        <div style="font-weight:600">Self-registration</div>
+        <div class="tiny" style="margin-top:6px;max-width:640px">
+          Agents self-register disposable test accounts as needed — provision a disposable inbox
+          below, drive the target's signup, and the captured session is reused across hunts. Keep
+          testing within the program's scope and ToS.
         </div>
-        <form method="POST" action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}">
-          <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
-            {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
-          </button>
-        </form>
       </div>
 
       {% if identities %}
@@ -837,15 +824,70 @@
                 </form>
               </div>
             </div>
-            <div class="tiny" style="margin-top:8px;color:var(--muted)">
-              Secrets (email password, login secret) are never shown in the UI — read them via the API /
-              MCP with include_secret. The captured cookie session lives under the same label in
-              <a href="#" onclick="document.querySelector('[onclick*=\'brief\']').click();return false" style="color:var(--accent2)">Sessions</a>.
-            </div>
+            {% set secrets = [('Email address', i.email_address), ('Email password', i.email_password_encrypted), ('Email token', i.email_token_encrypted), ('Login username', i.login_username_encrypted), ('Login secret', i.login_secret_encrypted)] %}
+            {% if secrets | selectattr('1') | list %}
+              <details style="margin-top:8px">
+                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show secrets</summary>
+                <div style="display:grid;gap:4px;margin-top:6px">
+                  {% for name, val in secrets %}{% if val %}
+                    <div style="display:flex;align-items:center;gap:8px">
+                      <span class="tiny" style="width:120px;flex-shrink:0;color:var(--muted)">{{ name }}</span>
+                      <code class="mono-tiny" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ val }}">{{ val }}</code>
+                      <button type="button" class="btn btn-sm" data-copy="{{ val }}" onclick="copySecret(this)" style="font-size:10px">Copy</button>
+                    </div>
+                  {% endif %}{% endfor %}
+                </div>
+              </details>
+            {% endif %}
           </div>
         {% endfor %}
       {% else %}
         <div class="muted-box">No accounts tracked yet. Provision a disposable one below, or add an existing account.</div>
+      {% endif %}
+
+      <!-- Captured sessions: reusable cookies/headers per label -->
+      <div class="brief-label" style="margin-top:18px">Captured sessions</div>
+      {% if sessions %}
+        {% for s in sessions %}
+          <div class="obs-card" style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
+              <div style="font-weight:600">
+                <span class="brief-chip">{{ s.label }}</span>
+                <span class="badge badge-{{ 'low' if s.status == 'active' else 'informational' }}">{{ s.status }}</span>
+                <span class="tiny" style="margin-left:6px">{{ s.auth_type }}</span>
+                {% if s.base_url %}<span class="mono-tiny" style="margin-left:6px" title="{{ s.base_url }}">{{ s.base_url }}</span>{% endif %}
+              </div>
+              <div class="meta-line">
+                {% if s.captured_by %}<span class="tiny">by {{ s.captured_by }}</span>{% endif %}
+                {% if s.captured_at %}<span class="tiny">· {{ s.captured_at[:19] }}</span>{% endif %}
+                <span class="mono-tiny">#{{ s.id }}</span>
+              </div>
+            </div>
+            {% if s.cookies is not none or s.headers is not none %}
+              <details style="margin-top:8px">
+                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show session (cookies / headers)</summary>
+                {% if s.cookies is not none %}
+                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Cookies</span>
+                    <button type="button" class="btn btn-sm" data-copy="{{ s.cookies | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
+                  </div>
+                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.cookies | tojson(indent=2) }}</code></pre>
+                {% endif %}
+                {% if s.headers is not none %}
+                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Headers</span>
+                    <button type="button" class="btn btn-sm" data-copy="{{ s.headers | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
+                  </div>
+                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.headers | tojson(indent=2) }}</code></pre>
+                {% endif %}
+              </details>
+            {% else %}
+              <div class="tiny" style="margin-top:6px;color:var(--muted)">No cookies/headers stored on this session record.</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="muted-box">No sessions captured yet. After logging in, an agent saves one with <code class="mono-tiny">bb_save_session</code> so the next run reuses it.</div>
       {% endif %}
 
       <div class="inline-form" style="margin-top:14px">
@@ -855,7 +897,7 @@
             <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
             <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
             <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
-            <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
+            <button type="submit" class="btn btn-primary btn-sm">Provision</button>
           </div>
         </form>
       </div>
@@ -1238,6 +1280,12 @@
     if (el) el.innerHTML = DOMPurify.sanitize(marked.parse(el.textContent));
   });
   document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+
+  function copySecret(btn) {
+    navigator.clipboard.writeText(btn.dataset.copy).then(() => {
+      const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1200);
+    });
+  }
 
   function showTab(name, btn) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));

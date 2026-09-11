@@ -1,4 +1,4 @@
-"""Identity subsystem: self-registration gate, provisioning, inbox, lifecycle.
+"""Identity subsystem: self-registration, provisioning, inbox, lifecycle.
 
 Follows the repo pattern (fresh create_app + tempdir per test). The disposable
 email network is stubbed on app.mailclient so tests run fully offline.
@@ -62,18 +62,13 @@ class IdentityTests(unittest.TestCase):
         mailclient.provision, mailclient.list_messages = self._orig
         self.tmpdir.cleanup()
 
-    def _enable_gate(self):
-        self.client.patch(f"/api/v1/programs/{self.pid}",
-                          json={"self_registration_allowed": True}, headers=self.h)
-
-    def test_gate_blocks_provision_by_default(self):
+    def test_provision_needs_no_gate(self):
+        # Self-registration is always available (no enable/disable gate).
         r = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                              json={"label": "attacker"}, headers=self.h)
-        self.assertEqual(r.status_code, 403)
-        self.assertEqual(r.get_json()["gate"], "self_registration_allowed")
+        self.assertEqual(r.status_code, 201)
 
     def test_provision_and_multiple_identities_per_program(self):
-        self._enable_gate()
         r = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                              json={"label": "attacker"}, headers=self.h)
         self.assertEqual(r.status_code, 201)
@@ -92,14 +87,12 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(len(listing.get_json()), 2)
 
     def test_inbox_extracts_otp(self):
-        self._enable_gate()
         iid = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                                json={"label": "u"}, headers=self.h).get_json()["id"]
         r = self.client.get(f"/api/v1/identities/{iid}/inbox?extract=1", headers=self.h)
         self.assertEqual(r.get_json()["messages"][0]["codes"], ["483920"])
 
     def test_secret_gating_and_lifecycle(self):
-        self._enable_gate()
         iid = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                                json={"label": "u"}, headers=self.h).get_json()["id"]
         self.client.patch(f"/api/v1/identities/{iid}",
@@ -113,7 +106,6 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(full["login_secret"], "hunter2")
 
     def test_invalid_status_rejected(self):
-        self._enable_gate()
         iid = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                                json={"label": "u"}, headers=self.h).get_json()["id"]
         r = self.client.patch(f"/api/v1/identities/{iid}",
@@ -129,12 +121,10 @@ class IdentityTests(unittest.TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(r.get_json()["status"], "active")
 
-    def test_brief_surfaces_identities_and_gate(self):
-        self._enable_gate()
+    def test_brief_surfaces_identities(self):
         self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                          json={"label": "u"}, headers=self.h)
         brief = self.client.get(f"/api/v1/programs/{self.pid}/brief", headers=self.h).get_json()
-        self.assertTrue(brief["self_registration_allowed"])
         self.assertEqual(brief["counts"]["identities"], 1)
         self.assertEqual(len(brief["identities"]), 1)
 

@@ -213,9 +213,6 @@ class Program(db.Model):
     summary = db.Column(db.Text, nullable=False, default="")
     auto_brief = db.Column(db.Text, nullable=False, default="")
     _tech_stack = db.Column("tech_stack", db.Text, nullable=False, default="[]")
-    # Off by default: creating accounts on a target can violate its ToS/scope.
-    # Operator flips this on per-program before agents self-provision identities.
-    self_registration_allowed = db.Column(db.Boolean, nullable=False, default=False)
     # Default autonomous-hunt config, set on the program settings page. The
     # console reads these when starting/resuming instead of picking per-run.
     agent_backend = db.Column(db.String(20), nullable=False, default="claude")
@@ -274,7 +271,6 @@ class Program(db.Model):
             "summary": self.summary,
             "auto_brief": self.auto_brief,
             "tech_stack": self.tech_stack,
-            "self_registration_allowed": self.self_registration_allowed,
             "agent_backend": self.agent_backend,
             "agent_budget_usd": self.agent_budget_usd,
             "active": self.active,
