@@ -81,6 +81,7 @@ ASSET_ENVIRONMENTS = ["prod", "staging", "dev", "test", "unknown"]
 FIELDS = ["binary", "mobile", "source_code", "web"]
 
 ENDPOINT_PROTOCOLS = ["http", "https", "graphql", "ws", "wss", "other"]
+COVERAGE_STATUSES = ["planned", "testing", "passed", "failed", "blocked", "not_applicable"]
 
 CONFIDENCE_LEVELS = ["low", "medium", "high"]
 
@@ -206,6 +207,7 @@ class Program(db.Model):
     logo_url = db.Column(db.String(500), nullable=True)
     scope_in = db.Column(db.Text, nullable=False, default="")
     scope_out = db.Column(db.Text, nullable=False, default="")
+    auth_egress = db.Column(db.Text, nullable=False, default="")
     notes = db.Column(db.Text, nullable=False, default="")
     field = db.Column(db.String(20), nullable=False, default="web")
     summary = db.Column(db.Text, nullable=False, default="")
@@ -262,6 +264,7 @@ class Program(db.Model):
             "logo_url": self.logo_url,
             "scope_in": self.scope_in,
             "scope_out": self.scope_out,
+            "auth_egress": self.auth_egress,
             "notes": self.notes,
             "field": self.field,
             "summary": self.summary,
@@ -687,6 +690,55 @@ class Endpoint(db.Model):
             "auth_required": self.auth_required,
             "discovered_by": self.discovered_by,
             "notes": self.notes,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class CoverageCheck(db.Model):
+    """One planned/tested vulnerability class for one endpoint and identity context."""
+
+    __tablename__ = "coverage_checks"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "endpoint_id", "vulnerability_class", "identity_label", "request_variant",
+            "asset_version", name="uq_coverage_test_identity_variant_version",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    endpoint_id = db.Column(db.Integer, db.ForeignKey("endpoints.id"), nullable=False)
+    vulnerability_class = db.Column(db.String(100), nullable=False)
+    identity_label = db.Column(db.String(100), nullable=False, default="unauthenticated")
+    request_variant = db.Column(db.String(200), nullable=False, default="default")
+    asset_version = db.Column(db.Integer, nullable=False, default=1)
+    required = db.Column(db.Boolean, nullable=False, default=True)
+    status = db.Column(db.String(20), nullable=False, default="planned")
+    evidence = db.Column(db.Text, nullable=False, default="")
+    rationale = db.Column(db.Text, nullable=False, default="")
+    agent = db.Column(db.String(50), nullable=False, default="manual")
+    duplicate_attempts = db.Column(db.Integer, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    endpoint = db.relationship(
+        "Endpoint", backref=db.backref("coverage_checks", lazy=True, cascade="all, delete-orphan")
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "endpoint_id": self.endpoint_id,
+            "vulnerability_class": self.vulnerability_class,
+            "identity_label": self.identity_label,
+            "request_variant": self.request_variant,
+            "asset_version": self.asset_version,
+            "required": self.required,
+            "status": self.status,
+            "evidence": self.evidence,
+            "rationale": self.rationale,
+            "agent": self.agent,
+            "duplicate_attempts": self.duplicate_attempts,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

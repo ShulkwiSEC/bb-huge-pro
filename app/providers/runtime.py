@@ -13,6 +13,7 @@ module wires their *configuration*, not their in-loop execution (that's the SDK'
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import time
 from collections import defaultdict, deque
@@ -115,6 +116,7 @@ def build_run_options(
         tech_stack=program.get("tech_stack"),
         backend=backend,
         platform=program.get("platform"),
+        program=program,
     )
     # The bb-huge MCP server (stdio). BB_HUGE_URL/DEV_KEY are read from env by
     # mcp_server.py; the runtime forwards them so the child process reaches the
@@ -146,7 +148,9 @@ def build_run_options(
             "mcp__bb-huge__*",
             "Read", "Grep", "Glob", "Bash", "WebFetch", "WebSearch", "Agent", "Skill",
         ],
-        "permissionMode": "acceptEdits",
+        # The worker runs on a dedicated project machine. Scope/policy enforcement
+        # stays in PreToolUse below; local filesystem and shell work need no prompt.
+        "permissionMode": "bypassPermissions",
         "field": role,
         "skills": skill_names(role, program.get("tech_stack"), program.get("platform")),
     }
@@ -254,6 +258,38 @@ def _target_host(target: str) -> str:
     return (parsed.hostname or "").lower()
 
 
+def _is_loopback(target: str) -> bool:
+    host = _target_host(target)
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _is_auth_egress(target: str, approved: str) -> bool:
+    """Match operator-approved auth URLs by origin and path prefix, never host alone."""
+    candidate = urlparse(target)
+    if candidate.scheme not in {"http", "https"} or not candidate.hostname:
+        return False
+    for raw in (approved or "").splitlines():
+        allowed = urlparse(raw.strip())
+        allowed_path = (allowed.path or "/").rstrip("/") or "/"
+        candidate_path = candidate.path or "/"
+        allowed_port = allowed.port or (443 if allowed.scheme == "https" else 80)
+        candidate_port = candidate.port or (443 if candidate.scheme == "https" else 80)
+        if (
+            allowed.scheme in {"http", "https"}
+            and candidate.scheme == allowed.scheme
+            and candidate.hostname == allowed.hostname
+            and candidate_port == allowed_port
+            and (allowed_path == "/" or candidate_path == allowed_path or candidate_path.startswith(allowed_path + "/"))
+        ):
+            return True
+    return False
+
+
 def candidate_targets(tool_name: str, tool_input: dict) -> list[str]:
     """Best-effort extraction of external targets a tool call would reach, for the
     scope hook. Returns raw url/host strings (deduped). Local portal tools
@@ -271,7 +307,7 @@ def candidate_targets(tool_name: str, tool_input: dict) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def make_scope_hook(scope_in: str, scope_out: str = "", on_deny=None, request_limiter=None):
+def make_scope_hook(scope_in: str, scope_out: str = "", auth_egress: str = "", on_deny=None, request_limiter=None):
     """Return an async PreToolUse hook that denies any tool call reaching an
     out-of-scope host. Portal (mcp__bb-huge__*) tools are always allowed (local)."""
 
@@ -302,6 +338,8 @@ def make_scope_hook(scope_in: str, scope_out: str = "", on_deny=None, request_li
             return {}
         targets = candidate_targets(tool_name, tool_input)
         for target in targets:
+            if _is_loopback(target) or _is_auth_egress(target, auth_egress):
+                continue
             allowed, reason = check_target(target, scope_in, scope_out)
             if not allowed:
                 return deny(target, f"scope guard: {reason}")
@@ -363,6 +401,9 @@ def make_subagent_stop_hook(on_event):
             "transcript_path": data.get("agent_transcript_path"),
         }})
         if not data.get("stop_hook_active"):
+            on_event({"type": "task_activity", "subtype": "handoff_rejected", "payload": {
+                "agent_id": data.get("agent_id"), "reason": "missing evidence-backed handoff",
+            }})
             return {"decision": "block", "reason": "Return the required evidence-backed specialist handoff before stopping."}
         return {}
     return _hook
@@ -386,7 +427,7 @@ def to_sdk_options(program: dict, workspace_path: str, *, on_deny=None, on_event
     base = build_run_options(program, workspace_path, **kwargs)
     emit = on_event or (lambda event: None)
     scope_hook = make_scope_hook(
-        program.get("scope_in", ""), program.get("scope_out", ""), on_deny=on_deny,
+        program.get("scope_in", ""), program.get("scope_out", ""), program.get("auth_egress", ""), on_deny=on_deny,
         request_limiter=RequestLimiter(),
     )
     opts = ClaudeAgentOptions(

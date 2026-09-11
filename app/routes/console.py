@@ -22,7 +22,7 @@ from markupsafe import Markup
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, stream_with_context
 
 from .. import db
-from ..models import AgentSession, Artifact, Finding, Hypothesis, Identity, InboxMessage, Observation, Program, ReportDraft, RuntimeEvent
+from ..models import AgentSession, Artifact, Asset, CoverageCheck, Endpoint, Finding, Hypothesis, Identity, InboxMessage, Observation, Program, ReportDraft, RuntimeEvent
 from .auth import login_required
 
 console_bp = Blueprint("console", __name__)
@@ -66,6 +66,14 @@ def console(pid):
     report_finding = next((finding for finding in findings if finding.status == "confirmed"), findings[0] if findings else None)
     draft = ReportDraft.query.filter_by(finding_id=report_finding.id).order_by(ReportDraft.version.desc()).first() if report_finding else None
     report_source = (draft.description if draft else report_finding.description) if report_finding else ""
+    coverage = CoverageCheck.query.join(Endpoint).join(Asset).filter(
+        Asset.program_id == pid, Asset.active.is_(True), CoverageCheck.required.is_(True)
+    ).all()
+    coverage_summary = {
+        "completed": sum(row.status in {"passed", "failed", "not_applicable"} for row in coverage),
+        "required": len(coverage),
+        "blocked": sum(row.status == "blocked" for row in coverage),
+    }
     workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
     goals = {}
     for name in ("long-term-goal.md", "short-term-goals.md"):
@@ -88,6 +96,7 @@ def console(pid):
         report_finding=report_finding,
         report_source=report_source,
         report_html=Markup(markdown2.markdown(html.escape(report_source))),
+        coverage_summary=coverage_summary,
         last_seq=(recent[-1].seq if recent else 0),
     )
 

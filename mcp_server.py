@@ -474,6 +474,10 @@ TOOLS = [
                     "type": "string",
                     "description": "Out-of-scope rules (Markdown)",
                 },
+                "auth_egress": {
+                    "type": "string",
+                    "description": "Newline-separated login/token URL prefixes; never attack scope",
+                },
                 "notes": {
                     "type": "string",
                     "description": "General notes about this program",
@@ -984,6 +988,50 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_list_coverage",
+        "description": "List endpoint-by-vulnerability-class coverage and the precise program exhaustion summary.",
+        "inputSchema": {
+            "type": "object", "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "status": {"type": "string", "enum": ["planned", "testing", "passed", "failed", "blocked", "not_applicable"]},
+            },
+        },
+    },
+    {
+        "name": "bb_add_coverage",
+        "description": "Plan one endpoint/vulnerability-class test. Exact repeats for the same identity, request variant, and asset version are rejected.",
+        "inputSchema": {
+            "type": "object", "required": ["endpoint_id", "vulnerability_class"],
+            "properties": {
+                "endpoint_id": {"type": "integer"},
+                "vulnerability_class": {"type": "string"},
+                "identity_label": {"type": "string", "default": "unauthenticated"},
+                "request_variant": {"type": "string", "default": "default"},
+                "required": {"type": "boolean", "default": True},
+                "status": {"type": "string", "enum": ["planned", "testing", "passed", "failed", "blocked", "not_applicable"]},
+                "evidence": {"type": "string", "description": "Artifact path or portal record IDs plus observed result."},
+                "rationale": {"type": "string"},
+                "agent": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "bb_update_coverage",
+        "description": "Update a planned coverage check with status and durable evidence.",
+        "inputSchema": {
+            "type": "object", "required": ["id"],
+            "properties": {
+                "id": {"type": "integer"},
+                "required": {"type": "boolean"},
+                "status": {"type": "string", "enum": ["planned", "testing", "passed", "failed", "blocked", "not_applicable"]},
+                "evidence": {"type": "string"},
+                "rationale": {"type": "string"},
+                "agent": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "bb_update_program",
         "description": "Update an existing program's fields (name, platform, scope, etc.).",
         "inputSchema": {
@@ -997,6 +1045,7 @@ TOOLS = [
                 "logo_url": {"type": "string"},
                 "scope_in": {"type": "string"},
                 "scope_out": {"type": "string"},
+                "auth_egress": {"type": "string", "description": "Login/token URL prefixes only; never attack scope"},
                 "notes": {"type": "string"},
                 "active": {"type": "boolean"},
                 "field": {
@@ -1956,6 +2005,19 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_delete_endpoint":
         return api_delete(f"/endpoints/{args['id']}")
+
+    elif name == "bb_list_coverage":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/coverage{'?' + qs if qs else ''}")
+
+    elif name == "bb_add_coverage":
+        eid = args.pop("endpoint_id")
+        return api_post(f"/endpoints/{eid}/coverage", args)
+
+    elif name == "bb_update_coverage":
+        cid = args.pop("id")
+        return api_patch(f"/coverage/{cid}", args)
 
     elif name == "bb_update_program":
         pid = args.pop("id")

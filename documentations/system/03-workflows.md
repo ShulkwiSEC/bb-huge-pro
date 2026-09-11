@@ -4,6 +4,122 @@ A workflow is a bounded, repeatable sequence inside a lifecycle. This file zooms
 orchestration loop down to a single record mutation. Source of rules:
 `.claude/rules/{orchestration,handoffs}.md`.
 
+## Simple live-hunt map
+
+Update this map whenever the hunting workflow changes.
+
+```text
+START HUNT
+    |
+    v
+Load program + scope + previous progress
+    |
+    v
+Choose Claude / Codex / OpenCode
+    |
+    v
+Check SDK + login + scope + limits
+    |
+    +---- failed ----> Show error and STOP
+    |
+    v
+Start or resume agent session
+    |
+    v
+Lead agent chooses and claims the next task
+    |
+    v
+Assign one specialist
+    |
+    +--> Recon ------------> Find assets and endpoints
+    +--> Identity manager -> Create accounts and login
+    +--> Validator --------> Confirm or reject bugs
+    +--> Chain builder ----> Prove greater impact
+    +--> Web3 auditor -----> Test smart contracts
+    +--> Report writer ----> Prepare the final report
+    |
+    v
+Run tool/request through scope and policy checks
+    |
+    v
+Save result + evidence
+    |
+    +--> Nothing useful --> Close with reason
+    |
+    +--> New surface -----> Add asset/endpoint ----+
+    |                                             |
+    +--> Interesting -----> Observation           |
+                                |                 |
+                                v                 |
+                            Hypothesis             |
+                                |                 |
+                                v                 |
+                         Test and reproduce        |
+                                |                 |
+                  +-------------+-------------+   |
+                  |                           |   |
+              Not a bug                 Confirmed bug
+                  |                           |
+                  v                           v
+          Reject with reason               Validate
+                                              |
+                                              v
+                                        Create finding
+                                              |
+                                              v
+                                        Prepare report
+                                              |
+                                              v
+                                       Operator reviews
+                                              |
+                                  +-----------+-----------+
+                                  |                       |
+                             Keep locally          Operator submits
+                                  |                       |
+                                  +-----------+-----------+
+                                              |
+                                              v
+                                     More useful work? <---+
+                                              |
+                                  +-----------+-----------+
+                                  |                       |
+                                 YES                      NO
+                                  |                       |
+                                  +--> Pick next task     v
+                                                   Save memory/progress
+                                                          |
+                                                          v
+                                                     END / IDLE
+```
+
+Authenticated testing adds this small flow:
+
+```text
+Need login
+    |
+    v
+Working saved session?
+    |
+    +--> Yes --> Use it
+    |
+    +--> No --> Registration allowed?
+                   |
+                   +--> Yes --> Create account --> Verify --> Login
+                   |
+                   +--> No ---> Ask operator --> Receive answer --> Login
+    |
+    v
+Test user-vs-user, user-vs-admin, and cross-account access
+```
+
+Shortest summary:
+
+```text
+Discover --> Observe --> Hypothesize --> Test --> Validate --> Report
+    ^                                                        |
+    +---------------- Continue hunting <---------- Operator review
+```
+
 ## Level 0 — The lead queue loop (biggest)
 The lead orchestrator drives everything by claiming queue items and dispatching one owner each.
 
@@ -33,6 +149,32 @@ Helpers may not spawn children, claim work, mutate lifecycle, contact platforms,
    query + notes in `.bb-hunt-progress`.
 4. Read the relevant queue summary; do only enough inspection to classify the work.
 5. Ensure authenticated work has a live identity/session first (dispatch `identity-manager` if not).
+
+## The active-test loop (repeat until coverage is exhausted)
+
+```text
+endpoint + class + identity + variant
+                 |
+                 v
+       check existing work
+                 |
+       +---------+---------+
+       | exact repeat      | new/material change
+       v                   v
+     skip          create/resume check
+                              |
+                         one test only
+                              |
+                    save request/response
+                              |
+              passed / failed / blocked / n/a
+                              |
+                         next check
+```
+
+An active surface is exhausted only when every active endpoint has at least one required coverage
+check and every required check is `passed`, `failed`, or `not_applicable`. `planned`, `testing`, or
+`blocked` is unfinished. Evidence is captured per test; prose and memory are batched at checkpoints.
 
 ## Level 2 — Specialist dispatch + handoff
 The lead passes a task-scoped prompt (never credentials, unrestricted session material, unrelated

@@ -21,11 +21,13 @@ app/static/uploads/*
 *.log
 .omo
 [0-9][0-9]-*
+!documentations/system/15-provider-runtime.md
 .understand-anything/
 discord_server_init.py
 fine_tune_dataset.jsonl
 bb_huge_dataset_genrator_for_fine_tune.py
 UPGRADE_EXPLAINER.md
+CodexSDK-Integration-Goal.md
 .tmp
 *tmp
 docs
