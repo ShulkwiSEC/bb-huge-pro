@@ -18,3 +18,4 @@
 - [Commit on main](feedback_commit_on_main.md) — operator wants commits straight on main, no feature branches; still exclude other sessions' unrelated changes.
 - [Web hunting agent buildout](project_web_hunting_agent_buildout.md) — plan to add 15 vuln-class web hunting agents + playbooks across all 3 harnesses; catalog at memory/research/bb-hunting-agent-roster.md, awaiting sign-off before authoring.
 - [Agent file interface](feedback_agent_file_interface.md) — prefer a plaintext workspace file (e.g. programs/<slug>/secrets.md) the agent can cat over an MCP/DB fetch; DB stays source of truth, file is a read mirror.
+- [Init-workspace AGENTS.md](tool_init_workspace_no_agents_md.md) — bb-init-workspace.py now emits AGENTS.md (codex/opencode context) since 2026-09-12; synced to all 3 harnesses, no hand-writing needed.
