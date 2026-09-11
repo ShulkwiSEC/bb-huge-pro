@@ -169,7 +169,13 @@ async def _turn(instance, session_id, prompt, on_event):
 
 async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_message=None,
                    resume_session_id=None, mcp_command=None, model=None, **_kwargs):
+    from .instructions import hunt_instructions
+
     command = mcp_command or ["python", "mcp_server.py"]
+    prompt = hunt_instructions(
+        field=program.get("field"), tech_stack=program.get("tech_stack"),
+        backend="opencode", platform=program.get("platform"), program=program,
+    ) + "\n\n# Current operator task\n\n" + prompt
     config = {"permission": {"*": "allow", "question": "deny"}, "lsp": False,
               "formatter": False, "agent": _agents_config(),
               "instructions": [

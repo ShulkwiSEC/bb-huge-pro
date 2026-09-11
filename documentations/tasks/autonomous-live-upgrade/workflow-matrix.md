@@ -92,3 +92,15 @@ the console, and the acceptance evidence.
 Run S1–S10 for the reference backend (Claude). If Codex/OpenCode are enabled, repeat S2/S4/S7/S9
 per provider and record results + the promotion decision in a benchmark journal (Phase 7). Record
 the completed matrix (with evidence links) in `short-term-goals.md` before the ship gate.
+# Live evaluation checklist
+
+Use only an isolated local demo from `tmp/agent-research/README.md`.
+
+- Record demo commit, compose command, bound ports, provider/model, and start/end timestamps.
+- Confirm target scope contains only loopback demo URLs; auth egress is separate and path-limited.
+- Create distinct attacker/victim Identity and AuthSession labels; record expiry/refresh behavior.
+- Capture a browser request and reproduce it through raw HTTP without logging cookies or tokens.
+- Record each endpoint/class/identity/variant coverage row and attach evidence before closing it.
+- Journal provider events/usage; run `scripts/hunt_metrics.py` on the resulting portal database.
+- Stop on CAPTCHA/SMS/missing role/tooling and store an exact blocker plus reproduction command.
+- Never count scanner output as a confirmed finding or a smoke turn as provider-policy parity.

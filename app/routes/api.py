@@ -24,6 +24,7 @@ from ..models import (
     AUTH_SESSION_STATUSES,
     AUTH_SESSION_TYPES,
     CONFIDENCE_LEVELS,
+    COVERAGE_STATUSES,
     ENDPOINT_PROTOCOLS,
     FIELDS,
     HYPOTHESIS_STATUSES,
@@ -58,6 +59,7 @@ from ..models import (
     ReconEntry,
     TargetContext,
     Credential,
+    CoverageCheck,
     AlertRule,
     ReportDraft,
 )
@@ -750,6 +752,7 @@ def create_program():
         logo_url=data.get("logo_url"),
         scope_in=data.get("scope_in", ""),
         scope_out=data.get("scope_out", ""),
+        auth_egress=data.get("auth_egress", ""),
         notes=data.get("notes", ""),
         field=data.get("field", "web"),
         summary=data.get("summary", ""),
@@ -770,7 +773,7 @@ def update_program(pid):
     if "workspace_slug" in data:
         return jsonify({"error": "workspace_slug is immutable"}), 400
     _apply_fields(program, data, [
-        "name", "platform", "program_url", "scope_in", "scope_out",
+        "name", "platform", "program_url", "scope_in", "scope_out", "auth_egress",
         "field", "summary", "auto_brief", "tech_stack", "notes",
     ])
     if "logo_url" in data:
@@ -947,6 +950,15 @@ def get_active_session(pid):
     session_row = AuthSession.query.filter_by(program_id=pid, label=label).first()
     if session_row is None:
         return jsonify({"error": f"no session captured for label '{label}'"}), 404
+    expires_at = session_row.expires_at
+    if expires_at and (expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)) <= datetime.now(timezone.utc):
+        session_row.status = "expired"
+        _touch(session_row)
+        _save()
+        return jsonify({
+            "error": f"session for label '{label}' expired; refresh it with bb_save_session",
+            "session": session_row.to_dict(include_secret=False),
+        }), 409
     return jsonify(session_row.to_dict(include_secret=True))
 
 
@@ -1597,6 +1609,8 @@ def delete_recon(rid):
 def list_observations(pid):
     _require_program(pid)
     status = request.args.get("status", "").strip()
+    if status and status not in COVERAGE_STATUSES:
+        return jsonify({"error": f"status must be one of {COVERAGE_STATUSES}"}), 400
     category = request.args.get("category", "").strip()
     query = Observation.query.filter_by(program_id=pid)
     if status:
@@ -2407,6 +2421,115 @@ def delete_endpoint(eid):
     return jsonify({"deleted": eid})
 
 
+@api_bp.get("/programs/<int:pid>/coverage")
+@api_key_required
+def list_coverage(pid):
+    _require_program(pid)
+    active_endpoints = (
+        Endpoint.query.join(Asset)
+        .filter(Asset.program_id == pid, Asset.active.is_(True))
+        .order_by(Asset.identifier, Endpoint.path, Endpoint.method).all()
+    )
+    endpoint_ids = [endpoint.id for endpoint in active_endpoints]
+    checks = CoverageCheck.query.filter(CoverageCheck.endpoint_id.in_(endpoint_ids)) if endpoint_ids else None
+    status = request.args.get("status", "").strip()
+    if checks is not None and status:
+        checks = checks.filter_by(status=status)
+    rows = checks.order_by(CoverageCheck.endpoint_id, CoverageCheck.vulnerability_class).all() if checks is not None else []
+
+    all_required = CoverageCheck.query.filter(
+        CoverageCheck.endpoint_id.in_(endpoint_ids), CoverageCheck.required.is_(True)
+    ).all() if endpoint_ids else []
+    planned_endpoints = {row.endpoint_id for row in all_required}
+    incomplete = [row for row in all_required if row.status in {"planned", "testing", "blocked"}]
+    complete_statuses = {"passed", "failed", "not_applicable"}
+    exhausted = bool(endpoint_ids) and planned_endpoints == set(endpoint_ids) and all(
+        row.status in complete_statuses for row in all_required
+    )
+    by_status = {name: 0 for name in COVERAGE_STATUSES}
+    for row in all_required:
+        by_status[row.status] += 1
+    return jsonify({
+        "checks": [row.to_dict() for row in rows],
+        "summary": {
+            "active_endpoints": len(endpoint_ids),
+            "planned_endpoints": len(planned_endpoints),
+            "required_checks": len(all_required),
+            "incomplete_checks": len(incomplete),
+            "unplanned_endpoint_ids": sorted(set(endpoint_ids) - planned_endpoints),
+            "by_status": by_status,
+            "exhausted": exhausted,
+            "exhaustion_rule": "every active endpoint has a required check and every required check is passed, failed, or not_applicable",
+        },
+    })
+
+
+@api_bp.post("/endpoints/<int:eid>/coverage")
+@api_key_required
+def create_coverage(eid):
+    endpoint = Endpoint.query.get_or_404(eid)
+    data = request.get_json(force=True) or {}
+    vulnerability_class = (data.get("vulnerability_class") or "").strip().lower()
+    if not vulnerability_class:
+        return jsonify({"error": "vulnerability_class is required"}), 400
+    status = data.get("status", "planned")
+    err = _validate_from_data(status, "status", COVERAGE_STATUSES)
+    if err:
+        return err
+    identity_label = (data.get("identity_label") or "unauthenticated").strip().lower()
+    request_variant = (data.get("request_variant") or "default").strip().lower()
+    if not identity_label or not request_variant:
+        return jsonify({"error": "identity_label and request_variant cannot be blank"}), 400
+    asset_version = endpoint.asset.version
+    existing = CoverageCheck.query.filter_by(
+        endpoint_id=eid, vulnerability_class=vulnerability_class,
+        identity_label=identity_label, request_variant=request_variant,
+        asset_version=asset_version,
+    ).first()
+    if existing:
+        existing.duplicate_attempts += 1
+        _save()
+        return jsonify({
+            "error": "equivalent coverage check already exists; update it or change identity, variant, or asset version",
+            "existing": existing.to_dict(),
+        }), 409
+    row = CoverageCheck(
+        endpoint_id=eid, vulnerability_class=vulnerability_class,
+        identity_label=identity_label, request_variant=request_variant,
+        asset_version=asset_version, required=data.get("required", True) is not False,
+        status=status, evidence=data.get("evidence", ""), rationale=data.get("rationale", ""),
+        agent=data.get("agent", "manual"),
+    )
+    if status in {"passed", "failed", "blocked", "not_applicable"} and not (
+        row.evidence.strip() or row.rationale.strip()
+    ):
+        return jsonify({"error": f"{status} coverage requires evidence or rationale"}), 400
+    _save(row)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.patch("/coverage/<int:cid>")
+@api_key_required
+def update_coverage(cid):
+    row = CoverageCheck.query.get_or_404(cid)
+    data = request.get_json(force=True) or {}
+    _apply_fields(row, data, ["evidence", "rationale", "agent"])
+    if "required" in data:
+        row.required = data["required"] is not False
+    if "status" in data:
+        err = _validate_from_data(data, "status", COVERAGE_STATUSES)
+        if err:
+            return err
+        row.status = data["status"]
+    if row.status in {"passed", "failed", "blocked", "not_applicable"} and not (
+        row.evidence.strip() or row.rationale.strip()
+    ):
+        return jsonify({"error": f"{row.status} coverage requires evidence or rationale"}), 400
+    _touch(row)
+    _save()
+    return jsonify(row.to_dict())
+
+
 @api_bp.post("/similarity/check")
 @api_key_required
 def similarity_check():
@@ -2419,7 +2542,29 @@ def similarity_check():
         "cwe": data.get("cwe"),
         "field": data.get("field", ""),
         "description": data.get("description"),
+        "endpoint_id": data.get("endpoint_id"),
+        "vulnerability_class": data.get("vulnerability_class"),
+        "identity_label": data.get("identity_label", "unauthenticated"),
+        "request_variant": data.get("request_variant", "default"),
     }
+
+    if query["endpoint_id"] and query["vulnerability_class"]:
+        endpoint = Endpoint.query.get_or_404(query["endpoint_id"])
+        exact = CoverageCheck.query.filter_by(
+            endpoint_id=endpoint.id,
+            vulnerability_class=query["vulnerability_class"].strip().lower(),
+            identity_label=query["identity_label"].strip().lower(),
+            request_variant=query["request_variant"].strip().lower(),
+            asset_version=endpoint.asset.version,
+        ).first()
+        if exact:
+            return jsonify({
+                "query": query,
+                "exact_matches": [{"kind": "coverage", "relation": "exact_match", "score": 100, "item": exact.to_dict()}],
+                "likely_duplicates": [], "related_work": [],
+            })
+        if not any([query["target"], query["title"], query["cwe"], query["description"]]):
+            return jsonify({"query": query, "exact_matches": [], "likely_duplicates": [], "related_work": []})
 
     if not any([query["target"], query["title"], query["cwe"], query["description"]]):
         return jsonify({"error": "provide target, title, cwe, or description"}), 400

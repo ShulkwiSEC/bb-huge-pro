@@ -18,7 +18,7 @@ python -m compileall -q app mcp_server.py
 Acceptance for a code change: new/changed behavior has a test that fails if the logic breaks; the
 full suite is green; compileall passes. This is the gate in [08](08-development-lifecycle.md).
 
-## Layer 2 — Agent quality (reasoning eval) **[design]**
+## Layer 2 — Agent quality (reasoning eval) **[partial]**
 Correctness tests can't tell you if the *hunter* reasons well. Adopt `oh-my-ctf`'s evaluator shape:
 a **fixed scenario set**, run **N repeats** per scenario, scored against a rubric of the behaviors
 that matter — with an **append-only journal** so a rate-limit interruption doesn't lose progress
@@ -60,10 +60,31 @@ Luna-vs-Sol comparison (3 repeats/scenario, pass-rate gate). bb-huge equivalent:
 - **Rejected-handoff rate:** how often the lead bounced a specialist for weak evidence (higher early
   = the bar is working).
 
+Durable outcome metrics now have a stdlib-only report:
+
+```bash
+.venv/bin/python scripts/hunt_metrics.py instance/bb_huge.db PROGRAM_ID
+```
+
+It derives coverage throughput/completion, pipeline conversion, hot-observation hit rate, exact
+repeats prevented, classified blockers, rejected handoffs, usage per confirmed finding, and
+signal-to-report time from portal rows. Missing evidence is returned as `null`, never invented.
+
+Provider capability reporting is separate:
+
+```bash
+.venv/bin/python scripts/provider_parity.py
+.venv/bin/python scripts/provider_parity.py --live  # consumes provider quota
+```
+
+Offline checks execute common policy behavior and label native gaps `unsupported`; a live smoke
+turn proves availability/lifecycle only, not policy enforcement.
+
 ## Running the whole gate (what "the system is healthy" means)
 ```bash
 python -m unittest discover -s tests           # Layer 1
 python -m compileall -q app mcp_server.py
+.venv/bin/python scripts/provider_parity.py
 memory/rebuild.sh                              # memory index + graph current
 graphify query "<a concept a changed note should surface>"   # retrieval confirmed
 git diff --check

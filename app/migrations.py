@@ -28,6 +28,9 @@ MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
 MIGRATION_RUNTIME = "20260910_runtime"
 MIGRATION_RUNTIME_CURSOR_UNIQUE = "20260911_runtime_cursor_unique"
 MIGRATION_AGENT_USAGE_IDEMPOTENCY = "20260911_agent_usage_idempotency"
+MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
+MIGRATION_AUTH_EGRESS = "20260911_auth_egress"
+MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
 
 
 def run_migrations():
@@ -79,7 +82,55 @@ def _migrations():
         (MIGRATION_RUNTIME, _migration_runtime),
         (MIGRATION_RUNTIME_CURSOR_UNIQUE, _migration_runtime_cursor_unique),
         (MIGRATION_AGENT_USAGE_IDEMPOTENCY, _migration_agent_usage_idempotency),
+        (MIGRATION_COVERAGE_CHECKS, _migration_coverage_checks),
+        (MIGRATION_AUTH_EGRESS, _migration_auth_egress),
+        (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
     ]
+
+
+def _migration_coverage_checks(conn):
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS coverage_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            endpoint_id INTEGER NOT NULL REFERENCES endpoints(id),
+            vulnerability_class VARCHAR(100) NOT NULL,
+            identity_label VARCHAR(100) NOT NULL DEFAULT 'unauthenticated',
+            request_variant VARCHAR(200) NOT NULL DEFAULT 'default',
+            asset_version INTEGER NOT NULL DEFAULT 1,
+            required BOOLEAN NOT NULL DEFAULT 1,
+            status VARCHAR(20) NOT NULL DEFAULT 'planned',
+            evidence TEXT NOT NULL DEFAULT '',
+            rationale TEXT NOT NULL DEFAULT '',
+            agent VARCHAR(50) NOT NULL DEFAULT 'manual',
+            duplicate_attempts INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT uq_coverage_test_identity_variant_version UNIQUE
+                (endpoint_id, vulnerability_class, identity_label, request_variant, asset_version)
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_coverage_checks_endpoint_status "
+        "ON coverage_checks (endpoint_id, status)"
+    ))
+
+
+def _migration_auth_egress(conn):
+    columns = {column["name"] for column in inspect(conn).get_columns("programs")}
+    _add_column_if_missing(
+        conn, columns, "auth_egress",
+        "ALTER TABLE programs ADD COLUMN auth_egress TEXT NOT NULL DEFAULT ''",
+    )
+
+
+def _migration_coverage_duplicates(conn):
+    if "coverage_checks" not in inspect(conn).get_table_names():
+        return
+    columns = {column["name"] for column in inspect(conn).get_columns("coverage_checks")}
+    _add_column_if_missing(
+        conn, columns, "duplicate_attempts",
+        "ALTER TABLE coverage_checks ADD COLUMN duplicate_attempts INTEGER NOT NULL DEFAULT 0",
+    )
 
 
 def _migration_v2_first_slice(conn):

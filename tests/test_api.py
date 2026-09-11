@@ -757,6 +757,18 @@ class V2ApiTests(unittest.TestCase):
         fetched = self._get(f"/api/v1/programs/{pid}/sessions/active?label=default")
         self.assertEqual(fetched.get_json()["status"], "invalid")
 
+    def test_expired_session_is_detected_without_returning_secrets(self):
+        program = self._post_json("/api/v1/programs", {"name": "Expired Co"}).get_json()
+        pid = program["id"]
+        self._post_json(f"/api/v1/programs/{pid}/sessions", {
+            "label": "attacker", "cookies": {"session": "secret"},
+            "expires_at": "2000-01-01T00:00:00Z",
+        })
+        response = self._get(f"/api/v1/programs/{pid}/sessions/active?label=attacker")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["session"]["status"], "expired")
+        self.assertNotIn("cookies", response.get_json()["session"])
+
     def test_recon_batch_import_and_duplicate_skip(self):
         program = self._post_json("/api/v1/programs", {"name": "Recon Co"}).get_json()
         pid = program["id"]
@@ -957,6 +969,52 @@ class V2ApiTests(unittest.TestCase):
             self.assertEqual(job.status, "failed")
             self.assertIn("boom", job.error)
             self.assertIsNotNone(job.finished_at)
+
+    def test_coverage_is_resumable_blocks_repeats_and_defines_exhaustion(self):
+        program = self._post_json("/api/v1/programs", {
+            "name": "Coverage Co", "auth_egress": "https://sso.example.test/token",
+        }).get_json()
+        self.assertEqual(program["auth_egress"], "https://sso.example.test/token")
+        pid = program["id"]
+        asset = self._post_json(
+            f"/api/v1/programs/{pid}/assets", {"kind": "api_host", "identifier": "api.example.test"}
+        ).get_json()
+        endpoint = self._post_json(
+            f"/api/v1/assets/{asset['id']}/endpoints", {"method": "GET", "path": "/users/{id}", "auth_required": True}
+        ).get_json()
+        payload = {
+            "vulnerability_class": "BOLA", "identity_label": "attacker",
+            "request_variant": "victim-user-id", "agent": "codex",
+        }
+        created = self._post_json(f"/api/v1/endpoints/{endpoint['id']}/coverage", payload)
+        self.assertEqual(created.status_code, 201)
+        cid = created.get_json()["id"]
+
+        duplicate = self._post_json(f"/api/v1/endpoints/{endpoint['id']}/coverage", payload)
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(duplicate.get_json()["existing"]["duplicate_attempts"], 1)
+        existing = self._post_json("/api/v1/similarity/check", {
+            "endpoint_id": endpoint["id"], **payload,
+        }).get_json()
+        self.assertEqual(existing["exact_matches"][0]["kind"], "coverage")
+        fresh = self._post_json("/api/v1/similarity/check", {
+            "endpoint_id": endpoint["id"], "vulnerability_class": "ssrf",
+        })
+        self.assertEqual(fresh.status_code, 200)
+        self.assertEqual(fresh.get_json()["exact_matches"], [])
+
+        summary = self._get(f"/api/v1/programs/{pid}/coverage").get_json()["summary"]
+        self.assertFalse(summary["exhausted"])
+        self.assertEqual(summary["incomplete_checks"], 1)
+        missing_evidence = self._patch_json(f"/api/v1/coverage/{cid}", {"status": "passed"})
+        self.assertEqual(missing_evidence.status_code, 400)
+        done = self._patch_json(
+            f"/api/v1/coverage/{cid}", {"status": "passed", "evidence": "artifact:17 HTTP 403"}
+        )
+        self.assertEqual(done.status_code, 200)
+        summary = self._get(f"/api/v1/programs/{pid}/coverage").get_json()["summary"]
+        self.assertTrue(summary["exhausted"])
+        self.assertEqual(summary["by_status"]["passed"], 1)
 
 
 if __name__ == "__main__":

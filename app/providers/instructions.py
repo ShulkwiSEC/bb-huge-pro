@@ -109,6 +109,12 @@ manually reproduce every candidate on the in-scope asset and keep request/respon
 two failed variants, record the dead end and consult memory before changing approach; never call a
 target impossible merely because attempts failed.
 
+During active testing keep the loop small: choose one endpoint and vulnerability class, call
+`bb_check_existing_work`, create or resume its coverage check, run one discriminating test, save
+the request/response evidence, then mark the check passed, failed, blocked, or not-applicable.
+Change identity, request variant, or asset version explicitly when a retest is genuinely different.
+Batch prose documentation and memory updates at checkpoints; never batch or defer evidence capture.
+
 Use the Observation -> Hypothesis -> Finding pipeline: promote raw signal to a candidate, test it,
 and only a reproduced, in-scope, impactful result becomes a Finding. Dispatch a specialist for
 focused work (recon / identity / validation / chaining / web3 / report) and require exact
@@ -191,6 +197,7 @@ def hunt_instructions(
     tech_stack=None,
     backend: str = "claude",
     platform: str | None = None,
+    program: dict | None = None,
 ) -> str:
     """Assemble the full system-prompt string for one hunt. Intended to be passed
     as the `append` to the claude_code preset (or the equivalent for other
@@ -201,6 +208,7 @@ def hunt_instructions(
     methodology = methodology_reference(role)
     report = report_reference(platform, role)
     skills = skill_names(role, tech_stack, platform)
+    program = program or {}
     return (
         f"{BASE.format(harness_dir=f'.{backend}')}\n\n"
         f"# This hunt\n\n"
@@ -208,5 +216,10 @@ def hunt_instructions(
         f"`{report}` — on demand, do not inline them. Preload skills for this hunt: "
         f"{', '.join(skills)}. Keep every other skill invocable via the Skill tool. Advance the "
         f"program's short-term-goals.md one item at a time toward long-term-goal.md; do not claim the "
-        f"goal done until every completion gate is proven."
+        f"goal done until every completion gate is proven.\n\n"
+        f"AUTHORIZED IN-SCOPE ASSETS:\n{program.get('scope_in') or 'NONE — do not test'}\n\n"
+        f"OUT-OF-SCOPE ASSETS:\n{program.get('scope_out') or 'No extra exclusions recorded'}\n\n"
+        f"AUTH-ONLY EGRESS (login/token flow only; never attack scope):\n"
+        f"{program.get('auth_egress') or 'NONE'}\n\n"
+        f"PROGRAM POLICY:\n{program.get('notes') or 'No additional policy recorded'}"
     )

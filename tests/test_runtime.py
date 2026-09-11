@@ -29,6 +29,7 @@ class RuntimeOptionAssemblyTests(unittest.TestCase):
         self.assertEqual(opts["settingSources"], ["project", "user"])
         self.assertIn("bb-huge", opts["mcpServers"])
         self.assertIn("mcp__bb-huge__*", opts["allowedTools"])
+        self.assertEqual(opts["permissionMode"], "bypassPermissions")
         self.assertIsNone(opts["maxBudgetUsd"])
         self.assertEqual(opts["maxTurns"], 100)
         self.assertIn("hunt-graphql", opts["skills"])
@@ -148,6 +149,10 @@ class ScopeHookTests(unittest.TestCase):
         self.assertEqual(asyncio.run(run("mcp__bb-huge__bb_log_observation", {"url": "https://evil.com"})), {})
         # local tool, no target → allow
         self.assertEqual(asyncio.run(run("Read", {"file_path": "x"})), {})
+        # local portal traffic is infrastructure, not a bounty target
+        self.assertEqual(asyncio.run(run("Bash", {
+            "command": "curl http://127.0.0.1:5500/api/v1/programs/2",
+        })), {})
 
         # subagents cannot recursively delegate, publish, or issue destructive DELETEs
         recursive = asyncio.run(hook({
@@ -158,6 +163,22 @@ class ScopeHookTests(unittest.TestCase):
         self.assertIn("submission", publish["hookSpecificOutput"]["permissionDecisionReason"])
         destructive = asyncio.run(run("Bash", {"command": "curl -X DELETE https://api.example.com/users/1"}))
         self.assertIn("DELETE", destructive["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_auth_egress_is_explicit_path_limited_and_not_attack_scope(self):
+        import asyncio
+        from app.providers.runtime import make_scope_hook
+        hook = make_scope_hook(
+            self.IN, auth_egress="https://sso.example.net/realms/main/token"
+        )
+
+        async def fetch(url):
+            return await hook({"tool_name": "WebFetch", "tool_input": {"url": url}}, "tid", {})
+
+        self.assertEqual(asyncio.run(fetch("https://sso.example.net/realms/main/token")), {})
+        denied = asyncio.run(fetch("https://sso.example.net/admin"))
+        self.assertIn("not in", denied["hookSpecificOutput"]["permissionDecisionReason"])
+        sibling = asyncio.run(fetch("https://sso.example.net/realms/main/token-evil"))
+        self.assertIn("not in", sibling["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_request_budget_and_per_target_rate_limit(self):
         import asyncio

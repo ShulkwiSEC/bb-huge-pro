@@ -96,12 +96,7 @@ async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_m
     command = mcp_command or ["python", "mcp_server.py"]
     instructions = hunt_instructions(
         field=program.get("field"), tech_stack=program.get("tech_stack"),
-        backend="codex", platform=program.get("platform"),
-    )
-    instructions += (
-        "\n\nAUTHORIZED IN-SCOPE ASSETS:\n" + (program.get("scope_in") or "NONE — do not test")
-        + "\n\nOUT-OF-SCOPE ASSETS:\n" + (program.get("scope_out") or "No extra exclusions recorded")
-        + "\n\nPROGRAM POLICY:\n" + (program.get("notes") or "No additional policy recorded")
+        backend="codex", platform=program.get("platform"), program=program,
     )
     summary = {"session_id": None, "cost": 0.0, "turns": 0, "tokens": 0, "subtype": None}
     config = CodexConfig(cwd=workspace_path, env={"BB_HUGE_PROJECT_ROOT": str(Path(__file__).resolve().parents[2])})
