@@ -1,0 +1,57 @@
+# Finding triage and submission-ready reports
+
+The `report-writer` agent owns final triage, safe reproduction, and report rewriting.
+Do not treat a generated context pack or an earlier agent's confidence as validation.
+
+## Required inputs
+
+Before testing or writing, read:
+
+- The program's `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `scope.yaml`, policy,
+  rewards, and other local program documents.
+- `bb_get_program_brief` and the complete finding, notes, artifacts, and linked work.
+- The platform reference selected by the program documents:
+  - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
+    the `bbsa` CLI convert, or format by hand in the web editor):
+    `.claude/references/report-style-bugbountysa.txt`
+  - HackerOne: `.claude/references/report-style-hackerone.md`
+  - Other platforms: use a matching local `memory/platforms/` reference. If none
+    exists, read the platform's official current reporting documentation and the
+    program policy before choosing a format. Never guess from a generic template.
+
+The program documents override generic platform conventions. A `private` platform
+value does not override explicit evidence that the program is hosted elsewhere.
+
+## Validation before prose
+
+- Confirm the asset and action are in scope.
+- Reproduce from a clean state with the smallest non-destructive request allowed.
+- Preserve an exact request, relevant response, payload, prerequisites, and observed
+  impact. Redact credentials and unrelated personal data.
+- Apply the 7-Question Gate and four validation gates. A version banner, scanner
+  claim, theoretical chain, status code alone, or unverified CVE is not confirmation.
+- Never weaken scope, safety, privacy, rate-limit, or approval rules to obtain proof.
+- If fresh reproduction is unsafe or blocked, leave the finding in `debugging` and
+  record the exact blocker. Do not manufacture a submission-ready report.
+
+## Portal outcome
+
+- Confirmed: snapshot the previous fields with `bb_create_draft`, rewrite the finding
+  itself as a platform-specific submission, and set `status=confirmed`.
+- Valid but incomplete: keep `status=debugging` and add the missing-evidence action.
+- Invalid or excluded: set `status=denied` or `status=n/a` with a concrete reason.
+- Duplicate: set `status=duplicate`; hard-delete only exact duplicate, conclusively
+  false, or empty accidental records whose removal loses no useful research trail.
+- Never delete or change the lifecycle status of `reported` or `rewarded` findings.
+- Never submit externally. Submission and follow-up always require operator approval.
+- Bugbounty.sa specifically: submission is irreversible (a researcher cannot edit,
+  withdraw, or delete a filed report). Prepare it as a local draft via
+  `bbsa reports draft`, have the operator review with `bbsa reports show`, and let
+  the operator push it — `bbsa reports push` is disabled unless `BBSA_ALLOW_PUSH=1`
+  and `--agree` are both set. Never push, and never persist `BBSA_ALLOW_PUSH`.
+
+For a confirmed finding, `title` and `description` must be copy-ready for the chosen
+platform. The description includes summary, affected asset, severity justification,
+reproduction, proof, concrete impact, and remediation in that platform's syntax.
+The `poc` field stores the exact standalone steps and evidence for future re-testing.
+Use one root-cause vulnerability per report and only claims supported by evidence.

@@ -66,9 +66,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 ## Workflow
 
-- Load the shared harness from `.claude/` and use the `bb-huge` MCP tools with program ID {program.id}.
+- Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
 - The top-level session is the lead orchestrator: route specialist work through
-  `.claude/coordinators.json` and `.claude/rules/orchestration.md` instead of doing it inline.
+  its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
 - Keep `.bb-hunt-progress` current after every meaningful attempt.
@@ -127,6 +127,12 @@ def ensure_program_workspace(program) -> Path:
     agents_root = repo_root / ".agents"
     agents_root.mkdir(exist_ok=True)
     _ensure_symlink(workspace / ".claude", harness_root, directory=True)
+    codex_root = repo_root / ".codex"
+    if codex_root.is_dir():
+        _ensure_symlink(workspace / ".codex", codex_root, directory=True)
+    opencode_root = repo_root / ".opencode"
+    if opencode_root.is_dir():
+        _ensure_symlink(workspace / ".opencode", opencode_root, directory=True)
     _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)

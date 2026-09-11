@@ -33,7 +33,7 @@ Write & rebuild: one note = one idea, cross-link with `[[wikilinks]]` (they beco
 after any add/edit/remove run `memory/rebuild.sh`, then a targeted `graphify query` to confirm
 retrieval; record the rebuild + result in `.bb-hunt-progress`.
 
-## The upgrade: organize Tier B by *cognitive purpose* **[design]**
+## Cognitive-purpose organization (implemented)
 Prior art: `oh-my-ctf`'s `memory/` (see [../sdk-references/oh-my-ctf-prior-art.md](../sdk-references/oh-my-ctf-prior-art.md)).
 The current domain folders answer "what area is this about"; they don't answer "what is this
 memory *for*". An autonomous loop needs the second question answered to recall the right thing.

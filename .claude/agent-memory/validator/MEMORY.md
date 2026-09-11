@@ -1,0 +1,1 @@
+- [Zain.App scope dead-ends](project_zain_app_scope_dead_ends.md) — redirect_url/firebase-configs/payment-methods leads are scope-dead or public-by-design; kill fast, sinks are on OOS *.sa.zain.com.

@@ -79,6 +79,18 @@ class OpsSafetyTests(unittest.TestCase):
         nxt = self.c.get(f"/api/v1/work-queue/next?kind=triage&program_id={pid}", headers=self.h).get_json()
         self.assertEqual(nxt["item"]["id"], obs["id"])
 
+    def test_startup_recovery_marks_orphan_session_stopped(self):
+        pid = self._prog()["id"]
+        self.c.post(f"/api/v1/programs/{pid}/agent-session", json={"status": "running"}, headers=self.h)
+        from app.routes.api import recover_stale_state
+        with self.app.app_context():
+            first = recover_stale_state()
+            second = recover_stale_state()
+        self.assertEqual(first["stopped_sessions"], 1)
+        self.assertEqual(second["stopped_sessions"], 0)
+        session = self.c.get(f"/api/v1/programs/{pid}/agent-session", headers=self.h).get_json()
+        self.assertEqual(session["status"], "stopped")
+
     def test_event_prune_keeps_recent_window(self):
         pid = self._prog()["id"]
         for i in range(10):
@@ -88,6 +100,15 @@ class OpsSafetyTests(unittest.TestCase):
         self.assertEqual(res["deleted"], 7)
         remaining = self.c.get(f"/api/v1/programs/{pid}/events?after=0", headers=self.h).get_json()["events"]
         self.assertEqual([e["seq"] for e in remaining], [8, 9, 10])
+
+    def test_event_retention_is_automatic(self):
+        pid = self._prog()["id"]
+        with patch.dict(os.environ, {"BB_HUGE_RUNTIME_EVENT_RETENTION": "100"}):
+            for i in range(105):
+                self.c.post(f"/api/v1/programs/{pid}/events", json={"type": "system", "payload": {"i": i}}, headers=self.h)
+        remaining = self.c.get(f"/api/v1/programs/{pid}/events?after=0", headers=self.h).get_json()["events"]
+        self.assertEqual(len(remaining), 100)
+        self.assertEqual([remaining[0]["seq"], remaining[-1]["seq"]], [6, 105])
 
 
     def test_console_page_renders_with_events_present(self):
@@ -111,6 +132,9 @@ class OpsSafetyTests(unittest.TestCase):
         r1 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission", json={}, headers=self.h).get_json()
         self.assertEqual(r1["action"], "save_local")
         self.assertEqual(r1["draft_version"], 1)
+        self.assertEqual(r1["content_type"], "text/markdown")
+        self.assertTrue(os.path.exists(os.path.join(self.app.config["PROGRAMS_ROOT"], r1["local_path"])))
+        self.assertIn("## Steps to reproduce", r1["report"])
         drafts = self.c.get(f"/api/v1/findings/{fid}/drafts", headers=self.h).get_json()
         self.assertEqual(len(drafts), 1)
         r2 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
@@ -120,6 +144,11 @@ class OpsSafetyTests(unittest.TestCase):
         r3 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
                          json={"operator_approved": True, "platform": "Bugbounty.sa", "agree": True}, headers=self.h).get_json()
         self.assertEqual(r3["action"], "blocked")
+
+        quill = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
+                            json={"platform": "Bugbounty.sa"}, headers=self.h).get_json()
+        self.assertEqual(quill["content_type"], "text/html")
+        self.assertIn("<h2>Steps to reproduce</h2>", quill["report"])
 
 
 if __name__ == "__main__":

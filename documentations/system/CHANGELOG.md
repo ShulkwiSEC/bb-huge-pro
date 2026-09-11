@@ -1,5 +1,18 @@
 # CHANGELOG — system documentation & build agents
 
+## 2026-09-11 — Resumed upgrade audit and runtime safety enforcement
+
+- Reconciled the autonomous-live checklist after proving the earlier Phase 0–5 completion claim
+  was broader than its evidence.
+- Made hunt process ownership durable across portal restarts and stop the full provider/MCP process
+  group.
+- Added the Phase 1 runtime safety hooks: scope plus request/rate ceilings, recursive delegation and
+  external-publish denial, destructive HTTP DELETE denial, sanitized request audit events, mandatory
+  memory checkpoint on Stop, and specialist handoff enforcement on SubagentStop.
+- Restored the specified default `$25` per-hunt budget, added a 100-turn and one-hour ceiling,
+  accumulated session/fleet cost correctly, and emitted 50/80/100% cost alerts.
+- Moved the live-console artifact locker into the intelligence sidebar to match oh-my-ctf prior art.
+
 ## 2026-09-10 — Initial system doc set + system-build agents
 
 Created the top-level system documentation (biggest workflow → smallest primitive, plus how to

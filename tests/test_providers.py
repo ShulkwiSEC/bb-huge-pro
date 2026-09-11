@@ -57,6 +57,15 @@ class ProviderInstructionsTests(unittest.TestCase):
         prompt = hunt_instructions("web", backend="bogus")
         self.assertIn(".claude", prompt)
 
+    def test_reasoning_regression_contract_is_in_every_prompt(self):
+        prompt = hunt_instructions("mobile", backend="claude").lower()
+        for contract in (
+            "reconcile that checkpoint", "last successful boundary", "first failing boundary",
+            "reject shallow handoffs", "record the dead end", "locally recoverable error",
+            "open only cited notes",
+        ):
+            self.assertIn(contract, prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

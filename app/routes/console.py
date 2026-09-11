@@ -10,11 +10,19 @@ documentations/tasks/autonomous-live-upgrade/console-spec.md.
 
 import json
 import time
+import html
+import os
+import threading
+from collections import defaultdict
+from pathlib import Path
+
+import markdown2
+from markupsafe import Markup
 
 from flask import Blueprint, Response, current_app, jsonify, render_template, request, stream_with_context
 
 from .. import db
-from ..models import AgentSession, Artifact, Finding, Hypothesis, Observation, Program, RuntimeEvent
+from ..models import AgentSession, Artifact, Finding, Hypothesis, Identity, InboxMessage, Observation, Program, ReportDraft, RuntimeEvent
 from .auth import login_required
 
 console_bp = Blueprint("console", __name__)
@@ -29,6 +37,8 @@ def _pipeline_counts(pid):
 
 _STREAM_LIFETIME_S = 300  # client reconnects (with ?after=<last seq>) after this
 _POLL_INTERVAL_S = 1.5
+_STREAM_COUNTS = defaultdict(int)
+_STREAM_LOCK = threading.Lock()
 
 
 @console_bp.route("/programs/<int:pid>/console")
@@ -48,12 +58,36 @@ def console(pid):
         .order_by(Artifact.uploaded_at.desc())
         .all()
     )
+    priorities = Observation.query.filter_by(program_id=pid, status="open").order_by(
+        db.case((Observation.priority == "hot", 0), (Observation.priority == "warm", 1), else_=2),
+        Observation.updated_at.desc(),
+    ).limit(8).all()
+    findings = Finding.query.filter_by(program_id=pid).order_by(Finding.updated_at.desc()).limit(8).all()
+    report_finding = next((finding for finding in findings if finding.status == "confirmed"), findings[0] if findings else None)
+    draft = ReportDraft.query.filter_by(finding_id=report_finding.id).order_by(ReportDraft.version.desc()).first() if report_finding else None
+    report_source = (draft.description if draft else report_finding.description) if report_finding else ""
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    goals = {}
+    for name in ("long-term-goal.md", "short-term-goals.md"):
+        try:
+            goals[name] = (workspace / name).read_text(encoding="utf-8")[:4000]
+        except OSError:
+            goals[name] = ""
     return render_template(
         "console.html",
         program=program,
         session=session.to_dict() if session else None,
         history=[e.to_dict() for e in recent],
         artifacts=artifacts,
+        priorities=priorities,
+        findings=findings,
+        identities=Identity.query.filter_by(program_id=pid).all(),
+        approvals=InboxMessage.query.filter_by(program_id=pid, status="pending").order_by(InboxMessage.created_at.desc()).all(),
+        programs=Program.query.filter_by(active=True).order_by(Program.name).all(),
+        goals=goals,
+        report_finding=report_finding,
+        report_source=report_source,
+        report_html=Markup(markdown2.markdown(html.escape(report_source))),
         last_seq=(recent[-1].seq if recent else 0),
     )
 
@@ -65,35 +99,45 @@ def stream(pid):
 
     Program.query.get_or_404(pid)
     after = request.args.get("after", default=0, type=int)
+    host = request.remote_addr or "unknown"
+    limit = max(1, int(os.environ.get("BB_HUGE_MAX_CONSOLE_STREAMS_PER_HOST", "4")))
+    with _STREAM_LOCK:
+        if _STREAM_COUNTS[host] >= limit:
+            return jsonify({"error": f"console stream limit reached ({limit})"}), 429
+        _STREAM_COUNTS[host] += 1
 
     @stream_with_context
     def gen():
         cursor = after
         started = time.time()
-        # nudge proxies to not buffer
-        yield ": stream open\n\n"
-        while time.time() - started < _STREAM_LIFETIME_S:
-            events = (
-                RuntimeEvent.query.filter(
-                    RuntimeEvent.program_id == pid, RuntimeEvent.seq > cursor
+        try:
+            # nudge proxies to not buffer
+            yield ": stream open\n\n"
+            while time.time() - started < _STREAM_LIFETIME_S:
+                events = (
+                    RuntimeEvent.query.filter(
+                        RuntimeEvent.program_id == pid, RuntimeEvent.seq > cursor
+                    )
+                    .order_by(RuntimeEvent.seq.asc())
+                    .limit(200)
+                    .all()
                 )
-                .order_by(RuntimeEvent.seq.asc())
-                .limit(200)
-                .all()
-            )
-            for e in events:
-                cursor = e.seq
-                yield f"event: activity\ndata: {json.dumps(e.to_dict())}\n\n"
-            session = AgentSession.query.filter_by(program_id=pid).first()
-            yield "event: session\ndata: " + json.dumps(
-                {
-                    "session": session.to_dict() if session else None,
-                    "last_seq": cursor,
-                    "counts": _pipeline_counts(pid),
-                }
-            ) + "\n\n"
-            db.session.remove()  # keep connections short-lived (WAL)
-            time.sleep(_POLL_INTERVAL_S)
+                for e in events:
+                    cursor = e.seq
+                    yield f"event: activity\ndata: {json.dumps(e.to_dict())}\n\n"
+                session = AgentSession.query.filter_by(program_id=pid).first()
+                yield "event: session\ndata: " + json.dumps(
+                    {
+                        "session": session.to_dict() if session else None,
+                        "last_seq": cursor,
+                        "counts": _pipeline_counts(pid),
+                    }
+                ) + "\n\n"
+                db.session.remove()  # keep connections short-lived (WAL)
+                time.sleep(_POLL_INTERVAL_S)
+        finally:
+            with _STREAM_LOCK:
+                _STREAM_COUNTS[host] = max(0, _STREAM_COUNTS[host] - 1)
 
     return Response(
         gen(),
@@ -120,7 +164,8 @@ def console_start(pid):
         dev_key=current_app.config.get("DEV_KEY", ""),
         programs_root=current_app.config.get("PROGRAMS_ROOT", ""),
     )
-    return jsonify(result), (409 if result["outcome"] == "already_running" else 200)
+    status = 409 if result["outcome"] == "already_running" else 429 if result["outcome"] == "refused" else 400 if result["outcome"] == "invalid_backend" else 200
+    return jsonify(result), status
 
 
 @console_bp.route("/programs/<int:pid>/console/stop", methods=["POST"])
@@ -132,6 +177,47 @@ def console_stop(pid):
     return jsonify(terminate_hunt_worker(pid))
 
 
+@console_bp.route("/programs/<int:pid>/console/reset", methods=["POST"])
+@login_required
+def console_reset(pid):
+    Program.query.get_or_404(pid)
+    from .api import reset_hunt
+    return reset_hunt.__wrapped__(pid)
+
+
+@console_bp.post("/programs/<int:pid>/console/report-preview")
+@login_required
+def console_report_preview(pid):
+    Program.query.get_or_404(pid)
+    source = ((request.get_json(silent=True) or {}).get("source") or "")[:100000]
+    return jsonify({"html": markdown2.markdown(html.escape(source))})
+
+
+@console_bp.post("/programs/<int:pid>/console/report-save")
+@login_required
+def console_report_save(pid):
+    Program.query.get_or_404(pid)
+    data = request.get_json(silent=True) or {}
+    finding = Finding.query.filter_by(id=data.get("finding_id"), program_id=pid).first_or_404()
+    previous = ReportDraft.query.filter_by(finding_id=finding.id).order_by(ReportDraft.version.desc()).first()
+    draft = ReportDraft(
+        finding_id=finding.id, version=(previous.version + 1 if previous else 1),
+        title=finding.title, description=(data.get("source") or "")[:100000],
+        poc=finding.poc, cwe=finding.cwe, cvss=finding.cvss,
+    )
+    db.session.add(draft)
+    db.session.commit()
+    return jsonify(draft.to_dict()), 201
+
+
+@console_bp.post("/programs/<int:pid>/console/report-prepare/<int:fid>")
+@login_required
+def console_report_prepare(pid, fid):
+    Finding.query.filter_by(id=fid, program_id=pid).first_or_404()
+    from .api import prepare_submission
+    return prepare_submission.__wrapped__(fid)
+
+
 @console_bp.route("/programs/<int:pid>/console/message", methods=["POST"])
 @login_required
 def console_message(pid):
@@ -140,22 +226,9 @@ def console_message(pid):
     text = (request.get_json(silent=True) or {}).get("text", "").strip()
     if not text:
         return jsonify({"error": "empty message"}), 400
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    if session is None:
-        session = AgentSession(program_id=pid)
-        db.session.add(session)
-        db.session.commit()
-    session.last_seq = (session.last_seq or 0) + 1
-    event = RuntimeEvent(program_id=pid, agent_session_id=session.id, seq=session.last_seq,
-                         type="you", subtype="operator")
-    event.payload = {"text": text}
-    db.session.add(event)
-    db.session.commit()
-    from ..workspaces import append_console_event
-    append_console_event(program, event.to_dict())
-
     resumed = False
-    from .api import spawn_hunt_worker, worker_running
+    from .api import record_operator_message, spawn_hunt_worker, worker_running
+    event = record_operator_message(program, text)
     if not worker_running(pid):
         result = spawn_hunt_worker(
             pid,

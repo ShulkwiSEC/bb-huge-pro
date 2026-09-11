@@ -56,6 +56,19 @@ Principles (agent-and-human-friendly CLI):
   humans and require an explicit flag for non-interactive/agent use; never destructive-by-default.
 - **Discoverable:** `--help` on every subcommand, examples, and a `--help`/schema an agent can read
   (mirrors MCP tool descriptions). New capability = new subcommand + help + JSON, in step.
+
+Console contract: `bb status [--json]`, `bb programs list [--json]`, `bb work list --program ID
+[--status STATUS] [--json]`, `bb hunt start --program ID [--dry-run] [--json]`, `bb activity
+--program ID [--follow] [--json]`, `bb inbox [list|answer]`, and `bb console --program ID`.
+Machine-readable success output is the corresponding portal JSON (the combined work-list shape is
+`{program_id,status,items[]}`); failures use exit code 2 and emit `{error,exit_code}` when `--json`
+is selected. Help/no command exits 1; success and a watcher stopped with Ctrl-C exit 0. Leaving the
+interactive console never stops its worker.
+
+The web console Provider selector launches Claude, Codex, or OpenCode through
+the same worker lifecycle. Cost cap defaults to **None**; choosing a dollar value
+is an explicit per-run safeguard. Provider configuration and diagnostics are
+documented in [15-provider-runtime.md](15-provider-runtime.md).
 - **Consistent verb-noun naming** aligned with the MCP tools (`bb_list_findings` ↔ `bb list
   findings`) so a human who knows one knows the other.
 - **Read the port truth** ([09](09-deployment.md)): honor `BB_HUGE_URL`/`DEV_KEY`; fail with a clear
