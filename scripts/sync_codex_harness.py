@@ -9,22 +9,21 @@ happen to resolve to the same file, but it means a Codex-facing rule or agent
 definition can never say ".codex/..." about itself; it reads as depending on
 Claude's directory to function even when nothing is actually broken. See
 .claude/rules/harness-integrity.md for the full story (a real bug report from
-a live Codex session caught exactly this) and docs/references/providers/codex-sdk.md
-for the architecture history.
+a live Codex session caught exactly this).
 
 .claude/ stays the single hand-authored source. This script copies rules/,
 agents/, skills/ (dereferencing any inner symlinks — e.g. a marketplace skill
 mirrored from .agents/skills/ — so .codex/'s copy is always plain files) and
 rewrites operational ".claude/..." path references inside .md files to
 ".codex/...". Two files are copied byte-for-byte instead, because they
-explicitly compare both namespaces by name and a rewrite would corrupt that
+explicitly compare provider namespaces by name and a rewrite would corrupt that
 comparison — see the "copied byte-for-byte" note inside each:
   - rules/harness-integrity.md
   - rules/skills.md
 
 Within files that ARE rewritten, ".claude/agent-memory/..." and
-".claude/settings.json" are left alone even there — those name Claude-SDK-
-specific runtime artifacts (per-agent auto-memory dirs, settings.json) that
+".claude/settings.json" are left alone even there — those name Claude-specific
+artifacts (per-agent memory dirs and settings.json) that
 have no direct Codex equivalent, so ".codex/agent-memory/..." would be a
 path that doesn't exist rather than a corrected one.
 

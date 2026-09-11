@@ -474,10 +474,6 @@ TOOLS = [
                     "type": "string",
                     "description": "Out-of-scope rules (Markdown)",
                 },
-                "auth_egress": {
-                    "type": "string",
-                    "description": "Newline-separated login/token URL prefixes; never attack scope",
-                },
                 "notes": {
                     "type": "string",
                     "description": "General notes about this program",
@@ -1045,7 +1041,6 @@ TOOLS = [
                 "logo_url": {"type": "string"},
                 "scope_in": {"type": "string"},
                 "scope_out": {"type": "string"},
-                "auth_egress": {"type": "string", "description": "Login/token URL prefixes only; never attack scope"},
                 "notes": {"type": "string"},
                 "active": {"type": "boolean"},
                 "field": {
@@ -1285,8 +1280,8 @@ TOOLS = [
             "bb_read_inbox to pull the OTP/verification link, confirm it, store the login secret "
             "with bb_update_identity, capture the session with bb_save_session (same label), and set "
             "status=active. Use distinct labels (attacker/victim/admin/low-priv) for multiple "
-            "accounts on one program (IDOR/BOLA/priv-esc). Always available — DON'T ask the operator "
-            "to approve a test account; just register one. Keep within the program's scope/ToS."
+            "accounts on one program (IDOR/BOLA/priv-esc). Requires the program's "
+            "self-registration gate to be enabled; keep within the program's scope/ToS."
         ),
         "inputSchema": {
             "type": "object",

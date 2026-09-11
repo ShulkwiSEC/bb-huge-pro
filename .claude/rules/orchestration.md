@@ -58,9 +58,9 @@ matching primary specialist exists in `.claude/coordinators.json`.
   snapshot drafts, and rewrite submission fields under `.claude/rules/reporting.md`.
 - The `identity-manager` is the only specialist that provisions accounts and mutates
   identity/session state (`bb_provision_identity`, `bb_save_session`, identity
-  lifecycle). Self-registration is always available: it provisions test accounts
-  without operator approval and saves the session so later runs reuse it. Other
-  specialists consume the result read-only
+  lifecycle). It is gated by `self_registration_allowed`; when disabled, the
+  lead asks the operator once and continues independent work. Other specialists
+  consume the result read-only
   by label (`bb_get_session` / `bb_get_identity`); they never self-register. When
   dispatching authenticated work, the lead passes the identity label in the handoff
   and ensures an active account/session exists first (dispatch `identity-manager` if

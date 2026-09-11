@@ -21,4 +21,4 @@ if __name__ == "__main__":
         # Silence warnings in production — they were already printed at import time
         warnings.filterwarnings("ignore", category=UserWarning, module="config")
         logging.getLogger("waitress").setLevel(logging.INFO)
-        serve(app, host="0.0.0.0", port=port, threads=int(os.environ.get("BB_HUGE_WEB_THREADS", "16")))
+        serve(app, host="0.0.0.0", port=port, threads=4)

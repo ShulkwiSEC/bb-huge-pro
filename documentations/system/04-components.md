@@ -3,7 +3,7 @@
 The primitives everything else composes from: the data model, the packages that own it, the REST
 surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`, `mcp_server.py`.
 
-## Data model — 18 models (`app/models.py`)
+## Data model — 19 models (`app/models.py`)
 
 | Model | Owns / role |
 |---|---|
@@ -18,6 +18,7 @@ surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`,
 | `Finding` | **Confirmed** — the report unit; `field` drives methodology/report reference; back-refs Hypothesis |
 | `Asset` | A target asset; owned by a Program; owns Endpoints |
 | `Endpoint` | Method+path+protocol under an Asset; `auth_required`, `discovered_by` |
+| `CoverageCheck` | One endpoint/class/identity/variant test and its result/evidence |
 | `Artifact` | Uploaded evidence attached to Observation/Hypothesis/Finding |
 | `Credential` | Reusable API keys/secrets |
 | `AuthSession` | Captured cookie/session, scoped to `(program, label)`; `active|expired|invalid` |
@@ -31,17 +32,15 @@ Enum-like constants + Jinja color maps live alongside the models (`SEVERITIES`, 
 `open/testing/confirmed/rejected/duplicate/promoted`, `IDENTITY_STATUSES`, `ASSET_KINDS`,
 `RECON_CATEGORIES`, `WEBHOOK_EVENTS`, …).
 
-**The one schema gap** (see [06-goals-and-prompts.md](06-goals-and-prompts.md)): `Observation` has
-`confidence` (is the signal real?) but **no `priority`** (is it worth my time?) — prioritization,
-the one piece of pure judgment, has no home. Recommended fill: `priority` + `rationale` on
-`Observation`. Everything else in the hunt maps to an existing record.
+`Observation` keeps `confidence` (is the signal real?) separate from `priority` and `rationale`
+(is it worth testing next?).
 
 ## Packages (`app/`)
 
 | Package | Owns | Must not own |
 |---|---|---|
 | `app/__init__.py` | `create_app()`, blueprint registration, `db.create_all()` + `run_migrations()`, sidebar `context_processor` | domain logic |
-| `app/models.py` | The 18 models + enum constants + color maps | request/response handling |
+| `app/models.py` | The 19 models + enum constants + color maps | request/response handling |
 | `app/migrations.py` | Hand-rolled **additive** migrations, run on every startup (no Alembic) | destructive schema changes |
 | `app/routes/auth.py` | Dev-key login/logout, `login_required` for UI routes | API auth |
 | `app/routes/api.py` (~2000 lines, ~45 endpoints) | The entire `/api/v1/*` REST API, `X-Dev-Key` gate at top | UI/session concerns |

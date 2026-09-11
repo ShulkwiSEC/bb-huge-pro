@@ -10,11 +10,6 @@ problem to its source" guide; symptom→fix tables are in [12-troubleshooting.md
 | waitress / Flask stdout | HTTP requests, tracebacks, `config.py` warnings for unset `SECRET_KEY`/`DEV_KEY` | container logs / terminal |
 | `~/.local/bb-install-tools.log` (docker) | Recon toolkit background install | `docker compose exec bb-huge cat ~/.local/bb-install-tools.log` |
 
-SDK-loop debugging (autonomous layer): iterate the message stream — `SystemMessage(init)` shows
-tools + MCP server `status`, `AssistantMessage` shows each tool call, `ResultMessage` shows
-`subtype`/cost/`session_id`. Enable partial messages for live deltas. See
-[../sdk-references/claude-agent-sdk.md](../sdk-references/claude-agent-sdk.md) §1.
-
 ## Trace a request end to end
 ```text
 agent tool call  ─►  mcp_server.log (which bb_ tool, args, status)
@@ -67,5 +62,5 @@ them. A UI bug is not an agent bug and vice versa — check which surface the re
   wasn't rebuilt (`memory/rebuild.sh`).
 
 ## Turn on more signal
-`FLASK_DEBUG=1` for tracebacks + reload. For the SDK loop, log `PreToolUse`/`PostToolUse` hook
-inputs (they run in your process, not the agent's context, so they're free to be verbose).
+Use `FLASK_DEBUG=1` for tracebacks and reload, and tail `mcp_server.log` while reproducing the
+same request with `curl`.

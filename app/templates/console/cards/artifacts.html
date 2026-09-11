@@ -1,8 +1,0 @@
-<section class="cx-card" id="cx-artifacts">
-  <div class="cx-card-head"><h2>Artifacts</h2><span class="cx-card-count">{{ artifacts|length }}</span></div>
-  <div class="cx-artifacts">
-    {% for artifact in artifacts %}{% set extension = artifact.original_name.rsplit('.', 1)[-1].upper() if '.' in artifact.original_name else 'FILE' %}
-    <article class="cx-artifact"><span class="cx-artifact-icon" aria-hidden="true">{{ extension[:4] }}</span><div class="cx-artifact-info"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank" rel="noopener">{{ artifact.original_name }}</a><small>{{ artifact.media_type or 'file' }}{% if artifact.source_tool %} · {{ artifact.source_tool }}{% endif %}</small></div></article>
-    {% else %}<div class="cx-artifact-empty">No artifacts collected yet.</div>{% endfor %}
-  </div>
-</section>

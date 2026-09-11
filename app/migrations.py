@@ -25,13 +25,8 @@ MIGRATION_INBOX = "20260828_inbox"
 MIGRATION_FINDING_TAGS = "20260830_finding_tags"
 MIGRATION_IDENTITIES = "20260906_identities"
 MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
-MIGRATION_RUNTIME = "20260910_runtime"
-MIGRATION_RUNTIME_CURSOR_UNIQUE = "20260911_runtime_cursor_unique"
-MIGRATION_AGENT_USAGE_IDEMPOTENCY = "20260911_agent_usage_idempotency"
 MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
-MIGRATION_AUTH_EGRESS = "20260911_auth_egress"
 MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
-MIGRATION_PROGRAM_AGENT_CONFIG = "20260911_program_agent_config"
 
 
 def run_migrations():
@@ -80,26 +75,9 @@ def _migrations():
         (MIGRATION_FINDING_TAGS, _migration_finding_tags),
         (MIGRATION_IDENTITIES, _migration_identities),
         (MIGRATION_OBSERVATION_PRIORITY, _migration_observation_priority),
-        (MIGRATION_RUNTIME, _migration_runtime),
-        (MIGRATION_RUNTIME_CURSOR_UNIQUE, _migration_runtime_cursor_unique),
-        (MIGRATION_AGENT_USAGE_IDEMPOTENCY, _migration_agent_usage_idempotency),
         (MIGRATION_COVERAGE_CHECKS, _migration_coverage_checks),
-        (MIGRATION_AUTH_EGRESS, _migration_auth_egress),
         (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
-        (MIGRATION_PROGRAM_AGENT_CONFIG, _migration_program_agent_config),
     ]
-
-
-def _migration_program_agent_config(conn):
-    columns = {column["name"] for column in inspect(conn).get_columns("programs")}
-    _add_column_if_missing(
-        conn, columns, "agent_backend",
-        "ALTER TABLE programs ADD COLUMN agent_backend VARCHAR(20) NOT NULL DEFAULT 'claude'",
-    )
-    _add_column_if_missing(
-        conn, columns, "agent_budget_usd",
-        "ALTER TABLE programs ADD COLUMN agent_budget_usd FLOAT",
-    )
 
 
 def _migration_coverage_checks(conn):
@@ -127,14 +105,6 @@ def _migration_coverage_checks(conn):
         "CREATE INDEX IF NOT EXISTS ix_coverage_checks_endpoint_status "
         "ON coverage_checks (endpoint_id, status)"
     ))
-
-
-def _migration_auth_egress(conn):
-    columns = {column["name"] for column in inspect(conn).get_columns("programs")}
-    _add_column_if_missing(
-        conn, columns, "auth_egress",
-        "ALTER TABLE programs ADD COLUMN auth_egress TEXT NOT NULL DEFAULT ''",
-    )
 
 
 def _migration_coverage_duplicates(conn):
@@ -594,7 +564,7 @@ def _migration_finding_tags(conn):
 def _migration_observation_priority(conn):
     """Add the worth-my-time ranking to observations: `priority` (hot/warm/cold)
     orders the triage work queue, `rationale` records why. Different axis from the
-    existing `confidence`. See documentations/system/06-goals-and-prompts.md."""
+    existing `confidence`."""
     inspector = inspect(conn)
     if "observations" not in inspector.get_table_names():
         return
@@ -610,76 +580,6 @@ def _migration_observation_priority(conn):
         columns,
         "rationale",
         "ALTER TABLE observations ADD COLUMN rationale TEXT NOT NULL DEFAULT ''",
-    )
-
-
-def _migration_runtime(conn):
-    """Durable execution for the autonomous worker: one agent_sessions row per
-    program (resumable provider session id + running cost/status), and an ordered
-    runtime_events log (per-program monotonic `seq`) the console replays over SSE.
-    See documentations/system/07-sdk-harness.md."""
-    conn.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS agent_sessions (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                program_id INTEGER NOT NULL UNIQUE REFERENCES programs(id),
-                backend VARCHAR(20) NOT NULL DEFAULT 'claude',
-                provider_session_id VARCHAR(200),
-                status VARCHAR(20) NOT NULL DEFAULT 'idle',
-                model VARCHAR(100),
-                total_cost_usd FLOAT NOT NULL DEFAULT 0,
-                total_tokens INTEGER NOT NULL DEFAULT 0,
-                last_seq INTEGER NOT NULL DEFAULT 0,
-                started_at DATETIME,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-    )
-    conn.execute(
-        text(
-            """
-            CREATE TABLE IF NOT EXISTS runtime_events (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                program_id INTEGER NOT NULL REFERENCES programs(id),
-                agent_session_id INTEGER REFERENCES agent_sessions(id),
-                seq INTEGER NOT NULL,
-                type VARCHAR(40) NOT NULL,
-                subtype VARCHAR(40),
-                payload TEXT NOT NULL DEFAULT '{}',
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )
-            """
-        )
-    )
-    conn.execute(
-        text(
-            "CREATE INDEX IF NOT EXISTS ix_runtime_events_program_seq "
-            "ON runtime_events (program_id, seq)"
-        )
-    )
-    conn.execute(
-        text(
-            "CREATE UNIQUE INDEX IF NOT EXISTS uq_runtime_events_program_seq "
-            "ON runtime_events (program_id, seq)"
-        )
-    )
-
-
-def _migration_runtime_cursor_unique(conn):
-    conn.execute(text(
-        "CREATE UNIQUE INDEX IF NOT EXISTS uq_runtime_events_program_seq "
-        "ON runtime_events (program_id, seq)"
-    ))
-
-
-def _migration_agent_usage_idempotency(conn):
-    columns = {column["name"] for column in inspect(conn).get_columns("agent_sessions")}
-    _add_column_if_missing(
-        conn, columns, "last_result_key",
-        "ALTER TABLE agent_sessions ADD COLUMN last_result_key VARCHAR(100)",
     )
 
 

@@ -35,8 +35,8 @@ understand ─► design ─► smallest change ─► test ─► docs ─► m
   shape consistent with siblings.
 - **New MCP tool:** add a thin wrapper in `mcp_server.py` (`api_get/post/patch/put/delete`), log to
   `mcp_server.log` only, register it in the dispatch/tool list. One tool ↔ one REST endpoint.
-- **New behavior rule:** canonical file in `.claude/rules/`; when the harness sync scripts exist,
-  sync to `.codex/`/`.opencode/` and run both `--check`s ([07](07-sdk-harness.md)).
+- **New behavior rule:** edit the canonical file in `.claude/rules/`, sync to
+  `.codex/`/`.opencode/`, then run both sync scripts with `--check`.
 - Match surrounding code's naming, comment density, and idioms. Mark deliberate corner-cuts with a
   `# ponytail:` comment naming the ceiling and upgrade path.
 
@@ -53,7 +53,7 @@ suites: `test_api.py`, `test_identities.py`, `test_programs_page.py`, `test_work
 
 ### 5. Docs
 Update the affected doc in this set (and the per-subsystem set if one exists). Ground every claim in
-a real file/command. Mark unbuilt design **[design]**. Add a line to [CHANGELOG.md](CHANGELOG.md).
+a real file or command. Mark unbuilt design **[design]**.
 
 ### 6. Memory
 Run the mandatory checkpoint ([05-memory.md](05-memory.md)): if the change produced a reusable
@@ -76,5 +76,5 @@ and confirm retrieval with a `graphify query`. Else record `Notes added: none`.
 
 ## Definition of done (a change)
 Implemented at the right ownership boundary · migration added if schema changed · MCP wrapper
-updated if API shape changed · tests added and green · docs + CHANGELOG updated · memory checkpoint
+updated if API shape changed · tests added and green · docs updated · memory checkpoint
 recorded · committed on a branch with the correct trailer · no out-of-scope files touched.

@@ -15,15 +15,15 @@ START HUNT
 Load program + scope + previous progress
     |
     v
-Choose Claude / Codex / OpenCode
+Open Claude / Codex / OpenCode interactively
     |
     v
-Check SDK + login + scope + limits
+Check portal + login + scope + limits
     |
     +---- failed ----> Show error and STOP
     |
     v
-Start or resume agent session
+Load the interactive-session resume brief
     |
     v
 Lead agent chooses and claims the next task

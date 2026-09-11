@@ -532,16 +532,16 @@ pull the verification code from that inbox, and store the result. Full SOP in
 
 | Tool | When to use |
 |------|-------------|
-| `bb_provision_identity` | Mint a disposable email + open a new account identity so you can self-register. Always available — no approval needed. |
+| `bb_provision_identity` | Mint a disposable email + open a new account identity. Requires the program's self-registration gate. |
 | `bb_read_inbox` | Read the disposable inbox to pull an OTP / magic link during signup or password reset (`extract=true` returns codes+links). No polling loop. |
 | `bb_add_identity` | Record an account you already have (operator-supplied or hand-registered); `email_provider="manual"`. |
 | `bb_list_identities` / `bb_get_identity` | See a program's accounts + lifecycle status; get one with its secrets to log in. |
 | `bb_update_identity` | Store the login secret after registering; advance status `registered→verified→active`, or mark `expired`/`burned`. |
 | `bb_delete_identity` | Remove a burned/duplicate account. |
 
-- **Always on**: `bb_provision_identity` needs no approval — just register, don't
-  ask the operator for a test account. Save the session with `bb_save_session` so
-  the next run reuses it. Keep account creation within the program's scope/ToS.
+- **Gate**: `bb_provision_identity` requires `self_registration_allowed=true`.
+  If it is off, ask once via `bb_ask_operator`, record the Inbox ID, and continue
+  independent work. Save successful sessions with `bb_save_session`.
 - **Many accounts per program**: use distinct labels (`attacker`, `victim`,
   `admin`, `low-priv`). One account can't prove IDOR/BOLA/priv-esc — provision
   the second before you need it.
@@ -1135,6 +1135,7 @@ Load **only what you need** for the current task:
 | `references/opencode-browser.md` | Browser automation — full plugin guide, configuration, and bug bounty usage |
 | `references/im-scheduled.md` | Scheduled/automated missions only |
 | `references/magic-context.md` | Agent memory — use `ctx_memory` to persist recon facts, technique patterns, scope constraints, and dead-ends across sessions; use `ctx_search` at session start to recall all prior knowledge before testing |
+| `references/interactive-session-resume.md` | Start or resume a normal Claude, Codex, or OpenCode session from compact live portal state |
 ---
 
 ## Portal

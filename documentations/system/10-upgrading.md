@@ -11,9 +11,8 @@ Every place the system is designed to grow, and the smallest correct way to grow
 3. Expose it: add/extend the REST endpoint in `app/routes/api.py`, then the MCP wrapper.
 4. Test (`tests/test_api.py` pattern: fresh app + temp DB per test). Doc + CHANGELOG + memory.
 
-**Highest-value example — the priority gap** ([06](06-goals-and-prompts.md)): add `priority`
-(`hot|warm|cold`) + `rationale` to `Observation`; migration; surface via `bb_log_observation`/
-`bb_update_observation` + `bb_get_next_work_item` ordering; test that the queue returns `hot` first.
+Example: when adding a field, surface it through the REST and MCP paths and test its queue or
+lifecycle behavior, not only serialization.
 
 ## Add an MCP tool
 Thin wrapper in `mcp_server.py` calling one REST endpoint; register in the tool list/dispatch; log
@@ -38,22 +37,14 @@ Add notes, `memory/rebuild.sh`, confirm retrieval with `graphify query`. Update 
 3. If it has an API/MCP (like `bbsa`), wire the read/draft tools; keep submission operator-gated.
 Update `.claude/rules/reporting.md` and re-dispatch affected stored reports (report queue).
 
-## Add an SDK backend (Codex / OpenCode) **[design]**
-1. `providers/<name>.py` adapter (option shape + event normalization) behind a shared runtime
-   ([07-sdk-harness.md](07-sdk-harness.md)).
-2. Build `scripts/sync_<name>_harness.py` to generate `.<name>/` from canonical `.claude/` (path +
-   frontmatter rewrites) and a `--check` mode; run it in the validation gate.
-3. Map its session/thread + MCP wiring per the [sdk-references](../sdk-references/README.md).
-
 ## Change a behavior rule
 Canonical file in `.claude/rules/`; sync to `.codex/`/`.opencode/` when those exist; run both
 `--check`s. A format/rule change that affects stored reports **creates a report review queue** —
 dispatch `report-writer` across the full set (don't treat editing the rule as updating the reports).
 
-## Upgrade the memory model or goal stack
-The cognitive-purpose re-cut ([05](05-memory.md)) and the goal-stack files ([06](06-goals-and-prompts.md))
-are additive: introduce the new folders/files, migrate content incrementally, keep the old domain
-folders valid. Rebuild the graph; verify retrieval.
+## Upgrade the memory model
+The cognitive-purpose re-cut ([05](05-memory.md)) is additive: introduce new folders, migrate
+content incrementally, and keep the old domain folders valid. Rebuild the graph; verify retrieval.
 
 ## Anti-patterns (don't)
 - Don't add a new dependency for what a few lines do (`requirements.txt` is deliberately tiny).

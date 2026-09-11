@@ -407,7 +407,6 @@
     <div class="prog-hero-banner">
       <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">← Programs</a>
       <div class="prog-banner-actions">
-        <a href="{{ url_for('console.console', pid=program.id) }}" class="btn btn-primary btn-sm">AGENT</a>
         <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-ghost btn-sm">+ Finding</a>
         <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit</a>
       </div>
@@ -787,13 +786,25 @@
          IDENTITIES TAB — self-managed target accounts
     ════════════════════════════════════════════════════════ -->
     <div id="tab-identities" class="tab-panel">
-      <div class="obs-card" style="margin-bottom:14px">
-        <div style="font-weight:600">Self-registration</div>
-        <div class="tiny" style="margin-top:6px;max-width:640px">
-          Agents self-register disposable test accounts as needed — provision a disposable inbox
-          below, drive the target's signup, and the captured session is reused across hunts. Keep
-          testing within the program's scope and ToS.
+      <div class="obs-card" style="margin-bottom:14px;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:600">Self-registration
+            {% if program.self_registration_allowed %}
+              <span class="badge badge-low">enabled</span>
+            {% else %}
+              <span class="badge badge-informational">disabled</span>
+            {% endif %}
+          </div>
+          <div class="tiny" style="margin-top:6px;max-width:640px">
+            Creating accounts can violate target policy. Enable this only after confirming the
+            program permits disposable test-account registration.
+          </div>
         </div>
+        <form method="POST" action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}">
+          <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
+            {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
+          </button>
+        </form>
       </div>
 
       {% if identities %}
@@ -897,7 +908,7 @@
             <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
             <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
             <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
-            <button type="submit" class="btn btn-primary btn-sm">Provision</button>
+            <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
           </div>
         </form>
       </div>

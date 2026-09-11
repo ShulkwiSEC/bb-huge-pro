@@ -21,9 +21,8 @@ The known failure modes, most-hit first. Debugging technique (logs, tracing, DB 
 | DB empty after `docker compose down -v` | `-v` destroys the `bb_huge_db` volume | Don't use `-v` to stop; back up the SQLite file first ([09](09-deployment.md)) |
 | MCP tool "available but Claude never calls it" | Not auto-approved | Add `mcp__bb-huge__*` (or the specific tool) to `allowedTools`; permission modes alone don't approve MCP tools |
 | Healthcheck failing in docker | App not listening on 5500 | Confirm `FLASK_PORT=5500` in compose; `GET /login` should be 200 |
-| Subagents spawn too aggressively / cost spikes | Opus over-delegates | Set `maxBudgetUsd`, `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, `..._MAX_SUBAGENT_SPAWN_DEPTH`; add the delegation instruction ([../sdk-references/claude-agent-sdk.md](../sdk-references/claude-agent-sdk.md) §4) |
 | `graphify query` returns nothing for a note you wrote | Graph not rebuilt | `memory/rebuild.sh`; re-query. Never hand-edit `graphify-out/` |
-| Stale claimed work never releases | A specialist failed without releasing | `bb_release_work_item`; the worker recovers stale `claimed_by`/`claimed_at` idempotently |
+| Stale claimed work never releases | A session ended without releasing | `bb_release_work_item`, or `POST /api/v1/work-queue/recover` for stale claims |
 
 ## When it's none of these
 1. Which surface? UI (session-authed) vs API/MCP (`X-Dev-Key`) — they're independent.

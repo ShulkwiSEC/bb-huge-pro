@@ -65,11 +65,9 @@ Uploads: `app/static/uploads`, 16 MB cap, extension allowlist. Sessions: 7-day l
   never drops — additive only).
 - Data: the DB volume survives `down`/`up`; back it up before risky changes
   (`docker compose cp` the SQLite file out of the `instance` volume).
-- Interrupted work: stale `claimed_by`/`claimed_at` on records + `ReconJob` rows are recovered
-  idempotently by the worker ([07-sdk-harness.md](07-sdk-harness.md)); releasing a claim returns the
-  item to the queue.
+- Interrupted work: release a claim directly, or call `POST /api/v1/work-queue/recover` to clear
+  stale `claimed_by`/`claimed_at` fields idempotently.
 
 ## Scaling posture (ponytail)
 One waitress process + SQLite (WAL) + HTTP polling is the intended shape. Add Postgres, Redis,
-Celery, WebSockets, or multi-host session storage **only** when a measured limit forces it — not
-speculatively. See [AUTOMATION_ROADMAP.md](../AUTOMATION_ROADMAP.md) §2/§4.
+Celery, WebSockets, or multi-host session storage **only** when a measured limit forces it.

@@ -9,8 +9,7 @@ lives in the vault; nothing important lives only in chat.
 ### Tier A — always-on (tiny)
 `.claude/agent-memory/<agent>/` — one-fact markdown files + a `MEMORY.md` index loaded each
 session. Frontmatter typed `user | feedback | project | reference`. Keep it to a handful of
-one-liners pointing at Tier B or the portal. (The lead-orchestrator's is where the oh-my-ctf
-prior-art pointer and the port/gate gotchas live.)
+one-liners pointing at Tier B or the portal.
 
 ### Tier B — on-demand, graph-indexed (the knowledge base)
 `/data/Work/bb-huge/` is the Obsidian vault + Graphify corpus. Organized **by domain**:
@@ -34,9 +33,8 @@ after any add/edit/remove run `memory/rebuild.sh`, then a targeted `graphify que
 retrieval; record the rebuild + result in `.bb-hunt-progress`.
 
 ## Cognitive-purpose organization (implemented)
-Prior art: `oh-my-ctf`'s `memory/` (see [../sdk-references/oh-my-ctf-prior-art.md](../sdk-references/oh-my-ctf-prior-art.md)).
 The current domain folders answer "what area is this about"; they don't answer "what is this
-memory *for*". An autonomous loop needs the second question answered to recall the right thing.
+memory *for*". Interactive sessions need the second question answered to recall the right thing.
 **This is a re-cut, not a second root** — do not create a parallel `memory/`; extend the taxonomy.
 
 | Add / re-cut | Kind | Answers |
@@ -45,7 +43,7 @@ memory *for*". An autonomous loop needs the second question answered to recall t
 | `techniques/<class>/` | procedural | "How do I perform this attack?" (already exists — keep) |
 | `wiki/<topic>/` | semantic | "How does this thing actually work?" |
 | `playbooks/` | class workflow | "Order of operations for JWT / SSRF / IDOR?" |
-| `heuristics/` | decision rules | "Given these signals, what should I prioritize?" (feeds the [priority gap](06-goals-and-prompts.md)) |
+| `heuristics/` | decision rules | "Given these signals, what should I prioritize?" |
 | `failures/` | ruled-out | "Have I already excluded this approach?" |
 | `observations/` | raw facts | inputs, not conclusions |
 | `reasoning/` | evidence→hypothesis chains | "How did evidence become a hypothesis last time?" |
@@ -68,9 +66,7 @@ technique ↔ the pattern that recognizes it ↔ the wiki concept it leans on) l
    none` so the checkpoint is observable without manufacturing noise.
 
 ## How this scales without manual growth
-The portal grows structured memory automatically (agents write Observations/Hypotheses/Findings as
-they work — see [01](01-architecture.md)). The vault grows via the retention discipline above,
-enforced by a `Stop` hook ([07](07-sdk-harness.md)) rather than operator diligence. The SDK's
-**auto-compaction + CLAUDE.md re-injection** (see [../sdk-references/claude-agent-sdk.md](../sdk-references/claude-agent-sdk.md) §3)
-keeps long hunts from overflowing while durable rules survive. That triad — portal + disciplined
-vault + compaction — is what "no manual memory scaling" means in practice.
+The portal grows structured memory as interactive sessions write Observations, Hypotheses, and
+Findings (see [01](01-architecture.md)). The vault grows through the retention discipline above.
+Fresh sessions reload the compact portal brief, progress file, and targeted memory notes rather
+than depending on a provider transcript.

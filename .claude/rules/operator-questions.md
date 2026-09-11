@@ -9,7 +9,8 @@ Do not escalate for a **test account** you can obtain yourself. Account
 acquisition is self-service via `identity-manager` / the identity subsystem
 (self-register with a disposable email — see
 `.claude/skills/bb-huge/references/identity-management.md`). Only escalate about
-accounts when: a step needs a human the agent can't do (SMS/phone verification,
+accounts when: the program's `self_registration_allowed` gate is off, a step
+needs a human the agent can't do (SMS/phone verification,
 CAPTCHA), or the account is operator-only knowledge (existing privileged
 credentials). Never put a password, token, or verification code in a message.
 
