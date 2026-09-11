@@ -279,4 +279,21 @@
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form.requestSubmit(); }
   });
+  (function () {
+    const layout = document.querySelector(".console-layout");
+    const toggle = document.getElementById("cx-intel-toggle");
+    const expand = document.getElementById("cx-intel-expand");
+    if (!layout || !toggle) return;
+    const KEY = "bb.console.intel-collapsed";
+    function set(collapsed) {
+      layout.classList.toggle("intel-collapsed", collapsed);
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (e) {}
+    }
+    toggle.addEventListener("click", () => set(true));
+    if (expand) expand.addEventListener("click", () => set(false));
+    let saved = false;
+    try { saved = localStorage.getItem(KEY) === "1"; } catch (e) {}
+    set(saved);
+  })();
 })();

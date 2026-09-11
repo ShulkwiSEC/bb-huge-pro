@@ -1,7 +1,11 @@
 <aside class="cx-intelligence" aria-label="Hunt intelligence">
+  <button type="button" id="cx-intel-expand" class="cx-intel-expand" aria-label="Expand hunt intelligence" title="Expand hunt intelligence">‹<span>Hunt intelligence</span></button>
   <header class="cx-intelligence-head">
     <h2>Hunt intelligence</h2>
-    <span class="cx-live-label" title="Data updates automatically from the live session"><i></i>Live</span>
+    <div class="cx-intelligence-head-actions">
+      <span class="cx-live-label" title="Data updates automatically from the live session"><i></i>Live</span>
+      <button type="button" id="cx-intel-toggle" class="cx-intel-toggle" aria-label="Collapse hunt intelligence" aria-expanded="true" title="Collapse panel">›</button>
+    </div>
   </header>
   {% include "console/intelligence/overview.html" %}
   {% include "console/intelligence/evidence.html" %}
