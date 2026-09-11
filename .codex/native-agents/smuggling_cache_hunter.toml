@@ -1,0 +1,5 @@
+name = "smuggling_cache_hunter"
+description = "Request-smuggling and cache-abuse specialist \u2014 HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius \u2014 probe carefully."
+developer_instructions = """
+Read `.codex/agents/smuggling-cache-hunter.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
+"""

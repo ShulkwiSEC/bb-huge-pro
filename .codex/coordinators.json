@@ -5,6 +5,21 @@
     "validator",
     "chain-builder",
     "web3-auditor",
-    "report-writer"
+    "report-writer",
+    "access-control-hunter",
+    "auth-hunter",
+    "ssrf-hunter",
+    "xss-hunter",
+    "injection-hunter",
+    "csrf-cors-clickjacking-hunter",
+    "file-upload-traversal-hunter",
+    "smuggling-cache-hunter",
+    "oauth-sso-hunter",
+    "api-security-hunter",
+    "graphql-hunter",
+    "business-logic-hunter",
+    "race-condition-hunter",
+    "js-recon-hunter",
+    "exposure-hunter"
   ]
 }

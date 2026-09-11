@@ -476,6 +476,22 @@ Splitting a hunt across specialist subagents (recon/validate/report in
 parallel instead of one linear session)? See
 `references/bb-multiagent-orchestration.md` for the full coordinator loop.
 
+**Vuln-class hunting specialists (tool-first).** Beyond the lifecycle agents
+(recon/identity/validator/chain-builder/report-writer), the roster now has
+per-class web hunters, all registered in `coordinators.json`:
+`access-control-hunter`, `auth-hunter`, `ssrf-hunter`, `xss-hunter`,
+`injection-hunter`, `csrf-cors-clickjacking-hunter`, `file-upload-traversal-hunter`,
+`smuggling-cache-hunter`, `oauth-sso-hunter`, `api-security-hunter`, `graphql-hunter`,
+`business-logic-hunter`, `race-condition-hunter`, `js-recon-hunter`, `exposure-hunter`.
+They are **tool-first** per `.claude/rules/scriptkid.md`: dispatch them to RUN the
+installed arsenal (`references/tool-arsenal.md` — ffuf/nuclei/sqlmap/dalfox/wpscan/
+jwt_tool/subfinder/…), then manually verify and prove impact. Downloaded real-world
+reference agents (MIT) live in `references/community-agents/`.
+
+Run a repeatable multi-agent flow with a **playbook** in `references/playbooks/`:
+`new-target-triage`, `full-web-assessment`, `authz-sweep`, `api-assessment`,
+`confirm-and-report`.
+
 ### Browser Sessions (Authenticated Testing)
 
 | Tool | When to use |

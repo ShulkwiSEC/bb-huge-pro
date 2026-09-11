@@ -1,0 +1,5 @@
+name = "oauth_sso_hunter"
+description = "OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \"Sign in with\u2026\"/OAuth/OIDC flow or third-party connect feature."
+developer_instructions = """
+Read `.codex/agents/oauth-sso-hunter.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
+"""

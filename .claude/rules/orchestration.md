@@ -19,6 +19,25 @@ matching primary specialist exists in `.claude/coordinators.json`.
      accounts (disposable email + OTP), log in, capture the reusable session, and
      manage the account lifecycle. Dispatch when a target needs a login none is
      stored, or a second account is needed for authorization testing.
+   - vuln-class hunters (confirm a primitive on an in-scope asset, log signal via
+     `bb_log_observation`/`bb_log_hypothesis`, return evidence — never mutate lifecycle):
+     - `access-control-hunter`: IDOR/BOLA/BFLA, priv-esc, tenant isolation (needs 2 identities).
+     - `auth-hunter`: JWT, session, password-reset, MFA/2FA, SAML/SSO weaknesses.
+     - `ssrf-hunter`: in-band/blind SSRF, cloud metadata, internal reach (feeds chain-builder).
+     - `xss-hunter`: reflected/stored/DOM XSS + CSP bypass (browser-confirmed).
+     - `injection-hunter`: SQLi/NoSQLi/cmd/SSTI/XXE/CRLF (deterministic signal).
+     - `csrf-cors-clickjacking-hunter`: client-side trust-boundary, impact-proven not header-absent.
+     - `file-upload-traversal-hunter`: upload bypass, path traversal/LFI, upload→RCE.
+     - `smuggling-cache-hunter`: HTTP request smuggling, cache poisoning/deception (high blast radius).
+     - `oauth-sso-hunter`: OAuth/OIDC redirect_uri/state/code-theft → ATO.
+     - `api-security-hunter`: OWASP API Top 10 — BOLA/BFLA, mass assignment, data exposure, shadow APIs.
+     - `graphql-hunter`: introspection, node/mutation IDOR+authz, batching DoS.
+     - `business-logic-hunter`: price/coupon/workflow/limit abuse (reasoning-led).
+     - `race-condition-hunter`: TOCTOU/limit-overrun via concurrent delivery.
+     - `js-recon-hunter`: JS-bundle endpoint/param/secret extraction (surface expansion).
+     - `exposure-hunter`: subdomain takeover, exposed panels/files, verified secret leaks.
+     All hunters are tool-first per `.claude/rules/scriptkid.md` — dispatch them to RUN the
+     arsenal (`.claude/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
    - `web3-auditor`: in-scope smart-contract analysis.
