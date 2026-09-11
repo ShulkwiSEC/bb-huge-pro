@@ -11,6 +11,7 @@
   let reconnects = 0;
   const seen = new Set();
 
+
   function clearEmpty() { if (empty) { empty.remove(); } }
 
   function atBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 60; }
