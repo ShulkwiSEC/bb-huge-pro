@@ -530,9 +530,13 @@ def _handle_sdk_message(message, types, on_event, summary):
         _forward_system(message, on_event)
 
 
-async def _run_steerable(client, prompt, next_operator_message, handle_message, on_event):
+async def _run_steerable(client, prompt, next_operator_message, handle_message, on_event,
+                         next_driving_prompt=None):
     """Run turns until idle; an operator message interrupts the current turn and
-    becomes the next query. The callback blocks until the next durable message."""
+    becomes the next query. The callback blocks until the next durable message.
+    When the session goes idle, `next_driving_prompt` (if given) is consulted: a
+    returned prompt re-queries the SAME session (self-continuation from fresh
+    state); None ends the run."""
     import asyncio
 
     await client.query(prompt)
@@ -561,11 +565,17 @@ async def _run_steerable(client, prompt, next_operator_message, handle_message, 
         operator.cancel()
         with suppress(asyncio.CancelledError):
             await operator
+        # Idle: self-continue from fresh state, or end if nothing actionable remains.
+        nxt = await next_driving_prompt() if next_driving_prompt else None
+        if nxt:
+            on_event({"type": "system", "subtype": "self_continue", "payload": {}})
+            await client.query(nxt)
+            continue
         return
 
 
 async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event,
-                   next_operator_message=None, **kwargs):
+                   next_operator_message=None, next_driving_prompt=None, **kwargs):
     """Run one autonomous hunt turn-set, forwarding each SDK message to `on_event`
     (a callable taking a {type, subtype?, payload} dict — wire it to the portal
     event API). Returns a summary. Requires the SDK + device/API auth."""
@@ -573,11 +583,13 @@ async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event,
     if backend == "codex":
         from .codex import run_hunt as run_codex
         return await run_codex(program, workspace_path, prompt, on_event,
-                               next_operator_message=next_operator_message, **kwargs)
+                               next_operator_message=next_operator_message,
+                               next_driving_prompt=next_driving_prompt, **kwargs)
     if backend == "opencode":
         from .opencode import run_hunt as run_opencode
         return await run_opencode(program, workspace_path, prompt, on_event,
-                                  next_operator_message=next_operator_message, **kwargs)
+                                  next_operator_message=next_operator_message,
+                                  next_driving_prompt=next_driving_prompt, **kwargs)
     from claude_agent_sdk import (
         query, ClaudeSDKClient, AssistantMessage, ResultMessage, SystemMessage, TextBlock, ToolUseBlock,
         UserMessage, ToolResultBlock,
@@ -602,6 +614,7 @@ async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event,
             await _run_steerable(
                 client, prompt, next_operator_message,
                 lambda message: _handle_sdk_message(message, types, on_event, summary), on_event,
+                next_driving_prompt=next_driving_prompt,
             )
         return summary
 
@@ -616,7 +629,7 @@ async def run_hunt(program: dict, workspace_path: str, prompt: str, on_event,
 # console isn't flooded with empty "system" lines.
 _KEEP_SYSTEM_SUBTYPES = {
     "init", "compact_boundary", "model_refusal_fallback", "worker_shutting_down",
-    "operator_interrupt",
+    "operator_interrupt", "self_continue",
 }
 
 

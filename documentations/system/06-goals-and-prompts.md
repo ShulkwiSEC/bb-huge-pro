@@ -2,8 +2,10 @@
 
 Three mechanisms let the loop run without manual prompting: a **priority signal** (what to do
 next), a **goal stack** (what "done" means and the ordered path to it), and a **dynamically
-assembled system prompt** (who the agent is *for this hunt*). All three are **[design]**, modeled
-on `oh-my-ctf` (see [../sdk-references/oh-my-ctf-prior-art.md](../sdk-references/oh-my-ctf-prior-art.md)).
+assembled system prompt** (who the agent is *for this hunt*). Modeled on `oh-my-ctf` (see
+[../sdk-references/oh-my-ctf-prior-art.md](../sdk-references/oh-my-ctf-prior-art.md)). A fourth
+mechanism — the **dynamic driving prompt + self-continuation** (§4, built) — turns these into an
+actual hands-off loop.
 
 ## 1. Prioritization — the one schema gap
 Every hunt step maps to an existing record except **"sort promising gates"**. That judgment lives
@@ -70,6 +72,30 @@ Wiring to the Claude Agent SDK (see [../sdk-references/claude-agent-sdk.md](../s
 
 Why this matters for autonomy: the agent's identity, tools, and loaded knowledge are derived from
 the *target*, not typed by a human — the precondition for "works without me."
+
+## 4. Dynamic driving prompt + self-continuation (built)
+The system prompt (§3) says *who the agent is*; it is stable and prompt-cached. What changes every
+iteration is the **driving prompt** — the user message. Instead of one static paragraph
+(the old `worker.py::DEFAULT_PROMPT`), `app/providers/instructions.py::driving_prompt(program, state)`
+assembles a compact **live situation report** from portal state the worker fetches over REST:
+
+- budget/turns/elapsed · pipeline counts · `hot_untested` count
+- top ~5 untested (open/testing) hot→warm Observations as `#id [priority] title — rationale`
+- open coverage gaps (`endpoint × vuln_class, resume check #id`)
+- answered-but-unapplied Inbox messages · current `short-term-goals.md` item · last scope-denial
+- a single "advance ONE item, capture evidence, stay in scope" instruction
+
+IDs + one-line rationale only — the agent pulls full records on demand (`bb_get_observation`, …):
+just-in-time retrieval, not context flooding (Anthropic "context engineering"; IACT "dynamic
+instruction injection"). Empty state (fresh program) → the recon-first seed prompt.
+
+**Self-continuation**: when the session goes idle the worker calls `next_driving_prompt` (symmetric
+to the existing `next_operator_message`), which re-reads state and returns a freshly-assembled
+prompt that re-queries the *same resumable session* (context + SDK compaction carry over) — or
+`None` to stop. Stop conditions: `hunt_state_is_idle` (no untested hot/warm Observation, no ready
+coverage check, no pending work item), budget reached, `BB_HUGE_MAX_ITERATIONS` cap (default 12), or
+the overall time limit. Operator messages still interrupt. Wired through all three providers'
+`run_hunt`; each auto-continuation emits a `self_continue` console event.
 
 ## The three together (one loop iteration)
 ```text

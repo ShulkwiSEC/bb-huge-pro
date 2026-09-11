@@ -223,3 +223,103 @@ def hunt_instructions(
         f"{program.get('auth_egress') or 'NONE'}\n\n"
         f"PROGRAM POLICY:\n{program.get('notes') or 'No additional policy recorded'}"
     )
+
+# Seed / empty-state driving prompt: a fresh program with no observations,
+# coverage, or queued work has nothing to render in a situation report yet, so
+# the loop starts it on recon. Also the fallback whenever state is unavailable.
+RECON_FIRST_PROMPT = (
+    "Begin or continue this program's hunt. First read the program brief "
+    "(bb_get_program_brief), .bb-hunt-progress, and long-term-goal.md / short-term-goals.md; "
+    "reconcile the checkpoint with any newer evidence. Then advance the first incomplete, "
+    "currently-safe short-term goal: recon in scope, log and PRIORITISE observations "
+    "(hot/warm/cold + rationale), promote and test the most promising, and capture evidence "
+    "in the portal. Stay strictly in scope; never submit externally. Checkpoint progress and "
+    "run the memory checkpoint before finishing."
+)
+
+
+def hunt_state_is_idle(state: dict | None) -> bool:
+    """True when there is no actionable queued work left: no untested (open/testing)
+    Observation, no incomplete coverage check, and no pending work item. This is the
+    'nothing left to do' stop signal for the self-continuation loop."""
+    state = state or {}
+    return not (
+        state.get("observations")
+        or state.get("coverage_gaps")
+        or state.get("pending_work")
+    )
+
+
+def _fmt_budget_line(state: dict) -> str:
+    cost = state.get("cost") or 0.0
+    budget = state.get("budget")
+    turns = state.get("turns") or 0
+    max_turns = state.get("max_turns")
+    elapsed = state.get("elapsed_min")
+    budget_s = f"${cost:.2f} / ${budget:.2f}" if budget else f"${cost:.2f} / operator-unlimited"
+    turns_s = f"{turns}/{max_turns}" if max_turns else str(turns)
+    elapsed_s = f" · ~{int(elapsed)}min" if elapsed is not None else ""
+    return f"Budget: {budget_s} · turns {turns_s}{elapsed_s}"
+
+
+def driving_prompt(program: dict | None, state: dict | None) -> str:
+    """Assemble the per-iteration driving prompt (the 'user' message) from LIVE
+    state — a live situation report, not a fixed paragraph. IDs + one-line
+    rationale only; the agent pulls full records on demand (just-in-time retrieval).
+
+    `state` keys (all optional): iteration, cost, budget, turns, max_turns,
+    elapsed_min, counts{observations,hypotheses,findings}, hot_untested,
+    observations[{id,priority,title,rationale}], coverage_gaps[{endpoint,vuln_class,id}],
+    inbox[{id,subject}], pending_work(int|bool), goal_item, blocker.
+    Empty/unavailable state -> the recon-first seed prompt."""
+    state = state or {}
+    if hunt_state_is_idle(state) and not state.get("counts"):
+        return RECON_FIRST_PROMPT
+
+    n = state.get("iteration", 0)
+    counts = state.get("counts") or {}
+    lines = [
+        f"# Situation (iteration {n})",
+        _fmt_budget_line(state),
+        (
+            f"Pipeline: {counts.get('observations', 0)} observations "
+            f"({state.get('hot_untested', 0)} hot untested) · "
+            f"{counts.get('hypotheses', 0)} hypotheses · {counts.get('findings', 0)} findings"
+        ),
+    ]
+    if state.get("goal_item"):
+        lines.append(f'Do next (current short-term goal): "{state["goal_item"]}"')
+
+    observations = state.get("observations") or []
+    if observations:
+        lines.append("")
+        lines.append("Top untested observations — pick ONE, skip anything closed/promoted:")
+        for obs in observations[:5]:
+            rationale = obs.get("rationale") or "no rationale recorded"
+            lines.append(
+                f"  #{obs.get('id')} [{obs.get('priority', '?')}] {obs.get('title', '')} — {rationale}"
+            )
+
+    gaps = state.get("coverage_gaps") or []
+    if gaps:
+        rendered = "; ".join(
+            f"{g.get('endpoint', '?')} × {g.get('vuln_class', '?')} (resume check #{g.get('id')})"
+            for g in gaps[:5]
+        )
+        lines.append(f"Open coverage gaps: {rendered}")
+
+    inbox = state.get("inbox") or []
+    if inbox:
+        rendered = "; ".join(f'#{m.get("id")} "{m.get("subject", "")}"' for m in inbox[:5])
+        lines.append(f"Answered operator inbox (apply, then continue): {rendered}")
+
+    if state.get("blocker"):
+        lines.append(f"Recent blocker: {state['blocker']}")
+
+    lines.append("")
+    lines.append(
+        "→ Advance ONE item now: test it, capture request/response evidence in the portal, "
+        "log/prioritise any new signal, update short-term-goals.md. Stay strictly in scope; "
+        "never submit externally."
+    )
+    return "\n".join(lines)

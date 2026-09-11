@@ -20,21 +20,21 @@ import argparse
 import asyncio
 import os
 import sys
+import time
 from collections import deque
 
 import requests
 
 from .providers import runtime as rt
+from .providers.instructions import RECON_FIRST_PROMPT, driving_prompt, hunt_state_is_idle
 
-DEFAULT_PROMPT = (
-    "Begin or continue this program's hunt. First read the program brief "
-    "(bb_get_program_brief), .bb-hunt-progress, and long-term-goal.md / short-term-goals.md; "
-    "reconcile the checkpoint with any newer evidence. Then advance the first incomplete, "
-    "currently-safe short-term goal: recon in scope, log and PRIORITISE observations "
-    "(hot/warm/cold + rationale), promote and test the most promising, and capture evidence "
-    "in the portal. Stay strictly in scope; never submit externally. Checkpoint progress and "
-    "run the memory checkpoint before finishing."
-)
+# Back-compat alias (the recon-first seed prompt also doubles as the no-state fallback).
+DEFAULT_PROMPT = RECON_FIRST_PROMPT
+
+# Self-continuation safety cap — how many times the worker re-prompts itself from
+# fresh state before ending the run (the outer time limit + budget are the other
+# ceilings). Keeps a degenerate "log trivial observation, continue" loop bounded.
+DEFAULT_MAX_ITERATIONS = 12
 
 
 def _base_url() -> str:
@@ -118,6 +118,90 @@ def _workspace_path(program: dict) -> str:
     return os.path.join(root, program["workspace_slug"])
 
 
+def _get_json(base: str, dev_key: str, path: str, params: dict | None = None):
+    """GET a portal JSON endpoint; return parsed JSON or None on any error (state
+    fetch must never crash the hunt loop)."""
+    try:
+        resp = requests.get(f"{base}/api/v1{path}", headers={"X-Dev-Key": dev_key},
+                            params=params or {}, timeout=30)
+        resp.raise_for_status()
+        return resp.json() if resp.content else None
+    except Exception:
+        return None
+
+
+def _current_goal_item(workspace: str) -> str | None:
+    """First bullet under '## In progress — do next' in short-term-goals.md, if any."""
+    path = os.path.join(workspace, "short-term-goals.md")
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return None
+    in_section = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            in_section = "in progress" in stripped.lower()
+            continue
+        if in_section and stripped.lstrip("-*0123456789. []x").strip():
+            return stripped.lstrip("-*0123456789. []x").strip()[:200]
+    return None
+
+
+_PROMPT_PRIORITY = {"hot": 0, "warm": 1, "cold": 2}
+
+
+def _get_hunt_state(base: str, dev_key: str, program_id: int, workspace: str, *,
+                    iteration: int, budget: float | None, max_turns: int | None,
+                    elapsed_min: float | None) -> dict:
+    """Reduce live portal state into the dict `driving_prompt` / `hunt_state_is_idle`
+    consume. Best-effort: missing pieces degrade gracefully."""
+    open_obs = _get_json(base, dev_key, f"/programs/{program_id}/observations", {"status": "open"}) or []
+    testing_obs = _get_json(base, dev_key, f"/programs/{program_id}/observations", {"status": "testing"}) or []
+    all_obs = _get_json(base, dev_key, f"/programs/{program_id}/observations") or []
+    hypotheses = _get_json(base, dev_key, f"/programs/{program_id}/hypotheses") or []
+    findings = _get_json(base, dev_key, "/findings", {"program_id": program_id}) or []
+
+    # actionable = untested (open/testing) hot+warm, hot first then oldest
+    untested = [o for o in (open_obs + testing_obs) if o.get("priority") in ("hot", "warm")]
+    untested.sort(key=lambda o: (_PROMPT_PRIORITY.get(o.get("priority"), 3), o.get("updated_at") or ""))
+    hot_untested = sum(1 for o in untested if o.get("priority") == "hot")
+
+    coverage = _get_json(base, dev_key, f"/programs/{program_id}/coverage") or {}
+    gaps = [
+        {"endpoint": c.get("endpoint_id"), "vuln_class": c.get("vulnerability_class"), "id": c.get("id")}
+        for c in (coverage.get("checks") or [])
+        if c.get("status") in ("planned", "testing", "blocked")
+    ]
+
+    inbox = (_get_json(base, dev_key, "/inbox",
+                       {"program_id": program_id, "status": "answered"}) or {}).get("messages") or []
+    session = _get_json(base, dev_key, f"/programs/{program_id}/agent-session") or {}
+
+    # A ready work item keeps the loop alive even if observations/coverage are quiet.
+    triage_next = _get_json(base, dev_key, "/work-queue/next", {"kind": "triage", "program_id": program_id}) or {}
+
+    return {
+        "iteration": iteration,
+        "cost": float(session.get("total_cost_usd") or 0.0),
+        "budget": budget,
+        "turns": None,
+        "max_turns": max_turns,
+        "elapsed_min": elapsed_min,
+        "counts": {"observations": len(all_obs), "hypotheses": len(hypotheses), "findings": len(findings)},
+        "hot_untested": hot_untested,
+        "observations": [
+            {"id": o.get("id"), "priority": o.get("priority"), "title": o.get("title"),
+             "rationale": o.get("rationale")}
+            for o in untested
+        ],
+        "coverage_gaps": gaps,
+        "inbox": [{"id": m.get("id"), "subject": m.get("subject")} for m in inbox],
+        "pending_work": bool(triage_next.get("item")),
+        "goal_item": _current_goal_item(workspace),
+    }
+
+
 async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float | None = None,
                backend: str | None = None, max_turns: int | None = None, model: str | None = None) -> dict:
     base = _base_url()
@@ -173,6 +257,38 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     kwargs["mcp_command"] = [sys.executable, os.path.join(repo_root, "mcp_server.py")]
 
+    # Self-continuation: each time the session goes idle, re-assemble the driving
+    # prompt from FRESH portal state and re-query — no manual re-prompting — until a
+    # stop condition (nothing actionable left / budget / iteration cap). The overall
+    # time limit below is the hard ceiling.
+    started_monotonic = time.monotonic()
+    max_turns_display = max_turns or int(os.environ.get("BB_HUGE_MAX_TURNS", "100") or 100)
+    max_iterations = int(os.environ.get("BB_HUGE_MAX_ITERATIONS", str(DEFAULT_MAX_ITERATIONS))
+                         or DEFAULT_MAX_ITERATIONS)
+    iteration = 0
+
+    def _state(it):
+        return _get_hunt_state(
+            base, dev_key, program_id, workspace,
+            iteration=it, budget=budget_usd, max_turns=max_turns_display,
+            elapsed_min=(time.monotonic() - started_monotonic) / 60,
+        )
+
+    async def next_driving_prompt():
+        nonlocal iteration
+        state = await asyncio.to_thread(_state, iteration + 1)
+        if iteration + 1 > max_iterations:
+            return None
+        if budget_usd and (state.get("cost") or 0.0) >= budget_usd:
+            return None
+        if hunt_state_is_idle(state):
+            return None
+        iteration += 1
+        return driving_prompt(program, state)
+
+    kwargs["next_driving_prompt"] = next_driving_prompt
+    seed_prompt = prompt or driving_prompt(program, _state(0))
+
     print(f"[worker] starting live hunt: program={program_id} ({program['name']}) "
           f"backend={backend} budget={budget_usd if budget_usd is not None else 'operator-unlimited'} "
           f"scope={program.get('scope_in','')[:60]!r}")
@@ -182,7 +298,7 @@ async def hunt(program_id: int, *, prompt: str | None = None, budget_usd: float 
         kwargs["max_turns"] = max_turns
     try:
         summary = await asyncio.wait_for(
-            rt.run_hunt(program, workspace, prompt or DEFAULT_PROMPT, sink, **kwargs),
+            rt.run_hunt(program, workspace, seed_prompt, sink, **kwargs),
             timeout=timeout_seconds,
         )
         if summary.get("session_id"):
