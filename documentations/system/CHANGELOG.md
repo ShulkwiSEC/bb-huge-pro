@@ -1,5 +1,19 @@
 # CHANGELOG — system documentation & build agents
 
+## 2026-09-11 — Dynamic driving prompt + self-continuation
+
+- Replaced the static `app/worker.py::DEFAULT_PROMPT` with a per-iteration driving prompt assembled
+  from live portal state (`app/providers/instructions.py::driving_prompt`): budget/pipeline counts,
+  top untested hot/warm Observations (id + rationale, not full bodies), open coverage gaps, answered
+  inbox, current short-term goal, and the last blocker — a "live dashboard" message, IDs over prose.
+- Added self-continuation: when a hunt session goes idle the worker re-assembles the driving prompt
+  from fresh state and re-queries the same resumable session (via a new `next_driving_prompt`
+  callback wired through all three providers' `run_hunt`), until a stop condition —
+  `hunt_state_is_idle` (no untested hot/warm obs, no ready coverage check, no pending work item),
+  budget reached, or the `BB_HUGE_MAX_ITERATIONS` cap (default 12). No manual re-prompting.
+- No schema change, no scoring engine; the system-prompt assembly and scope/Stop/Subagent hooks are
+  untouched. See documentations/tasks/dynamic-driving-prompt/.
+
 ## 2026-09-11 — Resumed upgrade audit and runtime safety enforcement
 
 - Reconciled the autonomous-live checklist after proving the earlier Phase 0–5 completion claim

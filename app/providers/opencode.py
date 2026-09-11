@@ -168,7 +168,7 @@ async def _turn(instance, session_id, prompt, on_event):
 
 
 async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_message=None,
-                   resume_session_id=None, mcp_command=None, model=None, **_kwargs):
+                   next_driving_prompt=None, resume_session_id=None, mcp_command=None, model=None, **_kwargs):
     from .instructions import hunt_instructions
 
     command = mcp_command or ["python", "mcp_server.py"]
@@ -241,5 +241,10 @@ async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_m
                 "duration_ms": int((asyncio.get_running_loop().time() - started) * 1000),
                 "record_key": f"opencode:{info.get('id') or session_id}:{summary['turns']}",
             }})
+            nxt = await next_driving_prompt() if next_driving_prompt else None
+            if nxt:
+                on_event({"type": "system", "subtype": "self_continue", "payload": {}})
+                current = nxt
+                continue
             break
     return summary

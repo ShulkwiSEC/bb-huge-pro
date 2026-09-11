@@ -89,7 +89,7 @@ async def _consume(turn, emit, summary):
 
 
 async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_message=None,
-                   resume_session_id=None, mcp_command=None, model=None, **_kwargs):
+                   next_driving_prompt=None, resume_session_id=None, mcp_command=None, model=None, **_kwargs):
     from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, Sandbox
     from .instructions import hunt_instructions
 
@@ -126,6 +126,11 @@ async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_m
             consumer = asyncio.create_task(_consume(turn, on_event, summary))
             if not next_operator_message:
                 await consumer
+                nxt = await next_driving_prompt() if next_driving_prompt else None
+                if nxt:
+                    on_event({"type": "system", "subtype": "self_continue", "payload": {}})
+                    current = nxt
+                    continue
                 break
             operator = asyncio.create_task(next_operator_message())
             done, _ = await asyncio.wait((consumer, operator), return_when=asyncio.FIRST_COMPLETED)
@@ -141,5 +146,10 @@ async def run_hunt(program, workspace_path, prompt, on_event, *, next_operator_m
                 await operator
             except asyncio.CancelledError:
                 pass
+            nxt = await next_driving_prompt() if next_driving_prompt else None
+            if nxt:
+                on_event({"type": "system", "subtype": "self_continue", "payload": {}})
+                current = nxt
+                continue
             break
     return summary
