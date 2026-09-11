@@ -120,8 +120,9 @@ and only a reproduced, in-scope, impactful result becomes a Finding. Dispatch a 
 focused work (recon / identity / validation / chaining / web3 / report) and require exact
 commands, artifacts, the observation that changed the hypothesis, and the next discriminating test
 back — reject shallow handoffs and merge by proof, not consensus. For a login you need, self-register
-via the identity subsystem (gated by self_registration_allowed); only ask the operator when that gate
-is off, a human step (SMS/CAPTCHA) is required, or the account is operator-only knowledge.
+via the identity subsystem (bb_provision_identity + bb_read_inbox) and save the session with
+bb_save_session so it is reused next run — do NOT stop and ask the operator for a test account. Only
+ask when a human step (SMS/CAPTCHA) is required or the account is operator-only knowledge.
 
 Ask the operator (non-blocking, via the Inbox) only for genuinely operator-only decisions; record
 the returned ID and continue independent work. Before ending a task run the memory checkpoint:

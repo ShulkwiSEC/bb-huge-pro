@@ -185,6 +185,19 @@ def _require_program(pid):
     Program.query.get_or_404(pid)
 
 
+def _refresh_program_secrets(pid):
+    """Rewrite the workspace secrets.md mirror after an identity/session change.
+    The DB commit already succeeded; a filesystem hiccup here must not 500 it."""
+    from ..workspaces import write_program_secrets
+    program = Program.query.get(pid)
+    if program is None:
+        return
+    try:
+        write_program_secrets(program)
+    except Exception:  # noqa: BLE001 - mirror is best-effort
+        current_app.logger.exception("failed to refresh secrets.md for program %s", pid)
+
+
 def _finding_summary(finding):
     return {
         "id": finding.id,
@@ -780,8 +793,6 @@ def update_program(pid):
         program.logo_url = data.get("logo_url")
     if "active" in data:
         program.active = bool(data["active"])
-    if "self_registration_allowed" in data:
-        program.self_registration_allowed = bool(data["self_registration_allowed"])
     _touch(program)
     _save()
     from ..workspaces import ensure_program_workspace
@@ -939,6 +950,7 @@ def save_session(pid):
     session_row.expires_at = _parse_datetime(data.get("expires_at"))
     _touch(session_row)
     _save()
+    _refresh_program_secrets(pid)
     return jsonify(session_row.to_dict(include_secret=True)), 201
 
 
@@ -989,6 +1001,7 @@ def update_session(sid):
 
     _touch(session_row)
     _save()
+    _refresh_program_secrets(session_row.program_id)
     return jsonify(session_row.to_dict(include_secret=True))
 
 
@@ -996,17 +1009,18 @@ def update_session(sid):
 @api_key_required
 def delete_session(sid):
     session_row = AuthSession.query.get_or_404(sid)
+    pid = session_row.program_id
     db.session.delete(session_row)
     _save()
+    _refresh_program_secrets(pid)
     return jsonify({"deleted": True})
 
 
 # ── Identities (self-managed target accounts: email + login + lifecycle) ──────
 #
 # The layer that lets an agent self-register instead of stopping to ask the
-# operator for an account. `provision` mints a disposable inbox (app/mailclient.py)
-# and is gated by program.self_registration_allowed — creating accounts on a
-# target can violate its ToS/scope, so the operator opts in per program. The
+# operator for an account. `provision` mints a disposable inbox (app/mailclient.py);
+# self-registering test accounts is always available (core to hunting). The
 # agent then drives the target's signup via browser/curl, reads the OTP/magic
 # link from GET .../inbox, stores the login secret via PATCH, captures the
 # cookie session with bb_save_session (AuthSession, same label), and sets
@@ -1060,6 +1074,7 @@ def create_identity(pid):
         _apply_identity_fields(row, data)
     _touch(row)
     _save()
+    _refresh_program_secrets(pid)
     return jsonify(row.to_dict(include_secret=True)), 201
 
 
@@ -1067,16 +1082,8 @@ def create_identity(pid):
 @api_key_required
 def provision_identity(pid):
     """Mint a disposable inbox and open a new identity (status=email_ready).
-    Gated: the program must have self_registration_allowed=True."""
-    program = Program.query.get_or_404(pid)
-    if not program.self_registration_allowed:
-        return jsonify({
-            "error": "self-registration is disabled for this program. Get operator "
-                     "approval (bb_ask_operator) and enable it before provisioning "
-                     "accounts on this target — creating accounts may violate its ToS/scope.",
-            "gate": "self_registration_allowed",
-        }), 403
-
+    Always available — self-registering test accounts is core to hunting."""
+    _require_program(pid)
     data = request.get_json(force=True) or {}
     provider = data.get("email_provider", mailclient.DEFAULT_PROVIDER)
     label = (data.get("label") or "default").strip() or "default"
@@ -1102,6 +1109,7 @@ def provision_identity(pid):
     )
     db.session.add(row)
     _save()
+    _refresh_program_secrets(pid)
     return jsonify(row.to_dict(include_secret=True)), 201
 
 
@@ -1166,6 +1174,7 @@ def update_identity(iid):
     _apply_identity_fields(row, data)
     _touch(row)
     _save()
+    _refresh_program_secrets(row.program_id)
     return jsonify(row.to_dict(include_secret=True))
 
 
@@ -1173,8 +1182,10 @@ def update_identity(iid):
 @api_key_required
 def delete_identity(iid):
     row = Identity.query.get_or_404(iid)
+    pid = row.program_id
     db.session.delete(row)
     _save()
+    _refresh_program_secrets(pid)
     return jsonify({"deleted": True})
 
 
@@ -1442,7 +1453,6 @@ def get_program_brief(pid):
                 _hypothesis_summary(hypothesis) for hypothesis in open_hypotheses
             ],
             "duplicate_hotspots": _top_duplicate_hotspots(pid),
-            "self_registration_allowed": program.self_registration_allowed,
             "identities": [
                 i.to_dict()
                 for i in Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()

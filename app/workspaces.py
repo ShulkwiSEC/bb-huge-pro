@@ -71,6 +71,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
   its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
+- Need a target login? Read `secrets.md` in this workspace — it holds every stored account (email/login creds) and captured session (cookies/headers) for this program in plaintext, refreshed by the portal. Save new sessions/creds with `bb_save_session` / `bb_update_identity`; that file is a read mirror (do not hand-edit).
 - Keep `.bb-hunt-progress` current after every meaningful attempt.
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
 - At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
@@ -239,9 +240,89 @@ Fresh workspace (Program ID {program.id}). Nothing tested yet.
 """,
     )
 
+    write_program_secrets(program, workspace)
+
     if initialized:
         append_continuity_event(workspace, program, "workspace_initialized", "Workspace continuity files created")
     return workspace
+
+
+def _program_workspace(program) -> Path:
+    root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
+    workspace = (root / program.workspace_slug).resolve()
+    if workspace.parent != root:
+        raise ValueError("program workspace escapes PROGRAMS_ROOT")
+    return workspace
+
+
+def write_program_secrets(program, workspace: Path | None = None) -> None:
+    """Mirror the program's identities + captured sessions into a plaintext file
+    the agent reads directly (no MCP round-trip). Regenerated from the DB on every
+    identity/session change, so the portal DB stays the single source of truth —
+    do not hand-edit. Workspace dirs are git-ignored, so plaintext is fine here.
+    Personal single-operator portal: no vault by design."""
+    from .models import Identity, AuthSession
+
+    workspace = workspace or _program_workspace(program)
+    if not SLUG_RE.fullmatch(program.workspace_slug or ""):
+        return
+    workspace.mkdir(parents=True, exist_ok=True)
+
+    identities = Identity.query.filter_by(program_id=program.id).order_by(Identity.label).all()
+    sessions = AuthSession.query.filter_by(program_id=program.id).order_by(AuthSession.label).all()
+
+    lines = [
+        f"# {program.name} — secrets & sessions",
+        "",
+        "Plaintext mirror of this program's accounts and captured sessions, generated",
+        "from the portal. Read it directly; to change anything use the bb-huge tools",
+        "(`bb_update_identity`, `bb_save_session`) — hand edits here are overwritten.",
+        "",
+        "## Accounts (identities)",
+        "",
+    ]
+    if identities:
+        for i in identities:
+            lines.append(f"### {i.label}  ·  status: {i.status}")
+            fields = [
+                ("Email", i.email_address),
+                ("Email password", i.email_password_encrypted),
+                ("Email token", i.email_token_encrypted),
+                ("Login URL", i.login_url),
+                ("Login username", i.login_username_encrypted),
+                ("Login secret", i.login_secret_encrypted),
+            ]
+            for name, val in fields:
+                if val:
+                    lines.append(f"- {name}: `{val}`")
+            if i.notes:
+                lines.append(f"- Notes: {i.notes}")
+            lines.append("")
+    else:
+        lines.append("_No accounts yet. Self-register one with `bb_provision_identity`._\n")
+
+    lines += ["## Captured sessions (reusable cookies / headers)", ""]
+    if sessions:
+        for s in sessions:
+            data = s.to_dict(include_secret=True)
+            lines.append(f"### {s.label}  ·  status: {s.status}  ·  {s.auth_type}")
+            if s.base_url:
+                lines.append(f"- Base URL: {s.base_url}")
+            if data.get("cookies") is not None:
+                lines.append("- Cookies:")
+                lines.append("```json")
+                lines.append(json.dumps(data["cookies"], indent=2))
+                lines.append("```")
+            if data.get("headers") is not None:
+                lines.append("- Headers:")
+                lines.append("```json")
+                lines.append(json.dumps(data["headers"], indent=2))
+                lines.append("```")
+            lines.append("")
+    else:
+        lines.append("_No sessions captured. After login, save one with `bb_save_session`._\n")
+
+    (workspace / "secrets.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def _write_if_absent(path: Path, content: str) -> None:

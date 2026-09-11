@@ -19,9 +19,9 @@ accounts. This makes account acquisition self-service.
 
 **How to apply:** dispatch the `identity-manager` specialist for an `auth-access`
 item — it owns provisioning/registration/login/session-capture and hands back the
-label(s). Gated by the program's `self_registration_allowed` flag (in the brief,
-default off — creating accounts can violate ToS/scope). Off → the lead asks once via
-`bb_ask_operator`, records the ID, continues other work; identity-manager never
-flips the gate. Provision multiple accounts per program with distinct labels
+label(s). Self-registration is ALWAYS available — the `self_registration_allowed`
+gate was removed 2026-09-11 (operator said it should never be off; it's required
+overall). Don't ask the operator to approve a test account; just register one within
+scope/ToS. Provision multiple accounts per program with distinct labels
 (attacker/victim/admin) for authz bugs. Only SMS/phone + CAPTCHA still need a human.
 See [[identity-subsystem]] and `.claude/skills/bb-huge/references/identity-management.md`.

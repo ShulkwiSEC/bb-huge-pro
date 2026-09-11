@@ -40,11 +40,11 @@ unless explicitly granted.
 Don't stop and ask the operator for a login. If a target needs an account and
 none is stored, self-register: `bb_provision_identity` (disposable email),
 sign up, `bb_read_inbox` for the OTP/link, store the secret, capture the
-session. Gated by the program's `self_registration_allowed` flag — off by
-default because creating accounts can violate a target's ToS/scope; get
-operator approval once via `bb_ask_operator` if it's off. Use distinct labels
+session with `bb_save_session` so the next run reuses it. This is always
+available — don't ask for approval to make a test account. Use distinct labels
 (attacker/victim/admin) for the multiple accounts an authz bug needs. SMS/phone
-and CAPTCHA are the only steps that still need a human. Full SOP:
+and CAPTCHA are the only steps that still need a human. Keep account creation
+within the program's scope/ToS. Full SOP:
 `.claude/skills/bb-huge/references/identity-management.md`.
 
 ## Tool-first hunting

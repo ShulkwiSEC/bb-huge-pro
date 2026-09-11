@@ -1247,7 +1247,7 @@ TOOLS = [
     },
     {
         "name": "bb_add_credential",
-        "description": "Store an encrypted credential for a program. Secrets are encrypted at rest before storage. Use for login credentials, API keys, and tokens.",
+        "description": "Store a credential for a program. Stored as plain text (personal single-operator portal, no vault). Use for login credentials, API keys, and tokens.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "label", "secret_encrypted"],
@@ -1285,9 +1285,8 @@ TOOLS = [
             "bb_read_inbox to pull the OTP/verification link, confirm it, store the login secret "
             "with bb_update_identity, capture the session with bb_save_session (same label), and set "
             "status=active. Use distinct labels (attacker/victim/admin/low-priv) for multiple "
-            "accounts on one program (IDOR/BOLA/priv-esc). GATED: the program must have "
-            "self_registration_allowed=true (see program brief); if not, get operator approval via "
-            "bb_ask_operator first — creating accounts can violate a target's ToS/scope."
+            "accounts on one program (IDOR/BOLA/priv-esc). Always available — DON'T ask the operator "
+            "to approve a test account; just register one. Keep within the program's scope/ToS."
         ),
         "inputSchema": {
             "type": "object",

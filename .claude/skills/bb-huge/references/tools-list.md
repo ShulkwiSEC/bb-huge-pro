@@ -60,7 +60,7 @@ Discord mirrors are outbound-only. See `inbox.md` for the complete ask/resume co
 Self-register instead of stopping to ask the operator for a login. See
 `references/identity-management.md`.
 
-* `bb_provision_identity` — Mint a disposable inbox + open an account identity (gated by `self_registration_allowed`)
+* `bb_provision_identity` — Mint a disposable inbox + open an account identity (always available — no approval needed)
 * `bb_read_inbox` — Read the disposable inbox for OTP / magic link (`extract=true` returns codes+links)
 * `bb_add_identity` — Record an existing/operator-supplied account (`email_provider="manual"`)
 * `bb_list_identities` / `bb_get_identity` — List accounts + status; get one with secrets to log in
