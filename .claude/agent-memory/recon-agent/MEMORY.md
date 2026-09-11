@@ -7,3 +7,6 @@
 - [recon tool availability](reference_tool_availability.md) — assetfinder/dnsx/gf/anew not installed here; real PD httpx is ~/.go/bin/httpx (PATH collision with python httpx CLI).
 - [JS bundle route extraction](feedback_js_bundle_route_extraction.md) — for SPA+API-host targets, grep built JS bundles for routes; beats crawling a route-less API host.
 - [Flagyard Platform recon](project_flagyard_recon.md) — SPA+Keycloak+SignalR shape, Cloudflare-Access-gated hosts, playat.* ephemeral instance pattern, apex domain reuse noise.
+- [CCC Verint APK recon](project_ccc_verint_apk.md) — com.verint.teamview is DexProtector-packed + user-URL-driven Verint WFO client; static endpoint recovery blocked, needs dynamic analysis.
+- [F5 DOSL7 JS challenge](feedback_f5_dosl7_js_challenge.md) — bobcmn/TSPD interstitial beats curl/httpx/katana-headless; solve with Chrome --virtual-time-budget, dump settled DOM.
+- [Zain.App recon](project_zain_app_recon.md) — zain.app (prog 15) SSR Laravel shell; all forms/JS/API target OOS app.sa.zain.com & digital-new-app.sa.zain.com; only redirect_url reflects (encoded).

@@ -71,5 +71,9 @@ def create_app(config_object="config.Config"):
         from .workspaces import ensure_program_workspace
         for program in Program.query.all():
             ensure_program_workspace(program)
+        # A web-process crash must not leave phantom running sessions or stale
+        # queue ownership. Durable worker PID identity keeps genuinely live hunts.
+        from .routes.api import recover_stale_state
+        recover_stale_state()
 
     return app

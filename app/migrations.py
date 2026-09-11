@@ -26,6 +26,8 @@ MIGRATION_FINDING_TAGS = "20260830_finding_tags"
 MIGRATION_IDENTITIES = "20260906_identities"
 MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
 MIGRATION_RUNTIME = "20260910_runtime"
+MIGRATION_RUNTIME_CURSOR_UNIQUE = "20260911_runtime_cursor_unique"
+MIGRATION_AGENT_USAGE_IDEMPOTENCY = "20260911_agent_usage_idempotency"
 
 
 def run_migrations():
@@ -75,6 +77,8 @@ def _migrations():
         (MIGRATION_IDENTITIES, _migration_identities),
         (MIGRATION_OBSERVATION_PRIORITY, _migration_observation_priority),
         (MIGRATION_RUNTIME, _migration_runtime),
+        (MIGRATION_RUNTIME_CURSOR_UNIQUE, _migration_runtime_cursor_unique),
+        (MIGRATION_AGENT_USAGE_IDEMPOTENCY, _migration_agent_usage_idempotency),
     ]
 
 
@@ -590,6 +594,27 @@ def _migration_runtime(conn):
             "CREATE INDEX IF NOT EXISTS ix_runtime_events_program_seq "
             "ON runtime_events (program_id, seq)"
         )
+    )
+    conn.execute(
+        text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_runtime_events_program_seq "
+            "ON runtime_events (program_id, seq)"
+        )
+    )
+
+
+def _migration_runtime_cursor_unique(conn):
+    conn.execute(text(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_runtime_events_program_seq "
+        "ON runtime_events (program_id, seq)"
+    ))
+
+
+def _migration_agent_usage_idempotency(conn):
+    columns = {column["name"] for column in inspect(conn).get_columns("agent_sessions")}
+    _add_column_if_missing(
+        conn, columns, "last_result_key",
+        "ALTER TABLE agent_sessions ADD COLUMN last_result_key VARCHAR(100)",
     )
 
 

@@ -16,7 +16,10 @@ import os
 import json
 import urllib.request
 import urllib.parse
+import urllib.error
 import argparse
+import threading
+import time
 
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
@@ -63,7 +66,19 @@ def cmd_create(args):
 
 
 def cmd_status(args):
-    pretty(req("PATCH", f"/findings/{args.id}/status", {"status": args.status}))
+    if args.id is not None and args.new_status:
+        pretty(req("PATCH", f"/findings/{args.id}/status", {"status": args.new_status}))
+        return
+    if args.id is not None:
+        raise ValueError("status needs both finding ID and new status, or neither for fleet status")
+    programs = req("GET", "/programs")
+    workers = [req("GET", f"/programs/{program['id']}/hunt/status") for program in programs]
+    data = {"stats": req("GET", "/stats"), "workers": workers}
+    if args.json:
+        pretty(data)
+    else:
+        running = sum(1 for worker in workers if worker.get("process_running"))
+        print(f"programs={len(programs)} running={running} cost=${data['stats'].get('agent_cost_usd', 0):.2f}")
 
 
 # ── Console commands: programs, hunt control, live activity ──────────────────
@@ -80,17 +95,52 @@ def cmd_programs(args):
               f"{p.get('platform',''):<14} {(p.get('scope_in') or '')[:40]!r}")
 
 
+def cmd_work(args):
+    query = urllib.parse.urlencode({"status": args.status}) if args.status else ""
+    observations = req("GET", f"/programs/{args.program_id}/observations{'?' + query if query else ''}")
+    hypotheses = req("GET", f"/programs/{args.program_id}/hypotheses{'?' + query if query else ''}")
+    finding_query = urllib.parse.urlencode({
+        key: value for key, value in {"program_id": args.program_id, "status": args.status}.items() if value is not None
+    })
+    findings = req("GET", f"/findings?{finding_query}").get("findings", [])
+    items = [
+        *({"kind": "observation", **item} for item in observations),
+        *({"kind": "hypothesis", **item} for item in hypotheses),
+        *({"kind": "finding", **item} for item in findings),
+    ]
+    data = {"program_id": args.program_id, "status": args.status, "items": items}
+    if args.json:
+        pretty(data)
+    else:
+        for item in items:
+            print(f"{item['kind']:<11} {item.get('id', '')!s:>6} {item.get('status', ''):<10} {item.get('title', '')}")
+
+
 def cmd_hunt(args):
-    body = {}
-    if args.budget is not None:
-        body["budget_usd"] = args.budget
-    if args.backend:
-        body["backend"] = args.backend
-    res = req("POST", f"/programs/{args.program_id}/hunt/start", body)
+    action = args.action or "start"
+    program_id = args.program_id
+    if action.isdigit() and program_id is None:  # backwards-compatible: bb hunt 5
+        program_id, action = int(action), "start"
+    if program_id is None:
+        raise ValueError("hunt requires --program ID")
+    if action == "stop":
+        res = req("POST", f"/programs/{program_id}/hunt/stop", {})
+    elif action == "status":
+        res = req("GET", f"/programs/{program_id}/hunt/status")
+    elif args.dry_run:
+        query = urllib.parse.urlencode({"backend": args.backend}) if args.backend else ""
+        res = req("GET", f"/programs/{program_id}/hunt/plan" + (f"?{query}" if query else ""))
+    else:
+        body = {}
+        if args.budget is not None:
+            body["budget_usd"] = args.budget
+        if args.backend:
+            body["backend"] = args.backend
+        res = req("POST", f"/programs/{program_id}/hunt/start", body)
     if getattr(args, "json", False):
         pretty(res)
     else:
-        print(f"[{res.get('outcome')}] program {args.program_id}"
+        print(f"[{res.get('outcome', 'plan')}] program {program_id}"
               + (f" (pid {res['pid']})" if res.get("pid") else ""))
 
 
@@ -118,10 +168,12 @@ def _print_event(e):
 
 
 def cmd_activity(args):
-    import time
+    program_id = args.program_id or args.program_arg
+    if program_id is None:
+        raise ValueError("activity requires --program ID")
     after = args.after
     while True:
-        data = req("GET", f"/programs/{args.program_id}/events?after={after}&limit=200")
+        data = req("GET", f"/programs/{program_id}/events?after={after}&limit=200")
         if getattr(args, "json", False):
             pretty(data)
         else:
@@ -134,6 +186,55 @@ def cmd_activity(args):
             time.sleep(1.5)
         except KeyboardInterrupt:
             break
+
+
+def cmd_inbox(args):
+    if args.action == "answer":
+        if not args.message_id or not args.answer:
+            raise ValueError("inbox answer requires MESSAGE_ID and --answer TEXT")
+        data = req("PATCH", f"/inbox/{args.message_id}/answer", {"answer": args.answer})
+    else:
+        query = urllib.parse.urlencode({
+            key: value for key, value in {"program_id": args.program_id, "status": args.status}.items()
+            if value is not None
+        })
+        data = req("GET", f"/inbox{'?' + query if query else ''}")
+    if args.json:
+        pretty(data)
+    elif args.action == "answer":
+        print(f"answered {data['id']}")
+    else:
+        for item in data.get("messages", []):
+            print(f"{item['id']} {item['status']:<9} {item['priority']:<8} {item['subject']}")
+
+
+def cmd_console(args):
+    """Line-oriented watch + steer; leaving never stops the hunt."""
+    stop = threading.Event()
+
+    def follow():
+        after = 0
+        while not stop.wait(1):
+            data = req("GET", f"/programs/{args.program_id}/events?after={after}&limit=200")
+            for event in data.get("events", []):
+                _print_event(event)
+            after = data.get("last_seq", after)
+
+    watcher = threading.Thread(target=follow, daemon=True)
+    watcher.start()
+    print("Watching activity. Type a message to interrupt/steer; /quit exits without stopping the hunt.")
+    try:
+        while True:
+            text = input("> ").strip()
+            if text in {"/quit", "/exit"}:
+                break
+            if text:
+                req("POST", f"/programs/{args.program_id}/hunt/message", {"text": text})
+    except (EOFError, KeyboardInterrupt):
+        pass
+    finally:
+        stop.set()
+        watcher.join(timeout=2)
 
 
 def main():
@@ -164,17 +265,27 @@ def main():
     pc.add_argument("--description", default="")
     pc.add_argument("--poc", default="")
 
-    ps = sub.add_parser("status")
-    ps.add_argument("id", type=int)
-    ps.add_argument("status")
+    ps = sub.add_parser("status", help="fleet status, or update a finding status")
+    ps.add_argument("id", type=int, nargs="?")
+    ps.add_argument("new_status", nargs="?")
+    ps.add_argument("--json", action="store_true")
 
     pp = sub.add_parser("programs", help="list programs")
+    pp.add_argument("action", nargs="?", default="list", choices=["list"])
     pp.add_argument("--json", action="store_true")
 
+    pw = sub.add_parser("work", help="list a program's observations, hypotheses, and findings")
+    pw.add_argument("action", nargs="?", default="list", choices=["list"])
+    pw.add_argument("--program", dest="program_id", type=int, required=True)
+    pw.add_argument("--status")
+    pw.add_argument("--json", action="store_true")
+
     ph = sub.add_parser("hunt", help="start an autonomous hunt")
-    ph.add_argument("program_id", type=int)
+    ph.add_argument("action", nargs="?", default="start")
+    ph.add_argument("--program", dest="program_id", type=int)
     ph.add_argument("--budget", type=float, default=None)
-    ph.add_argument("--backend", default=None)
+    ph.add_argument("--backend", choices=["claude", "codex", "opencode"], default=None)
+    ph.add_argument("--dry-run", action="store_true")
     ph.add_argument("--json", action="store_true")
 
     phs = sub.add_parser("hunt-stop")
@@ -186,10 +297,22 @@ def main():
     phst.add_argument("--json", action="store_true")
 
     pa = sub.add_parser("activity", help="stream a program's hunt activity")
-    pa.add_argument("program_id", type=int)
+    pa.add_argument("program_arg", type=int, nargs="?")
+    pa.add_argument("--program", dest="program_id", type=int)
     pa.add_argument("--after", type=int, default=0)
     pa.add_argument("--follow", action="store_true")
     pa.add_argument("--json", action="store_true")
+
+    pi = sub.add_parser("inbox", help="list or answer operator questions")
+    pi.add_argument("action", nargs="?", default="list", choices=["list", "answer"])
+    pi.add_argument("message_id", nargs="?")
+    pi.add_argument("--answer")
+    pi.add_argument("--program", dest="program_id", type=int)
+    pi.add_argument("--status", default="pending")
+    pi.add_argument("--json", action="store_true")
+
+    pconsole = sub.add_parser("console", help="interactive watch + steer")
+    pconsole.add_argument("--program", dest="program_id", type=int, required=True)
 
     args = p.parse_args()
     dispatch = {
@@ -199,17 +322,29 @@ def main():
         "create": cmd_create,
         "status": cmd_status,
         "programs": cmd_programs,
+        "work": cmd_work,
         "hunt": cmd_hunt,
         "hunt-stop": cmd_hunt_stop,
         "hunt-status": cmd_hunt_status,
         "activity": cmd_activity,
+        "inbox": cmd_inbox,
+        "console": cmd_console,
     }
     fn = dispatch.get(args.cmd)
     if fn:
-        fn(args)
+        try:
+            fn(args)
+        except (urllib.error.URLError, urllib.error.HTTPError, ValueError) as exc:
+            if getattr(args, "json", False):
+                print(json.dumps({"error": str(exc), "exit_code": 2}), file=sys.stderr)
+            else:
+                print(f"bb: {exc}", file=sys.stderr)
+            return 2
     else:
         p.print_help()
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

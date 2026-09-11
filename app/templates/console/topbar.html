@@ -1,0 +1,5 @@
+<header class="console-topbar">
+  <a class="console-back" href="{{ url_for('programs.detail', pid=program.id) }}" aria-label="Back to program">←</a>
+  <div class="console-heading"><h1>{{ program.name }}</h1><p>PROGRAM-{{ "%03d"|format(program.id) }} · {{ program.field }} · {{ program.platform }} · Live console</p></div>
+  <span id="cx-pill" class="cx-pill is-{{ session.status if session else 'idle' }}"><span class="dot"></span><span id="cx-pill-text">{{ session.status if session else 'idle' }}</span></span>
+</header>

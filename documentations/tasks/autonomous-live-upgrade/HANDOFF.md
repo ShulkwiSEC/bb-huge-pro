@@ -1,5 +1,15 @@
 # HANDOFF — autonomous-live-upgrade (for the next session / Codex)
 
+> **2026-09-11 Codex audit correction:** the TL;DR below overstates completion and its process IDs,
+> test count, and remaining-work summary are stale. The resumed audit implemented durable Stop,
+> console/CLI gaps, recovery, truthful validation events, usage idempotency, report preparation,
+> metrics, memory folders, and first-class Claude/Codex/OpenCode runtimes. Current evidence is
+> **96 passing tests**, native smoke runs for all three providers, clean harness sync checks, and a
+> live OpenCode worker-stop test that leaves no server child. The authoritative remaining work is
+> the unchecked list in `short-term-goals.md`: browser acceptance, retention/pruning, explicit
+> submit UI/executor gating, the full workflow evaluator, and the supervised in-scope ship gate.
+> Provider architecture is documented in `documentations/system/15-provider-runtime.md`.
+
 Written 2026-09-11 by the Claude session on branch **`feat/autonomous-live-upgrade`**. Read this to
 review what changed and continue from here. Companion files in this folder: `Goal.md`,
 `long-term-goal.md`, `short-term-goals.md` (live checklist), `plan-review.md`, `console-spec.md`,

@@ -92,12 +92,16 @@ active program workspace; the portal (via the bb-huge MCP tools) and the continu
 source of truth, never chat. Check .bb-hunt-progress and answered Inbox messages first, and
 reconcile that checkpoint against newer evidence before trusting it.
 
+When something fails, identify the last successful boundary and first failing boundary before
+changing anything; distinguish portal/runtime/provider failure from target behavior. Never elevate
+a stale claim or a locally recoverable error into an operator blocker.
+
 Hard rules, always: test ONLY assets in the active program's scope; never submit or follow up
 externally without operator approval; capture signal first (log an Observation) and enrich later;
 prioritise every Observation (hot/warm/cold + a one-line rationale) so the work queue tests the most
 promising surface first; when a surface is a dead end, close its Observation WITH a rationale so it
-is never re-tested. Recall before you read: run one targeted `graphify query` and open only cited
-notes instead of dumping the vault; check `bb_get_recon_summary` before re-running recon.
+is never re-tested. Recall before you read: run one targeted `graphify query`; open only cited notes
+instead of dumping the vault; check `bb_get_recon_summary` before re-running recon.
 
 Be tool-first then prove it by hand: fingerprint the target, reuse the narrowest installed
 specialist tool at its lowest useful intensity (scanner output is a lead, never a finding), then

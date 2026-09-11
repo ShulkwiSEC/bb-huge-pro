@@ -1,8 +1,10 @@
 import os
 import warnings
 from datetime import timedelta
+from dotenv import load_dotenv
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"), override=False)
 
 
 def _get_env(key: str, default: str, *, secret: bool = False) -> str:

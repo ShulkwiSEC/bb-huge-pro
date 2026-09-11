@@ -1,0 +1,1 @@
+<section class="cx-card"><h2>Programs</h2><select id="cx-program-switch" class="cx-program-select" aria-label="Switch program">{% for item in programs %}<option value="{{ item.id }}"{% if item.id == program.id %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></section>

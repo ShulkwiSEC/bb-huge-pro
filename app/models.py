@@ -1002,6 +1002,7 @@ class AgentSession(db.Model):
     model = db.Column(db.String(100), nullable=True)
     total_cost_usd = db.Column(db.Float, nullable=False, default=0.0)
     total_tokens = db.Column(db.Integer, nullable=False, default=0)
+    last_result_key = db.Column(db.String(100), nullable=True)
     last_seq = db.Column(db.Integer, nullable=False, default=0)
     started_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
@@ -1031,6 +1032,7 @@ class RuntimeEvent(db.Model):
 
     __tablename__ = "runtime_events"
     __table_args__ = (
+        db.UniqueConstraint("program_id", "seq", name="uq_runtime_events_program_seq"),
         db.Index("ix_runtime_events_program_seq", "program_id", "seq"),
     )
 

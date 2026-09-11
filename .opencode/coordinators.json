@@ -1,0 +1,10 @@
+{
+  "coordinators": [
+    "recon-agent",
+    "identity-manager",
+    "validator",
+    "chain-builder",
+    "web3-auditor",
+    "report-writer"
+  ]
+}
