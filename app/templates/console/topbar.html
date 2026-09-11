@@ -1,5 +1,5 @@
 <header class="console-topbar">
   <a class="console-back" href="{{ url_for('programs.detail', pid=program.id) }}" aria-label="Back to program">←</a>
-  <div class="console-heading"><h1>{{ program.name }}</h1><p class="console-description">Monitor the live agent, guide the hunt, and review evidence as it arrives.</p><p class="console-meta">Program {{ "%03d"|format(program.id) }} <i></i> {{ program.field }} <i></i> {{ program.platform }} <i></i> Coverage {{ coverage_summary.completed }}/{{ coverage_summary.required }}{% if coverage_summary.blocked %} ({{ coverage_summary.blocked }} blocked){% endif %}</p></div>
+  <div class="console-heading"><h1>{{ program.name }}</h1><p class="console-meta">Program {{ "%03d"|format(program.id) }} <i></i> {{ program.field }} <i></i> {{ program.platform }} <i></i> Coverage {{ coverage_summary.completed }}/{{ coverage_summary.required }}{% if coverage_summary.blocked %} ({{ coverage_summary.blocked }} blocked){% endif %}</p></div>
   <span id="cx-pill" class="cx-pill is-{{ session.status if session else 'idle' }}"><span class="dot"></span><span id="cx-pill-text">{{ session.status if session else 'idle' }}</span></span>
 </header>
