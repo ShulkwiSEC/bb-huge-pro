@@ -16,4 +16,5 @@
 - [Scope guard markdown fail-closed](reference_scope_guard_markdown_failclosed.md) — runtime guard reads the program-record scope_in (not scope.yaml) and fail-closed-blocks ALL egress if it can't parse markdown-bulleted scope; fixed+verified 2026-09-11.
 - [System-build agents](project_system_build_agents.md) — dev-lifecycle-architect, deployment-architect, ux-lead/web/cli build bb-huge itself (NOT in coordinators.json); docs in documentations/system/.
 - [Commit on main](feedback_commit_on_main.md) — operator wants commits straight on main, no feature branches; still exclude other sessions' unrelated changes.
+- [Web hunting agent buildout](project_web_hunting_agent_buildout.md) — plan to add 15 vuln-class web hunting agents + playbooks across all 3 harnesses; catalog at memory/research/bb-hunting-agent-roster.md, awaiting sign-off before authoring.
 - [Agent file interface](feedback_agent_file_interface.md) — prefer a plaintext workspace file (e.g. programs/<slug>/secrets.md) the agent can cat over an MCP/DB fetch; DB stays source of truth, file is a read mirror.
