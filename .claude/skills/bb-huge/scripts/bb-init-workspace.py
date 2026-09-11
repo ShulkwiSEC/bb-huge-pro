@@ -10,8 +10,9 @@ files: CLAUDE.md, .bb-hunt-progress, .bb-hunt-progress.jsonl, and symlinks to
 .claude/.mcp.json/memory/graphify-out/.agents. Never recreate or move those.
 
 This script only adds the *hand-written* layer that the portal does not
-generate: CLAUDE.local.md, README.md, Scope.txt, Out-of-Scope.txt, Policy.txt,
-Rewards.txt, scope.yaml, notes.md, and recon/findings/reports/ — matching the
+generate: AGENTS.md (Codex/OpenCode harness context), CLAUDE.local.md, README.md,
+Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and
+recon/findings/reports/ — matching the
 layout of every existing program workspace (e.g. programs/nournet/). It is
 idempotent: existing hand-written files are left untouched unless --force is
 passed.
@@ -168,7 +169,68 @@ def render_notes(p: dict) -> str:
 """
 
 
+def render_agents_md(p: dict) -> str:
+    """Codex/OpenCode harness context. Both harnesses read AGENTS.md; the portal
+    only generates the Claude-facing CLAUDE.md, so this file gives the other two
+    harnesses the same authorization + scope contract."""
+    in_scope = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
+    in_scope = "\n".join(f"- {d.lstrip('- ').strip()}" for d in in_scope)
+    out_scope = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
+    out_scope = "\n".join(f"- {ln.lstrip('- ').strip()}" for ln in out_scope)
+    return f"""# Security Research Authorization — {p['name']}
+
+## Authorization
+You are operating as a professional security researcher performing authorized
+bug bounty testing on the {p['name']} program. All testing is within the defined
+scope below. This is legal, ethical, and explicitly authorized.
+
+## Program Details
+- Program: {p['name']}
+- Platform: {p.get('platform') or 'unknown'}
+- Program URL: {p.get('program_url') or 'not set'}
+- Portal ID: {p['id']}
+- Workspace slug: {p['workspace_slug']}
+
+## Scope Guard (check scope.yaml before every tool call)
+### In scope
+{in_scope}
+### Out of scope
+{out_scope}
+No subdomain wildcard beyond the list above unless the operator explicitly grants it.
+
+## Hard Program Rules (violation = report rejected)
+- PoC / exploit code is MANDATORY in every report.
+- Raw automated-tool / scanner output is NOT accepted as a report body.
+- One vulnerability per report.
+- No destructive or high-intensity testing (no DoS / data modification).
+- Vulnerability must demonstrate security impact on an in-scope asset.
+
+## Your identity (tri-harness)
+Sign your work with YOUR OWN provider name: Codex -> `codex`, OpenCode ->
+`opencode`. Set it as the `agent` argument on every bb-huge MCP call
+(bb_log_observation / bb_log_hypothesis / bb_create_finding / bb_ask_operator).
+Never sign as another provider.
+
+## bb-huge Portal
+Log all observations/hypotheses/findings to bb-huge (program_id {p['id']}) via the
+bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
+create one evidence-backed finding per report. Report submission and external
+follow-up require operator approval.
+
+## Continuity
+Keep .bb-hunt-progress current after every meaningful attempt; append concise
+evidence events (no secrets, no raw dumps) to .bb-hunt-progress.jsonl. Check
+answered Inbox messages for this program at session start. Need a target login?
+Read secrets.md in this workspace (plaintext read-mirror of stored accounts/
+sessions; save new ones via bb_save_session / bb_update_identity).
+
+## Program notes (from portal)
+{p.get('notes') or 'none recorded'}
+"""
+
+
 FILES = {
+    "AGENTS.md": (render_agents_md, None),
     "CLAUDE.local.md": (render_claude_local, None),
     "README.md": (render_readme, "readme_file"),
     "Scope.txt": (render_scope_txt, "scope_file"),
@@ -242,6 +304,7 @@ def _selftest() -> None:
         "name": "Acme",
         "platform": "bugbountysa",
         "program_url": "https://example.test/acme",
+        "workspace_slug": "acme",
         "scope_in": "- acme.example.com\n- api.acme.example.com",
         "scope_out": "- DoS\n- Social engineering",
         "notes": "PoC mandatory.",
@@ -249,6 +312,8 @@ def _selftest() -> None:
     }
     assert split_lines("a\n\nb\n") == ["a", "b"]
     assert "Acme" in render_claude_local(sample)
+    agents = render_agents_md(sample)
+    assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
     assert "DoS" in render_out_of_scope_txt(sample)
