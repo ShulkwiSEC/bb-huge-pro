@@ -1,8 +1,8 @@
-"""Disposable-email client for autonomous account registration.
+"""Disposable-email client for interactive account registration.
 
 Backs the Identity subsystem: provision a throwaway inbox, then read it to
 pull OTPs / magic links during a target's signup or password-reset flow so an
-agent never has to stop and ask the operator for an email account.
+the hunter does not need an operator-supplied email account.
 
 Providers are mail.tm and its twin mail.gw — free, no API key, plain REST,
 8 QPS/IP. Same JSON shape, so one client covers both; `PROVIDERS` is the only

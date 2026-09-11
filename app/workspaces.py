@@ -67,6 +67,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 ## Workflow
 
 - Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
+- Start or resume with the provider-neutral checklist in `.claude/skills/bb-huge/references/interactive-session-resume.md`.
 - The top-level session is the lead orchestrator: route specialist work through
   its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
@@ -98,17 +99,6 @@ def append_continuity_event(workspace: Path, program, event: str, result: str) -
     }
     with (workspace / ".bb-hunt-progress.jsonl").open("a", encoding="utf-8") as ledger:
         ledger.write(json.dumps(record, separators=(",", ":")) + "\n")
-
-
-def append_console_event(program, event: dict) -> None:
-    """Keep the human-readable console transcript beside the program workspace."""
-    root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
-    workspace = (root / program.workspace_slug).resolve()
-    if workspace.parent != root:
-        raise ValueError("program workspace escapes PROGRAMS_ROOT")
-    workspace.mkdir(parents=True, exist_ok=True)
-    with (workspace / ".bb-console-history.jsonl").open("a", encoding="utf-8") as history:
-        history.write(json.dumps(event, separators=(",", ":"), ensure_ascii=False) + "\n")
 
 
 def ensure_program_workspace(program) -> Path:
@@ -188,57 +178,6 @@ Load the program brief and local policy files.
             encoding="utf-8",
         )
     ledger.touch(exist_ok=True)
-
-    # Per-program goal stack (the autonomy brain reads these at session start and
-    # advances the short-term list one item at a time). Written only if absent, so
-    # operator/agent edits are never clobbered. See
-    # documentations/system/06-goals-and-prompts.md.
-    _write_if_absent(
-        workspace / "long-term-goal.md",
-        f"""# {program.name} — long-term goal
-
-Hunt this program to the agreed depth: every in-scope, high-value surface is tested or explicitly
-ruled out, and every confirmed finding reaches a submission-ready report.
-
-## Required behavior
-- Stay strictly inside the active scope (below); never submit externally without operator approval.
-- Prioritize by expected impact; record why (Observation priority + rationale).
-- Reproduce, validate, and minimize before reporting; preserve evidence.
-
-## Completion gates
-1. Every `hot` observation is `closed` (with a reason) or `promoted`.
-2. Every confirmed finding has a platform-ready report + a draft snapshot.
-3. No out-of-scope asset was tested; no un-gated external action occurred.
-
-## Active scope
-{program.scope_in or "Scope not recorded — do not test."}
-
-## Non-goals
-- Testing outside scope. Fan-out as a substitute for reasoning. Auto-submitting without approval.
-""",
-    )
-    _write_if_absent(
-        workspace / "short-term-goals.md",
-        f"""# {program.name} — short-term goals
-
-Live continuation checklist. Advance the first incomplete, currently-safe item; prove each with
-evidence before checking it. Update after every step.
-
-## In progress — do next
-- [ ] Load the program brief + local policy; run one targeted `graphify query`; record it below.
-
-## Pending
-- [ ] Bounded recon → assets/endpoints; prioritize the surface (hot/warm/cold + rationale).
-- [ ] Promote the highest-priority observation to a hypothesis and test it.
-
-## Current truth
-Fresh workspace (Program ID {program.id}). Nothing tested yet.
-
-## Stop conditions
-- Rate limit: record next-eligible time; do safe offline work. Never test out of scope.
-- Operator-only decision: ask via the Inbox, record the ID, continue independent work.
-""",
-    )
 
     write_program_secrets(program, workspace)
 
@@ -323,10 +262,3 @@ def write_program_secrets(program, workspace: Path | None = None) -> None:
         lines.append("_No sessions captured. After login, save one with `bb_save_session`._\n")
 
     (workspace / "secrets.md").write_text("\n".join(lines), encoding="utf-8")
-
-
-def _write_if_absent(path: Path, content: str) -> None:
-    """Write a scaffold file only if it doesn't exist, so re-running
-    ensure_program_workspace() never clobbers operator/agent edits."""
-    if not path.exists():
-        path.write_text(content, encoding="utf-8")

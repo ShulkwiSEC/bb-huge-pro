@@ -32,7 +32,6 @@ def create_app(config_object="config.Config"):
     from .routes.programs import programs_bp
     from .routes.settings import settings_bp
     from .routes.inbox import inbox_bp
-    from .routes.console import console_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(findings_bp)
@@ -40,7 +39,6 @@ def create_app(config_object="config.Config"):
     app.register_blueprint(programs_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(inbox_bp)
-    app.register_blueprint(console_bp)
 
     # Jinja helpers
     from .models import SEVERITY_COLORS, STATUS_COLORS, tag_style
@@ -64,8 +62,8 @@ def create_app(config_object="config.Config"):
         )
 
     with app.app_context():
-        # SQLite: WAL so readers (SSE console polls) don't block the runtime
-        # writer, and a busy_timeout so a momentary lock waits instead of
+        # SQLite: WAL lets portal and MCP readers coexist with writes, and a
+        # busy_timeout makes momentary contention wait instead of raising
         # raising "database is locked". No-op for non-sqlite backends.
         if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
             from sqlalchemy import event
@@ -84,9 +82,4 @@ def create_app(config_object="config.Config"):
         from .workspaces import ensure_program_workspace
         for program in Program.query.all():
             ensure_program_workspace(program)
-        # A web-process crash must not leave phantom running sessions or stale
-        # queue ownership. Durable worker PID identity keeps genuinely live hunts.
-        from .routes.api import recover_stale_state
-        recover_stale_state()
-
     return app

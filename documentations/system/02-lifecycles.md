@@ -6,7 +6,7 @@ using the system); the last two are *building* (agents maintaining the system it
 
 Each hunting phase is annotated `[owner → record]`: which specialist owns it and which portal
 record it writes. This is what makes a lifecycle executable by the orchestrator instead of a
-human-readable wishlist. Source list: [../../Bug_Bounty_Hunting_Lifecycles.txt](../../Bug_Bounty_Hunting_Lifecycles.txt).
+human-readable wishlist.
 
 > Design note carried over from that file's analysis: the three hunting lists are really
 > **Onboarding + one Hunt lifecycle with an auth phase**, not three separate lifecycles — the
@@ -65,7 +65,7 @@ Phase → owner → record:
 
 Dead-ends: a `closed` Observation (with a one-line rationale) or a `rejected` Hypothesis records
 "already ruled out" so the loop doesn't re-test it. (Both statuses already exist; the behavior
-rule is the guard — see [05-memory.md](05-memory.md) and [06](06-goals-and-prompts.md).)
+rule is the guard — see [05-memory.md](05-memory.md).)
 
 ---
 

@@ -53,7 +53,7 @@ class IdentityTests(unittest.TestCase):
         }
 
         with self.app.app_context():
-            p = Program(name="Acme", workspace_slug="acme")
+            p = Program(name="Acme", workspace_slug="acme", self_registration_allowed=True)
             db.session.add(p)
             db.session.commit()
             self.pid = p.id
@@ -62,11 +62,14 @@ class IdentityTests(unittest.TestCase):
         mailclient.provision, mailclient.list_messages = self._orig
         self.tmpdir.cleanup()
 
-    def test_provision_needs_no_gate(self):
-        # Self-registration is always available (no enable/disable gate).
+    def test_provision_requires_program_gate(self):
+        with self.app.app_context():
+            program = db.session.get(Program, self.pid)
+            program.self_registration_allowed = False
+            db.session.commit()
         r = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",
                              json={"label": "attacker"}, headers=self.h)
-        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.status_code, 403)
 
     def test_provision_and_multiple_identities_per_program(self):
         r = self.client.post(f"/api/v1/programs/{self.pid}/identities/provision",

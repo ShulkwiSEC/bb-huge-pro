@@ -12,15 +12,14 @@ access + login secret + a lifecycle status, scoped to `(program, label)`.
 - An existing account got locked/rate-limited (`status=burned`) and you need a fresh one.
 
 Don't use it to farm accounts for volume, to evade a target's abuse controls, or
-on any program where policy forbids account creation.
+on any program where policy forbids account creation. That's what the gate enforces.
 
-## Always available (no gate)
+## The gate
 
-`bb_provision_identity` is always available — no operator approval needed. Just
-register a disposable test account and get on with the hunt; don't stop to ask.
-Keep account creation within the program's scope/ToS, and save the captured
-session with `bb_save_session` so later runs reuse it. Recording an
-operator-*supplied* account with `bb_add_identity` is likewise unrestricted.
+`bb_provision_identity` requires `self_registration_allowed=true` on the
+program. If it is off, ask once through `bb_ask_operator`, record the Inbox ID,
+and continue independent work. Recording an operator-supplied account with
+`bb_add_identity` remains unrestricted.
 
 ## Reading stored accounts & sessions
 

@@ -1,7 +1,6 @@
 # 01 — Architecture: how everything works
 
-Status: current, with forward-looking parts marked **[design]**. Verify against code; update when
-an ownership boundary changes. This is the whole-system view; smaller units are in
+Status: current. Verify against code; update when an ownership boundary changes. This is the whole-system view; smaller units are in
 [04-components.md](04-components.md).
 
 ## The three things, wired over MCP
@@ -59,8 +58,7 @@ Each promoted record back-references its origin, so a Finding traces to its Hypo
 Observation, and any linked EvidenceRecord. **Programs** own Assets; Assets own Endpoints;
 ReconEntry rows hang off a Program. A Finding's `field` (`web`/`mobile`/`binary`/`source_code`)
 changes which references the skill layer loads. See [04-components.md](04-components.md) for the
-full model and the **prioritization gap** (Observations lack a `priority` field — the one real
-schema gap; see [06](06-goals-and-prompts.md)).
+full model. Observation `priority` and `rationale` keep triage order explicit.
 
 ## Orchestration model (lead + specialists)
 The top session is the **lead orchestrator**: it routes work, claims queue items, reviews
@@ -80,21 +78,10 @@ Rules that bind this: `.claude/rules/{orchestration,handoffs,operator-questions,
 Ownership invariants: one item → one primary owner; helpers can't spawn children, claim work, mutate
 lifecycle, or submit; external submission always needs the operator. Full detail in [03-workflows.md](03-workflows.md).
 
-## The autonomous layer **[design]**
-Per [AUTOMATION_ROADMAP.md](../AUTOMATION_ROADMAP.md): one SDK agent loop per active program, the
-program workspace as `cwd`, the bb-huge MCP server passed explicitly, the SDK session ID stored
-against the program and resumed after restarts. `.bb-hunt-progress` is the portable semantic
-checkpoint; `.bb-hunt-progress.jsonl` the sanitized evidence ledger. The loop is driven by:
-- **Goals** — a per-program long/short-term goal stack ([06](06-goals-and-prompts.md)).
-- **A dynamically assembled system prompt** — built per hunt from field/techstack → role →
-  coordinator + preloaded skills + harness namespace ([06](06-goals-and-prompts.md)).
-- **Hooks** — `PreToolUse` denies out-of-scope targets and unapproved submission; `Stop` runs the
-  memory checkpoint. Modeled on `oh-my-ctf` (see [sdk-references/oh-my-ctf-prior-art.md](../sdk-references/oh-my-ctf-prior-art.md)).
-
 ## Source-of-truth rule (load-bearing)
 Structured facts live in the **portal DB**; durable knowledge lives in the **memory vault**;
 per-program continuity lives in `programs/<slug>/.bb-hunt-progress(.jsonl)`. **Nothing important
-lives only in chat or only in an SDK transcript** — the transcript compacts and is host-local.
+lives only in an interactive chat** — sessions end and context compacts.
 
 ## Runtime & deployment (summary; full in [09](09-deployment.md))
 `run.py` → `create_app()` served by **waitress** (prod) or the Flask dev server when

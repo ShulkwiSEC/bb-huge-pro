@@ -1,13 +1,7 @@
 import json
 import mimetypes
 import os
-import glob
-import re
 from pathlib import Path
-import signal
-import subprocess
-import sys
-import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -36,10 +30,6 @@ from ..models import (
     OBSERVATION_CATEGORIES,
     OBSERVATION_STATUSES,
     OBSERVATION_PRIORITIES,
-    AgentSession,
-    RuntimeEvent,
-    AGENT_SESSION_STATUSES,
-    AGENT_BACKENDS,
     PLATFORMS,
     RECON_CATEGORIES,
     SEVERITIES,
@@ -364,8 +354,6 @@ def get_config():
 @api_key_required
 def get_stats():
     field_filter = request.args.get("field", "").strip()
-    agent_cost_usd = db.session.query(db.func.coalesce(db.func.sum(AgentSession.total_cost_usd), 0.0)).scalar()
-
     if field_filter:
         base = Finding.query.filter_by(field=field_filter)
         sev = {s: base.filter_by(severity=s).count() for s in SEVERITIES}
@@ -385,7 +373,6 @@ def get_stats():
                 "by_status": sta,
                 "by_agent": agt,
                 "by_field": by_field,
-                "agent_cost_usd": agent_cost_usd,
             }
         )
     else:
@@ -407,33 +394,8 @@ def get_stats():
                 "by_status": sta,
                 "by_agent": agt,
                 "by_field": by_field,
-                "agent_cost_usd": agent_cost_usd,
             }
         )
-
-
-@api_bp.get("/metrics/autonomy")
-@api_key_required
-def autonomy_metrics():
-    observations = Observation.query.count()
-    hypotheses = Hypothesis.query.count()
-    confirmed = Finding.query.filter_by(status="confirmed").count()
-    hot_confirmed = (
-        db.session.query(Finding.id)
-        .join(Hypothesis, Finding.hypothesis_id == Hypothesis.id)
-        .join(Observation, Hypothesis.observation_id == Observation.id)
-        .filter(Finding.status == "confirmed", Observation.priority == "hot")
-        .count()
-    )
-    total_cost = sum(float(session.total_cost_usd or 0) for session in AgentSession.query.all())
-    return jsonify({
-        "observations": observations,
-        "hypotheses": hypotheses,
-        "confirmed_findings": confirmed,
-        "signal_to_finding_rate": confirmed / observations if observations else None,
-        "prioritization_hit_rate": hot_confirmed / confirmed if confirmed else None,
-        "cost_per_confirmed_finding_usd": total_cost / confirmed if confirmed else None,
-    })
 
 
 @api_bp.get("/findings")
@@ -565,8 +527,6 @@ def create_finding():
 def update_finding(fid):
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
-    previous_status = finding.status
-
     _apply_fields(finding, data, [
         "title", "target", "platform", "field", "agent", "cwe",
         "description", "poc", "program_id",
@@ -611,12 +571,6 @@ def update_finding(fid):
 
     _touch(finding)
     _save()
-    if finding.program_id and finding.status == "confirmed" and previous_status != "confirmed":
-        checks = data.get("validation_checks") or []
-        _record_runtime_event(Program.query.get(finding.program_id), "validation", "confirmed", {
-            "finding_id": finding.id, "passed": checks,
-            "completion_ready": bool(checks),
-        })
     return jsonify(finding.to_dict())
 
 
@@ -698,10 +652,6 @@ def upload_artifact():
         **links,
     )
     _save(artifact)
-    _record_runtime_event(
-        Program.query.get(program_id), "artifact", artifact.media_type,
-        {"artifact_id": artifact.id, "name": artifact.original_name, "size": len(content)},
-    )
     return jsonify(artifact.to_dict()), 201
 
 
@@ -765,7 +715,7 @@ def create_program():
         logo_url=data.get("logo_url"),
         scope_in=data.get("scope_in", ""),
         scope_out=data.get("scope_out", ""),
-        auth_egress=data.get("auth_egress", ""),
+        self_registration_allowed=bool(data.get("self_registration_allowed", False)),
         notes=data.get("notes", ""),
         field=data.get("field", "web"),
         summary=data.get("summary", ""),
@@ -786,13 +736,15 @@ def update_program(pid):
     if "workspace_slug" in data:
         return jsonify({"error": "workspace_slug is immutable"}), 400
     _apply_fields(program, data, [
-        "name", "platform", "program_url", "scope_in", "scope_out", "auth_egress",
+        "name", "platform", "program_url", "scope_in", "scope_out",
         "field", "summary", "auto_brief", "tech_stack", "notes",
     ])
     if "logo_url" in data:
         program.logo_url = data.get("logo_url")
     if "active" in data:
         program.active = bool(data["active"])
+    if "self_registration_allowed" in data:
+        program.self_registration_allowed = bool(data["self_registration_allowed"])
     _touch(program)
     _save()
     from ..workspaces import ensure_program_workspace
@@ -1018,10 +970,10 @@ def delete_session(sid):
 
 # ── Identities (self-managed target accounts: email + login + lifecycle) ──────
 #
-# The layer that lets an agent self-register instead of stopping to ask the
+# The layer that lets a hunter self-register instead of stopping to ask the
 # operator for an account. `provision` mints a disposable inbox (app/mailclient.py);
-# self-registering test accounts is always available (core to hunting). The
-# agent then drives the target's signup via browser/curl, reads the OTP/magic
+# self-registration must be enabled for the program. The hunter then drives
+# the target's signup via browser/curl, reads the OTP/magic
 # link from GET .../inbox, stores the login secret via PATCH, captures the
 # cookie session with bb_save_session (AuthSession, same label), and sets
 # status=active. Many identities per program via distinct labels
@@ -1082,8 +1034,14 @@ def create_identity(pid):
 @api_key_required
 def provision_identity(pid):
     """Mint a disposable inbox and open a new identity (status=email_ready).
-    Always available — self-registering test accounts is core to hunting."""
-    _require_program(pid)
+    Gated because creating target accounts can violate program policy."""
+    program = Program.query.get_or_404(pid)
+    if not program.self_registration_allowed:
+        return jsonify({
+            "error": "self-registration is disabled for this program. Get operator "
+                     "approval and enable it before provisioning target accounts.",
+            "gate": "self_registration_allowed",
+        }), 403
     data = request.get_json(force=True) or {}
     provider = data.get("email_provider", mailclient.DEFAULT_PROVIDER)
     label = (data.get("label") or "default").strip() or "default"
@@ -1619,8 +1577,8 @@ def delete_recon(rid):
 def list_observations(pid):
     _require_program(pid)
     status = request.args.get("status", "").strip()
-    if status and status not in COVERAGE_STATUSES:
-        return jsonify({"error": f"status must be one of {COVERAGE_STATUSES}"}), 400
+    if status and status not in OBSERVATION_STATUSES:
+        return jsonify({"error": f"status must be one of {OBSERVATION_STATUSES}"}), 400
     category = request.args.get("category", "").strip()
     query = Observation.query.filter_by(program_id=pid)
     if status:
@@ -1702,8 +1660,7 @@ def update_observation(oid):
                 return err
             setattr(observation, field, data[field])
 
-    # Dead-end guard: closing an observation must record WHY, so the autonomous
-    # loop has a durable reason and won't silently re-test a ruled-out surface.
+    # Preserve why a surface was ruled out so later sessions do not repeat it.
     if observation.status == "closed" and not (observation.rationale or "").strip():
         return jsonify(
             {"error": "closing an observation requires a rationale (why it's a dead end)"}
@@ -1974,7 +1931,7 @@ def work_queue_next():
         query = query.filter_by(program_id=program_id)
 
     # Triage dequeues by priority (hot > warm > cold), then oldest-first within a
-    # tier — so the autonomous loop tests the most promising surface first.
+    # tier so the next interactive session starts with the best signal.
     order_cols = []
     if kind == "triage":
         order_cols.append(
@@ -2800,11 +2757,6 @@ def create_inbox_message():
     )
     item.options = options
     _save(item)
-    if item.program:
-        _record_runtime_event(item.program, "question", item.kind, {
-            "inbox_id": item.id, "subject": item.subject, "priority": item.priority,
-        })
-
     from ..utils import notify_event_async
     notify_event_async("inbox.created", {
         "title": item.subject,
@@ -2857,10 +2809,6 @@ def answer_inbox_message(message_id):
     item.answer = answer
     item.answered_at = datetime.now(timezone.utc)
     _save()
-    if item.program:
-        _record_runtime_event(item.program, "question_answered", item.kind, {
-            "inbox_id": item.id, "subject": item.subject,
-        })
     return jsonify(item.to_dict())
 
 
@@ -2876,509 +2824,31 @@ def dismiss_inbox_message(message_id):
     return jsonify(item.to_dict())
 
 
-# ── Autonomous worker: agent session + ordered activity stream ───────────────
-# One AgentSession per program holds the resumable provider session id + running
-# cost/status; runtime_events is the ordered, replayable activity log the console
-# consumes over SSE with ?after=<seq>. Workers and operator controls can both
-# append, so the cursor increment is an atomic database update.
-
-_EVENT_SECRET_KEYS = {
-    "token", "password", "passwd", "secret", "cookie", "cookies", "authorization",
-    "auth", "api_key", "apikey", "access_token", "refresh_token", "session", "flag",
-}
-
-_EVENT_SECRET_TEXT = re.compile(
-    r"(?i)(authorization\s*[:=]\s*|cookie\s*[:=]\s*|(?:access_)?token=|password=)"
-    r"(?:bearer\s+)?[^\s'\"&]+"
-)
-
-
-def _redact_event_text(value):
-    redacted = _EVENT_SECRET_TEXT.sub(lambda match: match.group(1) + "[redacted]", value)
-    for name, secret in os.environ.items():
-        if secret and len(secret) >= 8 and any(mark in name.upper() for mark in ("TOKEN", "SECRET", "PASSWORD", "API_KEY")):
-            redacted = redacted.replace(secret, "[redacted]")
-    return redacted
-
-
-def _redact_event_payload(value):
-    """Never let a secret land in the activity log. Redacts values whose key
-    looks sensitive, recursively; leaves everything else intact."""
-    if isinstance(value, dict):
-        out = {}
-        for k, v in value.items():
-            if isinstance(k, str) and k.lower() in _EVENT_SECRET_KEYS:
-                out[k] = "[redacted]"
-            else:
-                out[k] = _redact_event_payload(v)
-        return out
-    if isinstance(value, list):
-        return [_redact_event_payload(v) for v in value]
-    if isinstance(value, str):
-        return _redact_event_text(value)
-    return value
-
-
-def _get_or_create_agent_session(pid):
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    if session is None:
-        session = AgentSession(program_id=pid)
-        db.session.add(session)
-        db.session.commit()
-    return session
-
-
-def _next_event_seq(session):
-    return db.session.execute(
-        db.update(AgentSession)
-        .where(AgentSession.id == session.id)
-        .values(last_seq=AgentSession.last_seq + 1)
-        .returning(AgentSession.last_seq)
-    ).scalar_one()
-
-
-def _event_retention():
-    try:
-        return max(100, int(os.environ.get("BB_HUGE_RUNTIME_EVENT_RETENTION", "2000")))
-    except ValueError:
-        return 2000
-
-
-def _record_runtime_event(program, event_type, subtype=None, payload=None):
-    session = _get_or_create_agent_session(program.id)
-    event = RuntimeEvent(
-        program_id=program.id, agent_session_id=session.id, seq=_next_event_seq(session),
-        type=event_type, subtype=subtype,
-    )
-    event.payload = _redact_event_payload(payload or {})
-    db.session.add(event)
-    keep = _event_retention()
-    if event.seq > keep:
-        RuntimeEvent.query.filter(
-            RuntimeEvent.program_id == program.id,
-            RuntimeEvent.seq <= event.seq - keep,
-        ).delete(synchronize_session=False)
-    _touch(session)
-    _save()
-    from ..workspaces import append_console_event
-    append_console_event(program, event.to_dict())
-    return event
-
-
-@api_bp.get("/programs/<int:pid>/agent-session")
-@api_key_required
-def get_agent_session(pid):
-    _require_program(pid)
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    return jsonify(session.to_dict() if session else None)
-
-
-@api_bp.post("/programs/<int:pid>/agent-session")
-@api_key_required
-def upsert_agent_session(pid):
-    _require_program(pid)
-    data = request.get_json(force=True) or {}
-    session = _get_or_create_agent_session(pid)
-
-    if "backend" in data:
-        if data["backend"] not in AGENT_BACKENDS:
-            return jsonify({"error": f"backend must be one of {AGENT_BACKENDS}"}), 400
-        session.backend = data["backend"]
-    if "status" in data:
-        if data["status"] not in AGENT_SESSION_STATUSES:
-            return jsonify({"error": f"status must be one of {AGENT_SESSION_STATUSES}"}), 400
-        session.status = data["status"]
-        if data["status"] == "running" and session.started_at is None:
-            session.started_at = datetime.now(timezone.utc)
-    for field in ("provider_session_id", "model"):
-        if field in data:
-            setattr(session, field, data[field])
-    if "total_cost_usd" in data:
-        session.total_cost_usd = float(data["total_cost_usd"])
-    result_key = data.get("record_key")
-    new_result = not result_key or result_key != session.last_result_key
-    if "cost_delta_usd" in data and new_result:
-        session.total_cost_usd = (session.total_cost_usd or 0.0) + float(data["cost_delta_usd"])
-    if "token_delta" in data and new_result:
-        session.total_tokens = (session.total_tokens or 0) + int(data["token_delta"])
-    if result_key and new_result:
-        session.last_result_key = str(result_key)[:100]
-    if "total_tokens" in data:
-        session.total_tokens = int(data["total_tokens"])
-
-    _touch(session)
-    _save()
-    return jsonify(session.to_dict())
-
-
-@api_bp.post("/programs/<int:pid>/events")
-@api_key_required
-def append_runtime_event(pid):
-    program = Program.query.get_or_404(pid)
-    data = request.get_json(force=True) or {}
-    event_type = (data.get("type") or "").strip()
-    if not event_type:
-        return jsonify({"error": "type is required"}), 400
-
-    event = _record_runtime_event(program, event_type, data.get("subtype"), data.get("payload"))
-    return jsonify(event.to_dict()), 201
-
-
-@api_bp.get("/programs/<int:pid>/events")
-@api_key_required
-def list_runtime_events(pid):
-    _require_program(pid)
-    after = request.args.get("after", default=0, type=int)
-    limit = min(request.args.get("limit", default=200, type=int), 1000)
-    events = (
-        RuntimeEvent.query.filter(RuntimeEvent.program_id == pid, RuntimeEvent.seq > after)
-        .order_by(RuntimeEvent.seq.asc())
-        .limit(limit)
-        .all()
-    )
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    return jsonify(
-        {
-            "events": [e.to_dict() for e in events],
-            "last_seq": session.last_seq if session else 0,
-            "session": session.to_dict() if session else None,
-        }
-    )
-
-
-# ── Hunt control: start/stop the autonomous worker subprocess ────────────────
-# One worker process per program (app.worker). Tracked in-process; the durable
-# state is AgentSession.status (the worker sets running/idle). Runs under the
-# .venv interpreter where claude_agent_sdk is installed. See
-# documentations/system/07-sdk-harness.md.
-
-_WORKERS = {}  # program_id -> subprocess.Popen
-
-
-def _repo_root():
-    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-
-def _worker_python():
-    """Prefer the repo .venv interpreter (has claude_agent_sdk); fall back to the
-    current interpreter."""
-    venv_py = os.path.join(_repo_root(), ".venv", "bin", "python")
-    return venv_py if os.path.exists(venv_py) else sys.executable
-
-
-def _worker_pid_path(pid, programs_root=None):
-    root = programs_root or current_app.config.get("PROGRAMS_ROOT") or _repo_root()
-    return os.path.join(root, f".worker-{pid}.pid")
-
-
-def _saved_worker_pid(pid):
-    try:
-        with open(_worker_pid_path(pid), encoding="utf-8") as pid_file:
-            worker_pid = int(pid_file.read().strip())
-        with open(f"/proc/{worker_pid}/cmdline", "rb") as cmdline_file:
-            cmdline = cmdline_file.read().split(b"\0")
-    except (OSError, ValueError):
-        return None
-    expected = [b"-m", b"app.worker", str(pid).encode()]
-    return worker_pid if all(part in cmdline for part in expected) else None
-
-
-def _known_worker_pid(pid):
-    proc = _WORKERS.get(pid)
-    if proc and proc.poll() is None:
-        return proc.pid
-    return _saved_worker_pid(pid)
-
-
-def worker_running(pid):
-    return _known_worker_pid(pid) is not None
-
-
-def record_operator_message(program, text):
-    """Append one durable operator message for the running worker to consume."""
-    return _record_runtime_event(program, "you", "operator", {"text": text})
-
-
-def _running_worker_ids(programs_root=None):
-    root = programs_root or current_app.config.get("PROGRAMS_ROOT") or _repo_root()
-    ids = set(_WORKERS)
-    for path in glob.glob(os.path.join(root, ".worker-*.pid")):
-        try:
-            ids.add(int(os.path.basename(path)[8:-4]))
-        except ValueError:
-            continue
-    return {pid for pid in ids if _known_worker_pid(pid) is not None}
-
-
-def _worker_start_guard(programs_root=None):
-    try:
-        maximum = int(os.environ.get("BB_HUGE_MAX_CONCURRENT_HUNTS", "4"))
-    except ValueError:
-        maximum = 4
-    running = _running_worker_ids(programs_root)
-    if len(running) >= max(1, maximum):
-        return f"global worker concurrency limit reached ({len(running)}/{max(1, maximum)})"
-
-    raw_ceiling = os.environ.get("BB_HUGE_GLOBAL_SPEND_CEILING_USD")
-    if raw_ceiling:
-        try:
-            ceiling = float(raw_ceiling)
-            total = sum(float(session.cost_usd or 0) for session in AgentSession.query.all())
-            if total >= ceiling:
-                return f"global spend ceiling reached (${total:.2f} ≥ ${ceiling:.2f})"
-        except ValueError:
-            pass
-    return None
-
-
-def spawn_hunt_worker(pid, *, budget_usd=None, backend=None, prompt=None,
-                      base_url=None, dev_key="", programs_root=""):
-    """Start the autonomous worker subprocess for a program (shared by the dev-key
-    API and the session-authed console). Returns a result dict; caller sets status."""
-    if worker_running(pid):
-        return {"outcome": "already_running", "program_id": pid, "pid": _known_worker_pid(pid)}
-    if backend is not None and backend not in AGENT_BACKENDS:
-        return {"outcome": "invalid_backend", "program_id": pid,
-                "reason": f"backend must be one of {AGENT_BACKENDS}"}
-    refusal = _worker_start_guard(programs_root)
-    if refusal:
-        return {"outcome": "refused", "program_id": pid, "reason": refusal}
-
-    cmd = [_worker_python(), "-m", "app.worker", str(pid)]
-    if budget_usd is not None:
-        cmd += ["--budget", str(budget_usd)]
-    if backend:
-        cmd += ["--backend", str(backend)]
-    if prompt:
-        cmd += ["--prompt", str(prompt)]
-
-    env = dict(os.environ)
-    if base_url:
-        env.setdefault("BB_HUGE_URL", base_url.rstrip("/"))
-    env.setdefault("DEV_KEY", dev_key or env.get("DEV_KEY", ""))
-    if programs_root:
-        env.setdefault("PROGRAMS_ROOT", programs_root)
-
-    # Capture the worker's stdout/stderr to a log so an immediate failure (e.g.
-    # preflight refused because the SDK/device auth aren't present in this
-    # environment) is diagnosable instead of vanishing.
-    log_dir = programs_root or _repo_root()
-    try:
-        os.makedirs(log_dir, exist_ok=True)
-        log = open(os.path.join(log_dir, f".worker-{pid}.log"), "ab")
-    except Exception:
-        log = None
-    # Give the worker and every provider/MCP process it launches one process
-    # group so the stop control can cancel the whole hunt, not just its wrapper.
-    proc = subprocess.Popen(
-        cmd, cwd=_repo_root(), env=env, stdout=log, stderr=log,
-        start_new_session=True,
-    )
-    _WORKERS[pid] = proc
-    with open(_worker_pid_path(pid, programs_root), "w", encoding="utf-8") as pid_file:
-        pid_file.write(str(proc.pid))
-    return {"outcome": "started", "program_id": pid, "pid": proc.pid}
-
-
-def terminate_hunt_worker(pid):
-    proc = _WORKERS.get(pid)
-    worker_pid = _known_worker_pid(pid)
-    if worker_pid is None:
-        return {"outcome": "already_stopped", "program_id": pid}
-    process_group = os.getpgid(worker_pid)
-    os.killpg(process_group, signal.SIGTERM)
-    if proc and proc.poll() is None:
-        try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            os.killpg(process_group, signal.SIGKILL)
-            proc.wait(timeout=10)
-    else:
-        # A restarted portal cannot wait() on a worker it did not spawn.
-        for _ in range(100):
-            if not os.path.exists(f"/proc/{worker_pid}"):
-                break
-            time.sleep(0.1)
-        else:
-            os.killpg(process_group, signal.SIGKILL)
-    _WORKERS.pop(pid, None)
-    try:
-        os.remove(_worker_pid_path(pid))
-    except OSError:
-        pass
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    if session:
-        session.status = "stopped"
-        db.session.commit()
-    return {"outcome": "stopped", "program_id": pid}
-
-
-@api_bp.post("/programs/<int:pid>/hunt/start")
-@api_key_required
-def start_hunt(pid):
-    _require_program(pid)
-    data = request.get_json(silent=True) or {}
-    result = spawn_hunt_worker(
-        pid,
-        budget_usd=data.get("budget_usd"),
-        backend=data.get("backend"),
-        prompt=data.get("prompt"),
-        base_url=request.host_url,
-        dev_key=current_app.config.get("DEV_KEY", ""),
-        programs_root=current_app.config.get("PROGRAMS_ROOT", ""),
-    )
-    status = 409 if result["outcome"] == "already_running" else 429 if result["outcome"] == "refused" else 400 if result["outcome"] == "invalid_backend" else 200
-    return jsonify(result), status
-
-
-@api_bp.get("/programs/<int:pid>/hunt/plan")
-@api_key_required
-def hunt_plan(pid):
-    program = Program.query.get_or_404(pid)
-    from ..providers.runtime import describe_plan
-    from ..providers.config import resolve
-    workspace = os.path.join(
-        current_app.config.get("PROGRAMS_ROOT") or os.path.join(_repo_root(), "programs"),
-        program.workspace_slug,
-    )
-    effective = resolve(workspace, {
-        "backend": request.args.get("backend"),
-        "model": request.args.get("model"),
-    })
-    plan = describe_plan(program.to_dict(), workspace, **effective["values"])
-    plan["effective_config"] = effective
-    return jsonify(plan)
-
-
-@api_bp.post("/programs/<int:pid>/hunt/message")
-@api_key_required
-def message_hunt(pid):
-    program = Program.query.get_or_404(pid)
-    text = ((request.get_json(silent=True) or {}).get("text") or "").strip()
-    if not text:
-        return jsonify({"error": "empty message"}), 400
-    event = record_operator_message(program, text)
-    resumed = False
-    if not worker_running(pid):
-        result = spawn_hunt_worker(
-            pid, prompt=text, base_url=request.host_url,
-            dev_key=current_app.config.get("DEV_KEY", ""),
-            programs_root=current_app.config.get("PROGRAMS_ROOT", ""),
-        )
-        resumed = result.get("outcome") == "started"
-    response = event.to_dict()
-    response["resumed"] = resumed
-    return jsonify(response), 201
-
-
-@api_bp.post("/programs/<int:pid>/hunt/stop")
-@api_key_required
-def stop_hunt(pid):
-    _require_program(pid)
-    return jsonify(terminate_hunt_worker(pid))
-
-
-@api_bp.post("/programs/<int:pid>/hunt/reset")
-@api_key_required
-def reset_hunt(pid):
-    program = Program.query.get_or_404(pid)
-    terminate_hunt_worker(pid)
-    session = _get_or_create_agent_session(pid)
-    session.provider_session_id = None
-    session.status = "idle"
-    _save()
-    event = _record_runtime_event(program, "session_end", "reset", {"text": "Session reset by operator"})
-    return jsonify({"outcome": "reset", "program_id": pid, "event": event.to_dict()})
-
-
-@api_bp.get("/programs/<int:pid>/hunt/status")
-@api_key_required
-def hunt_status(pid):
-    _require_program(pid)
-    running = worker_running(pid)
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    return jsonify({
-        "program_id": pid,
-        "process_running": running,
-        "pid": _known_worker_pid(pid) if running else None,
-        "session": session.to_dict() if session else None,
-    })
-
-
-# ── Phase S: safety/ops — kill switch, stale-claim recovery, event retention ──
-
-def terminate_all_workers():
-    """Global kill switch: stop every running worker. Returns the pids stopped."""
-    stopped = []
-    for pid in _running_worker_ids():
-        if terminate_hunt_worker(pid)["outcome"] == "stopped":
-            stopped.append(pid)
-    return stopped
-
-
-@api_bp.post("/hunt/stop-all")
-@api_key_required
-def stop_all_hunts():
-    stopped = terminate_all_workers()
-    # mark any running sessions idle
-    for session in AgentSession.query.filter_by(status="running").all():
-        session.status = "stopped"
-    db.session.commit()
-    return jsonify({"outcome": "stopped_all", "programs": stopped, "count": len(stopped)})
-
+# ── Work-queue recovery ───────────────────────────────────────────────────────
 
 @api_bp.post("/work-queue/recover")
 @api_key_required
 def recover_stale_claims():
-    """Release work-queue claims whose owner is gone (idempotent recovery). A claim
-    older than `older_than_minutes` with no live worker is reset so the item is
-    reclaimable. Returns per-kind counts."""
+    """Release abandoned interactive-session claims after a bounded timeout."""
     minutes = request.args.get("older_than_minutes", default=30, type=int)
-    return jsonify(recover_stale_state(minutes))
-
-
-def recover_stale_state(minutes=30):
-    """Idempotently release abandoned work and mark orphan running sessions stopped."""
+    if minutes < 1:
+        return jsonify({"error": "older_than_minutes must be at least 1"}), 400
     cutoff = datetime.now(timezone.utc) - timedelta(minutes=minutes)
     counts = {}
     for kind, model in _WORK_QUEUE_MODELS.items():
-        rows = (
-            model.query.filter(model.claimed_by.isnot(None), model.claimed_at < cutoff).all()
-        )
+        rows = model.query.filter(
+            model.claimed_by.isnot(None), model.claimed_at < cutoff
+        ).all()
         for row in rows:
             row.claimed_by = None
             row.claimed_at = None
         counts[kind] = len(rows)
-    stopped_sessions = 0
-    for session in AgentSession.query.filter_by(status="running").all():
-        if not worker_running(session.program_id):
-            session.status = "stopped"
-            stopped_sessions += 1
     db.session.commit()
-    return {
-        "outcome": "recovered", "released": counts,
-        "stopped_sessions": stopped_sessions, "older_than_minutes": minutes,
-    }
-
-
-@api_bp.post("/programs/<int:pid>/events/prune")
-@api_key_required
-def prune_events(pid):
-    """Event retention: keep the most recent `keep` events for a program, delete
-    older ones (bounded activity log). Returns the deleted count."""
-    _require_program(pid)
-    keep = request.args.get("keep", default=2000, type=int)
-    session = AgentSession.query.filter_by(program_id=pid).first()
-    high = session.last_seq if session else 0
-    threshold = high - keep
-    deleted = 0
-    if threshold > 0:
-        deleted = (
-            RuntimeEvent.query.filter(RuntimeEvent.program_id == pid, RuntimeEvent.seq <= threshold)
-            .delete(synchronize_session=False)
-        )
-        db.session.commit()
-    return jsonify({"outcome": "pruned", "deleted": deleted, "kept_after_seq": max(0, threshold)})
+    return jsonify({
+        "outcome": "recovered",
+        "released": counts,
+        "older_than_minutes": minutes,
+    })
 
 
 # ── Report prepare-submission: snapshot a draft + apply the fail-closed gate ──

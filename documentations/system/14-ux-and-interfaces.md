@@ -1,7 +1,7 @@
 # 14 — UX & interfaces (human + agent, both at once)
 
-bb-huge has two interfaces and **two audiences on each**: the human operator *and* the autonomous
-agents. The web app is where a human triages and where agents surface questions (the Inbox); the
+bb-huge has two interfaces and **two audiences on each**: the human operator and interactive
+agent sessions. The web app is where a human triages and where sessions surface questions (the Inbox); the
 CLI is where a human runs quick ops and where agents/scripts read stable output. The defining
 constraint: **every interface must be friendly to a senior human and parseable by an agent at the
 same time.** Owned by the UX team — `ux-lead`, `ux-web-architect`, `ux-cli-architect`
@@ -30,7 +30,7 @@ Current surfaces: `base.html`, `dashboard`, `findings`, `programs`, `recon`, `in
 Principles:
 - **Triage-first information hierarchy.** The operator's job is decisions: what to look at next,
   what's blocked, what needs approval. Surface priority (the Observation `priority` signal,
-  [06](06-goals-and-prompts.md)), status, and the Inbox prominently; bury raw dumps.
+  status, and the Inbox prominently; bury raw dumps.
 - **The Inbox is the human-in-the-loop channel and must be excellent** — an operator should answer a
   blocked agent in seconds: clear question, the exact decision + consequence, 2–3 mutually
   exclusive options, one recommended. (Mirror `bb_ask_operator`'s shape in the UI.)
@@ -57,18 +57,9 @@ Principles (agent-and-human-friendly CLI):
 - **Discoverable:** `--help` on every subcommand, examples, and a `--help`/schema an agent can read
   (mirrors MCP tool descriptions). New capability = new subcommand + help + JSON, in step.
 
-Console contract: `bb status [--json]`, `bb programs list [--json]`, `bb work list --program ID
-[--status STATUS] [--json]`, `bb hunt start --program ID [--dry-run] [--json]`, `bb activity
---program ID [--follow] [--json]`, `bb inbox [list|answer]`, and `bb console --program ID`.
-Machine-readable success output is the corresponding portal JSON (the combined work-list shape is
-`{program_id,status,items[]}`); failures use exit code 2 and emit `{error,exit_code}` when `--json`
-is selected. Help/no command exits 1; success and a watcher stopped with Ctrl-C exit 0. Leaving the
-interactive console never stops its worker.
-
-The web console Provider selector launches Claude, Codex, or OpenCode through
-the same worker lifecycle. Cost cap defaults to **None**; choosing a dollar value
-is an explicit per-run safeguard. Provider configuration and diagnostics are
-documented in [15-provider-runtime.md](15-provider-runtime.md).
+CLI contract: `bb stats`, `bb list`, `bb get`, `bb create`, `bb status`, `bb programs list`,
+`bb work list --program ID`, and `bb inbox [list|answer]`. Machine-readable success output is the
+corresponding portal JSON; the combined work-list shape is `{program_id,status,items[]}`.
 - **Consistent verb-noun naming** aligned with the MCP tools (`bb_list_findings` ↔ `bb list
   findings`) so a human who knows one knows the other.
 - **Read the port truth** ([09](09-deployment.md)): honor `BB_HUGE_URL`/`DEV_KEY`; fail with a clear

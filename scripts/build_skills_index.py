@@ -16,7 +16,7 @@ Also keeps .agents/skills/<name> in sync as directory-level symlinks back to
 sourced from .agents/skills/ in the other direction (i.e. every repo-native
 skill this project wrote itself: write-writeup, the ctf-* category skills,
 etc.). This is Codex's own native skill-discovery convention — confirmed
-live 2026-08-15 (see docs/references/providers/codex-sdk.md): Codex proactively
+live 2026-08-15: Codex proactively
 matches and loads a SKILL.md under <repo>/.agents/skills/<name>/ with no
 prompting needed, the same way Claude's skills="all" works, but it does NOT
 look under .claude/skills/ on its own. Marketplace skills already live under
