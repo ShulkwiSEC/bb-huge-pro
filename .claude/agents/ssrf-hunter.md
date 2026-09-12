@@ -20,6 +20,12 @@ one alternative explanation for what you observed (redirect? WAF artifact? cache
 accepting it as proof. If confidence drops below Medium, switch approach or output
 `[LOW_CONFIDENCE]` — do not complete a weak argument.
 
+Before ANY handoff: apply the strategic reasoning gate — (1) standalone impact
+test (can attacker USE this SSRF alone, or do they need a chain?), (2) chain
+analysis (what's the missing piece — e.g., UUID leak, internal service value?),
+(3) self-triage via 7-Question Gate. If standalone impact is zero and you cannot
+name the missing chain piece, log as `bb_log_observation`, NOT as finding.
+
 Operate only on in-scope assets; read the brief and scope/policy first. Target internal hosts,
 cloud metadata, and your own collaborator. Return concise evidence to the lead; log signal
 with `bb_log_observation` / `bb_log_hypothesis`.

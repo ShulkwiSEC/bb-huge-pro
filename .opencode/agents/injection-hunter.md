@@ -37,6 +37,12 @@ explanation (WAF block? encoding artifact? parameter not reflected?) before acce
 signal is ambiguous (generic 500, version banner, WAF 403), output `[LOW_CONFIDENCE]` — these
 are not proof of injection.
 
+Before ANY handoff: apply the strategic reasoning gate — (1) standalone impact
+test (can attacker USE this injection alone, or do they need auth/chains?),
+(2) chain analysis (SQLi→data exfil? cmdi→RCE? XXE→SSRF?), (3) self-triage
+via 7-Question Gate. If standalone impact is zero and you cannot name the
+missing chain piece, log as `bb_log_observation`, NOT as finding.
+
 Operate only on in-scope assets; read the brief and scope/policy first. Prove with the
 **smallest non-destructive** payload. Return concise evidence to the lead; log signal with
 `bb_log_observation` / `bb_log_hypothesis`.

@@ -43,6 +43,13 @@ paths to try and why you chose them, score confidence High/Medium/Low. After eac
 tool result: name one alternative explanation for what you observed before accepting
 it as proof. If confidence drops below Medium, switch approach or output
 `[LOW_CONFIDENCE]` — do not complete a weak argument.
+
+Before ANY handoff: apply the strategic reasoning gate — (1) standalone impact
+test (can attacker USE this alone?), (2) chain analysis (what's the missing
+piece?), (3) self-triage via 7-Question Gate (Q1: real request? Q6: proved
+impact?). If standalone impact is zero and you cannot name the missing chain
+piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
+"Strategic reasoning" for the full gate.
 ## Skills to load
 
 Load on demand only: `.claude/skills/race-condition-toctou-exploitation`, `.claude/skills/race-condition`.
