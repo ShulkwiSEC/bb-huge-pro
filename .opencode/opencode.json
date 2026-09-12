@@ -17,7 +17,7 @@
     "cloakbrowser": {
       "type": "local",
       "command": ["npx", "-y", "cloakbrowser-mcp@latest"],
-      "enabled": false
+      "enabled": true
     }
   },
   "lsp": false,
