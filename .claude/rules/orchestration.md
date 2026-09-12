@@ -36,8 +36,13 @@ confident-but-wrong conclusions.
 4. **Interpret results.** What does this output actually prove? What else could
    explain the same signal? Name at least one alternative explanation before
    accepting the result.
-5. **Update confidence.** Did the result raise or lower your confidence? Why?
-   If confidence dropped below Medium, consider a different approach or escalate.
+5. **Brainstorm and poll (3 perspectives).** Before finalizing your conclusion,
+   check it against three viewpoints (see `brainstorm-poll.md`):
+   - **Attacker:** Can I actually exploit this? What's missing?
+   - **Defender/Triager:** Why would this get rejected? What's weak?
+   - **Chain:** Does this need chaining? Is the chain real?
+   If any perspective says KILL, investigate why. If two disagree, the more
+   conservative one wins. If all three agree, confidence moves to High.
 
 ### When uncertain
 
