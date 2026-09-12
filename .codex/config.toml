@@ -1,8 +1,8 @@
 [agents]
 
 [mcp_servers.bb-huge]
-command = "python"
-args = ["scripts/run_bb_huge_mcp.py"]
+command = "/usr/bin/python3"
+args = ["/data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
 
 [mcp_servers.cloakbrowser]
 command = "npx"

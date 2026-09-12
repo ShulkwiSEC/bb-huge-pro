@@ -55,6 +55,28 @@ def _rewrite(text: str) -> str:
     return _REWRITE_RE.sub(".codex/", text)
 
 
+def _normalize_skill(text: str) -> str:
+    """Repair the common generated-source typo `---## Heading` at EOF of YAML.
+
+    Keep the hand-authored source untouched while ensuring Codex receives valid
+    frontmatter. Other malformed frontmatter is reported by validation.
+    """
+    if text.startswith("---\n"):
+        end = text.find("\n---", 4)
+        if end >= 0:
+            close_end = end + 4
+            if text[close_end:close_end + 2] == "##":
+                text = text[:close_end] + "\n\n" + text[close_end:]
+        # YAML interprets multiple bracketed placeholders as one malformed
+        # flow sequence; quote the common CLI hint form before Codex parses it.
+        text = re.sub(
+            r'(?m)^(argument-hint:\s+)(\[[^\n]+\])\s+(\[[^\n]+\])\s*$',
+            r'\1"\2 \3"',
+            text,
+        )
+    return text
+
+
 def _generate() -> dict[Path, bytes]:
     """Compute the full desired .codex/ tree as {relative_path: content}."""
     desired: dict[Path, bytes] = {}
@@ -69,6 +91,8 @@ def _generate() -> dict[Path, bytes]:
             rel = source.relative_to(CLAUDE_DIR)
             if source.suffix in _TEXT_SUFFIXES:
                 text = source.read_text(errors="replace")
+                if source.name == "SKILL.md":
+                    text = _normalize_skill(text)
                 text = _rewrite(text)
                 desired[rel] = text.encode()
             else:
@@ -84,9 +108,9 @@ def _generate() -> dict[Path, bytes]:
     desired[Path("config.toml")] = (
         b"[agents]\n\n"
         b"[mcp_servers.bb-huge]\n"
-        b'command = "python"\n'
-        b'args = ["scripts/run_bb_huge_mcp.py"]\n\n'
-        b"[mcp_servers.cloakbrowser]\n"
+        + f'command = {json.dumps(sys.executable)}\n'.encode()
+        + f'args = {json.dumps([str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py")])}\n\n'.encode()
+        + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n'
     )
