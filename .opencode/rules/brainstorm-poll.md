@@ -30,9 +30,8 @@ Every high-stakes decision gets polled against three viewpoints:
 - Does this violate the program's scope or exclusions?
 - Is this a known issue or duplicate?
 - Would I pay $500+ for this report?
-- **Does this class of bug have real impact on THIS endpoint?** (see domain
-  rules: CORS needs sensitive data + credentials, CSRF needs state-changing,
-  open redirect needs chain, missing headers = info, version leak = info)
+- **"So what?"** — Can I answer "what can the attacker DO with this RIGHT NOW?"
+  with a concrete action? If not, the triager rejects it.
 
 ### 3. Chain Perspective
 "Does this need something else to matter?"

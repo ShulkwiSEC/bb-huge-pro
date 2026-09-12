@@ -103,30 +103,12 @@ Kill immediately if:
 - "Might be chained with..." → build it first → KILL Q1
 - More than 2 preconditions simultaneously required → KILL Q1
 - "API returns extra fields" → if not sensitive = not a bug → KILL Q2
-
-## Domain-Specific Kill Rules (non-negotiable)
-
-These override any confidence score. A technically correct finding with zero
-impact is NOT a finding:
-
-- **CORS on non-sensitive endpoint** → KILL. CORS is only a finding when the
-  endpoint returns PII/credentials/tokens AND has Allow-Credentials: true.
-  CORS on public APIs, health checks, static pages = informational, not
-  reportable. Severity: Informational at best.
-- **CSRF on read-only action** → KILL. CSRF on GET requests or non-state-
-  changing endpoints = not a finding.
-- **Missing security headers alone** → KILL. CSP/HSTS/X-Frame-Options
-  missing = informational, never Medium+.
-- **Version banner / server header** → KILL. Information disclosure without
-  PII/credential leak = informational.
-- **Open redirect standalone** → DOWNGRADE to Informational. Only reportable
-  when chained (OAuth theft, phishing).
-- **GraphQL introspection alone** → KILL. Only a finding with auth bypass on
-  discovered mutations.
-- **Rate limit on non-critical form** → KILL. Only finding on OTP/MFA/bulk
-  operations.
-- **Clickjacking without sensitive action PoC** → KILL. Missing header alone
-  = informational.
+- **The "so what?" test fails.** If you cannot answer "what can the attacker
+  DO with this RIGHT NOW?" with a concrete action (access data, escalate
+  privileges, cause financial loss), it is NOT a finding. This applies to
+  every bug class — CORS, CSRF, headers, open redirect, introspection,
+  clickjacking, rate limiting, version disclosure, everything. A technically
+  correct signal with zero actionable impact is an observation.
 
 ## Output Format
 
