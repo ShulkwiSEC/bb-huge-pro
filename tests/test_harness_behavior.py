@@ -57,6 +57,10 @@ class HarnessBehaviorTests(unittest.TestCase):
         with patch.object(mcp_server, "api_get", return_value={"findings": 0}):
             result=mcp_server.handle_tool_call(3, {"name":"bb_get_stats", "arguments":{}})
         self.assertIn("findings", json.loads(result["result"]["content"][0]["text"]))
+        with patch.object(mcp_server, "api_post", return_value={"new_callbacks": 1}) as post:
+            result = mcp_server.dispatch("bb_refresh_webhook", {"program_id": 5, "webhook_id": 2})
+        self.assertEqual(result, {"new_callbacks": 1})
+        post.assert_called_once_with("/programs/5/webhooks/2/refresh", {})
 
     def test_07_provider_identity(self):
         create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")

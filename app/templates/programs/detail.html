@@ -456,6 +456,7 @@
       <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
       <button class="tab-btn" onclick="showTab('recon',this)" id="recon-tab-btn">Recon<span class="tab-count">{{ program.recon|length }}</span></button>
       <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ recon_jobs|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
       <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
     </div>
@@ -1180,6 +1181,10 @@
     <!-- ═══════════════════════════════════════════════════════
          SCOPE TAB — unchanged
     ════════════════════════════════════════════════════════ -->
+    <div id="tab-webhooks" class="tab-panel">
+      {% include "programs/_webhook_panel.html" %}
+    </div>
+
     <div id="tab-scope" class="tab-panel">
       <div class="scope-grid">
         <div class="scope-box in-scope">
@@ -1303,7 +1308,110 @@
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('tab-'+name).classList.add('active');
     btn.classList.add('active');
+    if (name === 'webhooks' && !document.querySelector('.wh-request[aria-selected="true"]')) {
+      document.querySelector('.wh-request')?.click();
+    }
   }
+
+  const whText = value => value === null || value === undefined || value === '' ? '—' : String(value);
+  const whTable = entries => {
+    if (!entries.length) {
+      const empty = document.createElement('p'); empty.className = 'text-muted'; empty.textContent = 'None';
+      return empty;
+    }
+    const table = document.createElement('table');
+    table.className = 'wh-kv';
+    entries.forEach(([key, value]) => {
+      const row = table.insertRow();
+      const heading = document.createElement('th');
+      heading.scope = 'row'; heading.textContent = key;
+      const cell = row.insertCell(); cell.textContent = whText(value);
+      row.append(heading, cell);
+    });
+    return table;
+  };
+
+  function whCode(value) {
+    const pre = document.createElement('pre');
+    pre.className = 'wh-code';
+    pre.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    return pre;
+  }
+
+  document.querySelectorAll('.wh-request').forEach(button => button.addEventListener('click', async () => {
+    document.querySelectorAll('.wh-request').forEach(item => item.setAttribute('aria-selected', 'false'));
+    button.setAttribute('aria-selected', 'true');
+    const empty = document.getElementById('wh-empty');
+    empty.textContent = 'Loading request details…';
+    try {
+      const response = await fetch(button.dataset.detailUrl, {headers:{'Accept':'application/json'}});
+      if (!response.ok) throw new Error(`Request details failed (${response.status})`);
+      const data = await response.json();
+      document.getElementById('wh-inspector').dataset.saveUrl = button.dataset.saveUrl;
+      document.getElementById('wh-inspector').dataset.deleteUrl = button.dataset.deleteUrl;
+      document.getElementById('wh-action-status').textContent = '';
+      empty.hidden = true;
+      document.getElementById('wh-inspector').hidden = false;
+      document.getElementById('wh-method').textContent = data.method || data.callback_type.toUpperCase();
+      document.getElementById('wh-url').textContent = data.url || 'No URL';
+      const facts = [['Source', data.source_ip], ['Received', data.received_at], ['Type', data.callback_type], ['ID', data.request_uuid]];
+      document.getElementById('wh-facts').replaceChildren(...facts.map(([label,value]) => {
+        const el = document.createElement('div'); el.className = 'wh-fact';
+        const key = document.createElement('div'); key.className = 'wh-fact-label'; key.textContent = label;
+        const val = document.createElement('div'); val.className = 'wh-fact-value'; val.textContent = whText(value);
+        el.append(key,val); return el;
+      }));
+      document.getElementById('wh-pane-headers').replaceChildren(whTable(Object.entries(data.headers || {})));
+      let query = [];
+      try { query = [...new URL(data.url).searchParams.entries()]; } catch (_) {}
+      document.getElementById('wh-pane-query').replaceChildren(whTable(query));
+      document.getElementById('wh-pane-content').replaceChildren(whCode(data.body || 'No content'));
+      document.getElementById('wh-pane-raw').replaceChildren(whCode(data.raw || {}));
+    } catch (error) {
+      document.getElementById('wh-inspector').hidden = true;
+      empty.hidden = false; empty.textContent = `${error.message}. Select the request to retry.`;
+    }
+  }));
+
+  document.querySelectorAll('.wh-tab').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.wh-tab').forEach(item => item.classList.toggle('active', item === tab));
+    document.querySelectorAll('.wh-pane').forEach(pane => pane.classList.toggle('active', pane.id === `wh-pane-${tab.dataset.pane}`));
+  }));
+
+  async function whAction(button, url, pending) {
+    button.disabled = true;
+    const status = document.getElementById('wh-action-status'); status.textContent = pending;
+    try {
+      const response = await fetch(url, {method:'POST', headers:{'Accept':'application/json'}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Action failed (${response.status})`);
+      return data;
+    } catch (error) {
+      status.textContent = `${error.message}. Try again.`;
+      throw error;
+    } finally { button.disabled = false; }
+  }
+
+  document.getElementById('wh-save')?.addEventListener('click', async event => {
+    const inspector = document.getElementById('wh-inspector');
+    try {
+      const data = await whAction(event.currentTarget, inspector.dataset.saveUrl, 'Saving complete request…');
+      document.getElementById('wh-action-status').textContent = data.created ? `Saved as artifact #${data.artifact.id}.` : `Already saved as artifact #${data.artifact.id}.`;
+      event.currentTarget.textContent = 'Saved';
+    } catch (_) {}
+  });
+
+  document.getElementById('wh-delete')?.addEventListener('click', async event => {
+    if (!confirm('Delete this captured request from webhook.site and the portal? Saved artifacts are kept.')) return;
+    const inspector = document.getElementById('wh-inspector');
+    const selected = document.querySelector('.wh-request[aria-selected="true"]');
+    try {
+      await whAction(event.currentTarget, inspector.dataset.deleteUrl, 'Deleting request…');
+      selected?.remove(); inspector.hidden = true;
+      const empty = document.getElementById('wh-empty'); empty.hidden = false; empty.textContent = 'Request deleted. Select another request.';
+      document.querySelector('.wh-request')?.click();
+    } catch (_) {}
+  });
 
   function showSigTab(name, btn) {
     document.querySelectorAll('.sig-panel').forEach(p => p.classList.remove('active'));
@@ -1320,6 +1428,7 @@
     '#assets': 'assets-tab-btn',
     '#identities': 'identities-tab-btn',
     '#logs': 'logs-tab-btn'
+    ,'#webhooks': 'webhooks-tab-btn'
   };
   const btnId = hashToTab[window.location.hash];
   if (btnId) {

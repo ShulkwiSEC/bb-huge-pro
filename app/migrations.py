@@ -27,6 +27,7 @@ MIGRATION_IDENTITIES = "20260906_identities"
 MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
 MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
 MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
+MIGRATION_WEBHOOKS = "20260912_program_webhooks"
 
 
 def run_migrations():
@@ -77,6 +78,7 @@ def _migrations():
         (MIGRATION_OBSERVATION_PRIORITY, _migration_observation_priority),
         (MIGRATION_COVERAGE_CHECKS, _migration_coverage_checks),
         (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
+        (MIGRATION_WEBHOOKS, _migration_program_webhooks),
     ]
 
 
@@ -625,6 +627,58 @@ def _migration_identities(conn):
             """
             CREATE UNIQUE INDEX IF NOT EXISTS ix_identities_program_label
             ON identities (program_id, label)
+            """
+        )
+    )
+
+
+def _migration_program_webhooks(conn):
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS program_webhooks (
+                id INTEGER PRIMARY KEY,
+                program_id INTEGER NOT NULL,
+                webhook_token VARCHAR(200) NOT NULL UNIQUE,
+                webhook_url VARCHAR(500) NOT NULL,
+                email VARCHAR(200),
+                dns VARCHAR(200),
+                label VARCHAR(200) NOT NULL DEFAULT '',
+                purpose VARCHAR(50) NOT NULL DEFAULT 'general',
+                finding_id INTEGER,
+                created_by VARCHAR(100) NOT NULL DEFAULT 'manual',
+                status VARCHAR(20) NOT NULL DEFAULT 'active',
+                callback_count INTEGER NOT NULL DEFAULT 0,
+                last_callback_at DATETIME,
+                created_at DATETIME,
+                updated_at DATETIME,
+                FOREIGN KEY (program_id) REFERENCES programs(id),
+                FOREIGN KEY (finding_id) REFERENCES findings(id)
+            )
+            """
+        )
+    )
+    conn.execute(
+        text(
+            """
+            CREATE TABLE IF NOT EXISTS webhook_callbacks (
+                id INTEGER PRIMARY KEY,
+                webhook_id INTEGER NOT NULL,
+                request_uuid VARCHAR(200) NOT NULL,
+                callback_type VARCHAR(20) NOT NULL DEFAULT 'http',
+                method VARCHAR(10),
+                source_ip VARCHAR(50),
+                url VARCHAR(500),
+                identifier VARCHAR(200),
+                user_agent TEXT,
+                headers_json TEXT NOT NULL DEFAULT '{}',
+                body_preview TEXT NOT NULL DEFAULT '',
+                raw_json TEXT NOT NULL DEFAULT '{}',
+                received_at DATETIME,
+                created_at DATETIME,
+                FOREIGN KEY (webhook_id) REFERENCES program_webhooks(id),
+                UNIQUE (webhook_id, request_uuid)
+            )
             """
         )
     )

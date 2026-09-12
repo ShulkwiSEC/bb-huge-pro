@@ -46,12 +46,14 @@ from ..models import (
     Note,
     Observation,
     Program,
+    ProgramWebhook,
     ReconEntry,
     TargetContext,
     Credential,
     CoverageCheck,
     AlertRule,
     ReportDraft,
+    WebhookCallback,
 )
 api_bp = Blueprint("api", __name__)
 
@@ -98,6 +100,11 @@ def _json_text(value):
         except Exception:
             return json.dumps({"raw": value})
     return json.dumps(value)
+
+
+def _header_text(headers, name):
+    value = headers.get(name) if isinstance(headers, dict) else None
+    return ", ".join(map(str, value)) if isinstance(value, list) else value
 
 
 def _limit_arg(default=50, max_limit=200):
@@ -2941,3 +2948,168 @@ def prepare_submission(fid):
         "local_path": local_path,
         "duplicates": [{"id": item.id, "title": item.title, "status": item.status} for item in duplicates],
     })
+
+
+# ─── Webhook.site OOB endpoints ──────────────────────────────────────────────
+
+
+@api_bp.route("/programs/<int:pid>/webhooks", methods=["GET"])
+@api_key_required
+def list_webhooks(pid):
+    _require_program(pid)
+    webhooks = ProgramWebhook.query.filter_by(program_id=pid).order_by(ProgramWebhook.created_at.desc()).all()
+    return jsonify({"webhooks": [w.to_dict() for w in webhooks]})
+
+
+@api_bp.route("/programs/<int:pid>/webhooks", methods=["POST"])
+@api_key_required
+def create_webhook_endpoint(pid):
+    _require_program(pid)
+    data = request.get_json(force=True) if request.data else {}
+    label = str(data.get("label", "")).strip()
+    purpose = data.get("purpose", "general")
+    created_by = data.get("created_by", "manual")
+    invalid = _validate_choice(purpose, ["ssrf", "xss", "canary", "email", "general"], "purpose")
+    if invalid:
+        return invalid
+    invalid = _validate_choice(created_by, AGENTS, "created_by")
+    if invalid:
+        return invalid
+    finding_id = data.get("finding_id")
+    if finding_id:
+        finding = Finding.query.get_or_404(finding_id)
+        invalid = _check_ownership(finding, pid, "finding")
+        if invalid:
+            return invalid
+
+    from mcp_servers.webhook import WebhookSiteError, create_webhook
+    try:
+        result = create_webhook(api_key=os.environ.get("WEBHOOK_SITE_API_KEY"))
+    except WebhookSiteError as exc:
+        return jsonify({"error": str(exc)}), 502
+
+    hook = ProgramWebhook(
+        program_id=pid,
+        webhook_token=result["token"],
+        webhook_url=result["url"],
+        email=result["email"],
+        dns=result["dns"],
+        label=label,
+        purpose=purpose,
+        finding_id=finding_id,
+        created_by=created_by,
+    )
+    db.session.add(hook)
+    _save()
+    return jsonify(hook.to_dict()), 201
+
+
+@api_bp.route("/programs/<int:pid>/webhooks/<int:wid>/callbacks", methods=["GET"])
+@api_key_required
+def list_webhook_callbacks(pid, wid):
+    hook = ProgramWebhook.query.get_or_404(wid)
+    invalid = _check_ownership(hook, pid, "webhook")
+    if invalid:
+        return invalid
+    callbacks = WebhookCallback.query.filter_by(webhook_id=wid).order_by(WebhookCallback.created_at.desc()).limit(100).all()
+    return jsonify({"callbacks": [c.to_dict() for c in callbacks]})
+
+
+@api_bp.get("/programs/<int:pid>/webhooks/<int:wid>/callbacks/<int:cid>")
+@api_key_required
+def get_webhook_callback(pid, wid, cid):
+    hook = ProgramWebhook.query.get_or_404(wid)
+    invalid = _check_ownership(hook, pid, "webhook")
+    if invalid:
+        return invalid
+    callback = WebhookCallback.query.filter_by(id=cid, webhook_id=wid).first_or_404()
+    return jsonify(callback.to_dict(include_raw=True))
+
+
+@api_bp.route("/programs/<int:pid>/webhooks/<int:wid>/refresh", methods=["POST"])
+@api_key_required
+def refresh_webhook_callbacks(pid, wid):
+    hook = ProgramWebhook.query.get_or_404(wid)
+    invalid = _check_ownership(hook, pid, "webhook")
+    if invalid:
+        return invalid
+
+    from mcp_servers.webhook import WebhookSiteError, get_requests
+    try:
+        requests_data = get_requests(hook.webhook_token)
+    except WebhookSiteError as exc:
+        return jsonify({"error": str(exc)}), 502
+
+    new_count = 0
+    existing = {c.request_uuid for c in WebhookCallback.query.filter_by(webhook_id=wid).all()}
+    for req in requests_data:
+        request_uuid = req.get("uuid")
+        if not request_uuid or request_uuid in existing:
+            continue
+        cb_url = req.get("url", "")
+        cb = WebhookCallback(
+            webhook_id=wid,
+            request_uuid=request_uuid,
+            callback_type=req.get("type", "http"),
+            method=req.get("method"),
+            source_ip=req.get("ip"),
+            url=cb_url,
+            identifier=_extract_id_from_url(cb_url),
+            user_agent=_header_text(req.get("headers"), "user-agent"),
+            headers_json=json.dumps(req.get("headers", {})),
+            body_preview=str(req.get("content", ""))[:262144],
+            raw_json=json.dumps(req),
+            received_at=_parse_ts(req.get("created_at")),
+        )
+        db.session.add(cb)
+        existing.add(request_uuid)
+        new_count += 1
+
+    if new_count:
+        hook.callback_count += new_count
+        hook.last_callback_at = datetime.now(timezone.utc)
+        _save()
+
+    return jsonify({"new_callbacks": new_count, "total": hook.callback_count})
+
+
+@api_bp.route("/programs/<int:pid>/webhooks/generate", methods=["POST"])
+@api_key_required
+def generate_oob_payloads(pid):
+    _require_program(pid)
+    data = request.get_json(force=True) if request.data else {}
+    token = data.get("webhook_token")
+    kind = data.get("kind", "ssrf")
+    identifier = data.get("identifier")
+
+    if not token:
+        return jsonify({"error": "webhook_token required"}), 400
+
+    hook = ProgramWebhook.query.filter_by(program_id=pid, webhook_token=token).first()
+    if hook is None:
+        return jsonify({"error": "webhook does not belong to this program"}), 400
+    from mcp_servers.webhook import generate_payloads
+    try:
+        return jsonify(generate_payloads(token, kind, identifier))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+def _extract_id_from_url(url):
+    """Extract ?id= parameter from a webhook URL."""
+    try:
+        from urllib.parse import urlparse, parse_qs
+        return parse_qs(urlparse(url).query).get("id", [None])[0]
+    except Exception:
+        return None
+
+
+def _parse_ts(ts_str):
+    """Parse ISO timestamp string to datetime."""
+    if not ts_str:
+        return None
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(ts_str.replace("Z", "+00:00"))
+    except Exception:
+        return None

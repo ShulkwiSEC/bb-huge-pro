@@ -284,8 +284,8 @@ class ReconEntry(db.Model):
     source = db.Column(db.String(100), nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, include_raw=False):
+        data = {
             "id": self.id,
             "program_id": self.program_id,
             "category": self.category,
@@ -383,6 +383,91 @@ class WebhookConfig(db.Model):
             "active": self.active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class ProgramWebhook(db.Model):
+    """Active webhook.site endpoint for OOB testing on a program."""
+    __tablename__ = "program_webhooks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    webhook_token = db.Column(db.String(200), nullable=False, unique=True)
+    webhook_url = db.Column(db.String(500), nullable=False)
+    email = db.Column(db.String(200), nullable=True)
+    dns = db.Column(db.String(200), nullable=True)
+    label = db.Column(db.String(200), nullable=False, default="")
+    purpose = db.Column(db.String(50), nullable=False, default="general")
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=True)
+    created_by = db.Column(db.String(100), nullable=False, default="manual")
+    status = db.Column(db.String(20), nullable=False, default="active")
+    callback_count = db.Column(db.Integer, nullable=False, default=0)
+    last_callback_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    program = db.relationship("Program", backref=db.backref("webhooks", lazy=True, cascade="all, delete-orphan"))
+    finding = db.relationship("Finding", backref=db.backref("webhooks", lazy=True))
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "program_id": self.program_id,
+            "webhook_token": self.webhook_token,
+            "webhook_url": self.webhook_url,
+            "email": self.email,
+            "dns": self.dns,
+            "label": self.label,
+            "purpose": self.purpose,
+            "finding_id": self.finding_id,
+            "created_by": self.created_by,
+            "status": self.status,
+            "callback_count": self.callback_count,
+            "last_callback_at": self.last_callback_at.isoformat() if self.last_callback_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class WebhookCallback(db.Model):
+    """Captured callback from webhook.site."""
+    __tablename__ = "webhook_callbacks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    webhook_id = db.Column(db.Integer, db.ForeignKey("program_webhooks.id"), nullable=False)
+    request_uuid = db.Column(db.String(200), nullable=False)
+    callback_type = db.Column(db.String(20), nullable=False, default="http")
+    method = db.Column(db.String(10), nullable=True)
+    source_ip = db.Column(db.String(50), nullable=True)
+    url = db.Column(db.String(500), nullable=True)
+    identifier = db.Column(db.String(200), nullable=True)
+    user_agent = db.Column(db.Text, nullable=True)
+    headers_json = db.Column(db.Text, nullable=False, default="{}")
+    body_preview = db.Column(db.Text, nullable=False, default="")
+    raw_json = db.Column(db.Text, nullable=False, default="{}")
+    received_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+
+    webhook = db.relationship("ProgramWebhook", backref=db.backref("callbacks", lazy=True, cascade="all, delete-orphan"))
+    __table_args__ = (db.UniqueConstraint("webhook_id", "request_uuid"),)
+
+    def to_dict(self, include_raw=False):
+        data = {
+            "id": self.id,
+            "webhook_id": self.webhook_id,
+            "request_uuid": self.request_uuid,
+            "callback_type": self.callback_type,
+            "method": self.method,
+            "source_ip": self.source_ip,
+            "url": self.url,
+            "identifier": self.identifier,
+            "user_agent": self.user_agent,
+            "headers": _load_json(self.headers_json, {}),
+            "body": self.body_preview if include_raw else self.body_preview[:500],
+            "received_at": self.received_at.isoformat() if self.received_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+        if include_raw:
+            data["raw"] = _load_json(self.raw_json, {})
+        return data
 
 
 class InboxMessage(db.Model):

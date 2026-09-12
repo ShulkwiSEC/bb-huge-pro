@@ -631,6 +631,20 @@ Returns a diff bundle: new findings, updated findings, new observations, new hyp
 | `bb_add_note` | Log progress or dead ends without overwriting fields |
 | `bb_delete_note` | Delete a note from a finding |
 
+### Out-of-band Webhooks
+
+| Tool | When to use |
+|------|-------------|
+| `bb_create_webhook` | Create a program-scoped webhook.site endpoint for one bounded OOB hypothesis |
+| `bb_list_webhooks` | Find existing webhook endpoints for a program |
+| `bb_generate_oob_payloads` | Generate SSRF or XSS payloads with a unique correlation identifier |
+| `bb_refresh_webhook` | Pull new webhook.site callbacks into durable portal storage |
+| `bb_list_webhook_callbacks` | Review captured callback summaries |
+| `bb_get_webhook_callback` | Inspect full headers, query, body, and raw callback evidence |
+
+Load the `webhook-oob` skill before using these tools. It owns endpoint
+isolation, callback attribution, evidence preservation, and impact boundaries.
+
 ### Operator Inbox
 
 | Tool | When to use |
@@ -1174,6 +1188,7 @@ Load **only what you need** for the current task:
 | `references/im-scheduled.md` | Scheduled/automated missions only |
 | `references/magic-context.md` | Agent memory — use `ctx_memory` to persist recon facts, technique patterns, scope constraints, and dead-ends across sessions; use `ctx_search` at session start to recall all prior knowledge before testing |
 | `references/interactive-session-resume.md` | Start or resume a normal Claude, Codex, or OpenCode session from compact live portal state |
+| `webhook-oob` skill | OOB webhook creation, correlation, callback inspection, and evidence handling |
 ---
 
 ## Portal

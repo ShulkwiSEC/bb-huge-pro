@@ -68,12 +68,19 @@ behavior with local fixtures before considering larger runtime machinery.
 - [x] Claude policy/config was not weakened; OpenCode gained project MCP discovery.
 - [x] No comparative quality claim is made without three equivalent live runs.
 - [x] Repository validation and retrieval checks are recorded below.
+- [x] A non-interactive provider exercised every webhook MCP tool against a real callback.
 
 ## Progress
 - 2026-09-12: Repository and history reversed; implementation-ready goal written
   to `GOAL.md`. Next: launch Codex with that goal and execute the discovery phase.
 - 2026-09-12: Added provider-neutral discovery, exact OpenCode generation,
   safe MCP launch/setup/diagnostics, regression coverage, and executable docs.
+- 2026-09-12: Added generated Codex project discovery for the shared bb-huge
+  launcher and a provider-neutral `agent-acceptance-test` skill. A Codex live
+  run found the non-interactive approval gate, a missing MCP POST body, and
+  webhook.site list-valued headers; fixes were rerun against the retained
+  callback until all six webhook tools passed. Evidence:
+  `artifacts/mcp-eval/20260912T200000Z-webhook-live/`.
 
 ## Evaluation result
 

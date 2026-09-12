@@ -83,6 +83,9 @@ def _generate() -> dict[Path, bytes]:
     # .codex/agents/. This empty table changes no operator policy.
     desired[Path("config.toml")] = (
         b"[agents]\n\n"
+        b"[mcp_servers.bb-huge]\n"
+        b'command = "python"\n'
+        b'args = ["scripts/run_bb_huge_mcp.py"]\n\n'
         b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n'
