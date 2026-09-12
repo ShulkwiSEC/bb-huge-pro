@@ -13,6 +13,11 @@
       "type": "local",
       "command": ["python", ".opencode/run-bb-huge-mcp.py"],
       "enabled": true
+    },
+    "cloakbrowser": {
+      "type": "local",
+      "command": ["npx", "-y", "cloakbrowser-mcp@latest"],
+      "enabled": false
     }
   },
   "lsp": false,
