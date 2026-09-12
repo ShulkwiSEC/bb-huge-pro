@@ -81,7 +81,12 @@ def _generate() -> dict[Path, bytes]:
 
     # A project config layer is required for the installed role loader to scan
     # .codex/agents/. This empty table changes no operator policy.
-    desired[Path("config.toml")] = b"[agents]\n"
+    desired[Path("config.toml")] = (
+        b"[agents]\n\n"
+        b"[mcp_servers.cloakbrowser]\n"
+        b'command = "npx"\n'
+        b'args = ["-y", "cloakbrowser-mcp@latest"]\n'
+    )
 
     agents = CLAUDE_DIR / "agents"
     if agents.is_dir():
