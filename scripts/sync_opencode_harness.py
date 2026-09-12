@@ -13,7 +13,8 @@ OPENCODE_DIR = REPO_ROOT / ".opencode"
 SYNCED_DIRS = ("rules", "agents")
 STALE_DIRS = ("skills",)
 SYNCED_FILES = ("coordinators.json",)
-REQUIRED_FILES = ("opencode.json", "context.md")
+GENERATED_FILES = ("context.md",)
+REQUIRED_FILES = ("opencode.json",)
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 _AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
 
@@ -43,7 +44,8 @@ def _rewrite_agent(text: str) -> str:
     policy = "mode: subagent\npermission:\n  \"*\": deny\n" + "".join(
         f"  {json.dumps(tool)}: allow\n" for tool in permissions
     )
-    return _rewrite(_AGENT_TOOLS_RE.sub(policy, text))
+    contract = (CLAUDE_DIR / "provider-contexts" / "specialist.md").read_text()
+    return _rewrite(_AGENT_TOOLS_RE.sub(policy, text) + "\n\n" + contract)
 
 
 def _generate() -> dict[Path, bytes]:
@@ -67,6 +69,9 @@ def _generate() -> dict[Path, bytes]:
         source = CLAUDE_DIR / name
         if source.is_file():
             desired[Path(name)] = source.read_bytes()
+    desired[Path("context.md")] = _rewrite(
+        (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
+    ).encode()
     return desired
 
 
@@ -79,7 +84,7 @@ def _current() -> dict[Path, bytes]:
         for path in root.rglob("*"):
             if path.is_file() and not path.is_symlink():
                 current[path.relative_to(OPENCODE_DIR)] = path.read_bytes()
-    for name in SYNCED_FILES:
+    for name in SYNCED_FILES + GENERATED_FILES:
         path = OPENCODE_DIR / name
         if path.is_file() and not path.is_symlink():
             current[Path(name)] = path.read_bytes()
@@ -120,7 +125,7 @@ def _problems() -> list[str]:
     problems = _validation_problems(desired)
     if desired != _generate():
         problems.append("generation is nondeterministic")
-    for name in SYNCED_DIRS + SYNCED_FILES + STALE_DIRS:
+    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_FILES + STALE_DIRS:
         if (OPENCODE_DIR / name).is_symlink():
             problems.append(f".opencode/{name} is still a symlink")
     missing, stale, changed = _diff(desired, _current())
@@ -146,7 +151,7 @@ def main() -> None:
         print(f".opencode/ harness is up to date ({len(desired)} file(s)).")
         return
 
-    for name in SYNCED_DIRS + SYNCED_FILES + STALE_DIRS:
+    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_FILES + STALE_DIRS:
         target = OPENCODE_DIR / name
         if target.is_symlink() or target.is_file():
             target.unlink()

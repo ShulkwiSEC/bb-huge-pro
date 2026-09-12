@@ -50,9 +50,14 @@ These are not suggestions; they are enforcement gates that fire automatically.
 
 **Session End** — fires before session terminates:
 - Checkpoint durable progress to portal
-- Release any unclaimed work items
+- Renew claims that remain actively owned; release failed or abandoned claims
 - Update continuity files
 - Run `memory/rebuild.sh` if notes changed
+
+**Before Compact / Yield** — fires before context loss or a provider turn ends:
+- Persist the execution cursor required by `memory.md`
+- Record the terminal/checkpoint state and one resumable next action
+- Verify every active task key is either renewed, completed, or released
 
 ## Hook Execution Order
 

@@ -7,15 +7,18 @@ sessions and provides the lead with continuity for multi-session missions.
 
 ```
 [CREATED] → [ACTIVE] → [COMPLETED]
+    ↓           ↓       ↓
+ [BLOCKED]  [AWAITING_INPUT]
     ↓           ↓
- [BLOCKED]  [ABANDONED]
-    ↓
  [RELEASED] → [ACTIVE] (reassigned)
+                ↓
+           [ABANDONED]
 ```
 
 - **CREATED**: Goal defined, not yet started
 - **ACTIVE**: Work in progress, claimed by a specialist
 - **BLOCKED**: Cannot proceed — needs operator input or different approach
+- **AWAITING_INPUT**: every executable branch needs a recorded operator answer
 - **COMPLETED**: Success criteria met
 - **ABANDONED**: Goal no longer achievable or worth pursuing
 - **RELEASED**: Claim released for reassignment
@@ -53,6 +56,8 @@ sessions and provides the lead with continuity for multi-session missions.
 - Update `items_processed` and `items_remaining` after each queue item
 - Add notes when hitting dead ends or discovering new paths
 - Transition to `BLOCKED` when only operator input can unblock
+- Keep the mission `ACTIVE` when one branch blocks; use `AWAITING_INPUT` only
+  when every safe executable branch needs operator input
 
 ### At Session End
 - Checkpoint boulder state to portal (bb_add_note)

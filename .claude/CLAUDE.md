@@ -25,6 +25,15 @@ documentation, skill, or memory changes with `memory/rebuild.sh`.
 Full architecture (repo-wide + per-program, how to write/query/rebuild):
 see `.claude/rules/memory.md`.
 
+## Durable execution loop
+
+@.claude/provider-contexts/specialist.md
+
+Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act →
+Verify/checkpoint. Persist the cursor in `.bb-hunt-progress*`, claim each task
+before parallel dispatch, renew long claims with the same owner, and yield only
+with an explicit terminal/checkpoint state and resumable next action.
+
 ## Operator Inbox
 Use `bb_list_inbox` at session start to recover answered requests. Use
 `bb_ask_operator` only for operator-only knowledge, approval, credentials, or a

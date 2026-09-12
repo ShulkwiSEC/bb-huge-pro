@@ -66,6 +66,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
         self.assertIn("## Memory and Graph", (workspace / ".bb-hunt-progress").read_text())
         self.assertIn("## Inbox", (workspace / ".bb-hunt-progress").read_text())
+        self.assertIn("## Mission state and success criteria", (workspace / ".bb-hunt-progress").read_text())
+        self.assertIn("## Active claim", (workspace / ".bb-hunt-progress").read_text())
+        self.assertIn("## Completed task keys", (workspace / ".bb-hunt-progress").read_text())
         event = json.loads((workspace / ".bb-hunt-progress.jsonl").read_text())
         self.assertEqual(event["event"], "workspace_initialized")
 
@@ -105,6 +108,32 @@ class WorkspaceTests(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(immutable.status_code, 400)
+
+    def test_existing_progress_is_upgraded_without_losing_state(self):
+        created = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Legacy", "scope_in": "https://legacy.test"},
+            headers=self.headers,
+        ).get_json()
+        workspace = self.root / "programs" / "legacy"
+        progress = workspace / ".bb-hunt-progress"
+        progress.write_text("# Legacy — progress\n\nStatus: blocked\n\n## Objective\nKeep this objective.\n")
+
+        response = self.client.patch(
+            f"/api/v1/programs/{created['id']}",
+            json={"notes": "refresh managed files"},
+            headers=self.headers,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        text = progress.read_text()
+        self.assertIn("Status: blocked", text)
+        self.assertIn("Keep this objective.", text)
+        self.assertEqual(text.count("## Mission state and success criteria"), 1)
+        self.assertIn("## Active claim", text)
+        self.assertIn("## Completed task keys", text)
+        events = [json.loads(line) for line in (workspace / ".bb-hunt-progress.jsonl").read_text().splitlines()]
+        self.assertEqual(events[-1]["event"], "continuity_schema_upgraded")
 
     def test_coordinator_registry_resolves_installed_agents(self):
         project = Path(__file__).resolve().parents[1]

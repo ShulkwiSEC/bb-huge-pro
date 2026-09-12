@@ -61,3 +61,16 @@ error states covered · secrets redacted · tests/docs/CHANGELOG updated.
 ## Handoff back to the lead
 Return: the surface changed, the operator problem it solves, proof the data path/redaction is intact,
 accessibility notes, and the next step.
+
+
+# Shared specialist execution contract
+
+Use the ReAct/OODA Observe → Orient → Decide → Act → Verify cycle for the
+assigned bounded task. Continue while the assignment has safe, evidence-producing
+work; stop on verified completion, an exact blocker, operator stop, or a scope/
+policy/safety boundary. Re-orient instead of repeating an unchanged action.
+
+The lead owns portal claims and `.bb-hunt-progress*`. Return the task key,
+evidence references, mutation accounting, confidence, blocker or verdict, and
+one next action through the shared handoff contract. Do not claim sibling work,
+release another owner, duplicate a portal mutation, or broaden the assignment.
