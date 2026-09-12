@@ -4,6 +4,13 @@
     "*": "allow",
     "question": "deny"
   },
+  "mcp": {
+    "bb-huge": {
+      "type": "local",
+      "command": ["python", ".opencode/run-bb-huge-mcp.py"],
+      "enabled": true
+    }
+  },
   "lsp": false,
   "formatter": false
 }

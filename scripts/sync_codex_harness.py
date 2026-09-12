@@ -1,25 +1,18 @@
 #!/usr/bin/env python3
-"""Regenerate .codex/{rules,agents,skills,coordinators.json,mcp-catalog.json}
-as independent copies of the canonical .claude/ originals.
+"""Regenerate the Codex rules, agents, skills, and native-agent manifests.
 
 Why a copy instead of a symlink: a symlink makes .codex/rules/orchestration.md
 and .claude/rules/orchestration.md the same bytes — including any literal
 ".claude/rules/..." text inside the prose. That's harmless when both paths
 happen to resolve to the same file, but it means a Codex-facing rule or agent
 definition can never say ".codex/..." about itself; it reads as depending on
-Claude's directory to function even when nothing is actually broken. See
-.claude/rules/harness-integrity.md for the full story (a real bug report from
-a live Codex session caught exactly this).
+Claude's directory to function even when nothing is actually broken.
 
 .claude/ stays the single hand-authored source. This script copies rules/,
 agents/, skills/ (dereferencing any inner symlinks — e.g. a marketplace skill
 mirrored from .agents/skills/ — so .codex/'s copy is always plain files) and
-rewrites operational ".claude/..." path references inside .md files to
-".codex/...". Two files are copied byte-for-byte instead, because they
-explicitly compare provider namespaces by name and a rewrite would corrupt that
-comparison — see the "copied byte-for-byte" note inside each:
-  - rules/harness-integrity.md
-  - rules/skills.md
+rewrites operational ".claude/..." path references inside text files to
+".codex/...".
 
 Within files that ARE rewritten, ".claude/agent-memory/..." and
 ".claude/settings.json" are left alone even there — those name Claude-specific
@@ -35,6 +28,7 @@ import json
 import re
 import shutil
 import sys
+import tomllib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -44,10 +38,6 @@ CODEX_DIR = REPO_ROOT / ".codex"
 SYNCED_DIRS = ["rules", "agents", "skills"]
 SYNCED_FILES = ["coordinators.json", "mcp-catalog.json"]
 GENERATED_DIRS = ["native-agents"]
-
-# Relative to .claude/, files copied byte-for-byte — no .claude/ -> .codex/
-# rewrite, because their prose explicitly compares both namespaces by name.
-VERBATIM = {"rules/harness-integrity.md", "rules/skills.md"}
 
 # Rewrite every ".claude/X" to ".codex/X" except these two prefixes, which
 # name Claude-only runtime artifacts with no Codex equivalent.
@@ -77,8 +67,7 @@ def _generate() -> dict[Path, bytes]:
             rel = source.relative_to(CLAUDE_DIR)
             if source.suffix in _TEXT_SUFFIXES:
                 text = source.read_text(errors="replace")
-                if str(rel) not in VERBATIM:
-                    text = _rewrite(text)
+                text = _rewrite(text)
                 desired[rel] = text.encode()
             else:
                 desired[rel] = source.read_bytes()
@@ -146,11 +135,36 @@ def _diff(desired: dict[Path, bytes], current: dict[Path, bytes]):
     return added, removed, changed
 
 
+def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
+    problems = []
+    try:
+        registry = json.loads(desired[Path("coordinators.json")])["coordinators"]
+        if len(registry) != len(set(registry)):
+            problems.append("duplicate coordinator names")
+    except (KeyError, TypeError, json.JSONDecodeError):
+        return ["invalid coordinators.json"]
+    for rel, content in desired.items():
+        if rel.parts[:1] == ("agents",) and rel.suffix == ".md":
+            text = content.decode(errors="replace")
+            name = re.search(r"^name:\s*(\S+)", text, re.MULTILINE)
+            description = re.search(r"^description:\s*(\S.+)", text, re.MULTILINE)
+            if not name or name.group(1) != rel.stem or not description:
+                problems.append(f"invalid agent frontmatter: {rel}")
+        if rel.parts[:1] == ("native-agents",) and rel.suffix == ".toml":
+            try:
+                tomllib.loads(content.decode())
+            except tomllib.TOMLDecodeError:
+                problems.append(f"invalid native agent TOML: {rel}")
+    return problems
+
+
 def main() -> None:
     desired = _generate()
 
     if "--check" in sys.argv:
-        problems = []
+        problems = _validation_problems(desired)
+        if desired != _generate():
+            problems.append("generation is nondeterministic")
         for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS:
             target = CODEX_DIR / name
             if target.is_symlink():

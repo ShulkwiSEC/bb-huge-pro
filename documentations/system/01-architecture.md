@@ -8,7 +8,7 @@ Status: current. Verify against code; update when an ownership boundary changes.
 ```text
         ┌─────────────────────────────────────────────────────────────┐
         │  AGENT (Claude Code / Codex / OpenCode) — the hunter          │
-        │  persona + SOPs from .claude/skills/bb-huge/SKILL.md          │
+        │  provider harness generated from canonical .claude/           │
         └───────────────┬───────────────────────────────────────────────┘
                         │ MCP tool calls  (bb_create_finding, bb_get_program_brief, …)
                         ▼
@@ -40,6 +40,10 @@ Status: current. Verify against code; update when an ownership boundary changes.
    lazy-loaded `references/*.md`. Loaded into an agent's context; changes agent *behavior*, not
    the portal. The field-dispatch table (`web`/`mobile`/`binary`/`source_code`) picks which
    methodology/report reference loads.
+   `.claude/` is hand-authored; `scripts/sync_codex_harness.py` and
+   `scripts/sync_opencode_harness.py` produce exact independent provider trees.
+   `AGENTS.md` is the Codex/OpenCode root discovery entry point and program
+   workspaces link the shared provider trees.
 3. **Bridge** (`mcp_server.py`) — stdio transport, logs only to `mcp_server.log` (never stdout —
    MCP clients treat non-JSON stdout as a protocol error). Every tool is a thin
    `api_get/post/patch/put/delete` wrapper against `BB_HUGE_URL` with `DEV_KEY`. No DB access, no

@@ -186,25 +186,38 @@ volumes in `docker-compose.yml`.
 
 ## Usage manual
 
-The restored repository uses the Claude Code harness plus the bb-huge portal.
-There is no background automation worker in this version: Claude performs the
-work interactively from the selected program workspace, while the portal stores
-the durable records.
+The repository uses provider-specific harnesses plus the bb-huge portal. There
+is no background automation worker: Claude, Codex, or OpenCode performs work
+interactively from a selected program workspace, while the portal stores the
+durable records.
 
-### Start the portal and connect Claude
+### Start the portal and connect an agent
 
 ```bash
 cd /data/Work/bb-huge
 cp .env.example .env                 # first run only; set SECRET_KEY and DEV_KEY
 docker compose up -d
-cd programs/nournet
-claude
+python scripts/harness_doctor.py --json
 ```
 
-The program workspace already contains a generated `CLAUDE.md`, a preserved
-`CLAUDE.local.md`, `.claude` and `.mcp.json` symlinks to the shared harness and
-MCP configuration, and the two continuity files. From inside Claude, load the
-skill and resume with an explicit target:
+Claude uses the project `.mcp.json`. OpenCode uses the project-local
+`.opencode/opencode.json`. Codex MCP configuration is user-owned, so registration
+is explicit and reversible:
+
+```bash
+python scripts/harness_doctor.py --install-codex-mcp
+codex mcp list
+# rollback: python scripts/harness_doctor.py --remove-codex-mcp
+```
+
+The launcher reads `DEV_KEY` and `BB_HUGE_URL` from the repository `.env`; no
+secret is copied into provider configuration or command arguments. The doctor
+preserves unrelated Codex TOML and refuses to replace a conflicting `bb-huge`
+entry. Launch `claude`, `codex`, or `opencode` from the root or a program
+workspace. Workspaces link all three harnesses and contain managed `CLAUDE.md`,
+local `AGENTS.md`, preserved `CLAUDE.local.md`, and continuity files.
+
+Load the skill and resume with an explicit target:
 
 ```text
 /bb-huge
@@ -340,7 +353,8 @@ Add to `claude_desktop_config.json`:
 }
 ```
 
-See `mcp_config_examples.txt` for codex, emmu, and other agents.
+For Codex and OpenCode, use the checked project workflows above rather than
+embedding a key in a copied JSON example.
 
 </details>
 
@@ -625,7 +639,9 @@ the agent's output and question number.
 <details>
 <summary><strong>🕒 Run bb-huge automatically on a schedule</strong></summary>
 
-Because of the `SOP-0` scheduled mission protocol, you can easily run your agent fully hands-free on an hourly or daily basis. The agent will read its constraints from `im-scheduled.md` and execute without human input.
+SOP-0 defines behavior after a scheduled prompt starts. bb-huge does not launch
+providers or run a background agent; an operator-owned scheduler must start the
+interactive CLI and preserve the same scope and submission gates.
 
 #### 🤖 Native Agent Apps (OpenCode, Codex, etc.)
 If your agent's UI already has a built-in task scheduler (like OpenCode), simply configure your time interval and paste this exact prompt into the task configuration:
@@ -720,8 +736,7 @@ bb-huge/
 │       ├── bb.py                        # CLI helper
 │       └── bb-dump-attachments.py       # Download all evidence
 ├── .claude/skills/
-│   ├── MANIFEST.md              # Catalog of 350+ community skills
-│   └── install.sh               # Cross-platform skill installer
+│   └── MANIFEST.md              # Shared skill catalog
 ├── memory/
 │   ├── MEMORY.md                # Obsidian entrypoint and linked knowledge maps
 │   ├── architecture/            # Portal, harness, MCP, workspace design
@@ -739,7 +754,7 @@ bb-huge/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
-└── mcp_config_examples.txt
+└── scripts/harness_doctor.py    # Provider checks + opt-in Codex MCP setup
 ```
 
 ---

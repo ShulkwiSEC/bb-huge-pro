@@ -1,0 +1,24 @@
+# bb-huge agent instructions
+
+Read `CLAUDE.md` in full; despite its filename, it is the shared repository
+contract for Claude, Codex, and OpenCode. Also read the active provider's rules
+under `.codex/rules/` or `.opencode/rules/` before substantial work.
+
+`.claude/` is the only hand-authored harness source. Never edit generated
+`.codex/{rules,agents,skills}` or `.opencode/{rules,agents,skills}` directly;
+change `.claude/` and run both `scripts/sync_*_harness.py` generators.
+
+The interactive provider session owns reasoning. `mcp_server.py` is only the
+stdio-to-REST bridge, `app/routes/api.py` owns API behavior, portal records are
+durable operational truth, and workspace continuity lives in
+`.bb-hunt-progress*`. Preserve unrelated work and never commit, push, submit a
+report, or contact a target without explicit operator authorization.
+
+Identify provider-authored portal mutations as `claude`, `codex`, or
+`opencode`; never borrow another provider's identity. Scope, policy, secret
+handling, and approval gates apply equally to every provider.
+
+For Codex specialist delegation, read the complete role contract at
+`.codex/agents/<role>.md` and include it in the delegated task. A child task's
+name is only a label unless the installed Codex tool schema exposes a native
+role selector.

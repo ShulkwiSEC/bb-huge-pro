@@ -5,6 +5,9 @@ The known failure modes, most-hit first. Debugging technique (logs, tracing, DB 
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| Doctor says `codex_mcp: missing_or_mismatched` | Codex user config has no matching project bridge | Run `python scripts/harness_doctor.py --install-codex-mcp`; it refuses conflicts. Roll back with `--remove-codex-mcp` |
+| Harness sync `--check` reports missing/stale/changed files | A generated tree drifted from canonical `.claude/` | Run both sync scripts without `--check`, then check again; do not hand-edit generated files |
+| OpenCode reports no `bb-huge` MCP from a workspace | Workspace lacks the managed `.opencode` link or launch is outside the project | Re-run program workspace creation/update, then `opencode mcp list` from the workspace |
 | MCP tools / `bb-*.py` scripts **404** everything | `BB_HUGE_URL` points at the wrong port. Docker runs **:5500**; `.env.example` defaults to **:5000** | Set `BB_HUGE_URL=http://127.0.0.1:5500` (docker) or `:5000` (bare) so it matches `FLASK_PORT`. See [09](09-deployment.md) port truth |
 | `bb-init-workspace.py` 404s | It defaults to `:5000` | Pass `BB_HUGE_URL=:5500` **and** `DEV_KEY` in the subprocess env |
 | API returns 401 / empty on every call | Missing/wrong `DEV_KEY` (or `X-Dev-Key` header not sent) | Set `DEV_KEY`; send `X-Dev-Key: $DEV_KEY` (or `?dev_key=`) |
@@ -19,7 +22,7 @@ The known failure modes, most-hit first. Debugging technique (logs, tracing, DB 
 | Program logo is the generic platform default | Init used a favicon/expiring avatar | Set a real self-hosted brand logo under `app/static/logos/<slug>`; scrape the site if the platform avatar is the shared default |
 | Recon toolkit missing in docker | Background install still running or a tool failed | `docker compose exec bb-huge cat ~/.local/bb-install-tools.log`; re-run `assets/scripts/bb-install-tools.sh` |
 | DB empty after `docker compose down -v` | `-v` destroys the `bb_huge_db` volume | Don't use `-v` to stop; back up the SQLite file first ([09](09-deployment.md)) |
-| MCP tool "available but Claude never calls it" | Not auto-approved | Add `mcp__bb-huge__*` (or the specific tool) to `allowedTools`; permission modes alone don't approve MCP tools |
+| MCP tool is available but never called | Provider permission does not approve it | Inspect the active provider policy; for Claude add `mcp__bb-huge__*` (or the specific tool) to `allowedTools` |
 | Healthcheck failing in docker | App not listening on 5500 | Confirm `FLASK_PORT=5500` in compose; `GET /login` should be 200 |
 | `graphify query` returns nothing for a note you wrote | Graph not rebuilt | `memory/rebuild.sh`; re-query. Never hand-edit `graphify-out/` |
 | Stale claimed work never releases | A session ended without releasing | `bb_release_work_item`, or `POST /api/v1/work-queue/recover` for stale claims |
