@@ -4,7 +4,9 @@ agent has a parsable definition in all three harnesses (+ codex native toml) and
 that the generated trees are not stale. Run the sync scripts if this fails."""
 
 import json
+import importlib.util
 import subprocess
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -31,6 +33,7 @@ class HarnessParityTests(unittest.TestCase):
         )["coordinators"]
 
     def test_every_coordinator_exists_in_all_harnesses(self):
+        self.assertEqual(len(self.coordinators), len(set(self.coordinators)))
         for name in self.coordinators:
             claude = REPO / ".claude" / "agents" / f"{name}.md"
             codex = REPO / ".codex" / "agents" / f"{name}.md"
@@ -44,9 +47,49 @@ class HarnessParityTests(unittest.TestCase):
                 fm = _frontmatter(p)
                 self.assertEqual(fm.get("name"), name, f"{p}: name mismatch")
                 self.assertTrue(fm.get("description"), f"{p}: empty description")
+            native = tomllib.loads(toml.read_text())
+            self.assertEqual(native["name"], name.replace("-", "_"))
+            self.assertTrue(native["description"])
             # opencode must NOT carry a bare `tools:` string line.
             self.assertEqual(_frontmatter(opencode).get("tools"), None,
                              f"{opencode}: tools: must be stripped for OpenCode")
+
+    def test_every_agent_definition_has_matching_identity(self):
+        for provider in (".claude", ".codex", ".opencode"):
+            for path in (REPO / provider / "agents").glob("*.md"):
+                fm = _frontmatter(path)
+                self.assertEqual(fm.get("name"), path.stem, f"{path}: name mismatch")
+                self.assertTrue(fm.get("description"), f"{path}: empty description")
+
+    def test_project_discovery_and_opencode_mcp_contracts(self):
+        self.assertTrue((REPO / "AGENTS.md").is_file())
+        self.assertEqual(
+            (REPO / ".agents" / "skills").resolve(),
+            (REPO / ".claude" / "skills").resolve(),
+        )
+        config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
+        server = config["mcp"]["bb-huge"]
+        self.assertEqual(server["type"], "local")
+        self.assertEqual(server["command"], ["python", ".opencode/run-bb-huge-mcp.py"])
+        self.assertTrue((REPO / ".opencode" / "run-bb-huge-mcp.py").is_file())
+
+    def test_generators_detect_missing_extra_and_changed_files(self):
+        for name in ("codex", "opencode"):
+            path = REPO / "scripts" / f"sync_{name}_harness.py"
+            spec = importlib.util.spec_from_file_location(f"sync_{name}", path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            desired = {Path("same"): b"a", Path("missing"): b"b"}
+            current = {Path("same"): b"changed", Path("extra"): b"c"}
+            missing, extra, changed = module._diff(desired, current)
+            self.assertEqual(missing, [Path("missing")])
+            self.assertEqual(extra, [Path("extra")])
+            self.assertEqual(changed, [Path("same")])
+            invalid = {
+                Path("coordinators.json"): b'{"coordinators": []}',
+                Path("agents/bad.md"): b"---\nname: wrong\ndescription:\n---\n",
+            }
+            self.assertTrue(module._validation_problems(invalid))
 
     def test_generated_harnesses_not_stale(self):
         for script in ("sync_codex_harness.py", "sync_opencode_harness.py"):

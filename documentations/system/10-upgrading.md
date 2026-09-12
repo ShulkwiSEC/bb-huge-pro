@@ -42,6 +42,18 @@ Canonical file in `.claude/rules/`; sync to `.codex/`/`.opencode/` when those ex
 `--check`s. A format/rule change that affects stored reports **creates a report review queue** —
 dispatch `report-writer` across the full set (don't treat editing the rule as updating the reports).
 
+Regenerate and verify with:
+```bash
+python scripts/sync_codex_harness.py
+python scripts/sync_opencode_harness.py
+python scripts/sync_codex_harness.py --check
+python scripts/sync_opencode_harness.py --check
+python scripts/harness_doctor.py --json
+```
+The generators own only their declared generated paths; provider config stays
+provider-owned. Codex MCP registration is an explicit global operation via
+`--install-codex-mcp`, with `--remove-codex-mcp` as rollback.
+
 ## Upgrade the memory model
 The cognitive-purpose re-cut ([05](05-memory.md)) is additive: introduce new folders, migrate
 content incrementally, and keep the old domain folders valid. Rebuild the graph; verify retrieval.
