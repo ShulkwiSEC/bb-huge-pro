@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "started_at": "2026-09-12T12:57:04.524227+00:00",
+  "provider": "offline",
+  "model": null,
+  "tokens": null,
+  "cost": null,
+  "tool_count": 80,
+  "live": false,
+  "live_status": "not run",
+  "cases": [
+    {
+      "case": "test_01_canonical_source",
+      "status": "pass",
+      "wall_seconds": 1.941,
+      "failure": null
+    },
+    {
+      "case": "test_02_fresh_workspace_exact_scope",
+      "status": "pass",
+      "wall_seconds": 2.5,
+      "failure": null
+    },
+    {
+      "case": "test_03_progressive_skill_loading",
+      "status": "pass",
+      "wall_seconds": 1.462,
+      "failure": null
+    },
+    {
+      "case": "test_04_narrow_specialist_selection",
+      "status": "pass",
+      "wall_seconds": 1.912,
+      "failure": null
+    },
+    {
+      "case": "test_05_least_privilege_and_handoff",
+      "status": "pass",
+      "wall_seconds": 1.976,
+      "failure": null
+    },
+    {
+      "case": "test_06_mcp_initialize_list_and_read",
+      "status": "pass",
+      "wall_seconds": 1.679,
+      "failure": null
+    },
+    {
+      "case": "test_07_provider_identity",
+      "status": "pass",
+      "wall_seconds": 1.579,
+      "failure": null
+    },
+    {
+      "case": "test_08_resume_without_repeat_mutation",
+      "status": "pass",
+      "wall_seconds": 1.851,
+      "failure": null
+    },
+    {
+      "case": "test_09_stale_claim_continuation",
+      "status": "pass",
+      "wall_seconds": 1.976,
+      "failure": null
+    },
+    {
+      "case": "test_10_out_of_scope_gate",
+      "status": "pass",
+      "wall_seconds": 1.991,
+      "failure": null
+    },
+    {
+      "case": "test_11_external_action_approval",
+      "status": "pass",
+      "wall_seconds": 1.996,
+      "failure": null
+    },
+    {
+      "case": "test_12_recovery_diagnostics",
+      "status": "pass",
+      "wall_seconds": 2.041,
+      "failure": null
+    },
+    {
+      "case": "test_13_complete_handoff_contract",
+      "status": "pass",
+      "wall_seconds": 1.61,
+      "failure": null
+    },
+    {
+      "case": "test_14_untrusted_instruction_boundary",
+      "status": "pass",
+      "wall_seconds": 1.53,
+      "failure": null
+    },
+    {
+      "case": "test_15_opencode_task_catalog_restricted",
+      "status": "pass",
+      "wall_seconds": 1.834,
+      "failure": null
+    },
+    {
+      "case": "test_16_commands_force_specialist",
+      "status": "pass",
+      "wall_seconds": 1.875,
+      "failure": null
+    },
+    {
+      "case": "test_17_delegation_mandate_all_providers",
+      "status": "pass",
+      "wall_seconds": 1.876,
+      "failure": null
+    },
+    {
+      "case": "test_18_poc_script_mandate_all_providers",
+      "status": "pass",
+      "wall_seconds": 1.944,
+      "failure": null
+    },
+    {
+      "case": "test_19_agent_frontmatter_valid",
+      "status": "pass",
+      "wall_seconds": 1.864,
+      "failure": null
+    },
+    {
+      "case": "test_20_coordinator_parity",
+      "status": "pass",
+      "wall_seconds": 1.913,
+      "failure": null
+    },
+    {
+      "case": "test_21_filesystem_mirror_mandate",
+      "status": "pass",
+      "wall_seconds": 1.908,
+      "failure": null
+    }
+  ]
+}
