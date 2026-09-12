@@ -1,1 +1,5 @@
 [agents]
+
+[mcp_servers.cloakbrowser]
+command = "npx"
+args = ["-y", "cloakbrowser-mcp@latest"]
