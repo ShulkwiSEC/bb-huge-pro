@@ -1718,6 +1718,85 @@ TOOLS = [
             "properties": {"program_id": {"type": "integer"}},
         },
     },
+    # ── Webhook.site OOB tools ──────────────────────────────────────────────
+    {
+        "name": "bb_create_webhook",
+        "description": (
+            "Create a webhook.site endpoint for OOB testing (SSRF, XSS, blind vulns). "
+            "Stores in the portal and returns the URL, email, and DNS endpoints."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "created_by"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "label": {"type": "string", "description": "Short label, e.g. 'SSRF /api/fetch'"},
+                "purpose": {"type": "string", "enum": ["ssrf", "xss", "canary", "email", "general"], "default": "general"},
+                "finding_id": {"type": "integer"},
+                "created_by": {"type": "string", "enum": ["claude", "codex", "opencode", "manual"]},
+            },
+        },
+    },
+    {
+        "name": "bb_list_webhooks",
+        "description": "List all webhooks for a program.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}},
+        },
+    },
+    {
+        "name": "bb_refresh_webhook",
+        "description": "Pull new callbacks from webhook.site and store them in the portal.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "webhook_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "webhook_id": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "bb_list_webhook_callbacks",
+        "description": "List captured callbacks for a webhook.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "webhook_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "webhook_id": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "bb_get_webhook_callback",
+        "description": "Get full metadata, headers, body content, and raw data for one callback.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "webhook_id", "callback_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "webhook_id": {"type": "integer"},
+                "callback_id": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "bb_generate_oob_payloads",
+        "description": "Generate SSRF or XSS payloads pointing at a webhook.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "webhook_token", "kind"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "webhook_token": {"type": "string"},
+                "kind": {"type": "string", "enum": ["ssrf", "xss"]},
+                "identifier": {"type": "string", "description": "Tracking ID for the callback"},
+            },
+        },
+    },
 ]
 
 
@@ -2087,6 +2166,42 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_get_recon_summary":
         return api_get(f"/programs/{args['program_id']}/recon/summary")
+
+    elif name == "bb_create_webhook":
+        pid = args["program_id"]
+        return api_post(f"/programs/{pid}/webhooks", {
+            "label": args.get("label", ""),
+            "purpose": args.get("purpose", "general"),
+            "finding_id": args.get("finding_id"),
+            "created_by": args["created_by"],
+        })
+
+    elif name == "bb_list_webhooks":
+        return api_get(f"/programs/{args['program_id']}/webhooks")
+
+    elif name == "bb_refresh_webhook":
+        pid = args["program_id"]
+        wid = args["webhook_id"]
+        return api_post(f"/programs/{pid}/webhooks/{wid}/refresh", {})
+
+    elif name == "bb_list_webhook_callbacks":
+        pid = args["program_id"]
+        wid = args["webhook_id"]
+        return api_get(f"/programs/{pid}/webhooks/{wid}/callbacks")
+
+    elif name == "bb_get_webhook_callback":
+        pid = args["program_id"]
+        wid = args["webhook_id"]
+        cid = args["callback_id"]
+        return api_get(f"/programs/{pid}/webhooks/{wid}/callbacks/{cid}")
+
+    elif name == "bb_generate_oob_payloads":
+        pid = args["program_id"]
+        return api_post(f"/programs/{pid}/webhooks/generate", {
+            "webhook_token": args["webhook_token"],
+            "kind": args["kind"],
+            "identifier": args.get("identifier"),
+        })
 
     else:
         return {"error": f"Unknown tool: {name}"}

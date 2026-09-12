@@ -73,6 +73,7 @@ class HarnessParityTests(unittest.TestCase):
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
         self.assertIn("mcp_servers", codex_config)
+        self.assertEqual(codex_config["mcp_servers"]["bb-huge"]["args"], ["scripts/run_bb_huge_mcp.py"])
         self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]

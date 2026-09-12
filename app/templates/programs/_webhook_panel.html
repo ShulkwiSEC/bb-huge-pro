@@ -1,0 +1,102 @@
+<style>
+  .wh-toolbar { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .wh-endpoint { min-width:0; font-family:var(--mono); font-size:12px; overflow-wrap:anywhere; color:var(--muted); }
+  .wh-workspace { display:grid; grid-template-columns:minmax(250px, 34%) minmax(0, 1fr); min-height:520px; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .wh-inbox { background:var(--bg3); border-inline-end:1px solid var(--border); overflow:auto; max-height:680px; }
+  .wh-inbox-head { padding:11px 13px; border-bottom:1px solid var(--border); color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; }
+  .wh-request { width:100%; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:9px; align-items:start; padding:12px 13px; border:0; border-bottom:1px solid var(--border); background:transparent; color:var(--text); text-align:start; cursor:pointer; }
+  .wh-request:hover { background:rgba(124,106,255,.07); }
+  .wh-request[aria-selected="true"] { background:rgba(124,106,255,.14); box-shadow:inset 2px 0 var(--accent2); }
+  .wh-method { font:700 10px var(--mono); color:var(--accent2); padding-top:2px; }
+  .wh-request-main { min-width:0; }
+  .wh-request-url { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:12px var(--mono); }
+  .wh-request-meta { color:var(--muted); font-size:11px; margin-top:5px; }
+  .wh-request-time { color:var(--muted); font:10px var(--mono); white-space:nowrap; }
+  .wh-detail { min-width:0; background:var(--bg2); }
+  .wh-empty { min-height:520px; display:grid; place-content:center; text-align:center; color:var(--muted); padding:24px; }
+  .wh-empty[hidden], #wh-inspector[hidden] { display:none; }
+  .wh-detail-head { padding:16px 18px; border-bottom:1px solid var(--border); }
+  .wh-detail-head { display:flex; gap:14px; align-items:center; justify-content:space-between; }
+  .wh-detail-title { display:flex; gap:9px; align-items:center; min-width:0; }
+  .wh-detail-title code { overflow-wrap:anywhere; color:var(--text); }
+  .wh-actions { display:flex; gap:6px; flex-shrink:0; }
+  .wh-action { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--border); border-radius:6px; padding:6px 9px; background:var(--bg3); color:var(--text); cursor:pointer; font:11px var(--sans); }
+  .wh-action:hover { border-color:var(--accent2); color:var(--accent2); }
+  .wh-action-danger:hover { border-color:var(--critical); color:var(--critical); }
+  .wh-action:disabled { opacity:.5; cursor:wait; }
+  .wh-action svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.8; }
+  .wh-action-status { min-height:18px; padding:0 18px 8px; color:var(--muted); font-size:11px; }
+  .wh-facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--border); border-bottom:1px solid var(--border); }
+  .wh-fact { min-width:0; padding:10px 14px; background:var(--bg2); }
+  .wh-fact-label { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.5px; }
+  .wh-fact-value { margin-top:4px; font:12px var(--mono); overflow-wrap:anywhere; }
+  .wh-tabs { display:flex; gap:2px; padding:9px 12px 0; border-bottom:1px solid var(--border); }
+  .wh-tab { border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); padding:8px 10px; cursor:pointer; font:12px var(--sans); }
+  .wh-tab.active { color:var(--accent2); border-bottom-color:var(--accent2); }
+  .wh-pane { display:none; padding:16px 18px; min-width:0; }
+  .wh-pane.active { display:block; }
+  .wh-kv { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .wh-kv th { width:30%; text-align:start; color:var(--muted); font:11px var(--mono); vertical-align:top; }
+  .wh-kv th,.wh-kv td { padding:7px 8px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+  .wh-kv td { font:12px var(--mono); }
+  .wh-codebar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:8px; }
+  .wh-code { max-height:400px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--bg3); border:1px solid var(--border); border-radius:7px; padding:12px; font:12px/1.55 var(--mono); }
+  @media(max-width:760px) {
+    .wh-workspace { grid-template-columns:1fr; }
+    .wh-inbox { max-height:260px; border-inline-end:0; border-bottom:1px solid var(--border); }
+    .wh-facts { grid-template-columns:1fr 1fr; }
+  }
+</style>
+
+<div class="wh-toolbar">
+  <div><strong>OOB requests</strong> <span class="text-muted">{{ webhook_callbacks|length }} recent</span></div>
+  {% if webhooks %}<div class="wh-endpoint" title="{{ webhooks[0].webhook_url }}">{{ webhooks[0].webhook_url }}</div>{% endif %}
+</div>
+
+{% if webhook_callbacks %}
+<div class="wh-workspace">
+  <div class="wh-inbox" aria-label="Captured webhook requests">
+    <div class="wh-inbox-head">Inbox · newest first</div>
+    {% for callback in webhook_callbacks %}
+      <button class="wh-request" type="button" aria-selected="false"
+              data-detail-url="{{ url_for('programs.webhook_callback_detail', pid=program.id, cid=callback.id) }}"
+              data-save-url="{{ url_for('programs.save_webhook_callback', pid=program.id, cid=callback.id) }}"
+              data-delete-url="{{ url_for('programs.delete_webhook_callback', pid=program.id, cid=callback.id) }}">
+        <span class="wh-method">{{ callback.method or callback.callback_type|upper }}</span>
+        <span class="wh-request-main">
+          <span class="wh-request-url" title="{{ callback.url or callback.body_preview }}">{{ callback.url or callback.body_preview or 'No content' }}</span>
+          <span class="wh-request-meta">{{ callback.source_ip or 'Unknown source' }} · {{ callback.request_uuid[:8] }}</span>
+        </span>
+        <span class="wh-request-time">{{ callback.received_at.strftime('%H:%M:%S') if callback.received_at else '—' }}</span>
+      </button>
+    {% endfor %}
+  </div>
+  <section class="wh-detail" aria-live="polite">
+    <div class="wh-empty" id="wh-empty">Select a request to inspect its headers and content.</div>
+    <div id="wh-inspector" hidden>
+      <div class="wh-detail-head">
+        <div class="wh-detail-title"><span class="wh-method" id="wh-method"></span><code id="wh-url"></code></div>
+        <div class="wh-actions">
+          <button class="wh-action" id="wh-save" type="button" title="Save complete request as a JSON artifact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12l2 2v16H5zM8 3v6h8V3M8 21v-7h8v7"/></svg>Save artifact
+          </button>
+          <button class="wh-action wh-action-danger" id="wh-delete" type="button" title="Permanently delete this captured request">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 14H7L6 7m4 4v6m4-6v6"/></svg>Delete
+          </button>
+        </div>
+      </div>
+      <div class="wh-action-status" id="wh-action-status" role="status"></div>
+      <div class="wh-facts" id="wh-facts"></div>
+      <div class="wh-tabs" role="tablist">
+        <button class="wh-tab active" type="button" data-pane="headers">Headers</button>
+        <button class="wh-tab" type="button" data-pane="query">Query</button>
+        <button class="wh-tab" type="button" data-pane="content">Content</button>
+        <button class="wh-tab" type="button" data-pane="raw">Raw</button>
+      </div>
+      {% for pane in ['headers','query','content','raw'] %}<div class="wh-pane{{ ' active' if pane == 'headers' }}" id="wh-pane-{{ pane }}"></div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% else %}
+  <div class="wh-empty">No callbacks yet. Refresh a webhook after sending an HTTP request, email, or DNS lookup.</div>
+{% endif %}

@@ -1,4 +1,5 @@
 import os
+import json
 import tempfile
 import unittest
 import warnings
@@ -65,6 +66,61 @@ class V2ApiTests(unittest.TestCase):
 
     def _login(self):
         return self.client.post("/login", data={"dev_key": self.app.config["DEV_KEY"]}, follow_redirects=True)
+
+    @patch("mcp_servers.webhook.create_webhook")
+    @patch("mcp_servers.webhook.get_requests")
+    @patch("mcp_servers.webhook.delete_request")
+    def test_program_webhook_create_refresh_and_ownership(self, delete_request, get_requests, create_webhook):
+        create_webhook.return_value = {
+            "token": "token-1", "url": "https://webhook.site/token-1",
+            "email": "token-1@emailhook.site", "dns": "token-1.dnshook.site",
+        }
+        program = self._post_json("/api/v1/programs", {"name": "Webhook Target"}).get_json()
+        other = self._post_json("/api/v1/programs", {"name": "Other Target"}).get_json()
+        created = self._post_json(
+            f"/api/v1/programs/{program['id']}/webhooks",
+            {"label": "Blind SSRF", "purpose": "ssrf", "created_by": "codex"},
+        )
+        self.assertEqual(created.status_code, 201)
+        webhook = created.get_json()
+
+        get_requests.return_value = [{
+            "uuid": "request-1", "type": "request", "method": "GET",
+            "ip": "192.0.2.1", "url": "https://webhook.site/token-1?id=probe",
+            "headers": {"user-agent": ["test"]}, "content": "callback",
+            "created_at": "2026-09-12T12:00:00Z",
+        }]
+        path = f"/api/v1/programs/{program['id']}/webhooks/{webhook['id']}/refresh"
+        self.assertEqual(self._post_json(path, {}).get_json()["new_callbacks"], 1)
+        self.assertEqual(self._post_json(path, {}).get_json()["new_callbacks"], 0)
+        callbacks = self._get(path.removesuffix("/refresh") + "/callbacks").get_json()["callbacks"]
+        self.assertEqual(callbacks[0]["request_uuid"], "request-1")
+        detail_path = path.removesuffix("/refresh") + f"/callbacks/{callbacks[0]['id']}"
+        detail = self._get(detail_path).get_json()
+        self.assertEqual(detail["headers"]["user-agent"], ["test"])
+        self.assertEqual(detail["body"], "callback")
+        self.assertIn("raw", detail)
+        denied = self._get(
+            f"/api/v1/programs/{other['id']}/webhooks/{webhook['id']}/callbacks"
+        )
+        self.assertEqual(denied.status_code, 400)
+        self._login()
+        page = self.client.get(f"/programs/{program['id']}?tab=webhooks")
+        self.assertNotIn(b"<th>Webhook</th>", page.data)
+        self.assertIn(b"webhook.site/token-1?id=probe", page.data)
+        ui_detail = self.client.get(
+            f"/programs/{program['id']}/webhook-callbacks/{callbacks[0]['id']}"
+        ).get_json()
+        self.assertEqual(ui_detail["request_uuid"], "request-1")
+        action_base = f"/programs/{program['id']}/webhook-callbacks/{callbacks[0]['id']}"
+        saved = self.client.post(action_base + "/save").get_json()
+        self.assertTrue(saved["created"])
+        self.assertFalse(self.client.post(action_base + "/save").get_json()["created"])
+        with open(saved["artifact"]["path"], encoding="utf-8") as artifact_file:
+            self.assertEqual(json.load(artifact_file)["body"], "callback")
+        self.assertEqual(self.client.post(action_base + "/delete").status_code, 200)
+        delete_request.assert_called_once_with("token-1", "request-1")
+        self.assertEqual(self._get(detail_path).status_code, 404)
 
     def test_program_brief_includes_new_entities(self):
         program = self._post_json("/api/v1/programs", {"name": "Acme", "platform": "private"}).get_json()

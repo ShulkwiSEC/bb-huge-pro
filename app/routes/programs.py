@@ -1,4 +1,6 @@
 import os
+import json
+import uuid
 import threading
 from datetime import datetime, timezone
 from flask import (Blueprint, render_template, request, redirect,
@@ -28,6 +30,8 @@ from ..models import (
     Hypothesis,
     Observation,
     Program,
+    ProgramWebhook,
+    WebhookCallback,
     ReconEntry,
     ReconJob,
     TargetContext,
@@ -116,6 +120,18 @@ def detail(pid):
         .all()
     )
     recon_job = recon_jobs[0] if recon_jobs else None
+    webhooks = (
+        ProgramWebhook.query.filter_by(program_id=pid)
+        .order_by(ProgramWebhook.created_at.desc())
+        .all()
+    )
+    webhook_callbacks = (
+        WebhookCallback.query.join(ProgramWebhook)
+        .filter(ProgramWebhook.program_id == pid)
+        .order_by(WebhookCallback.received_at.desc())
+        .limit(50)
+        .all()
+    )
 
     # Group recon by category
     recon_grouped = {}
@@ -155,6 +171,8 @@ def detail(pid):
         target_context=target_context,
         recon_job=recon_job,
         recon_jobs=recon_jobs,
+        webhooks=webhooks,
+        webhook_callbacks=webhook_callbacks,
         duplicate_hotspots=duplicate_hotspots,
         recon_grouped=recon_grouped,
         recon_categories=RECON_CATEGORIES,
@@ -168,6 +186,68 @@ def detail(pid):
         asset_environments=ASSET_ENVIRONMENTS,
         endpoint_protocols=ENDPOINT_PROTOCOLS,
     )
+
+
+@programs_bp.get("/programs/<int:pid>/webhook-callbacks/<int:cid>")
+@login_required
+def webhook_callback_detail(pid, cid):
+    callback = _program_callback(pid, cid)
+    return jsonify(callback.to_dict(include_raw=True))
+
+
+def _program_callback(pid, cid):
+    return (
+        WebhookCallback.query.join(ProgramWebhook)
+        .filter(WebhookCallback.id == cid, ProgramWebhook.program_id == pid)
+        .first_or_404()
+    )
+
+
+@programs_bp.post("/programs/<int:pid>/webhook-callbacks/<int:cid>/save")
+@login_required
+def save_webhook_callback(pid, cid):
+    callback = _program_callback(pid, cid)
+    original_name = f"webhook-callback-{callback.request_uuid}.json"
+    existing = Artifact.query.filter_by(
+        program_id=pid, original_name=original_name, source_tool="webhook.site"
+    ).first()
+    if existing:
+        return jsonify({"artifact": existing.to_dict(), "created": False})
+
+    stored = f"{uuid.uuid4().hex}.json"
+    path = os.path.join(current_app.config["UPLOAD_FOLDER"], stored)
+    with open(path, "w", encoding="utf-8") as output:
+        json.dump(callback.to_dict(include_raw=True), output, indent=2, ensure_ascii=False)
+    artifact = Artifact(
+        program_id=pid,
+        finding_id=callback.webhook.finding_id,
+        filename=stored,
+        original_name=original_name,
+        path=path,
+        media_type="application/json",
+        description=f"Saved webhook callback {callback.request_uuid}",
+        source_tool="webhook.site",
+    )
+    db.session.add(artifact)
+    db.session.commit()
+    return jsonify({"artifact": artifact.to_dict(), "created": True}), 201
+
+
+@programs_bp.post("/programs/<int:pid>/webhook-callbacks/<int:cid>/delete")
+@login_required
+def delete_webhook_callback(pid, cid):
+    callback = _program_callback(pid, cid)
+    webhook = callback.webhook
+    if not webhook.webhook_token.startswith("demo-"):
+        from mcp_servers.webhook import WebhookSiteError, delete_request
+        try:
+            delete_request(webhook.webhook_token, callback.request_uuid)
+        except WebhookSiteError as exc:
+            return jsonify({"error": str(exc)}), 502
+    db.session.delete(callback)
+    webhook.callback_count = max(0, webhook.callback_count - 1)
+    db.session.commit()
+    return jsonify({"deleted": cid})
 
 
 # ── Add ───────────────────────────────────────────────────────────────────────
