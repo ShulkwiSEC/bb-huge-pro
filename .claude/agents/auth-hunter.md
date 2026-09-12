@@ -34,10 +34,10 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/jwt-algorithm-confusion`, `.claude/skills/jwt-oauth-token-attacks`,
-`.claude/skills/authentication`, `.claude/skills/session-fixation`, `.claude/skills/2fa-bypass`,
-`.claude/skills/password-reset-flaws`, `.claude/skills/saml-sso-assertion-attacks`. Reuse them — don't restate.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.opencode/skills/jwt-algorithm-confusion`, `.opencode/skills/jwt-oauth-token-attacks`,
+`.opencode/skills/authentication`, `.opencode/skills/session-fixation`, `.opencode/skills/2fa-bypass`,
+`.opencode/skills/password-reset-flaws`, `.opencode/skills/saml-sso-assertion-attacks`. Reuse them — don't restate.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

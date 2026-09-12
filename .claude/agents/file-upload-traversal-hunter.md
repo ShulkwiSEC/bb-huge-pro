@@ -35,9 +35,9 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/insecure-file-upload`, `.claude/skills/path-traversal-lfi`,
-`.claude/skills/arbitrary-write-to-rce`. Reuse them — do not restate methodology here.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.opencode/skills/insecure-file-upload`, `.opencode/skills/path-traversal-lfi`,
+`.opencode/skills/arbitrary-write-to-rce`. Reuse them — do not restate methodology here.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 
