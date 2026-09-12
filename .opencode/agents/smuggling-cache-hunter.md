@@ -1,6 +1,24 @@
 ---
 name: smuggling-cache-hunter
 description: Request-smuggling and cache-abuse specialist — HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius — probe carefully.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -18,9 +36,9 @@ concise evidence to the lead; log signal with `bb_log_observation` / `bb_log_hyp
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/request-smuggling`, `.opencode/skills/cache-deception`,
-`.opencode/skills/cspt`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.claude/skills/request-smuggling`, `.claude/skills/cache-deception`,
+`.claude/skills/cspt`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

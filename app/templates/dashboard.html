@@ -342,10 +342,10 @@
   {% if agt_total > 0 %}
   <div class="card" style="margin-bottom:24px">
     <div class="section-title">By Agent</div>
-    {% set agt_colors = {'gemini-cli':'#4285f4','claude-code':'#a78bfa','codex':'#00c853','claude':'#7c6aff','emmu':'#ff9a3c','manual':'#888','other':'#555'} %}
+    {% set agt_colors = {'gemini-cli':'#4285f4','claude-code':'#a78bfa','codex':'#00c853','claude':'#7c6aff','opencode':'#00bfa5','emmu':'#ff9a3c','manual':'#888','other':'#555'} %}
     {% set agt_max = [agent_counts.values()|list|max, 1]|max %}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
-      {% for a in ['gemini-cli','claude-code','claude','codex','emmu','manual','other'] %}
+      {% for a in ['gemini-cli','claude-code','claude','codex','opencode','emmu','manual','other'] %}
       {% if agent_counts[a] > 0 %}
       <div class="bar-row">
         <span class="bar-label">{{ a }}</span>

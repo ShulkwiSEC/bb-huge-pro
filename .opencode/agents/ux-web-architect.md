@@ -1,6 +1,15 @@
 ---
 name: ux-web-architect
 description: Senior web-UX/frontend engineer for the bb-huge Flask/Jinja portal. Builds a triage-first, accessible, design-system-consistent web app that serves both the human operator and the agents that surface questions through it (the Inbox). Use to design or improve any web surface — dashboard, findings, programs, recon, inbox, settings. Not a hunting specialist. Works under ux-lead's design system.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
 memory: project
 ---
 

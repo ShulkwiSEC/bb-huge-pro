@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate OpenCode rules, agents, skills, and coordinator registry."""
+"""Regenerate OpenCode rules, least-privilege agents, and registry."""
 
 import json
 import re
@@ -10,21 +10,23 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 OPENCODE_DIR = REPO_ROOT / ".opencode"
-SYNCED_DIRS = ("rules", "agents", "skills")
+SYNCED_DIRS = ("rules", "agents")
+STALE_DIRS = ("skills",)
 SYNCED_FILES = ("coordinators.json",)
 REQUIRED_FILES = ("opencode.json", "context.md")
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
-_AGENT_TOOLS_RE = re.compile(r"^tools:\s*\S[^\n]*\n", re.MULTILINE)
+_AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
 
 
 def _rewrite(text: str) -> str:
-    text = re.sub(r"\.claude/(rules|agents|skills)/", r".opencode/\1/", text)
+    text = re.sub(r"\.claude/(rules|agents)/", r".opencode/\1/", text)
     text = text.replace(".claude/settings.json", ".opencode/opencode.json")
     text = re.sub(
         r"\b(ctfd|rctf|flagyard|cyberxbytes)_(fetch|get|unlock|submit)",
         r"\1_\1_\2",
         text,
     )
+    text = text.replace("mcp__bb-huge__", "bb-huge_")
     return re.sub(
         r"\bask_user_question\b",
         "oh_my_ctf_dashboard_ask_user_question",
@@ -33,7 +35,15 @@ def _rewrite(text: str) -> str:
 
 
 def _rewrite_agent(text: str) -> str:
-    return _rewrite(_AGENT_TOOLS_RE.sub("", text))
+    match = _AGENT_TOOLS_RE.search(text)
+    tools = [item.strip() for item in match.group(1).split(",")] if match else []
+    aliases = {"Bash": "bash", "Read": "read", "Write": "edit", "Edit": "edit",
+               "Glob": "glob", "Grep": "grep", "WebFetch": "webfetch", "WebSearch": "websearch"}
+    permissions = sorted({aliases.get(tool, tool.replace("mcp__bb-huge__", "bb-huge_")) for tool in tools} | {"skill"})
+    policy = "mode: subagent\npermission:\n  \"*\": deny\n" + "".join(
+        f"  {json.dumps(tool)}: allow\n" for tool in permissions
+    )
+    return _rewrite(_AGENT_TOOLS_RE.sub(policy, text))
 
 
 def _generate() -> dict[Path, bytes]:
@@ -62,7 +72,7 @@ def _generate() -> dict[Path, bytes]:
 
 def _current() -> dict[Path, bytes]:
     current: dict[Path, bytes] = {}
-    for name in SYNCED_DIRS:
+    for name in SYNCED_DIRS + STALE_DIRS:
         root = OPENCODE_DIR / name
         if not root.is_dir() or root.is_symlink():
             continue
@@ -97,7 +107,10 @@ def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
         text = content.decode(errors="replace")
         name = re.search(r"^name:\s*(\S+)", text, re.MULTILINE)
         description = re.search(r"^description:\s*(\S.+)", text, re.MULTILINE)
-        if not name or name.group(1) != rel.stem or not description or re.search(r"^tools:", text, re.MULTILINE):
+        if (not name or name.group(1) != rel.stem or not description
+                or re.search(r"^tools:", text, re.MULTILINE)
+                or not re.search(r"^mode:\s*subagent$", text, re.MULTILINE)
+                or not re.search(r'^  "\*": deny$', text, re.MULTILINE)):
             problems.append(f"invalid agent frontmatter: {rel}")
     return problems
 
@@ -107,7 +120,7 @@ def _problems() -> list[str]:
     problems = _validation_problems(desired)
     if desired != _generate():
         problems.append("generation is nondeterministic")
-    for name in SYNCED_DIRS + SYNCED_FILES:
+    for name in SYNCED_DIRS + SYNCED_FILES + STALE_DIRS:
         if (OPENCODE_DIR / name).is_symlink():
             problems.append(f".opencode/{name} is still a symlink")
     missing, stale, changed = _diff(desired, _current())
@@ -133,7 +146,7 @@ def main() -> None:
         print(f".opencode/ harness is up to date ({len(desired)} file(s)).")
         return
 
-    for name in SYNCED_DIRS + SYNCED_FILES:
+    for name in SYNCED_DIRS + SYNCED_FILES + STALE_DIRS:
         target = OPENCODE_DIR / name
         if target.is_symlink() or target.is_file():
             target.unlink()

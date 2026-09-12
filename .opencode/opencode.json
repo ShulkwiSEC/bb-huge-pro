@@ -1,5 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "plugin": [
+    "@cortexkit/opencode-magic-context@latest",
+    "@prevalentware/opencode-goal-plugin"
+  ],
   "permission": {
     "*": "allow",
     "question": "deny"
@@ -12,5 +16,22 @@
     }
   },
   "lsp": false,
-  "formatter": false
+  "formatter": false,
+  "agent": {
+    "build": {
+      "mode": "primary",
+      "permission": {
+        "task": {
+          "*": "deny",
+          "*-hunter": "allow",
+          "recon-agent": "allow",
+          "identity-manager": "allow",
+          "validator": "allow",
+          "chain-builder": "allow",
+          "web3-auditor": "allow",
+          "report-writer": "allow"
+        }
+      }
+    }
+  }
 }

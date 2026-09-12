@@ -1,5 +1,0 @@
-name = "injection_hunter"
-description = "Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header."
-developer_instructions = """
-Read `.codex/agents/injection-hunter.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
-"""

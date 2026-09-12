@@ -1,5 +1,5 @@
 ---
-name: "GraphQL API — Deep Dive"
+name: graphql-labs
 description: "Complete PortSwigger deep-dive with exact payloads for every lab variant including zero-day techniques"
 domain: cybersecurity
 subdomain: bug-hunting

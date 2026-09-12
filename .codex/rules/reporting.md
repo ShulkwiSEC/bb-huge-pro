@@ -55,3 +55,17 @@ platform. The description includes summary, affected asset, severity justificati
 reproduction, proof, concrete impact, and remediation in that platform's syntax.
 The `poc` field stores the exact standalone steps and evidence for future re-testing.
 Use one root-cause vulnerability per report and only claims supported by evidence.
+
+## Executable PoC script (mandatory)
+
+Every confirmed finding must ship a runnable exploit script — never a `.http`
+file alone. `.http` snippets are optional illustration only, not the deliverable.
+
+- Write `poc_<finding-id>_<slug>.py` (preferred; `requests`-only stdlib+requests,
+  no exotic deps) or `poc_<finding-id>_<slug>.sh` (curl) that reproduces the bug
+  end-to-end from env vars (`TARGET`, `ATTACKER_TOKEN`, etc.), prints each step,
+  asserts the vulnerable condition, and exits 0 on reproduced / non-zero otherwise.
+- Actually execute it against the in-scope target to confirm it reproduces before
+  marking confirmed; paste its real output into the report's Steps/PoC section.
+- Store the script path + run command + observed output in the finding's `poc`
+  field and attach/upload the script file so the operator and triager can rerun it.

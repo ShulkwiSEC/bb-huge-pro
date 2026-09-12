@@ -1,5 +1,0 @@
-name = "identity_manager"
-description = "Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing."
-developer_instructions = """
-Read `.codex/agents/identity-manager.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
-"""

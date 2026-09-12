@@ -13,7 +13,6 @@ class WorkspaceTests(unittest.TestCase):
         (root / ".claude").mkdir()
         (root / ".codex").mkdir()
         (root / ".opencode").mkdir()
-        (root / ".agents").mkdir()
         (root / ".mcp.json").write_text("{}")
         (root / "memory").mkdir()
 
@@ -53,7 +52,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((workspace / ".claude").resolve(), self.root / ".claude")
         self.assertEqual((workspace / ".codex").resolve(), self.root / ".codex")
         self.assertEqual((workspace / ".opencode").resolve(), self.root / ".opencode")
-        self.assertEqual((workspace / ".agents").resolve(), self.root / ".agents")
+        self.assertFalse((workspace / ".agents").exists())
         self.assertEqual((workspace / ".mcp.json").resolve(), self.root / ".mcp.json")
         self.assertEqual((workspace / "memory").resolve(), self.root / "memory")
         self.assertEqual((workspace / "graphify-out").resolve(), self.root / "graphify-out")

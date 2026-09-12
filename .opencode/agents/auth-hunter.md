@@ -1,6 +1,24 @@
 ---
 name: auth-hunter
 description: Authentication weakness specialist — JWT attacks (alg confusion, null signature, weak secret, kid/jku abuse), session management (fixation, non-invalidation, predictable tokens), password-reset flaws (token leakage/reuse, host-header poisoning), MFA/2FA bypass, and SAML/SSO assertion attacks. Use to test login, session, reset, and federation flows.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,10 +35,10 @@ to the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/jwt-algorithm-confusion`, `.opencode/skills/jwt-oauth-token-attacks`,
-`.opencode/skills/authentication`, `.opencode/skills/session-fixation`, `.opencode/skills/2fa-bypass`,
-`.opencode/skills/password-reset-flaws`, `.opencode/skills/saml-sso-assertion-attacks`. Reuse them — don't restate.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.claude/skills/jwt-algorithm-confusion`, `.claude/skills/jwt-oauth-token-attacks`,
+`.claude/skills/authentication`, `.claude/skills/session-fixation`, `.claude/skills/2fa-bypass`,
+`.claude/skills/password-reset-flaws`, `.claude/skills/saml-sso-assertion-attacks`. Reuse them — don't restate.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

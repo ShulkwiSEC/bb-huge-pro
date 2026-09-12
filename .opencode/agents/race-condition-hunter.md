@@ -1,6 +1,24 @@
 ---
 name: race-condition-hunter
 description: Race-condition / TOCTOU specialist — limit-overrun (redeem/withdraw/vote/invite once → many), balance/inventory desync, and check-then-act windows. Uses parallel/single-packet request delivery to hit the window, then proves the desynced state. Use on any "once per user" / balance / redemption / rate-limited action.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -18,8 +36,8 @@ lifecycle state or submit reports. Return concise evidence to the lead; log sign
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/race-condition-toctou-exploitation`, `.opencode/skills/race-condition`.
-Reuse them — do not restate methodology here. Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.claude/skills/race-condition-toctou-exploitation`, `.claude/skills/race-condition`.
+Reuse them — do not restate methodology here. Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 

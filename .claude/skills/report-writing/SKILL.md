@@ -384,6 +384,8 @@ Each YES raises severity:
 [ ] Severity claimed matches impact described — don't overclaim
 [ ] Never used "could potentially" or "may allow"
 [ ] PoC is reproducible by triager from a fresh state
+[ ] Runnable PoC script attached (poc_<id>_<slug>.py or .sh, you executed it,
+    run command + real output in report — .http alone NEVER counts)
 ```
 
 ---

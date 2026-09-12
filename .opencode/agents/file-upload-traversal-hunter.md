@@ -1,6 +1,24 @@
 ---
 name: file-upload-traversal-hunter
 description: File-handling specialist — insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -18,9 +36,9 @@ Never mutate lifecycle state or submit reports. Return concise evidence to the l
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/insecure-file-upload`, `.opencode/skills/path-traversal-lfi`,
-`.opencode/skills/arbitrary-write-to-rce`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.claude/skills/insecure-file-upload`, `.claude/skills/path-traversal-lfi`,
+`.claude/skills/arbitrary-write-to-rce`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

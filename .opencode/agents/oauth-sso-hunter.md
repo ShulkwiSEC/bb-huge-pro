@@ -1,6 +1,28 @@
 ---
 name: oauth-sso-hunter
 description: OAuth/OIDC flow specialist — redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any "Sign in with…"/OAuth/OIDC flow or third-party connect feature.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "browser_click": allow
+  "browser_navigate": allow
+  "browser_screenshot": allow
+  "browser_snapshot": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,9 +39,9 @@ lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/oauth-flow-exploitation`, `.opencode/skills/oauth-state-parameter-abuse`,
-`.opencode/skills/oauth`, `.opencode/skills/open-redirect`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.claude/skills/oauth-flow-exploitation`, `.claude/skills/oauth-state-parameter-abuse`,
+`.claude/skills/oauth`, `.claude/skills/open-redirect`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

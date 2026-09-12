@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the Codex rules, agents, skills, and native-agent manifests.
+"""Regenerate Codex rules, skills, and native agent-role config.
 
 Why a copy instead of a symlink: a symlink makes .codex/rules/orchestration.md
 and .claude/rules/orchestration.md the same bytes — including any literal
@@ -35,9 +35,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 CODEX_DIR = REPO_ROOT / ".codex"
 
-SYNCED_DIRS = ["rules", "agents", "skills"]
+SYNCED_DIRS = ["rules", "skills"]
 SYNCED_FILES = ["coordinators.json", "mcp-catalog.json"]
-GENERATED_DIRS = ["native-agents"]
+GENERATED_DIRS = ["agents"]
+GENERATED_FILES = ["config.toml"]
+STALE_DIRS = ["native-agents"]
 
 # Rewrite every ".claude/X" to ".codex/X" except these two prefixes, which
 # name Claude-only runtime artifacts with no Codex equivalent.
@@ -77,12 +79,14 @@ def _generate() -> dict[Path, bytes]:
         if source.is_file():
             desired[Path(name)] = source.read_bytes()
 
-    registry = CLAUDE_DIR / "coordinators.json"
-    if registry.is_file():
-        for canonical in json.loads(registry.read_text()).get("coordinators", []):
-            source = CLAUDE_DIR / "agents" / f"{canonical}.md"
-            if not source.is_file():
-                continue
+    # A project config layer is required for the installed role loader to scan
+    # .codex/agents/. This empty table changes no operator policy.
+    desired[Path("config.toml")] = b"[agents]\n"
+
+    agents = CLAUDE_DIR / "agents"
+    if agents.is_dir():
+        for source in sorted(agents.glob("*.md")):
+            canonical = source.stem
             text = source.read_text()
             description = ""
             if text.startswith("---"):
@@ -90,15 +94,13 @@ def _generate() -> dict[Path, bytes]:
                 for line in frontmatter.splitlines():
                     if line.startswith("description:"):
                         description = line.split(":", 1)[1].strip()
-            native = canonical.replace("-", "_")
+            instructions = _rewrite(text)
             config = (
-                f"name = {json.dumps(native)}\n"
+                f"name = {json.dumps(canonical)}\n"
                 f"description = {json.dumps(description)}\n"
-                "developer_instructions = \"\"\"\n"
-                f"Read `.codex/agents/{canonical}.md` in full and follow it as your role contract. "
-                "Return evidence and the next discriminating action, not a transcript.\n\"\"\"\n"
+                f"developer_instructions = {json.dumps(instructions)}\n"
             )
-            desired[Path("native-agents") / f"{native}.toml"] = config.encode()
+            desired[Path("agents") / f"{canonical}.toml"] = config.encode()
 
     return desired
 
@@ -119,7 +121,11 @@ def _current() -> dict[Path, bytes]:
         path = CODEX_DIR / name
         if path.is_file() and not path.is_symlink():
             current[Path(name)] = path.read_bytes()
-    for name in GENERATED_DIRS:
+    for name in GENERATED_FILES:
+        path = CODEX_DIR / name
+        if path.is_file() and not path.is_symlink():
+            current[Path(name)] = path.read_bytes()
+    for name in GENERATED_DIRS + STALE_DIRS:
         root = CODEX_DIR / name
         if root.is_dir() and not root.is_symlink():
             for path in root.rglob("*"):
@@ -144,15 +150,11 @@ def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
     except (KeyError, TypeError, json.JSONDecodeError):
         return ["invalid coordinators.json"]
     for rel, content in desired.items():
-        if rel.parts[:1] == ("agents",) and rel.suffix == ".md":
-            text = content.decode(errors="replace")
-            name = re.search(r"^name:\s*(\S+)", text, re.MULTILINE)
-            description = re.search(r"^description:\s*(\S.+)", text, re.MULTILINE)
-            if not name or name.group(1) != rel.stem or not description:
-                problems.append(f"invalid agent frontmatter: {rel}")
-        if rel.parts[:1] == ("native-agents",) and rel.suffix == ".toml":
+        if rel.parts[:1] == ("agents",) and rel.suffix == ".toml":
             try:
-                tomllib.loads(content.decode())
+                role = tomllib.loads(content.decode())
+                if role.get("name") != rel.stem or not role.get("description") or not role.get("developer_instructions"):
+                    problems.append(f"invalid native agent role: {rel}")
             except tomllib.TOMLDecodeError:
                 problems.append(f"invalid native agent TOML: {rel}")
     return problems
@@ -165,7 +167,7 @@ def main() -> None:
         problems = _validation_problems(desired)
         if desired != _generate():
             problems.append("generation is nondeterministic")
-        for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS:
+        for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS + GENERATED_FILES + STALE_DIRS:
             target = CODEX_DIR / name
             if target.is_symlink():
                 problems.append(f".codex/{name} is still a symlink")
@@ -182,7 +184,7 @@ def main() -> None:
         print(f".codex/ harness is up to date ({len(desired)} file(s)).")
         return
 
-    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS:
+    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS + GENERATED_FILES + STALE_DIRS:
         target = CODEX_DIR / name
         if target.is_symlink() or target.is_file():
             target.unlink()
@@ -194,7 +196,7 @@ def main() -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
 
-    print(f"Wrote {len(desired)} file(s) into .codex/ (rules/, agents/, skills/, coordinators.json, mcp-catalog.json).")
+    print(f"Wrote {len(desired)} file(s) into .codex/ (config.toml, rules/, agents/, skills/, registries).")
 
 
 if __name__ == "__main__":

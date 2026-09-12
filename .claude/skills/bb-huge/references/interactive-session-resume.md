@@ -9,13 +9,15 @@ not.
 1. Load the program brief and local scope/policy files.
 2. Reconcile `.bb-hunt-progress` with newer portal records and answered Inbox
    messages.
-3. List only the top actionable state:
+3. Before replaying any mutation, search durable records for its exact item and
+   evidence reference; reuse the existing record instead of creating a duplicate.
+4. List only the top actionable state:
    - up to five open/testing `hot` or `warm` Observations, ordered by priority;
    - incomplete coverage checks;
    - the current next action from `.bb-hunt-progress`;
    - the most recent blocker or failed approach.
-4. Show record IDs and one-line rationales. Fetch full records only when chosen.
-5. State the next single action before testing.
+5. Show record IDs and one-line rationales. Fetch full records only when chosen.
+6. State the next single action before testing.
 
 Suggested format:
 

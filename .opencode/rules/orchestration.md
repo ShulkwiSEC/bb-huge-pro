@@ -5,6 +5,15 @@ program continuity, cross-specialist review, operator questions, and the final
 summary. It does not perform specialist hunting or write reports inline when a
 matching primary specialist exists in `.claude/coordinators.json`.
 
+## Mandatory delegation (no inline specialist work)
+
+Specialist work MUST be delegated via the `Task` tool (`subagent_type=<role>`,
+e.g. `subagent_type=report-writer`) — never performed inline by the lead.
+Writing a report, reproducing a finding, running a hunt checklist, or validating
+a hypothesis inline instead of dispatching the matching specialist is a rule
+violation. If the Task dispatch fails, record the exact error as the blocker;
+do not fall back to doing the work yourself except to preserve evidence.
+
 ## Start and route
 
 1. Read `bb_get_config`, the program brief, scope/policy, and continuity files.
@@ -37,7 +46,7 @@ matching primary specialist exists in `.claude/coordinators.json`.
      - `js-recon-hunter`: JS-bundle endpoint/param/secret extraction (surface expansion).
      - `exposure-hunter`: subdomain takeover, exposed panels/files, verified secret leaks.
      All hunters are tool-first per `.opencode/rules/scriptkid.md` — dispatch them to RUN the
-     arsenal (`.opencode/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
+     arsenal (`.claude/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
    - `web3-auditor`: in-scope smart-contract analysis.

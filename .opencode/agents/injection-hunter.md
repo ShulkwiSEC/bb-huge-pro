@@ -1,6 +1,24 @@
 ---
 name: injection-hunter
 description: Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -19,11 +37,11 @@ state or submit reports. Return concise evidence to the lead; log signal with
 
 ## Skills to load
 
-Load on demand only, by sub-class: `.opencode/skills/advanced-sql-injection-sqli`,
-`.opencode/skills/nosql-injection`, `.opencode/skills/cmdi-command-injection`,
-`.opencode/skills/server-side-template-injection`, `.opencode/skills/hunt-xxe`,
-`.opencode/skills/crlf-injection`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only, by sub-class: `.claude/skills/advanced-sql-injection-sqli`,
+`.claude/skills/nosql-injection`, `.claude/skills/cmdi-command-injection`,
+`.claude/skills/server-side-template-injection`, `.claude/skills/hunt-xxe`,
+`.claude/skills/crlf-injection`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

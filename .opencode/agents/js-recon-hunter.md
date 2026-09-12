@@ -1,6 +1,25 @@
 ---
 name: js-recon-hunter
 description: JavaScript & client-recon specialist — pulls JS bundles and source maps, extracts hidden endpoints/API routes, parameters, and leaked secrets (API keys, tokens), and maps the client-side attack surface. Feeds discovered endpoints/leads back to the lead. Use after live-host discovery to deepen surface beyond crawling.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_endpoints": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,8 +36,8 @@ or submit reports. Return concise evidence to the lead; log signal with `bb_log_
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/api-recon-and-docs`, `.opencode/skills/api-enumeration-fuzzing-discovery`.
-Reuse them — do not restate methodology here. Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.claude/skills/api-recon-and-docs`, `.claude/skills/api-enumeration-fuzzing-discovery`.
+Reuse them — do not restate methodology here. Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 
