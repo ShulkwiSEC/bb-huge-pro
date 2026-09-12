@@ -72,6 +72,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - The top-level session is the lead orchestrator: route specialist work through
   its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
+- Use the Observe → Orient → Decide → Act → Verify/checkpoint cycle in the
+  active provider's orchestration rules. Re-call `bb_claim_work_item` with the
+  same owner to renew long tasks; only the matching owner releases a claim.
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
 - Need a target login? Read `secrets.md` in this workspace — it holds every stored account (email/login creds) and captured session (cookies/headers) for this program in plaintext, refreshed by the portal. Save new sessions/creds with `bb_save_session` / `bb_update_identity`; that file is a read mirror (do not hand-edit).
 - Keep `.bb-hunt-progress` current after every meaningful attempt.
@@ -101,6 +104,34 @@ def append_continuity_event(workspace: Path, program, event: str, result: str) -
     }
     with (workspace / ".bb-hunt-progress.jsonl").open("a", encoding="utf-8") as ledger:
         ledger.write(json.dumps(record, separators=(",", ":")) + "\n")
+
+
+def _upgrade_progress(progress: Path) -> bool:
+    text = progress.read_text(encoding="utf-8")
+    if "## Mission state and success criteria" in text:
+        return False
+    marker = text.find("\n## ")
+    if marker < 0:
+        marker = len(text)
+    sections = """
+
+## Mission state and success criteria
+State: see Status above
+Success criteria:
+- See Objective below.
+
+## Active claim
+Task key: none
+Owner: none
+Claimed at: none
+
+## Completed task keys
+-
+"""
+    temporary = progress.with_suffix(".tmp")
+    temporary.write_text(text[:marker] + sections + text[marker:], encoding="utf-8")
+    temporary.replace(progress)
+    return True
 
 
 def ensure_program_workspace(program) -> Path:
@@ -145,6 +176,11 @@ Program ID: {program.id}
 Session ID: none
 Updated at: {datetime.now(timezone.utc).isoformat()}
 
+## Mission state and success criteria
+State: active
+Success criteria:
+-
+
 ## Objective
 
 ## Active scope
@@ -152,7 +188,15 @@ Updated at: {datetime.now(timezone.utc).isoformat()}
 
 ## Current hypothesis
 
+## Active claim
+Task key: none
+Owner: none
+Claimed at: none
+
 ## Evidence
+-
+
+## Completed task keys
 -
 
 ## Attempts
@@ -178,10 +222,14 @@ Load the program brief and local policy files.
         )
     ledger.touch(exist_ok=True)
 
+    upgraded = not initialized and _upgrade_progress(progress)
+
     write_program_secrets(program, workspace)
 
     if initialized:
         append_continuity_event(workspace, program, "workspace_initialized", "Workspace continuity files created")
+    elif upgraded:
+        append_continuity_event(workspace, program, "continuity_schema_upgraded", "Added mission, claim, and completed-task cursors")
     return workspace
 
 

@@ -14,6 +14,12 @@ durable operational truth, and workspace continuity lives in
 `.bb-hunt-progress*`. Preserve unrelated work and never commit, push, submit a
 report, or contact a target without explicit operator authorization.
 
+All three providers follow the shared ReAct/OODA execution cycle, continuous
+mission terminal states, persistent cursor contract, and claimed-task parallel
+coordination in the active provider's generated `rules/orchestration.md`,
+`rules/memory.md`, and `rules/team-mode.md`. Claim before dispatch, renew with
+the same owner, and checkpoint before yielding.
+
 Identify provider-authored portal mutations as `claude`, `codex`, or
 `opencode`; never borrow another provider's identity. Scope, policy, secret
 handling, and approval gates apply equally to every provider.

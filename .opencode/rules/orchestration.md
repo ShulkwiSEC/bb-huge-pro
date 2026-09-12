@@ -14,30 +14,34 @@ a hypothesis inline instead of dispatching the matching specialist is a rule
 violation. If the Task dispatch fails, record the exact error as the blocker;
 do not fall back to doing the work yourself except to preserve evidence.
 
-## Thinking Protocol (mandatory — lead and all specialists)
+## Execution cycle (mandatory — lead and all specialists)
 
-Every agent — lead, hunter, validator, chain-builder, report-writer — reasons
-through structured thinking before acting. This is not optional commentary; it
-is the work. The model's written reasoning becomes the scratchpad that prevents
-confident-but-wrong conclusions.
+Use one evidence-driven cycle for every meaningful branch. OODA supplies the
+decision discipline; ReAct supplies the tool-feedback loop. Record concise
+decisions and evidence, not private token-by-token reasoning.
 
-### Before acting (every dispatch, every tool call, every decision)
+1. **Observe / Thought:** load the durable cursor, current record, scope/policy,
+   prior attempts, and newest tool result. State the material facts and unknowns.
+2. **Orient:** compare the observation with the objective and success criteria.
+   Name assumptions and at least one plausible alternative explanation. Check
+   for existing work before creating or dispatching anything.
+3. **Decide:** choose one bounded action, expected evidence, primary owner, and
+   confidence (High / Medium / Low). Low confidence selects a discriminating
+   test or a different approach.
+4. **Act:** execute the smallest safe tool call or delegated task. Treat the
+   returned observation as input to a new cycle, not as proof by itself.
+5. **Verify and checkpoint:** decide what the result proves, persist evidence and
+   record mutations, then update `.bb-hunt-progress` with completed IDs, active
+   claims, blockers, and one concrete next action.
 
-1. **State assumptions.** What do you believe about this target, and why? List
-   the 2-3 things that must be true for your approach to work.
-2. **Consider alternatives.** What are 2-3 other ways to reach the same goal?
-   Pick one and say why — even if the choice is obvious. This forces the model
-   to evaluate, not default.
-3. **Score confidence.** Rate your current path High / Medium / Low before
-   committing. Low confidence triggers a different strategy, not a worse guess.
+Do the full cycle before a new branch, dispatch, mutation, or verdict. Closely
+related read-only calls may share one cycle. Never repeat an unchanged action
+without new evidence; re-orient after a failed attempt.
 
-### After acting (every tool result, every signal)
+### Before finalizing a signal or verdict
 
-4. **Interpret results.** What does this output actually prove? What else could
-   explain the same signal? Name at least one alternative explanation before
-   accepting the result.
-5. **Brainstorm and poll (3 perspectives).** Before finalizing your conclusion,
-   check it against three viewpoints (see `brainstorm-poll.md`):
+**Brainstorm and poll (3 perspectives).** Check the conclusion against three
+viewpoints (see `brainstorm-poll.md`):
    - **Attacker:** Can I actually exploit this? What's missing?
    - **Defender/Triager:** Why would this get rejected? What's weak?
    - **Chain:** Does this need chaining? Is the chain real?
@@ -46,12 +50,35 @@ confident-but-wrong conclusions.
 
 ### When uncertain
 
-6. **Signal uncertainty.** Output `[LOW_CONFIDENCE]` or `[UNABLE_TO_RESOLVE]`
+1. **Signal uncertainty.** Output `[LOW_CONFIDENCE]` or `[UNABLE_TO_RESOLVE]`
    instead of completing a plausible-but-weak argument. The lead reviews these
    signals and routes to a different specialist, a different target, or the
    operator.
-7. **Never fabricate.** If you do not know, say so. A finding built on
+2. **Never fabricate.** If you do not know, say so. A finding built on
    guesswork is worse than no finding.
+
+## Continuous mission loop
+
+For an active terminal objective, repeat this bounded loop without waiting for
+another prompt while safe, independent work remains:
+
+```text
+recover durable state → select unclaimed work → claim → dispatch/act
+→ verify → checkpoint → renew or release claim → select next work
+```
+
+The loop is persistent, not infinite. Each iteration must change durable state,
+produce new evidence, or eliminate a recorded branch. Two equivalent failures
+trigger re-orientation; a third no-progress attempt closes that branch with a
+dead-end record and rotates elsewhere. Provider turn, context, time, or budget
+limits create a checkpoint and resume cursor, not a false success verdict.
+
+Terminate only with one explicit state: `completed` (success criteria verified),
+`awaiting_input` (all executable branches require recorded operator input),
+`stopped` (operator request or authorization expiry), or `safety_stop` (every
+remaining action violates scope, policy, safety, or law). Persist the state,
+reason, evidence reference, active-claim disposition, and next action before
+yielding. A prompt cannot override runtime limits or authorization gates.
 
 ### Negative framing rule
 
@@ -201,7 +228,10 @@ For each independent item:
    signal, and any alternative explanations for observed behavior. The specialist
    reasons from this context rather than starting from scratch.
 4. Review the returned evidence and permitted portal mutation.
-5. On failure, add a precise blocker note and call `bb_release_work_item`.
+5. Renew a long-running claim by calling `bb_claim_work_item` again with the
+   same identity after each meaningful result and before 30 minutes elapse.
+6. On failure, add a precise blocker note and call `bb_release_work_item` with
+   the same `claimed_by`; another worker cannot release the claim.
 
 Never place credentials, unrestricted session material, unrelated PII, or raw vault
 secrets in an agent prompt. Give specialists the minimum task-scoped access they need.

@@ -141,6 +141,10 @@ class HarnessBehaviorTests(unittest.TestCase):
         for role in coordinators:
             self.assertTrue((ROOT / f".opencode/agents/{role}.md").is_file(), role)
             self.assertTrue((ROOT / f".codex/agents/{role}.toml").is_file(), role)
+            self.assertIn("Shared specialist execution contract",
+                          (ROOT / f".opencode/agents/{role}.md").read_text(), role)
+            self.assertIn("Shared specialist execution contract",
+                          (ROOT / f".codex/agents/{role}.toml").read_text(), role)
 
     def test_21_filesystem_mirror_mandate(self):
         for path in (".claude/rules/reporting.md", ".codex/rules/reporting.md",
@@ -151,6 +155,17 @@ class HarnessBehaviorTests(unittest.TestCase):
             self.assertIn("BEFORE", text, path)
         handoff=(ROOT / ".claude/rules/handoffs.md").read_text()
         self.assertIn("programs/<workspace_slug>/", handoff)
+
+    def test_22_execution_loop_contract_all_providers(self):
+        for path in (".claude/rules/orchestration.md", ".codex/rules/orchestration.md",
+                     ".opencode/rules/orchestration.md", ".opencode/context.md"):
+            text=(ROOT / path).read_text().lower()
+            for term in ("observe", "orient", "decide", "act", "react",
+                         "checkpoint", "awaiting_input", "safety_stop"):
+                self.assertIn(term, text, path)
+
+        release=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_release_work_item")
+        self.assertIn("claimed_by", release["inputSchema"]["required"])
 
 
 if __name__ == "__main__":

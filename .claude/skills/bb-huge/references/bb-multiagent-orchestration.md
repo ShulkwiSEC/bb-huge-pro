@@ -24,7 +24,9 @@ portal queue to the installed primary specialists.
 ## Dispatch loop
 
 1. Read `bb_get_program_brief` and `bb_get_next_work_item(kind, program_id)`.
-2. Claim the returned item with a stable lead-session identity.
+2. Claim the returned item immediately with a stable lead-session identity.
+   Fetch and claim each additional independent item before fetching the next;
+   `next` can return the same record until its claim commits.
 3. Give the owner the complete item, compact program rules, exact scope, relevant
    evidence/artifact paths, and the required handoff format. Never paste broad
    credentials or unrelated secrets into a prompt.
@@ -32,7 +34,10 @@ portal queue to the installed primary specialists.
 5. Persist the permitted result. `report-writer` may directly snapshot and mutate
    findings; analysis-only specialists return evidence for the lead to promote or
    close at the observation/hypothesis stage.
-6. On failure or timeout, record the blocker and release the claim.
+6. Re-call `bb_claim_work_item` with the same owner after meaningful results and
+   before 30 minutes elapse to renew a long task. On failure or timeout, record
+   the blocker and release with that same `claimed_by`; owners cannot release
+   one another's claims.
 
 Batch only independent claimed items, with at most three active specialists. Keep a
 single owner per item and merge results by evidence. A platform-format rule change is

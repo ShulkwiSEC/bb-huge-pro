@@ -22,21 +22,33 @@ not the default.
 
 1. **Max 3 parallel workers.** More than 3 overwhelms the lead's review capacity.
 2. **Independent items only.** Each worker must have its own isolated work item.
-3. **No shared state.** Workers must not modify the same portal records.
-4. **Lead reviews all.** No worker output is accepted without lead review.
-5. **Fail-fast on scope violation.** If one worker hits scope, all related workers pause.
+3. **One owner per task key.** The task key is `<program_id>:<kind>:<record_id>`.
+   Claim it atomically before dispatch; a 409 means another worker owns it.
+4. **Disjoint mutations.** Workers must not modify the same portal records or
+   artifact paths. Read-only overlap is allowed.
+5. **Lease while active.** Re-call `bb_claim_work_item` with the same stable
+   `claimed_by` after each meaningful result and before 30 minutes elapse. This
+   renews `claimed_at`; only that owner may release the claim.
+6. **Lead reviews all.** No worker output is accepted without lead review.
+7. **Fail-fast on scope violation.** If one worker hits scope, all related workers pause.
 
 ## Dispatch Pattern
 
 ```
 Lead:
-  1. Pull 3 independent items from queue
-  2. Claim all 3 (bb_claim_work_item × 3)
-  3. Dispatch 3 specialists via Task tool (parallel)
-  4. Wait for all 3 to return
-  5. Review each handoff independently
-  6. On success: promote/reject. On failure: release + note blocker.
+  1. Fetch one candidate and claim it immediately
+  2. Repeat fetch → claim until 3 independent task keys are owned or none remain
+  3. Record owner, task key, claim time, and artifact path in continuity
+  4. Dispatch the owned items together via the provider's native subagent tool
+  5. Keep unrelated local coordination work moving while workers run
+  6. Review each handoff independently and checkpoint each completed task key
+  7. On failure: record blocker, then release with the same claimed_by value
 ```
+
+Never fetch a whole batch before claiming: `next` may return the same item until
+its claim commits. Never dispatch the same hypothesis to several workers unless
+their prompts name distinct, non-mutating falsification branches and only the
+primary owner may change the record.
 
 ## Coordination Protocol
 

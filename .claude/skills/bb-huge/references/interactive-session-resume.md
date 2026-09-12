@@ -34,12 +34,15 @@ Next: <one concrete, currently safe action>
 
 For each action:
 
-1. Check scope and existing work.
-2. Choose one endpoint and vulnerability class.
-3. Run one discriminating test.
-4. Save request/response evidence immediately.
-5. Update the Observation, Hypothesis, Finding, or coverage check.
-6. Update `.bb-hunt-progress` with the result and next action.
+1. Observe: load the cursor, newest evidence, scope, and existing work.
+2. Orient: compare them with the objective; identify assumptions and an
+   alternative explanation.
+3. Decide: choose one endpoint, vulnerability class, discriminating test,
+   expected evidence, and owner.
+4. Act: run the smallest safe test or delegated task.
+5. Verify: save evidence and update the corresponding portal record.
+6. Checkpoint completed/active task keys, dead ends, and one next action in
+   `.bb-hunt-progress`; append the sanitized event to its JSONL ledger.
 
 Start a fresh interactive session when context becomes noisy. The next session
 rebuilds this situation report from durable state instead of depending on a

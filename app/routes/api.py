@@ -1974,11 +1974,20 @@ def work_queue_claim():
     db.session.commit()
 
     if not updated:
-        item = model.query.get_or_404(data["id"])
-        return jsonify({"error": "already claimed", "claimed_by": item.claimed_by}), 409
+        renewed = (
+            db.session.query(model)
+            .filter(model.id == data["id"], model.claimed_by == data["claimed_by"])
+            .update({"claimed_at": datetime.now(timezone.utc)})
+        )
+        db.session.commit()
+        if not renewed:
+            item = model.query.get_or_404(data["id"])
+            return jsonify({"error": "already claimed", "claimed_by": item.claimed_by}), 409
+        item = model.query.get(data["id"])
+        return jsonify({"kind": kind, "item": item.to_dict(), "outcome": "renewed"})
 
     item = model.query.get(data["id"])
-    return jsonify({"kind": kind, "item": item.to_dict()})
+    return jsonify({"kind": kind, "item": item.to_dict(), "outcome": "claimed"})
 
 
 @api_bp.post("/work-queue/release")
@@ -1988,15 +1997,21 @@ def work_queue_release():
     kind = data.get("kind", "")
     if kind not in _WORK_QUEUE_MODELS:
         return jsonify({"error": f"kind must be one of {list(_WORK_QUEUE_MODELS)}"}), 400
-    err = _require_fields(data, "id")
+    err = _require_fields(data, "id", "claimed_by")
     if err:
         return err
 
     model = _WORK_QUEUE_MODELS[kind]
-    item = model.query.get_or_404(data["id"])
-    item.claimed_by = None
-    item.claimed_at = None
-    _save()
+    updated = (
+        db.session.query(model)
+        .filter(model.id == data["id"], model.claimed_by == data["claimed_by"])
+        .update({"claimed_by": None, "claimed_at": None})
+    )
+    db.session.commit()
+    if not updated:
+        item = model.query.get_or_404(data["id"])
+        return jsonify({"error": "claim owned by another worker", "claimed_by": item.claimed_by}), 409
+    item = model.query.get(data["id"])
     return jsonify({"kind": kind, "item": item.to_dict()})
 
 

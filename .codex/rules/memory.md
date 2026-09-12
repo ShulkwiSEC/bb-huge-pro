@@ -70,3 +70,27 @@ Prefer specific note-title phrasing over vague questions.
    without manufacturing noise.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
    that should retrieve it. Record the rebuild and retrieval result in progress.
+
+## Persistent execution cursor
+
+`.bb-hunt-progress` is the compact, human-readable latest state;
+`.bb-hunt-progress.jsonl` is the append-only audit trail. At session start,
+reconcile both with newer portal records instead of trusting either blindly.
+
+After every meaningful action or specialist handoff, atomically rewrite the
+latest-state file and append one sanitized event. The cursor must contain:
+
+- mission state and success criteria;
+- provider/session identity and checkpoint time;
+- current program, record ID, branch, and confidence;
+- active claim task key, owner, and `claimed_at`, or `none`;
+- completed task keys and evidence/artifact references;
+- attempted approaches and durable dead ends;
+- pending Inbox IDs and applied answers; and
+- exactly one next action, with owner and expected evidence.
+
+Checkpoint before a risky mutation, before/after delegation, after any tool
+result that changes the plan, before compaction, and before yielding. Store
+identifiers and evidence references rather than transcripts or secrets. Replay
+is read-before-write and idempotent: if the task key or mutation already exists,
+reuse it and advance the cursor.

@@ -370,7 +370,16 @@ class V2ApiTests(unittest.TestCase):
             {"kind": "validate", "id": hyp["id"], "claimed_by": "bountyforge:validator"},
         )
         self.assertEqual(claim.status_code, 200)
+        self.assertEqual(claim.get_json()["outcome"], "claimed")
         self.assertEqual(claim.get_json()["item"]["claimed_by"], "bountyforge:validator")
+
+        # Same owner renews the lease without opening a duplicate assignment.
+        renewed = self._post_json(
+            "/api/v1/work-queue/claim",
+            {"kind": "validate", "id": hyp["id"], "claimed_by": "bountyforge:validator"},
+        )
+        self.assertEqual(renewed.status_code, 200)
+        self.assertEqual(renewed.get_json()["outcome"], "renewed")
 
         # No longer claimable -> next returns null
         res = self._get(f"/api/v1/work-queue/next?kind=validate&program_id={pid}")
@@ -391,7 +400,16 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(missing.status_code, 404)
 
         # Release puts it back in the pool
-        release = self._post_json("/api/v1/work-queue/release", {"kind": "validate", "id": hyp["id"]})
+        wrong_release = self._post_json(
+            "/api/v1/work-queue/release",
+            {"kind": "validate", "id": hyp["id"], "claimed_by": "someone-else"},
+        )
+        self.assertEqual(wrong_release.status_code, 409)
+
+        release = self._post_json(
+            "/api/v1/work-queue/release",
+            {"kind": "validate", "id": hyp["id"], "claimed_by": "bountyforge:validator"},
+        )
         self.assertEqual(release.status_code, 200)
         self.assertIsNone(release.get_json()["item"]["claimed_by"])
 

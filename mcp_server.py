@@ -1542,7 +1542,7 @@ TOOLS = [
     },
     {
         "name": "bb_claim_work_item",
-        "description": "Atomically claim a work item before dispatching a subagent for it. Returns 409-style error if already claimed by someone else.",
+        "description": "Atomically claim a work item before dispatching a subagent. Calling it again with the same claimed_by renews the lease; another owner receives a 409-style error.",
         "inputSchema": {
             "type": "object",
             "required": ["kind", "id", "claimed_by"],
@@ -1555,13 +1555,14 @@ TOOLS = [
     },
     {
         "name": "bb_release_work_item",
-        "description": "Release a claimed work item (e.g. after a dispatched subagent failed or timed out) so it becomes claimable again.",
+        "description": "Release your claimed work item after failure or timeout. The claimed_by value must match the current owner.",
         "inputSchema": {
             "type": "object",
-            "required": ["kind", "id"],
+            "required": ["kind", "id", "claimed_by"],
             "properties": {
                 "kind": {"type": "string", "enum": ["triage", "validate", "report"]},
                 "id": {"type": "integer"},
+                "claimed_by": {"type": "string"},
             },
         },
     },

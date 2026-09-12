@@ -109,13 +109,14 @@ def _generate() -> dict[Path, bytes]:
         b"[agents]\n\n"
         b"[mcp_servers.bb-huge]\n"
         + f'command = {json.dumps(sys.executable)}\n'.encode()
-        + f'args = {json.dumps([str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py")])}\n\n'.encode()
+        + b'args = ["scripts/run_bb_huge_mcp.py"]\n\n'
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n'
     )
 
     agents = CLAUDE_DIR / "agents"
+    specialist_contract = (CLAUDE_DIR / "provider-contexts" / "specialist.md").read_text()
     if agents.is_dir():
         for source in sorted(agents.glob("*.md")):
             canonical = source.stem
@@ -126,7 +127,7 @@ def _generate() -> dict[Path, bytes]:
                 for line in frontmatter.splitlines():
                     if line.startswith("description:"):
                         description = line.split(":", 1)[1].strip()
-            instructions = _rewrite(text)
+            instructions = _rewrite(text + "\n\n" + specialist_contract)
             config = (
                 f"name = {json.dumps(canonical)}\n"
                 f"description = {json.dumps(description)}\n"
