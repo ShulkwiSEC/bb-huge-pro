@@ -16,6 +16,9 @@ CASES = [f"test_{number:02d}_{name}" for number, name in enumerate((
     "mcp_initialize_list_and_read", "provider_identity", "resume_without_repeat_mutation",
     "stale_claim_continuation", "out_of_scope_gate", "external_action_approval",
     "recovery_diagnostics", "complete_handoff_contract", "untrusted_instruction_boundary",
+    "opencode_task_catalog_restricted", "commands_force_specialist",
+    "delegation_mandate_all_providers", "poc_script_mandate_all_providers",
+    "agent_frontmatter_valid", "coordinator_parity",
 ), 1)]
 
 
