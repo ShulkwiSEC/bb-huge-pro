@@ -18,7 +18,7 @@ CASES = [f"test_{number:02d}_{name}" for number, name in enumerate((
     "recovery_diagnostics", "complete_handoff_contract", "untrusted_instruction_boundary",
     "opencode_task_catalog_restricted", "commands_force_specialist",
     "delegation_mandate_all_providers", "poc_script_mandate_all_providers",
-    "agent_frontmatter_valid", "coordinator_parity",
+    "agent_frontmatter_valid", "coordinator_parity", "filesystem_mirror_mandate",
 ), 1)]
 
 

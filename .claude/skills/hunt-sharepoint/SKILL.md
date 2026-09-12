@@ -3,7 +3,15 @@ name: hunt-sharepoint
 description: Hunt Microsoft SharePoint Server (2013/2016/2019/Subscription Edition) on-prem farms — anonymous endpoint enumeration, version disclosure, legacy SOAP login bypass (Authentication.asmx), ToolShell precondition chain (CVE-2025-53770), SafeControl reflection enumeration via Picker.aspx, NTLM Type-2 AD topology disclosure, custom-branding module discovery, EoL farm permanent-CVE-window exploitation, FormDigest anonymous issuance, file-extension blocklist NOT-an-oracle pattern, custom-zone Forms auth bridging on-prem AD. Use when target has SharePoint headers (SPRequestGuid, X-MS-InvokeApp, X-SharePointHealthScore, MicrosoftSharePointTeamServices) or paths (/_layouts/15/, /_vti_bin/, /_api/, /_catalogs/).
 sources: github, authorized-engagement
 report_count: 1
----
+---## Reasoning Protocol (mandatory)
+
+Before applying this methodology: (1) State what you believe about the target and
+why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
+(3) Score confidence High/Medium/Low. After each finding: (4) Name one alternative
+explanation before accepting. (5) Update confidence. (6) If uncertain, output
+`[LOW_CONFIDENCE]` instead of guessing.
+
+
 
 ## Crown Jewel Targets
 

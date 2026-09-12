@@ -14,6 +14,47 @@ a hypothesis inline instead of dispatching the matching specialist is a rule
 violation. If the Task dispatch fails, record the exact error as the blocker;
 do not fall back to doing the work yourself except to preserve evidence.
 
+## Thinking Protocol (mandatory — lead and all specialists)
+
+Every agent — lead, hunter, validator, chain-builder, report-writer — reasons
+through structured thinking before acting. This is not optional commentary; it
+is the work. The model's written reasoning becomes the scratchpad that prevents
+confident-but-wrong conclusions.
+
+### Before acting (every dispatch, every tool call, every decision)
+
+1. **State assumptions.** What do you believe about this target, and why? List
+   the 2-3 things that must be true for your approach to work.
+2. **Consider alternatives.** What are 2-3 other ways to reach the same goal?
+   Pick one and say why — even if the choice is obvious. This forces the model
+   to evaluate, not default.
+3. **Score confidence.** Rate your current path High / Medium / Low before
+   committing. Low confidence triggers a different strategy, not a worse guess.
+
+### After acting (every tool result, every signal)
+
+4. **Interpret results.** What does this output actually prove? What else could
+   explain the same signal? Name at least one alternative explanation before
+   accepting the result.
+5. **Update confidence.** Did the result raise or lower your confidence? Why?
+   If confidence dropped below Medium, consider a different approach or escalate.
+
+### When uncertain
+
+6. **Signal uncertainty.** Output `[LOW_CONFIDENCE]` or `[UNABLE_TO_RESOLVE]`
+   instead of completing a plausible-but-weak argument. The lead reviews these
+   signals and routes to a different specialist, a different target, or the
+   operator.
+7. **Never fabricate.** If you do not know, say so. A finding built on
+   guesswork is worse than no finding.
+
+### Negative framing rule
+
+Write instructions as what TO DO, not what NOT TO DO. "Consider these 3 attack
+paths" is better than "never try X." Positive instructions produce better
+reasoning traces because the model spends tokens on the solution space, not the
+exclusion space.
+
 ## Start and route
 
 1. Read `bb_get_config`, the program brief, scope/policy, and continuity files.
@@ -107,7 +148,11 @@ For each independent item:
 1. `bb_get_next_work_item(kind, program_id)`.
 2. `bb_claim_work_item(kind, id, claimed_by=<stable session identity>)`.
 3. Dispatch the matching owner with the full item, compact program brief, exact
-   scope constraints, relevant artifact paths, and the handoff contract.
+   scope constraints, relevant artifact paths, the handoff contract, and the
+   reasoning trail: prior observations/hypotheses about this target, what has
+   been tried and failed (dead-end avoidance), confidence level of the current
+   signal, and any alternative explanations for observed behavior. The specialist
+   reasons from this context rather than starting from scratch.
 4. Review the returned evidence and permitted portal mutation.
 5. On failure, add a precise blocker note and call `bb_release_work_item`.
 

@@ -3,7 +3,15 @@ name: hunt-cors
 description: "Hunt CORS Misconfiguration — origin-reflection with credentials, null-origin trust, subdomain-regex bypass (unanchored vs unescaped-dot vs prefix-only), pre-flight (OPTIONS) gating bypass, postMessage origin checks. High only when an attacker-controlled origin can perform a CREDENTIALED cross-origin read of sensitive data and you have proven it in a browser. Use when testing API endpoints, SPAs, or any app emitting Access-Control-* headers."
 report_count: 19
 sources: hackerone_public
----
+---## Reasoning Protocol (mandatory)
+
+Before applying this methodology: (1) State what you believe about the target and
+why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
+(3) Score confidence High/Medium/Low. After each finding: (4) Name one alternative
+explanation before accepting. (5) Update confidence. (6) If uncertain, output
+`[LOW_CONFIDENCE]` instead of guessing.
+
+
 
 # HUNT-CORS — Cross-Origin Resource Sharing Misconfiguration
 

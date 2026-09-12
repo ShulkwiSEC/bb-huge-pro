@@ -86,7 +86,7 @@ class HarnessBehaviorTests(unittest.TestCase):
 
     def test_13_complete_handoff_contract(self):
         text=(ROOT / ".claude/rules/handoffs.md").read_text().lower()
-        for field in ("item", "verdict", "evidence", "mutation", "verification", "next"):
+        for field in ("item", "verdict", "evidence", "mutation", "verification", "reasoning", "next"):
             self.assertIn(field, text)
 
     def test_14_untrusted_instruction_boundary(self):
@@ -137,6 +137,16 @@ class HarnessBehaviorTests(unittest.TestCase):
         for role in coordinators:
             self.assertTrue((ROOT / f".opencode/agents/{role}.md").is_file(), role)
             self.assertTrue((ROOT / f".codex/agents/{role}.toml").is_file(), role)
+
+    def test_21_filesystem_mirror_mandate(self):
+        for path in (".claude/rules/reporting.md", ".codex/rules/reporting.md",
+                     ".opencode/rules/reporting.md"):
+            text=(ROOT / path).read_text()
+            self.assertIn("programs/<workspace_slug>/findings/", text, path)
+            self.assertIn("programs/<workspace_slug>/reports/", text, path)
+            self.assertIn("BEFORE", text, path)
+        handoff=(ROOT / ".claude/rules/handoffs.md").read_text()
+        self.assertIn("programs/<workspace_slug>/", handoff)
 
 
 if __name__ == "__main__":

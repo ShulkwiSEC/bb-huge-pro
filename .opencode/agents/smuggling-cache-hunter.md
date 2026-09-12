@@ -34,6 +34,15 @@ poison a shared production cache key that harms real traffic (use a benign uniqu
 own request to observe), and stop at proof. Never mutate lifecycle state or submit reports. Return
 concise evidence to the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
 
+
+
+## Reasoning (mandatory — before every action)
+
+Before testing: state your assumption about the target behavior, list 2-3 attack
+paths to try and why you chose them, score confidence High/Medium/Low. After each
+tool result: name one alternative explanation for what you observed before accepting
+it as proof. If confidence drops below Medium, switch approach or output
+`[LOW_CONFIDENCE]` — do not complete a weak argument.
 ## Skills to load
 
 Load on demand only: `.claude/skills/request-smuggling`, `.claude/skills/cache-deception`,
