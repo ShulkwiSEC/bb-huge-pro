@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -93,6 +94,47 @@ def _portal() -> dict:
         return {"status": "unavailable", "detail": str(error.reason if hasattr(error, "reason") else error)}
 
 
+def _skills() -> dict:
+    problems = []
+    names = {}
+    for path in (ROOT / ".claude" / "skills").glob("*/SKILL.md"):
+        text = path.read_text(errors="replace")
+        block = text.split("---", 2)[1] if text.startswith("---") and len(text.split("---", 2)) == 3 else ""
+        name = re.search(r"^name:\s*['\"]?([^'\"\n]+)", block, re.MULTILINE)
+        description = re.search(r"^description:\s*\S", block, re.MULTILINE)
+        value = name.group(1).strip() if name else ""
+        if value != path.parent.name or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value) or not description:
+            problems.append(str(path.relative_to(ROOT)))
+        names.setdefault(value, []).append(str(path.relative_to(ROOT)))
+    duplicates = {name: paths for name, paths in names.items() if name and len(paths) > 1}
+    shadows = [str(path.relative_to(ROOT)) for path in (ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
+    if (ROOT / ".agents" / "skills").exists():
+        shadows.append(".agents/skills")
+    return {"status": "ok" if not problems and not duplicates and not shadows else "invalid",
+            "count": len(names), "invalid": problems, "duplicates": duplicates, "shadow_paths": shadows}
+
+
+def _roles() -> dict:
+    problems = []
+    config = ROOT / ".codex" / "config.toml"
+    if not config.is_file():
+        problems.append(".codex/config.toml missing")
+    else:
+        try:
+            if "agents" not in tomllib.loads(config.read_text()):
+                problems.append(".codex/config.toml has no agents layer")
+        except tomllib.TOMLDecodeError as error:
+            problems.append(f"invalid .codex/config.toml: {error}")
+    for path in (ROOT / ".codex" / "agents").glob("*.toml"):
+        try:
+            role = tomllib.loads(path.read_text())
+            if role.get("name") != path.stem or not role.get("description") or not role.get("developer_instructions"):
+                problems.append(str(path.relative_to(ROOT)))
+        except tomllib.TOMLDecodeError:
+            problems.append(str(path.relative_to(ROOT)))
+    return {"status": "ok" if not problems else "invalid", "problems": problems}
+
+
 def report() -> dict:
     path = codex_config()
     try:
@@ -103,7 +145,8 @@ def report() -> dict:
         mcp = f"invalid_config: {error}"
     return {
         "instructions": {"status": "ok" if (ROOT / "AGENTS.md").is_file() else "missing"},
-        "skills": {"status": "ok" if (ROOT / ".agents/skills").resolve() == (ROOT / ".claude/skills").resolve() else "mismatched"},
+        "skills": _skills(),
+        "roles": _roles(),
         "providers": {name: _version(name) for name in ("claude", "codex", "opencode")},
         "generation": {
             "codex": _sync("sync_codex_harness.py"),

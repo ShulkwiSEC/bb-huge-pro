@@ -1,6 +1,24 @@
 ---
 name: business-logic-hunter
 description: Business-logic-abuse specialist — price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads — tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -18,10 +36,10 @@ Return concise evidence to the lead; log signal with `bb_log_observation` / `bb_
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/business-logic`, `.opencode/skills/business-logic-flaws`,
-`.opencode/skills/business-logic-vulnerabilities`. Reuse them — do not restate methodology here. Also load
-`.opencode/skills/bb-huge/references/tool-arsenal.md` and skim
-`.opencode/skills/bb-huge/references/community-agents/pentest-ai-agents/bizlogic-hunter.md`.
+Load on demand only: `.claude/skills/business-logic`, `.claude/skills/business-logic-flaws`,
+`.claude/skills/business-logic-vulnerabilities`. Reuse them — do not restate methodology here. Also load
+`.claude/skills/bb-huge/references/tool-arsenal.md` and skim
+`.claude/skills/bb-huge/references/community-agents/pentest-ai-agents/bizlogic-hunter.md`.
 
 ## Tools — map surface, then reason and replay by hand
 

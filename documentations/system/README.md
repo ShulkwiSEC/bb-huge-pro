@@ -26,6 +26,11 @@ For resuming a hunt in a fresh interactive provider session, use
 
 - Portal records hold shared operational state.
 - `memory/` holds durable reusable knowledge.
-- `.claude/` is the canonical provider harness; sync scripts generate the Codex
-  and OpenCode variants.
+- `.claude/` is the canonical provider harness. Codex gets generated native
+  roles, rules, and skills; OpenCode gets least-privilege subagents and rules
+  while discovering canonical skills directly from `.claude/skills`.
 - Program workspaces hold target-specific evidence and progress notes.
+
+Run `python3 scripts/harness_eval.py` for the 14-case offline behavior and
+safety check. It writes machine-readable JSON and a concise Markdown summary
+under `artifacts/harness-eval/`; live provider comparisons are never automatic.

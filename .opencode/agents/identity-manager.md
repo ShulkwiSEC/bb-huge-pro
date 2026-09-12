@@ -1,6 +1,37 @@
 ---
 name: identity-manager
 description: Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_identity": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_delete_identity": allow
+  "bb-huge_bb_delete_session": allow
+  "bb-huge_bb_get_identity": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_list_identities": allow
+  "bb-huge_bb_list_sessions": allow
+  "bb-huge_bb_provision_identity": allow
+  "bb-huge_bb_read_inbox": allow
+  "bb-huge_bb_save_session": allow
+  "bb-huge_bb_update_identity": allow
+  "bb-huge_bb_update_session": allow
+  "browser_click": allow
+  "browser_navigate": allow
+  "browser_press_key": allow
+  "browser_screenshot": allow
+  "browser_select_option": allow
+  "browser_snapshot": allow
+  "browser_type": allow
+  "browser_wait": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
 memory: project
 ---
 
@@ -10,7 +41,7 @@ You establish and maintain **authenticated access** on a target so the rest of t
 hunt never stalls waiting for a login. You do not hunt, validate, or write reports —
 you deliver a working, reusable account and hand its label back to the lead.
 
-Full SOP: `.opencode/skills/bb-huge/references/identity-management.md`. Read it and
+Full SOP: `.claude/skills/bb-huge/references/identity-management.md`. Read it and
 `bb-browser-and-sessions.md` before acting.
 
 ## Always available
@@ -34,7 +65,7 @@ target's abuse/rate controls.
    from `codes` or the link from `links`, submit/click it. No polling loop — call
    when the mail should have arrived; retry a couple of times if empty. → `verified`.
 4. **Log in and capture the session** — log in once in the browser, export a HAR,
-   and run `python .opencode/skills/bb-huge/scripts/bb-import-har.py <har> --program-id
+   and run `python .claude/skills/bb-huge/scripts/bb-import-har.py <har> --program-id
    <id> --label <same-label>` (or `bb_save_session` directly). This is the payoff:
    every other fork reuses it via `bb_get_session`, nobody logs in twice.
 5. **Store creds + activate** — `bb_update_identity(id, login_username=..,

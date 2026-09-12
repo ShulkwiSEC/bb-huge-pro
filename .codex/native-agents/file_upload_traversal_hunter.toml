@@ -1,5 +1,0 @@
-name = "file_upload_traversal_hunter"
-description = "File-handling specialist \u2014 insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter."
-developer_instructions = """
-Read `.codex/agents/file-upload-traversal-hunter.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
-"""

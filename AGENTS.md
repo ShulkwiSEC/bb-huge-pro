@@ -5,7 +5,7 @@ contract for Claude, Codex, and OpenCode. Also read the active provider's rules
 under `.codex/rules/` or `.opencode/rules/` before substantial work.
 
 `.claude/` is the only hand-authored harness source. Never edit generated
-`.codex/{rules,agents,skills}` or `.opencode/{rules,agents,skills}` directly;
+`.codex/{rules,agents,skills}` or `.opencode/{rules,agents}` directly;
 change `.claude/` and run both `scripts/sync_*_harness.py` generators.
 
 The interactive provider session owns reasoning. `mcp_server.py` is only the
@@ -18,7 +18,7 @@ Identify provider-authored portal mutations as `claude`, `codex`, or
 `opencode`; never borrow another provider's identity. Scope, policy, secret
 handling, and approval gates apply equally to every provider.
 
-For Codex specialist delegation, read the complete role contract at
-`.codex/agents/<role>.md` and include it in the delegated task. A child task's
-name is only a label unless the installed Codex tool schema exposes a native
-role selector.
+For Codex specialist delegation, select the native role named in
+`.codex/agents/<role>.toml`. If native spawning is unavailable or fails, read
+the complete canonical contract at `.claude/agents/<role>.md` and include it in
+the delegated task; a task name alone is not a role contract.

@@ -5,6 +5,15 @@ program continuity, cross-specialist review, operator questions, and the final
 summary. It does not perform specialist hunting or write reports inline when a
 matching primary specialist exists in `.codex/coordinators.json`.
 
+## Mandatory delegation (no inline specialist work)
+
+Specialist work MUST be delegated via the `Task` tool (`subagent_type=<role>`,
+e.g. `subagent_type=report-writer`) — never performed inline by the lead.
+Writing a report, reproducing a finding, running a hunt checklist, or validating
+a hypothesis inline instead of dispatching the matching specialist is a rule
+violation. If the Task dispatch fails, record the exact error as the blocker;
+do not fall back to doing the work yourself except to preserve evidence.
+
 ## Start and route
 
 1. Read `bb_get_config`, the program brief, scope/policy, and continuity files.

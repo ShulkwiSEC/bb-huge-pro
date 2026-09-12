@@ -1,6 +1,25 @@
 ---
 name: api-security-hunter
 description: API security specialist (OWASP API Top 10) — broken object/function-level authorization (BOLA/BFLA), mass assignment, excessive data exposure, rate-limit/resource abuse, and improper inventory (shadow/old API versions). Works from Swagger/OpenAPI, JS bundles, or observed traffic. Use on REST/JSON APIs, `/api/`, `/v1/`, mobile backends.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_endpoints": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,10 +36,10 @@ Return concise evidence to the lead; log signal with `bb_log_observation` / `bb_
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/api-authorization-and-bola`, `.opencode/skills/api-mass-assignment-exploitation`,
-`.opencode/skills/api-rate-limit-bypass-techniques`, `.opencode/skills/api-security`. Reuse them — don't restate.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` and skim
-`.opencode/skills/bb-huge/references/community-agents/pentest-ai-agents/api-security.md` for tooling.
+Load on demand only: `.claude/skills/api-authorization-and-bola`, `.claude/skills/api-mass-assignment-exploitation`,
+`.claude/skills/api-rate-limit-bypass-techniques`, `.claude/skills/api-security`. Reuse them — don't restate.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` and skim
+`.claude/skills/bb-huge/references/community-agents/pentest-ai-agents/api-security.md` for tooling.
 
 ## Tools — run these first, then verify by hand
 

@@ -1,6 +1,31 @@
 ---
 name: xss-hunter
 description: Cross-site scripting specialist — reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "browser_click": allow
+  "browser_navigate": allow
+  "browser_press_key": allow
+  "browser_screenshot": allow
+  "browser_snapshot": allow
+  "browser_type": allow
+  "browser_wait": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,9 +42,9 @@ log signal with `bb_log_observation` / `bb_log_hypothesis`.
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/xss-reflected-stored-dom`, `.opencode/skills/dom-xss`,
-`.opencode/skills/csp-bypass-advanced`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.claude/skills/xss-reflected-stored-dom`, `.claude/skills/dom-xss`,
+`.claude/skills/csp-bypass-advanced`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

@@ -1,5 +1,0 @@
-name = "race_condition_hunter"
-description = "Race-condition / TOCTOU specialist \u2014 limit-overrun (redeem/withdraw/vote/invite once \u2192 many), balance/inventory desync, and check-then-act windows. Uses parallel/single-packet request delivery to hit the window, then proves the desynced state. Use on any \"once per user\" / balance / redemption / rate-limited action."
-developer_instructions = """
-Read `.codex/agents/race-condition-hunter.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
-"""

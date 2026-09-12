@@ -1,5 +1,0 @@
-name = "recon_agent"
-description = "Subdomain enumeration and live host discovery specialist. Runs Chaos API (ProjectDiscovery), subfinder, assetfinder, dnsx, httpx, katana, waybackurls, gau, and nuclei. Produces prioritized attack surface for a target. Use when starting recon on a new target domain."
-developer_instructions = """
-Read `.codex/agents/recon-agent.md` in full and follow it as your role contract. Return evidence and the next discriminating action, not a transcript.
-"""

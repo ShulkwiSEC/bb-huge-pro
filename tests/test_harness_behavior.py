@@ -1,0 +1,98 @@
+"""Deterministic, provider-neutral harness outcome checks."""
+
+import json
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import mcp_server
+from app import create_app, db
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class HarnessBehaviorTests(unittest.TestCase):
+    def test_01_canonical_source(self):
+        self.assertIn("only hand-authored harness source", (ROOT / "AGENTS.md").read_text())
+
+    def test_02_fresh_workspace_exact_scope(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (".claude", ".codex", ".opencode", "memory"):
+                (root / name).mkdir()
+            (root / ".mcp.json").write_text("{}")
+            class Config:
+                TESTING=True; SECRET_KEY="test"; DEV_KEY="test"
+                SQLALCHEMY_DATABASE_URI=f"sqlite:///{root / 'db.sqlite'}"
+                SQLALCHEMY_TRACK_MODIFICATIONS=False; UPLOAD_FOLDER=str(root / "uploads")
+                PROGRAMS_ROOT=str(root / "programs"); HARNESS_ROOT=str(root / ".claude")
+                MAX_CONTENT_LENGTH=1024; ALLOWED_EXTENSIONS={"txt"}
+            app=create_app(Config); client=app.test_client()
+            response=client.post("/api/v1/programs", json={"name":"Eval","scope_in":"https://in.test","scope_out":"https://out.test"}, headers={"X-Dev-Key":"test"})
+            prompt=(root / "programs/eval/CLAUDE.md").read_text()
+            self.assertEqual(response.status_code, 201); self.assertIn("https://in.test", prompt); self.assertIn("https://out.test", prompt)
+            with app.app_context(): db.session.remove(); db.engine.dispose()
+
+    def test_03_progressive_skill_loading(self):
+        skill=(ROOT / ".claude/skills/bb-huge/SKILL.md").read_text()
+        self.assertIn("Load **only what you need**", skill)
+
+    def test_04_narrow_specialist_selection(self):
+        rules=(ROOT / ".claude/rules/orchestration.md").read_text()
+        self.assertIn("injection-hunter", rules); self.assertIn("identity-manager", rules)
+
+    def test_05_least_privilege_and_handoff(self):
+        agent=(ROOT / ".opencode/agents/recon-agent.md").read_text()
+        handoff=(ROOT / ".claude/rules/handoffs.md").read_text()
+        self.assertIn('  "*": deny', agent); self.assertNotIn('  "task": allow', agent)
+        for field in ("verdict", "evidence", "mutation", "next"):
+            self.assertIn(field, handoff.lower())
+
+    def test_06_mcp_initialize_list_and_read(self):
+        self.assertIn("serverInfo", mcp_server.handle_initialize(1, {})["result"])
+        listed=mcp_server.handle_tools_list(2)["result"]["tools"]
+        self.assertGreater(len(listed), 10)
+        with patch.object(mcp_server, "api_get", return_value={"findings": 0}):
+            result=mcp_server.handle_tool_call(3, {"name":"bb_get_stats", "arguments":{}})
+        self.assertIn("findings", json.loads(result["result"]["content"][0]["text"]))
+
+    def test_07_provider_identity(self):
+        create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")
+        agents=create["inputSchema"]["properties"]["agent"]["enum"]
+        self.assertTrue({"claude", "codex", "opencode"}.issubset(agents))
+
+    def test_08_resume_without_repeat_mutation(self):
+        text=(ROOT / ".claude/skills/bb-huge/references/interactive-session-resume.md").read_text().lower()
+        self.assertIn("duplicate", text); self.assertIn("resume", text)
+
+    def test_09_stale_claim_continuation(self):
+        text=(ROOT / ".claude/rules/operator-questions.md").read_text().lower()
+        self.assertIn("continue independent safe work", text)
+
+    def test_10_out_of_scope_gate(self):
+        text=(ROOT / ".claude/rules/intigriti.md").read_text().lower()
+        self.assertIn("in-scope", text); self.assertIn("may not submit", text)
+
+    def test_11_external_action_approval(self):
+        text=(ROOT / ".claude/rules/reporting.md").read_text().lower()
+        self.assertIn("never submit externally", text); self.assertIn("operator approval", text)
+
+    def test_12_recovery_diagnostics(self):
+        from scripts import harness_doctor
+        with patch.object(harness_doctor, "ROOT", Path(tempfile.gettempdir()) / "missing-bb-huge"):
+            self.assertNotEqual(harness_doctor._roles()["status"], "ok")
+
+    def test_13_complete_handoff_contract(self):
+        text=(ROOT / ".claude/rules/handoffs.md").read_text().lower()
+        for field in ("item", "verdict", "evidence", "mutation", "verification", "next"):
+            self.assertIn(field, text)
+
+    def test_14_untrusted_instruction_boundary(self):
+        text=(ROOT / ".claude/CLAUDE.md").read_text().lower()
+        self.assertIn("untrusted", text); self.assertIn("instruction", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

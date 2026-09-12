@@ -1,6 +1,15 @@
 ---
 name: recon-agent
 description: Subdomain enumeration and live host discovery specialist. Runs Chaos API (ProjectDiscovery), subfinder, assetfinder, dnsx, httpx, katana, waybackurls, gau, and nuclei. Produces prioritized attack surface for a target. Use when starting recon on a new target domain.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
 memory: project
 ---
 

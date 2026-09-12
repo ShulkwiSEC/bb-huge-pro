@@ -35,7 +35,11 @@ or send an external follow-up; operator approval is mandatory for both.
 The finding itself is the deliverable: `description` must contain the complete
 platform-formatted, copy-ready report body, while `poc` keeps the exact standalone
 reproduction steps and evidence. Never leave a confirmed finding as notes or a draft
-that still requires the operator to assemble it.
+that still requires the operator to assemble it. Every CONFIRM must include a
+runnable PoC script (python3 `poc_<id>_<slug>.py` preferred, bash+curl allowed) —
+executed by you to verify reproduction, referenced in `description`, with path +
+run command + real output stored in `poc`, and the script file attached. A `.http`
+snippet alone is never sufficient.
 
 ## Your Rules
 

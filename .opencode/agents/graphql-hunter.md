@@ -1,6 +1,24 @@
 ---
 name: graphql-hunter
 description: GraphQL specialist — introspection abuse, schema/field discovery, IDOR via node()/global IDs, authorization gaps on mutations, batching/alias DoS, query-cost bypass, and injection through arguments. Use on any /graphql, /graphql/console, or GraphQL-over-POST endpoint.
+mode: subagent
+permission:
+  "*": deny
+  "bash": allow
+  "bb-huge_bb_add_note": allow
+  "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_get_context": allow
+  "bb-huge_bb_get_program_brief": allow
+  "bb-huge_bb_get_session": allow
+  "bb-huge_bb_log_hypothesis": allow
+  "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_search_similar": allow
+  "edit": allow
+  "glob": allow
+  "grep": allow
+  "read": allow
+  "skill": allow
+  "webfetch": allow
 memory: project
 ---
 
@@ -17,9 +35,9 @@ the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/graphql-injection-introspection`, `.opencode/skills/graphql-idor`,
-`.opencode/skills/graphql-batching-attacks`, `.opencode/skills/graphql-and-hidden-parameters`. Reuse them — don't restate.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.claude/skills/graphql-injection-introspection`, `.claude/skills/graphql-idor`,
+`.claude/skills/graphql-batching-attacks`, `.claude/skills/graphql-and-hidden-parameters`. Reuse them — don't restate.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 

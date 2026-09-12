@@ -140,6 +140,7 @@ TOOLS = [
                         "claude-code",
                         "claude",
                         "codex",
+                        "opencode",
                         "emmu",
                         "manual",
                         "other",

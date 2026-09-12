@@ -1,5 +1,5 @@
 ---
-name: hackerone-brain-mcp-server
+name: hackerone-brain-mcp
 description: >
   Use the H1 Brain MCP Server to pull HackerOne program policies, scope definitions,
   and disclosed vulnerability reports directly into Claude's context. Based on 
