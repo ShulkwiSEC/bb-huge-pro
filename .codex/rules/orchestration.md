@@ -65,37 +65,17 @@ exclusion space.
 Every specialist applies this BEFORE handing off. A handoff without strategic
 reasoning is rejected.
 
-1. **Impact test.** Can an attacker USE this alone? Not "could this be part of
-   an attack" but "does this give an attacker something actionable right now?"
-   A leaked UUID is useless if the attacker can't guess other UUIDs. A CSRF on
-   a non-sensitive action is useless without a sensitive follow-up. Standalone
-   impactless primitives are observations, not findings.
+1. **Impact test — the "so what?" rule.** Before calling anything a finding,
+   answer ONE question: "What can the attacker DO with this RIGHT NOW?"
+   - If the answer is "nothing actionable" → observation, not finding.
+   - If the answer is "only if chained with X" → observation + chain hypothesis.
+   - If the answer is "access sensitive data / escalate privileges / cause
+     financial loss" → finding. Proceed to step 2.
+   This applies to EVERY bug class equally. CORS, CSRF, XSS, IDOR, SSRF,
+   open redirect, clickjacking, header issues — same question, same rule.
+   Never report a signal without answering "so what?" first.
 
-2. **Domain knowledge check.** Apply class-specific impact rules before
-   confirming. These are non-negotiable — a technically correct finding with
-   zero impact is NOT a finding:
-   - **CORS:** Only a finding when the endpoint returns sensitive data (PII,
-     credentials, tokens, session data) AND `Access-Control-Allow-Credentials:
-     true`. CORS on static pages, health checks, public APIs, or endpoints
-     with no auth = informational at best, not reportable.
-   - **CSRF:** Only a finding on state-changing actions (password change,
-     email change, fund transfer, settings modification). CSRF on GET
-     requests or read-only endpoints = not a finding.
-   - **Open Redirect:** Only a finding when it can be chained (OAuth code
-     theft, credential phishing). Standalone open redirect = informational.
-   - **Information Disclosure:** Version banners, server headers, error
-     messages = informational unless they leak credentials, PII, or enable
-     further attack. Never report as Medium+.
-   - **Missing Security Headers:** CSP/HSTS/X-Frame-Options missing =
-     informational. Never report as a vulnerability.
-   - **Rate Limiting:** Missing rate limit on non-critical forms = not a
-     finding. Rate limit bypass on OTP/MFA = Medium+.
-   - **Clickjacking:** Only a finding with a sensitive action PoC (fund
-     transfer, permission grant). Missing X-Frame-Options alone = info.
-   - **GraphQL Introspection:** Enabled = informational. Only a finding
-     when combined with auth bypass on discovered mutations.
-
-3. **Chain analysis.** If standalone impact is low or zero: what chain makes it
+2. **Chain analysis.** If standalone impact is low or zero: what chain makes it
    matter? List the specific missing piece (e.g., "need a UUID leak source —
    check JS bundles, API responses, error messages"). If you cannot name the
    missing piece, this is an observation — log it as `bb_log_observation`, not

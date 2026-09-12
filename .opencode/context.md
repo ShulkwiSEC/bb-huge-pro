@@ -65,9 +65,12 @@ When uncertain:
 
 Before you or a specialist calls `bb_create_finding`:
 
-1. **Impact test.** Can an attacker USE this alone? Not "could this be part of
-   an attack" but "does this give actionable info right now?" If no →
-   observation, not finding.
+1. **"So what?" test.** Answer ONE question: "What can the attacker DO with
+   this RIGHT NOW?" If the answer is "nothing actionable" or "only if
+   chained with X" → observation, not finding. If the answer is "access
+   sensitive data / escalate privileges / cause financial loss" → finding.
+   This applies to EVERY bug class equally. Never report a signal without
+   answering "so what?" first.
 2. **Chain analysis.** What's the missing piece? If you can't name it →
    observation. If you can → hypothesis with the chain specified.
 3. **Self-triage.** Apply the 7-Question Gate (Q1: real request? Q6: proved
