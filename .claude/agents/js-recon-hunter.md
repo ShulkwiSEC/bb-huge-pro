@@ -34,8 +34,8 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/api-recon-and-docs`, `.claude/skills/api-enumeration-fuzzing-discovery`.
-Reuse them — do not restate methodology here. Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.opencode/skills/api-recon-and-docs`, `.opencode/skills/api-enumeration-fuzzing-discovery`.
+Reuse them — do not restate methodology here. Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 

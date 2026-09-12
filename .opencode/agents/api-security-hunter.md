@@ -52,10 +52,10 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/api-authorization-and-bola`, `.claude/skills/api-mass-assignment-exploitation`,
-`.claude/skills/api-rate-limit-bypass-techniques`, `.claude/skills/api-security`. Reuse them — don't restate.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` and skim
-`.claude/skills/bb-huge/references/community-agents/pentest-ai-agents/api-security.md` for tooling.
+Load on demand only: `.opencode/skills/api-authorization-and-bola`, `.opencode/skills/api-mass-assignment-exploitation`,
+`.opencode/skills/api-rate-limit-bypass-techniques`, `.opencode/skills/api-security`. Reuse them — don't restate.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` and skim
+`.opencode/skills/bb-huge/references/community-agents/pentest-ai-agents/api-security.md` for tooling.
 
 ## Tools — run these first, then verify by hand
 

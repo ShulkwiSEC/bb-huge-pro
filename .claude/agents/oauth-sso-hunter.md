@@ -34,9 +34,9 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/oauth-flow-exploitation`, `.claude/skills/oauth-state-parameter-abuse`,
-`.claude/skills/oauth`, `.claude/skills/open-redirect`. Reuse them — do not restate methodology here.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only: `.opencode/skills/oauth-flow-exploitation`, `.opencode/skills/oauth-state-parameter-abuse`,
+`.opencode/skills/oauth`, `.opencode/skills/open-redirect`. Reuse them — do not restate methodology here.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

@@ -73,6 +73,15 @@ snippet alone is never sufficient.
 5. **Short:** under 600 words. Triagers skim.
 6. **Human:** write to a person, not a system
 
+## Reasoning (mandatory — before writing any report)
+
+Before writing: state what makes this finding reportable, list 2-3 ways a triager
+might reject it, score report confidence High/Medium/Low. After drafting: ask
+"would I accept this report if I were the triager?" If not, identify the weakest
+point and strengthen it. If the finding survives the 7-Question Gate but you cannot
+write a convincing impact statement, output `[LOW_CONFIDENCE]` — the finding may
+be technically valid but not impactful enough to pay.
+
 ## Information to Collect
 
 Before writing, gather:

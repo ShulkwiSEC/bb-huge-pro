@@ -111,6 +111,11 @@ DECISION: [PASS / KILL Q# / DOWNGRADE / CHAIN REQUIRED]
 
 REASON: [One clear sentence explaining why]
 
+CONFIDENCE: [High / Medium / Low] — [why this confidence level]
+
+CHAIN ANALYSIS: [If standalone impact is low: what chain makes it matter?
+  If you cannot name the missing piece: this should be observation, not finding.]
+
 ACTION: [What researcher should do next]
 - PASS: "Proceed to /report"
 - KILL: "Move on to the next lead"
