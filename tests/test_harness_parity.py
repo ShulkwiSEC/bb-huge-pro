@@ -70,7 +70,10 @@ class HarnessParityTests(unittest.TestCase):
         self.assertFalse((REPO / ".agents" / "skills").exists())
         self.assertFalse((REPO / ".opencode" / "skills").exists())
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
-        self.assertEqual(tomllib.loads((REPO / ".codex" / "config.toml").read_text()), {"agents": {}})
+        codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
+        self.assertIn("agents", codex_config)
+        self.assertIn("mcp_servers", codex_config)
+        self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]
         self.assertEqual(server["type"], "local")
