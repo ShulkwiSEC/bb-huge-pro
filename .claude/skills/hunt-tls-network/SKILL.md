@@ -3,7 +3,15 @@ name: hunt-tls-network
 description: "Hunt TLS/SSL and DNS misconfigurations — missing HSTS (downgrade attack), weak cipher suites, expired/invalid certificates, mTLS bypass, missing SPF/DKIM/DMARC (email spoofing), DNS Zone Transfer (AXFR), dangling CNAME subdomain takeover, CAA records. Most of these are Info/Low on their own — this skill is opinionated about which findings actually pay (spoofable DMARC with delivered-to-inbox proof, AXFR returning internal hosts, dangling-CNAME takeover) versus which get rejected as best-practice noise (missing CAA, missing HSTS with no MitM position). Use during recon to find infrastructure weaknesses, and to TRIAGE them honestly before reporting."
 report_count: 6
 sources: portswigger_research, ssl_labs_research, hstspreload_org
----
+---## Reasoning Protocol (mandatory)
+
+Before applying this methodology: (1) State what you believe about the target and
+why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
+(3) Score confidence High/Medium/Low. After each finding: (4) Name one alternative
+explanation before accepting. (5) Update confidence. (6) If uncertain, output
+`[LOW_CONFIDENCE]` instead of guessing.
+
+
 
 # HUNT-TLS-NETWORK — TLS/SSL & DNS Security
 

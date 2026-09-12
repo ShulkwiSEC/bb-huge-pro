@@ -30,7 +30,8 @@
           "chain-builder": "allow",
           "web3-auditor": "allow",
           "report-writer": "allow"
-        }
+        },
+        "todowrite": "allow"
       }
     }
   }

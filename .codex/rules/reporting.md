@@ -69,3 +69,23 @@ file alone. `.http` snippets are optional illustration only, not the deliverable
   marking confirmed; paste its real output into the report's Steps/PoC section.
 - Store the script path + run command + observed output in the finding's `poc`
   field and attach/upload the script file so the operator and triager can rerun it.
+
+## Filesystem mirror (mandatory — portal alone is not enough)
+
+Portal records are not the only deliverable. Every confirmed finding must also
+persist to the program workspace at `programs/<workspace_slug>/` (create it with
+`bb-init-workspace.py` if missing):
+
+- `programs/<workspace_slug>/findings/<finding-id>-<slug>.md` — the complete report: title, platform body,
+  CWE/CVSS/severity, exact requests/responses, PoC run command + real output,
+  impact, remediation, and links to every artifact below.
+- `programs/<workspace_slug>/findings/poc_<finding-id>_<slug>.py` (or `.sh`) — the executed PoC script itself.
+- `programs/<workspace_slug>/reports/<finding-id>-<slug>.md` — the copy-ready platform submission draft.
+- Screenshots, HARs, and raw evidence go beside the finding file (redacted per
+  `evidence-hygiene`); recon raw output goes under `programs/<workspace_slug>/recon/` (tool-named files,
+  never pasted wholesale into chat or the portal body).
+
+A CONFIRM without these workspace files is incomplete: write them BEFORE
+setting `status=confirmed`, and list their paths in the handoff/next action so
+the lead can verify on disk. Never store live credentials, unredacted PII, or
+vault secrets in workspace files.

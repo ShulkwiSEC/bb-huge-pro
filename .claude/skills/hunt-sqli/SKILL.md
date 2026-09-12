@@ -3,7 +3,15 @@ name: hunt-sqli
 description: Hunting skill for sqli vulnerabilities. Built from 12 public bug bounty reports including modern NoSQL injection (Rocket.Chat CVE-2021-22911 MongoDB $regex, Mongoose ORM CVE-2024-53900 $where bypass), modern ORM raw-fragment SQLi (Django CVE-2024-42005, Sequelize GHSA-wrh9-cjv3-2hpw), second-order SOQL injection (HackerOne Salesforce), time-based blind SQLi in GraphQL resolvers, and SQLi on OIDC-proxy backends. Use when hunting SQLi on any target. Dedicated NoSQL operator injection (MongoDB/CouchDB $where/$regex/$ne) is owned by hunt-nosqli — NoSQL appears here only as adjacent ORM/WAF context.
 sources: github, hackerone_public, github_security_advisories, snyk_research, sonarsource_research
 report_count: 29
----
+---## Reasoning Protocol (mandatory)
+
+Before applying this methodology: (1) State what you believe about the target and
+why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
+(3) Score confidence High/Medium/Low. After each finding: (4) Name one alternative
+explanation before accepting. (5) Update confidence. (6) If uncertain, output
+`[LOW_CONFIDENCE]` instead of guessing.
+
+
 
 ## Autonomous Testing Priority
 

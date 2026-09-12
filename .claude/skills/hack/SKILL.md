@@ -5,7 +5,15 @@ description: >-
   application testing, API security assessment, recon, vulnerability triage,
   exploit path planning, or choosing the right next category skill before any
   deep topic skill.
----
+---## Reasoning Protocol (mandatory)
+
+Before applying this methodology: (1) State what you believe about the target and
+why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
+(3) Score confidence High/Medium/Low. After each finding: (4) Name one alternative
+explanation before accepting. (5) Update confidence. (6) If uncertain, output
+`[LOW_CONFIDENCE]` instead of guessing.
+
+
 
 # HACKING SKILLS / HackSkills
 
