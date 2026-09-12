@@ -1,0 +1,77 @@
+# Hook Composition
+
+Lifecycle hooks enforce rules at specific points — before and after actions.
+These are not suggestions; they are enforcement gates that fire automatically.
+
+## Hook Tiers
+
+### Tier 1: Pre-Tool Guards (before any tool execution)
+
+**Scope Guard** — fires before every HTTP request, Bash command, or file write:
+- Confirm the target is in the active program's `scope.yaml`
+- Confirm the action is permitted by program policy
+- Block and output `[SCOPE_VIOLATION]` if out-of-scope
+
+**Identity Guard** — fires before every portal mutation:
+- Confirm `claimed_by` matches the current session identity
+- Confirm the action is permitted for this role (hunter ≠ reporter ≠ validator)
+- Block unauthorized mutations
+
+**Rate Guard** — fires before every HTTP request to a target:
+- Check request count against program's stated rate limit
+- Insert delay if approaching ceiling
+- Log rate-limit interactions for the report
+
+### Tier 2: Post-Tool Hooks (after tool execution)
+
+**Evidence Collector** — fires after every tool that produces evidence:
+- Capture the exact request/response pair
+- Store to `programs/<slug>/recon/` or `programs/<slug>/findings/`
+- Redact credentials and PII before storage
+- Link evidence to the finding/observation ID
+
+**Confidence Tracker** — fires after every signal interpretation:
+- Record the confidence level (High/Medium/Low)
+- Record the alternative explanations considered
+- Log to the finding's reasoning trail
+
+**Dead-End Recorder** — fires when a specialist outputs `[UNABLE_TO_RESOLVE]` or `[LOW_CONFIDENCE]`:
+- Record what was tried and why it failed
+- Store in the program's continuity file
+- Prevent the next specialist from retrying the same dead end
+
+### Tier 3: Session Hooks (session lifecycle)
+
+**Session Start** — fires at session beginning:
+- Load program brief, scope, policy
+- Check Inbox for operator replies
+- Load continuity files (prior observations, dead ends)
+- Initialize the queue
+
+**Session End** — fires before session terminates:
+- Checkpoint durable progress to portal
+- Release any unclaimed work items
+- Update continuity files
+- Run `memory/rebuild.sh` if notes changed
+
+## Hook Execution Order
+
+```
+1. Scope Guard → 2. Identity Guard → 3. Rate Guard
+→ [TOOL EXECUTES]
+→ 4. Evidence Collector → 5. Confidence Tracker → 6. Dead-End Recorder
+```
+
+Session hooks fire at session boundaries, independent of tool execution.
+
+## Hook Output
+
+Every hook that blocks outputs a structured rejection:
+```
+HOOK: [scope_guard|identity_guard|rate_guard]
+STATUS: BLOCKED
+REASON: [specific reason]
+ACTION: [what the agent should do instead]
+```
+
+Every hook that passes is silent — no output, no delay.

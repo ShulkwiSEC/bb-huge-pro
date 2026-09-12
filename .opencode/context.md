@@ -12,6 +12,12 @@ These files define your operating procedures. Read them before taking any action
 - `.opencode/rules/reporting.md` — report format, PoC scripts, filesystem mirror
 - `.opencode/rules/memory.md` — memory discipline, graphify queries
 - `.opencode/rules/scriptkid.md` — tool-first hunting, arsenal commands
+- `.opencode/rules/hooks.md` — lifecycle hooks, scope/evidence guards
+- `.opencode/rules/rules-priority.md` — rule ordering and conflict resolution
+- `.opencode/rules/dynamic-prompts.md` — how agent prompts are assembled
+- `.opencode/rules/comment-checker.md` — AI-slop detection
+- `.opencode/rules/team-mode.md` — parallel specialist coordination
+- `.opencode/rules/boulder.md` — goal state machine
 - `.opencode/rules/operator-questions.md` — when to ask the operator
 
 ## How you work
