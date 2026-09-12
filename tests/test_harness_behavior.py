@@ -93,6 +93,51 @@ class HarnessBehaviorTests(unittest.TestCase):
         text=(ROOT / ".claude/CLAUDE.md").read_text().lower()
         self.assertIn("untrusted", text); self.assertIn("instruction", text)
 
+    def test_15_opencode_task_catalog_restricted(self):
+        config=json.loads((ROOT / ".opencode/opencode.json").read_text())
+        task=config["agent"]["build"]["permission"]["task"]
+        self.assertEqual(task["*"], "deny")
+        coordinators=json.loads((ROOT / ".claude/coordinators.json").read_text())["coordinators"]
+        import fnmatch
+        for role in coordinators:
+            self.assertTrue(any(task.get(pattern) == "allow" and fnmatch.fnmatch(role, pattern) for pattern in task),
+                            f"coordinator {role} not reachable via build task allowlist")
+
+    def test_16_commands_force_specialist(self):
+        for name, role in (("report", "report-writer"), ("validate", "validator")):
+            text=(ROOT / f".opencode/commands/{name}.md").read_text()
+            self.assertIn(f"agent: {role}", text); self.assertIn("subtask: true", text)
+
+    def test_17_delegation_mandate_all_providers(self):
+        for path in (".claude/rules/orchestration.md", ".codex/rules/orchestration.md",
+                     ".opencode/rules/orchestration.md", ".opencode/context.md"):
+            text=(ROOT / path).read_text()
+            self.assertIn("subagent_type", text, path); self.assertIn("never", text.lower(), path)
+
+    def test_18_poc_script_mandate_all_providers(self):
+        for path in (".claude/rules/reporting.md", ".codex/rules/reporting.md",
+                     ".opencode/rules/reporting.md"):
+            text=(ROOT / path).read_text()
+            self.assertIn("poc_", text, path); self.assertIn(".http", text, path)
+        checklist=(ROOT / ".claude/skills/report-writing/SKILL.md").read_text()
+        self.assertIn(".http", checklist)
+
+    def test_19_agent_frontmatter_valid(self):
+        import re
+        coordinators=json.loads((ROOT / ".claude/coordinators.json").read_text())["coordinators"]
+        for role in coordinators:
+            source=(ROOT / f".claude/agents/{role}.md").read_text()
+            self.assertIsNotNone(re.search(r"^description:\s*\S+", source, re.MULTILINE), role)
+            generated=(ROOT / f".opencode/agents/{role}.md").read_text()
+            self.assertIn("mode: subagent", generated, role)
+            self.assertIn('  "*": deny', generated, role)
+
+    def test_20_coordinator_parity(self):
+        coordinators=json.loads((ROOT / ".claude/coordinators.json").read_text())["coordinators"]
+        for role in coordinators:
+            self.assertTrue((ROOT / f".opencode/agents/{role}.md").is_file(), role)
+            self.assertTrue((ROOT / f".codex/agents/{role}.toml").is_file(), role)
+
 
 if __name__ == "__main__":
     unittest.main()

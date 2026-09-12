@@ -135,6 +135,46 @@ def _roles() -> dict:
     return {"status": "ok" if not problems else "invalid", "problems": problems}
 
 
+def _opencode() -> dict:
+    import fnmatch
+    problems = []
+    try:
+        config = json.loads((ROOT / ".opencode" / "opencode.json").read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        return {"status": "invalid", "problems": [f"opencode.json unreadable: {error}"]}
+    server = config.get("mcp", {}).get("bb-huge", {})
+    if server.get("type") != "local" or not server.get("enabled"):
+        problems.append("bb-huge MCP server missing/disabled in opencode.json")
+    try:
+        coordinators = json.loads((ROOT / ".claude" / "coordinators.json").read_text())["coordinators"]
+    except (OSError, KeyError, json.JSONDecodeError) as error:
+        return {"status": "invalid", "problems": [f"coordinators.json unreadable: {error}"]}
+    task = config.get("agent", {}).get("build", {}).get("permission", {}).get("task", {})
+    if task.get("*") != "deny":
+        problems.append("build task catalog not deny-by-default (builtins stay visible)")
+    for role in coordinators:
+        if not any(task.get(pattern) == "allow" and fnmatch.fnmatch(role, pattern) for pattern in task):
+            problems.append(f"coordinator unreachable via build task allowlist: {role}")
+        agent = ROOT / ".opencode" / "agents" / f"{role}.md"
+        try:
+            text = agent.read_text()
+        except OSError:
+            problems.append(f"missing agent file: {role}.md")
+            continue
+        if "mode: subagent" not in text or '"*": deny' not in text:
+            problems.append(f"invalid agent frontmatter: {role}.md")
+    for name, role in (("report", "report-writer"), ("validate", "validator")):
+        command = ROOT / ".opencode" / "commands" / f"{name}.md"
+        try:
+            text = command.read_text()
+        except OSError:
+            problems.append(f"missing command: {name}.md")
+            continue
+        if f"agent: {role}" not in text or "subtask: true" not in text:
+            problems.append(f"command does not force specialist: {name}.md")
+    return {"status": "ok" if not problems else "invalid", "problems": problems}
+
+
 def report() -> dict:
     path = codex_config()
     try:
@@ -147,6 +187,7 @@ def report() -> dict:
         "instructions": {"status": "ok" if (ROOT / "AGENTS.md").is_file() else "missing"},
         "skills": _skills(),
         "roles": _roles(),
+        "opencode": _opencode(),
         "providers": {name: _version(name) for name in ("claude", "codex", "opencode")},
         "generation": {
             "codex": _sync("sync_codex_harness.py"),
