@@ -55,6 +55,44 @@ paths" is better than "never try X." Positive instructions produce better
 reasoning traces because the model spends tokens on the solution space, not the
 exclusion space.
 
+### Strategic reasoning (before ANY handoff — hunters, validator, report-writer)
+
+Every specialist applies this BEFORE handing off. A handoff without strategic
+reasoning is rejected.
+
+1. **Impact test.** Can an attacker USE this alone? Not "could this be part of
+   an attack" but "does this give an attacker something actionable right now?"
+   A leaked UUID is useless if the attacker can't guess other UUIDs. A CSRF on
+   a non-sensitive action is useless without a sensitive follow-up. Standalone
+   impactless primitives are observations, not findings.
+
+2. **Chain analysis.** If standalone impact is low or zero: what chain makes it
+   matter? List the specific missing piece (e.g., "need a UUID leak source —
+   check JS bundles, API responses, error messages"). If you cannot name the
+   missing piece, this is an observation — log it as `bb_log_observation`, not
+   `bb_log_hypothesis` or `bb_create_finding`.
+
+3. **Self-triage (quick validator gate).** Before every CONFIRM verdict, run the
+   7-Question Gate mentally:
+   - Q1: Can attacker do this RIGHT NOW with a real request? (If UUID is
+     random and unguessable → attacker cannot → KILL or downchain)
+   - Q6: Can impact be proved beyond "technically possible"? (If you needed to
+     use a UUID you already knew → attacker doesn't know it → KILL)
+   - Q7: Is this on the never-submit list?
+   If any question fails, do NOT call `bb_create_finding`. Log as observation
+   or hypothesis with the specific missing piece noted.
+
+4. **Signal vs finding classification.**
+   - `bb_log_observation` = raw signal, low confidence, or needs chaining.
+     "This endpoint returns data when given a UUID." (no claim of vulnerability)
+   - `bb_log_hypothesis` = stronger candidate, specific chain identified.
+     "This endpoint returns PII — IF attacker can obtain UUIDs via [X], this
+     is an IDOR."
+   - `bb_create_finding` = confirmed, standalone impact, triage-passed.
+     "Attacker can access any user's data by [specific chain that works]."
+   When in doubt, log as observation. Promoting up is easy; demoting a finding
+   wastes trust.
+
 ## Start and route
 
 1. Read `bb_get_config`, the program brief, scope/policy, and continuity files.
