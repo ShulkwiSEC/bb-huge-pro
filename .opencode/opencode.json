@@ -20,6 +20,7 @@
   "agent": {
     "build": {
       "mode": "primary",
+      "description": "Autonomous bug bounty orchestrator — routes, delegates, triages, chains, and reports. Never does specialist work inline.",
       "permission": {
         "task": {
           "*": "deny",
