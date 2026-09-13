@@ -21,3 +21,4 @@
 - [Init-workspace AGENTS.md](tool_init_workspace_no_agents_md.md) — bb-init-workspace.py now emits AGENTS.md (codex/opencode context) since 2026-09-12; synced to all 3 harnesses, no hand-writing needed.
 - [Unittest stderr trap](feedback_unittest_stderr_trap.md) — verify tests with pytest/exit code, not unittest stdout; mcp_server import used to redirect sys.stderr and hid failures (a Codex checkpoint falsely claimed "validation passed"). Fixed 2026-09-13.
 - [Workspace-sync CLI mirror](project_workspace_sync_cli.md) — `bb workspace sync` / POST /programs/<id>/workspace/sync / MCP bb_sync_workspace regenerate DB-authoritative `*.generated.md` + surface/*.json mirrors under programs/<slug>/; bb is a ~/.local/bin symlink to the canonical script.
+- [Finding HTML export](project_finding_html_export.md) — Export HTML dossier ported from oh-my-ctf writeups; nh3-sanitized, server-rendered Writeup tab; static *.png are LFS pointers.

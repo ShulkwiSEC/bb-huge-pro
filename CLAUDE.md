@@ -74,6 +74,9 @@ Tests spin up a real `create_app()` instance against a temp SQLite DB + temp upl
     `X-Dev-Key` check at the top of the file. This is what `mcp_server.py` talks to exclusively —
     UI routes in `findings.py`/`programs.py` are session-authed and not used by the MCP layer.
   - `settings.py` — webhook config (Discord/Telegram) and note management.
+- `app/reports.py` — shared, nh3-sanitized Markdown renderer (`report_md` filter) used by the
+  finding Writeup tab and the standalone HTML export `GET /findings/<id>/report.html`
+  (see `documentations/system/16-report-export.md`).
 - `app/utils.py` — upload validation and webhook dispatch (fired on finding create/status-change
   events defined in `WEBHOOK_EVENTS`).
 

@@ -15,4 +15,4 @@ continuity, and private artifacts. The shared `memory/` tree holds durable
 knowledge. Both are visible in the repository-root Obsidian vault; Graphify
 indexes safe, non-ignored repository content into `graphify-out/`.
 
-See [[knowledge-capture]], [[hunt-lifecycle]], and [[program-workspaces]].
+See [[knowledge-capture]], [[hunt-lifecycle]], [[program-workspaces]], and [[finding-report-export]].

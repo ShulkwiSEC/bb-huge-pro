@@ -2,6 +2,7 @@
   <div class="finding-header__top">
     <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
     <div class="finding-actions">
+      <a href="{{ url_for('findings.download_report', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a standalone HTML report" download>Export HTML</a>
       <button type="button" class="btn btn-ghost btn-sm" data-open-share>Share</button>
       <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit finding</a>
     </div>

@@ -1,8 +1,10 @@
+import base64
 import os
 import uuid
 from datetime import datetime, timezone
 from flask import (
     Blueprint,
+    Response,
     render_template,
     request,
     redirect,
@@ -26,9 +28,11 @@ from ..models import (
     AGENTS,
     FIELDS,
 )
+from ..reports import render_report
 from .auth import login_required
 
 findings_bp = Blueprint("findings", __name__)
+findings_bp.add_app_template_filter(render_report, "report_md")
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
@@ -215,6 +219,27 @@ def detail(fid):
         artifacts=artifacts,
         related_work=related_work,
     )
+
+
+@findings_bp.route("/findings/<int:fid>/report.html")
+@login_required
+def download_report(fid):
+    finding = Finding.query.get_or_404(fid)
+    with open(os.path.join(current_app.static_folder, "brand", "bb-huge-mark.webp"), "rb") as logo:
+        logo_data = base64.b64encode(logo.read()).decode()
+    rendered = render_template(
+        "findings/report/report.html",
+        finding=finding,
+        logo_data=logo_data,
+        generated_at=datetime.now(timezone.utc),
+    )
+    slug = secure_filename(finding.title.lower())[:60] or "report"
+    return Response(
+        rendered,
+        mimetype="text/html",
+        headers={"Content-Disposition": f'attachment; filename="bb-huge-finding-{finding.id}-{slug}.html"'},
+    )
+
 
 @findings_bp.route("/findings/<int:fid>/share", methods=["POST"])
 @login_required

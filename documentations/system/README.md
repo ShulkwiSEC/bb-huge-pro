@@ -19,6 +19,7 @@ not launch or manage provider SDK sessions.
 10. [Troubleshooting](12-troubleshooting.md)
 11. [UX and interfaces](14-ux-and-interfaces.md)
 12. [Platform-specific reporting](15-platform-reporting.md)
+13. [Finding HTML report export](16-report-export.md)
 
 For resuming a hunt in a fresh interactive provider session, use
 [`interactive-session-resume.md`](../../.claude/skills/bb-huge/references/interactive-session-resume.md).
