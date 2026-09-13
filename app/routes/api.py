@@ -195,6 +195,18 @@ def _refresh_program_secrets(pid):
         current_app.logger.exception("failed to refresh secrets.md for program %s", pid)
 
 
+def _refresh_program_workspace(pid):
+    """Refresh generated DB→FS mirrors after a committed portal mutation."""
+    from ..workspaces import sync_program_workspace
+    program = Program.query.get(pid)
+    if program is None:
+        return
+    try:
+        sync_program_workspace(program)
+    except Exception:  # noqa: BLE001 - DB commit must not be rolled back by a mirror failure
+        current_app.logger.exception("failed to refresh workspace mirror for program %s", pid)
+
+
 def _finding_summary(finding):
     return {
         "id": finding.id,
@@ -526,6 +538,8 @@ def create_finding():
         tags=data.get("tags", []),
     )
     _save(finding)
+    if finding.program_id:
+        _refresh_program_workspace(finding.program_id)
     return jsonify(finding.to_dict()), 201
 
 
@@ -578,6 +592,8 @@ def update_finding(fid):
 
     _touch(finding)
     _save()
+    if finding.program_id:
+        _refresh_program_workspace(finding.program_id)
     return jsonify(finding.to_dict())
 
 
@@ -593,6 +609,8 @@ def update_status(fid):
     finding.status = new_status
     _touch(finding)
     _save()
+    if finding.program_id:
+        _refresh_program_workspace(finding.program_id)
     return jsonify({"id": finding.id, "status": finding.status})
 
 
@@ -600,8 +618,11 @@ def update_status(fid):
 @api_key_required
 def delete_finding(fid):
     finding = Finding.query.get_or_404(fid)
+    program_id = finding.program_id
     db.session.delete(finding)
     _save()
+    if program_id:
+        _refresh_program_workspace(program_id)
     return jsonify({"deleted": fid})
 
 
@@ -1647,6 +1668,7 @@ def create_observation(pid):
         rationale=data.get("rationale", ""),
     )
     _save(observation)
+    _refresh_program_workspace(pid)
     return jsonify(observation.to_dict()), 201
 
 
@@ -1684,6 +1706,7 @@ def update_observation(oid):
 
     _touch(observation)
     _save()
+    _refresh_program_workspace(observation.program_id)
     return jsonify(observation.to_dict())
 
 
@@ -1691,8 +1714,10 @@ def update_observation(oid):
 @api_key_required
 def delete_observation(oid):
     observation = Observation.query.get_or_404(oid)
+    program_id = observation.program_id
     db.session.delete(observation)
     _save()
+    _refresh_program_workspace(program_id)
     return jsonify({"deleted": oid})
 
 
@@ -1739,6 +1764,7 @@ def promote_observation(oid):
     _touch(observation)
 
     _save(hypothesis)
+    _refresh_program_workspace(hypothesis.program_id)
     return jsonify({"observation": observation.to_dict(), "hypothesis": hypothesis.to_dict()}), 201
 
 
@@ -1800,6 +1826,7 @@ def create_hypothesis(pid):
         confidence=confidence,
     )
     _save(hypothesis)
+    _refresh_program_workspace(pid)
     return jsonify(hypothesis.to_dict()), 201
 
 
@@ -1848,6 +1875,7 @@ def update_hypothesis(hid):
 
     _touch(hypothesis)
     _save()
+    _refresh_program_workspace(hypothesis.program_id)
     return jsonify(hypothesis.to_dict())
 
 
@@ -1855,8 +1883,10 @@ def update_hypothesis(hid):
 @api_key_required
 def delete_hypothesis(hid):
     hypothesis = Hypothesis.query.get_or_404(hid)
+    program_id = hypothesis.program_id
     db.session.delete(hypothesis)
     _save()
+    _refresh_program_workspace(program_id)
     return jsonify({"deleted": hid})
 
 
@@ -1905,6 +1935,7 @@ def promote_hypothesis(hid):
     _touch(hypothesis)
 
     _save(finding)
+    _refresh_program_workspace(finding.program_id)
     return jsonify({"hypothesis": hypothesis.to_dict(), "finding": finding.to_dict()}), 201
 
 

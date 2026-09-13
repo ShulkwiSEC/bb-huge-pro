@@ -144,6 +144,9 @@ class V2ApiTests(unittest.TestCase):
             f"/api/v1/programs/{pid}/observations",
             {"title": "Unexpected role", "summary": "Role returned before authorization"},
         ).get_json()
+        workspace = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"])
+        observation_path = os.path.join(workspace, "observations", f"observation-{observation['id']}.generated.md")
+        self.assertTrue(os.path.exists(observation_path))
         self._post_json(
             f"/api/v1/programs/{pid}/hypotheses",
             {"title": "Possible role bypass", "observation_id": observation["id"]},
@@ -154,13 +157,22 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
         self.assertEqual(data["counts"]["observations"], 1)
-        workspace = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"])
-        observation_path = os.path.join(workspace, "observations", f"observation-{observation['id']}.generated.md")
         with open(observation_path, encoding="utf-8") as mirror:
             text = mirror.read()
         self.assertIn("Unexpected role", text)
         self.assertIn("Changes will be overwritten", text)
         self.assertTrue(os.path.exists(os.path.join(workspace, "surface", "assets.json")))
+
+    def test_api_mutation_hook_refreshes_context_without_ai_or_cli(self):
+        program = self._post_json("/api/v1/programs", {"name": "Hook Target"}).get_json()
+        pid = program["id"]
+        response = self._put_json(f"/api/v1/programs/{pid}/context", {"data": {"auth": "cookie"}})
+        self.assertEqual(response.status_code, 201)
+        context_path = os.path.join(
+            self.app.config["PROGRAMS_ROOT"], program["workspace_slug"], "surface", "context.json"
+        )
+        with open(context_path, encoding="utf-8") as context_file:
+            self.assertEqual(json.load(context_file), {"auth": "cookie"})
 
     def test_workspace_sync_reports_report_drift(self):
         program = self._post_json("/api/v1/programs", {"name": "Drift Target"}).get_json()

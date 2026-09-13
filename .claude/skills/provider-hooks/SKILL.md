@@ -26,7 +26,7 @@ pretend a Markdown rule is an executable hook.
   Resolve repository scripts from `git rev-parse --show-toplevel`; generated scripts live in
   `.codex/hooks/`.
 - OpenCode: generate an ESM plugin under `.opencode/plugins/`, which OpenCode auto-discovers.
-  Use flat native exports such as `tool.execute.before`, `experimental.session.compacting`, and
+  Use flat native exports such as `tool.execute.before`, `tool.execute.after`, `experimental.session.compacting`, and
   `event` handlers for `session.compacted` or `session.idle`.
 
 Official references: [Claude hooks](https://code.claude.com/docs/en/hooks),
@@ -41,9 +41,13 @@ event schemas may have changed.
 3. For pre-tool guards, parse the provider's real input schema, fail closed only for known protected
    actions, write diagnostics to stderr, and use the provider's documented blocking mechanism.
 4. For lifecycle checkpoints, locate the nearest `.bb-continuity/`, preserve the current complete
-   state, and use compare-and-swap. Treat checkpoint automation as best-effort so a hook failure does
-   not forge progress or corrupt provider protocol output.
-5. Do not embed secrets, accept them in command flags, or log raw tool payloads.
+ state, and use compare-and-swap. Treat checkpoint automation as best-effort so a hook failure does
+ not forge progress or corrupt provider protocol output.
+5. For post-tool workspace sync, match only mutating `mcp__bb-huge__*`/`bb_*` tools, recover the
+   program ID from payload/result or the active workspace, and invoke the canonical CLI silently.
+   The hook is a mirror convenience; the portal remains authoritative and hook failure must not
+   change the tool result.
+6. Do not embed secrets, accept them in command flags, or log raw tool payloads.
 
 ## Validation gate
 

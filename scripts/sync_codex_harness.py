@@ -120,6 +120,12 @@ def _generate() -> dict[Path, bytes]:
         b'type = "command"\n'
         b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event pre-compact'\n"
         b"timeout = 10\n\n"
+        b"[[hooks.PostToolUse]]\n"
+        b'matcher = "^mcp__bb-huge__"\n'
+        b"[[hooks.PostToolUse.hooks]]\n"
+        b'type = "command"\n'
+        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_workspace_sync.py\" --provider codex'\n"
+        b"timeout = 20\n\n"
         b"[[hooks.Stop]]\n"
         b"[[hooks.Stop.hooks]]\n"
         b'type = "command"\n'

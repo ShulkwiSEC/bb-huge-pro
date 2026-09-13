@@ -15,6 +15,13 @@ type = "command"
 command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py" --provider codex --event pre-compact'
 timeout = 10
 
+[[hooks.PostToolUse]]
+matcher = "^mcp__bb-huge__"
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_workspace_sync.py" --provider codex'
+timeout = 20
+
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
 type = "command"

@@ -92,6 +92,18 @@ from inside a program workspace, not only from the repository root.
 
 ## Recovery
 
+### Provider post-tool synchronization
+
+Claude `PostToolUse`, Codex `PostToolUse`, and OpenCode `tool.execute.after` invoke the shared
+`.claude/hooks/provider_workspace_sync.py` adapter after successful mutating bb-huge MCP calls.
+The adapter resolves the program ID from the tool payload/result or the active workspace and runs
+`bb workspace sync --program <id> --json`. This keeps observations, hypotheses, findings, and
+surface files available to agents without asking the model to remember a second persistence step.
+The hook is silent and best-effort: the portal database remains authoritative, and a filesystem
+failure cannot turn a successful portal mutation into an error. Regenerate provider harnesses with
+`python scripts/sync_codex_harness.py` and `python scripts/sync_opencode_harness.py` after changing
+the canonical hook or settings.
+
 - Corrupt/missing `HEAD`: walk `logs/HEAD.jsonl` newest-to-oldest and select the last object whose
   hash verifies.
 - Stale writer: reload `HEAD`, preserve independent evidence/attempts, and resolve overlapping fields.
