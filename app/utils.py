@@ -102,8 +102,8 @@ def _discord_body(event: str, payload: dict) -> dict:
     if event == "finding.created":
         severity = payload.get("severity", "medium").lower()
         tone = {
-            "critical": "🚨 CRITICAL VICTORY — immediate review warranted",
-            "high": "🏆 High-impact victory secured",
+            "critical": "🚨 CRITICAL VULNERABILITY — immediate review warranted",
+            "high": "🏆 High-impact VULNERABILITY",
             "medium": "✅ Solid finding landed",
             "low": "🛠️ Small win, useful hardening insight",
             "informational": "🧭 Recon win logged",
