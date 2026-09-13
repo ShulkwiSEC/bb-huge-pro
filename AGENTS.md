@@ -10,8 +10,12 @@ change `.claude/` and run both `scripts/sync_*_harness.py` generators.
 
 The interactive provider session owns reasoning. `mcp_server.py` is only the
 stdio-to-REST bridge, `app/routes/api.py` owns API behavior, portal records are
-durable operational truth, and workspace continuity lives in
-`.bb-hunt-progress*`. Preserve unrelated work and never commit, push, submit a
+durable operational truth, and versioned workspace continuity lives in
+`.bb-continuity/` (immutable objects, atomic `HEAD`, reflog), with
+`.bb-hunt-progress*` retained as a compatibility view. Read `.bb-continuity/HEAD` before work
+and use `bb-continuity status`, `add`, and `commit` to checkpoint the exact observed version.
+Each program workspace is an independent Git repository for durable artifacts; continuity commits
+are separate from Git commits. Preserve unrelated work and never Git-commit, push, submit a
 report, or contact a target without explicit operator authorization.
 
 All three providers follow the shared ReAct/OODA execution cycle, continuous

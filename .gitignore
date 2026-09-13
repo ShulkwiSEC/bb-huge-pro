@@ -40,6 +40,7 @@ graphify-out/
 .obsidian/plugins/
 .bb-hunt-progress
 .bb-hunt-progress.jsonl
+.bb-continuity/
 .serena/
 .codex/skills/
 .opencode/skills/

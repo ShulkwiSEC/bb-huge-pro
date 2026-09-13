@@ -59,6 +59,13 @@ viewpoints (see `brainstorm-poll.md`):
 
 ## Continuous mission loop
 
+At loop entry, run `./bb-continuity status` (or `scripts/bb-continuity status`
+at repository root) and load its checkpoint before consulting the compatibility
+progress view. At every Verify/checkpoint boundary, stage complete state with
+`bb-continuity add --state <state.json>` and create an immutable checkpoint with
+`bb-continuity commit --actor <provider> --message <reason>`. If another provider
+moved `HEAD`, reload and merge independent results before continuing.
+
 For an active terminal objective, repeat this bounded loop without waiting for
 another prompt while safe, independent work remains:
 

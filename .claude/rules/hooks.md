@@ -3,6 +3,11 @@
 Lifecycle hooks enforce rules at specific points — before and after actions.
 These are not suggestions; they are enforcement gates that fire automatically.
 
+When creating, changing, or reviewing hooks, load
+`.claude/skills/provider-hooks/SKILL.md` (Codex uses its generated
+`.codex/skills/provider-hooks/SKILL.md`). It defines the native Claude, Codex,
+and OpenCode implementations, canonical-source boundary, and validation gate.
+
 ## Hook Tiers
 
 ### Tier 1: Pre-Tool Guards (before any tool execution)
@@ -80,3 +85,23 @@ ACTION: [what the agent should do instead]
 ```
 
 Every hook that passes is silent — no output, no delay.
+
+## Provider-native write guard
+
+The canonical write boundary is implemented in each provider's native hook system:
+
+- Claude uses `.claude/settings.json` `PreToolUse` and executable scripts under `.claude/hooks/`.
+- Codex enables `[features].hooks`, registers `PreToolUse` in generated `.codex/config.toml`, and
+  runs generated `.codex/hooks/` scripts resolved from the Git root.
+- OpenCode auto-loads `.opencode/plugins/bb-huge-write-guard.js`, which exports the native flat
+  `"tool.execute.before"` hook.
+
+All three allow edits to canonical `.claude/` sources, but reject generated provider rules/agents,
+`.env` files, and program `secrets.md`. Keep the guard fast, deterministic, and fail-closed only for
+known protected paths; it must not replace the portal's scope, identity, or claim enforcement.
+
+Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. OpenCode uses
+`"experimental.session.compacting"` before compaction and the `session.compacted`/`session.idle`
+events. Lifecycle checkpoint hooks are best-effort and never
+invent a new objective; they snapshot the current structured state or migrated progress view. A
+concurrent `HEAD` change is reported and skipped so a stop hook cannot overwrite or loop.

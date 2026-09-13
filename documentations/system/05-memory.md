@@ -70,3 +70,7 @@ The portal grows structured memory as interactive sessions write Observations, H
 Findings (see [01](01-architecture.md)). The vault grows through the retention discipline above.
 Fresh sessions reload the compact portal brief, progress file, and targeted memory notes rather
 than depending on a provider transcript.
+
+Execution state is not knowledge memory. Versioned `.bb-continuity/` checkpoints preserve the
+mission cursor and portal/memory references; `memory/` preserves reusable knowledge. See
+`documentations/agent-continuity/README.md`; do not copy checkpoint narratives into the vault.

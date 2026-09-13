@@ -35,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 CODEX_DIR = REPO_ROOT / ".codex"
 
-SYNCED_DIRS = ["rules", "skills"]
+SYNCED_DIRS = ["rules", "skills", "hooks"]
 SYNCED_FILES = ["coordinators.json", "mcp-catalog.json"]
 GENERATED_DIRS = ["agents"]
 GENERATED_FILES = ["config.toml"]
@@ -106,6 +106,25 @@ def _generate() -> dict[Path, bytes]:
     # A project config layer is required for the installed role loader to scan
     # .codex/agents/. This empty table changes no operator policy.
     desired[Path("config.toml")] = (
+        b"[features]\n"
+        b"hooks = true\n\n"
+        b"[hooks]\n"
+        b"[[hooks.PreToolUse]]\n"
+        b'matcher = "^(Write|Edit|MultiEdit|ApplyPatch|apply_patch)$"\n'
+        b"[[hooks.PreToolUse.hooks]]\n"
+        b'type = "command"\n'
+        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_write_guard.py\" --provider codex'\n"
+        b"timeout = 10\n\n"
+        b"[[hooks.PreCompact]]\n"
+        b"[[hooks.PreCompact.hooks]]\n"
+        b'type = "command"\n'
+        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event pre-compact'\n"
+        b"timeout = 10\n\n"
+        b"[[hooks.Stop]]\n"
+        b"[[hooks.Stop.hooks]]\n"
+        b'type = "command"\n'
+        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event stop'\n"
+        b"timeout = 10\n\n"
         b"[agents]\n\n"
         b"[mcp_servers.bb-huge]\n"
         + f'command = {json.dumps(sys.executable)}\n'.encode()

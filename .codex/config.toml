@@ -1,7 +1,30 @@
+[features]
+hooks = true
+
+[hooks]
+[[hooks.PreToolUse]]
+matcher = "^(Write|Edit|MultiEdit|ApplyPatch|apply_patch)$"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_write_guard.py" --provider codex'
+timeout = 10
+
+[[hooks.PreCompact]]
+[[hooks.PreCompact.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py" --provider codex --event pre-compact'
+timeout = 10
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py" --provider codex --event stop'
+timeout = 10
+
 [agents]
 
 [mcp_servers.bb-huge]
-command = "/usr/bin/python3"
+command = "/usr/bin/python"
 args = ["scripts/run_bb_huge_mcp.py"]
 
 [mcp_servers.cloakbrowser]

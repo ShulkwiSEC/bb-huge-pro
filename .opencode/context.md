@@ -31,7 +31,11 @@ dispatch. Use at most three workers for independent task keys with disjoint
 write paths. Re-call `bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
-Update `.bb-hunt-progress` and its JSONL ledger after meaningful results,
+Run `./bb-continuity status` at resume, then use `add --state` and `commit
+--actor opencode --message <reason>` before compaction, handoff, or yield. Reload
+and merge on a stale-head conflict. Use native Git only for durable workspace
+artifacts and never Git-commit without explicit operator authorization.
+Update `.bb-hunt-progress` and its JSONL compatibility ledger after meaningful results,
 handoffs, claim changes, and before yielding. Verify evidence and provider
 mutations before accepting a handoff. Scope, safety, secret handling, and
 operator approval gates always apply; external submission requires explicit

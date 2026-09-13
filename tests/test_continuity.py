@@ -1,0 +1,101 @@
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from app.continuity import (
+    ConcurrentCheckpointError,
+    checkpoint,
+    history,
+    initialize,
+    read_checkpoint,
+    read_head,
+    state_from_progress,
+    update_task_ref,
+)
+
+
+class ContinuityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.state = {"mission": {"kind": "development", "id": "test"}, "phase": "ready"}
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_checkpoints_are_immutable_and_head_is_compare_and_swap(self):
+        first = initialize(self.root, self.state, actor="codex")
+        second = checkpoint(self.root, {**self.state, "phase": "active"}, actor="claude",
+                            reason="started", expected_head=first)
+        self.assertEqual(read_head(self.root), second)
+        self.assertEqual(read_checkpoint(self.root, first)["state"]["phase"], "ready")
+        self.assertEqual(read_checkpoint(self.root, second)["parent"], first)
+        self.assertEqual(len(history(self.root)), 2)
+        with self.assertRaises(ConcurrentCheckpointError):
+            checkpoint(self.root, self.state, actor="opencode", reason="stale", expected_head=first)
+
+    def test_task_refs_require_the_version_the_writer_read(self):
+        claim = {"owner": "codex", "lease_expires_at": "2026-09-13T02:00:00Z"}
+        update_task_ref(self.root, "repo:change:1", claim, expected=None)
+        with self.assertRaises(ConcurrentCheckpointError):
+            update_task_ref(self.root, "repo:change:1", {"owner": "claude"}, expected=None)
+        update_task_ref(self.root, "repo:change:1", None,
+                        expected={"task_key": "repo:change:1", **claim})
+
+    def test_legacy_progress_becomes_structured_state(self):
+        state = state_from_progress(
+            "Status: hunting\nSession ID: c1\nUpdated at: now\n\n## Objective\nFind proof.\n\n"
+            "## Active claim\nTask key: p:test:1\nOwner: codex\nClaimed at: now\n\n"
+            "## Completed task keys\n- p:test:0\n\n## Next action\nVerify it.\n",
+            mission_id="program:1", mission_kind="program", program_id=1,
+        )
+        self.assertEqual(state["phase"], "hunting")
+        self.assertEqual(state["active_claim"]["owner"], "codex")
+        self.assertEqual(state["completed_task_keys"], ["p:test:0"])
+        json.dumps(state)
+
+    def test_cli_stages_commits_and_verifies_state(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-continuity"
+        state_file = self.root / "state.json"
+        state_file.write_text(json.dumps(self.state))
+
+        def run(*arguments, check=True):
+            result = subprocess.run(
+                [str(cli), "--root", str(self.root), *arguments, "--json"],
+                text=True, capture_output=True, check=False,
+            )
+            if check:
+                self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+            return result, json.loads(result.stdout)
+
+        _, initialized = run("init", "--kind", "development", "--mission-id", "test", "--actor", "codex")
+        first = initialized["data"]["head"]
+        _, dry_run = run("add", "--state", str(state_file), "--dry-run")
+        self.assertTrue(dry_run["data"]["dry_run"])
+        self.assertFalse((self.root / ".bb-continuity" / "index.json").exists())
+        run("add", "--state", str(state_file))
+        _, committed = run("commit", "--actor", "codex", "--message", "test checkpoint")
+        self.assertEqual(committed["data"]["parent"], first)
+        _, status = run("status")
+        self.assertFalse(status["data"]["staged"])
+        _, verified = run("verify")
+        self.assertEqual(verified["data"]["verified"], 2)
+
+    def test_cli_reports_stale_staged_state_as_conflict(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-continuity"
+        first = initialize(self.root, self.state, actor="codex")
+        state_file = self.root / "state.json"
+        state_file.write_text(json.dumps(self.state))
+        subprocess.run([str(cli), "--root", str(self.root), "add", "--state", str(state_file)], check=True,
+                       capture_output=True, text=True)
+        checkpoint(self.root, self.state, actor="claude", reason="moved", expected_head=first)
+        result = subprocess.run([str(cli), "--root", str(self.root), "commit", "--actor", "codex",
+                                 "--message", "stale", "--json"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 5)
+        self.assertEqual(json.loads(result.stdout)["error"]["code"], "HEAD_CONFLICT")
+
+
+if __name__ == "__main__":
+    unittest.main()
