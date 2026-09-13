@@ -162,6 +162,33 @@ class V2ApiTests(unittest.TestCase):
         self.assertIn("Changes will be overwritten", text)
         self.assertTrue(os.path.exists(os.path.join(workspace, "surface", "assets.json")))
 
+    def test_workspace_sync_reports_report_drift(self):
+        program = self._post_json("/api/v1/programs", {"name": "Drift Target"}).get_json()
+        pid = program["id"]
+        finding = self._post_json(
+            "/api/v1/findings",
+            {"program_id": pid, "title": "Original title", "target": "app.test",
+             "status": "confirmed"},
+        ).get_json()
+        fid = finding["id"]
+        workspace = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"])
+
+        # confirmed finding with no hand report -> missing drift
+        drift = self._post_json(f"/api/v1/programs/{pid}/workspace/sync", {}).get_json()["report_drift"]
+        self.assertEqual([(d["finding_id"], d["kind"]) for d in drift], [(fid, "missing")])
+
+        # hand file containing the current title -> no drift
+        hand = os.path.join(workspace, "findings", f"{fid}-original-title.md")
+        with open(hand, "w", encoding="utf-8") as fh:
+            fh.write("# Original title\n\nbody\n")
+        drift = self._post_json(f"/api/v1/programs/{pid}/workspace/sync", {}).get_json()["report_drift"]
+        self.assertEqual(drift, [])
+
+        # rename the finding in the portal -> stale drift on the untouched hand file
+        self._patch_json(f"/api/v1/findings/{fid}", {"title": "Renamed after alignment"})
+        drift = self._post_json(f"/api/v1/programs/{pid}/workspace/sync", {}).get_json()["report_drift"]
+        self.assertEqual([(d["finding_id"], d["kind"], d["path"]) for d in drift], [(fid, "stale", hand)])
+
     @patch("app.utils.notify_event_async")
     def test_inbox_create_filter_answer_and_portal_render(self, notify):
         program = self._post_json("/api/v1/programs", {"name": "Inbox Target"}).get_json()

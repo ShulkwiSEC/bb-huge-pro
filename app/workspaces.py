@@ -124,6 +124,8 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
+- Keep the report copies in sync (portal DB is the source of truth). `bb_sync_workspace` rewrites the DB mirror (`findings/finding-<id>.generated.md`, `surface/*.json`) and returns a `report_drift` list: any hand-written `findings/<id>-<slug>.md` or `reports/<id>-<slug>.md` whose title no longer matches the portal finding (`stale`), or a confirmed/reported/rewarded finding with no hand report yet (`missing`). When `report_drift` is non-empty, reconcile each listed path to the portal record before moving on.
+- The submitted/pushed platform report is NOT auto-synced. When the portal finding differs from the platform copy, reconcile it: regenerate a bbsa draft with `bbsa reports draft`; a pushed bbsa report is irreversible, so flag the mismatch to the operator via `bb_ask_operator` instead of editing. Never push without operator approval.
 - Report submission and external follow-up require operator approval.
 
 Put hand-written program instructions in `CLAUDE.local.md`; this managed file is regenerated from the portal.
@@ -392,6 +394,56 @@ def _record_markdown(kind: str, record: dict, sections: list[tuple[str, str]]) -
     )
 
 
+REPORTABLE_STATUSES = {"confirmed", "reported", "rewarded"}
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
+def _detect_report_drift(workspace: Path, findings) -> list[dict]:
+    """Flag drift between each portal finding and its hand-written workspace
+    copies (findings/<id>-<slug>.md, reports/<id>-<slug>.md).
+
+    The *.generated.md mirror is always DB-authoritative and rewritten here.
+    The hand files are curated (bbsa draft refs, trimmed artifact lists) and may
+    hold richer prose than the DB, so we DETECT drift rather than overwrite them.
+    The finding title is the drift anchor: it survives curation and is what a
+    triager reads. Reported by path so an operator/agent reconciles the stale copy.
+    # ponytail: title-anchored drift only; body-only edits that keep the title
+    # won't flag — a full body diff false-positives on legitimate curation."""
+    drift = []
+    for finding in findings:
+        title = _normalize(finding.title)
+        for sub in ("findings", "reports"):
+            directory = workspace / sub
+            hand_files = (
+                sorted(
+                    path for path in directory.glob(f"{finding.id}-*.md")
+                    if not path.name.endswith(".generated.md")
+                )
+                if directory.is_dir() else []
+            )
+            for path in hand_files:
+                if title and title not in _normalize(path.read_text(encoding="utf-8")):
+                    drift.append({
+                        "finding_id": finding.id,
+                        "status": finding.status,
+                        "kind": "stale",
+                        "path": str(path),
+                        "detail": f"does not contain current portal title: {finding.title!r}",
+                    })
+            if sub == "findings" and not hand_files and finding.status in REPORTABLE_STATUSES:
+                drift.append({
+                    "finding_id": finding.id,
+                    "status": finding.status,
+                    "kind": "missing",
+                    "path": str(directory / f"{finding.id}-<slug>.md"),
+                    "detail": f"{finding.status} finding has no hand-written findings/{finding.id}-*.md report",
+                })
+    return drift
+
+
 def _sync_generated_markdown(directory: Path, prefix: str, records, render) -> list[str]:
     directory.mkdir(parents=True, exist_ok=True)
     expected = set()
@@ -459,6 +511,8 @@ def sync_program_workspace(program) -> dict:
         _atomic_write(path, json.dumps(data, indent=2, sort_keys=True) + "\n")
         written.append(str(path))
 
+    report_drift = _detect_report_drift(workspace, findings)
+
     return {
         "program_id": program.id,
         "workspace": str(workspace),
@@ -468,4 +522,5 @@ def sync_program_workspace(program) -> dict:
             "endpoints": len(endpoints), "coverage": len(coverage),
         },
         "files_written": len(written),
+        "report_drift": report_drift,
     }
