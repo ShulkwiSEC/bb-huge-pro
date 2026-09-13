@@ -68,8 +68,26 @@ class ContinuityTests(unittest.TestCase):
         stop_output = runpy.run_path(hook)["_codex_stop_output"]
         state = {"phase": "hunting", "next_action": "Test the next in-scope host."}
         self.assertEqual(stop_output(state, {})["decision"], "block")
-        self.assertEqual(stop_output(state, {"stop_hook_active": True}), {})
+        self.assertEqual(stop_output({**state, "stop_continuation_count": 2}, {})["decision"], "block")
+        self.assertEqual(stop_output({**state, "stop_continuation_count": 3}, {}), {})
         self.assertEqual(stop_output({**state, "phase": "completed"}, {}), {})
+
+    def test_checkpoint_hook_tolerates_legacy_and_missing_mission(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
+        mission_of = runpy.run_path(hook)["_mission_of"]
+        self.assertEqual(mission_of({"mission": {"id": "m", "kind": "development"}})["id"], "m")
+        legacy = mission_of({"program_id": 18, "status": "active"})
+        self.assertEqual((legacy["id"], legacy["kind"], legacy["program_id"]), ("program-18", "program", 18))
+        self.assertEqual(mission_of({})["kind"], "development")
+
+    def test_checkpoint_hook_runs_over_legacy_head_with_progress(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
+        initialize(self.root, {"program_id": 18, "status": "active", "next_action": "keep going"}, actor="codex")
+        (self.root / ".bb-hunt-progress").write_text("## Status\nactive\n\n## Objective\ntest\n")
+        process = subprocess.run(["python", str(hook), "--provider", "claude", "--event", "session_start"],
+                                 cwd=self.root, input=b"{}", capture_output=True)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        self.assertEqual(read_checkpoint(self.root)["state"]["mission"]["id"], "program-18")
 
     def test_opencode_checkpoint_does_not_wait_for_tui_stdin(self):
         hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
