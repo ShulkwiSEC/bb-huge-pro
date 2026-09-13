@@ -24,7 +24,7 @@ timeout = 10
 [agents]
 
 [mcp_servers.bb-huge]
-command = "/usr/bin/python"
+command = "/usr/bin/python3"
 args = ["/data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
 
 [mcp_servers.cloakbrowser]

@@ -31,9 +31,9 @@ dispatch. Use at most three workers for independent task keys with disjoint
 write paths. Re-call `bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
-Run `./bb-continuity status` at resume, then use `add --state` and `commit
---actor opencode --message <reason>` before compaction, handoff, or yield. Reload
-and merge on a stale-head conflict. Use native Git only for durable workspace
+Run `./bb-continuity status` at resume and read `.bb-continuity/HEAD` before work,
+then use `add --state` and `commit --actor opencode --message <reason>` before
+compaction, handoff, or yield. Reload and merge on a stale-head conflict. Use native Git only for durable workspace
 artifacts and never Git-commit without explicit operator authorization.
 Update `.bb-hunt-progress` and its JSONL compatibility ledger after meaningful results,
 handoffs, claim changes, and before yielding. Verify evidence and provider

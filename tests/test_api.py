@@ -137,6 +137,31 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(data["counts"]["open_hypotheses"], 1)
         self.assertEqual(data["target_context"]["data"]["auth"], "cookie")
 
+    def test_workspace_sync_writes_db_authoritative_mirror(self):
+        program = self._post_json("/api/v1/programs", {"name": "Mirror Target"}).get_json()
+        pid = program["id"]
+        observation = self._post_json(
+            f"/api/v1/programs/{pid}/observations",
+            {"title": "Unexpected role", "summary": "Role returned before authorization"},
+        ).get_json()
+        self._post_json(
+            f"/api/v1/programs/{pid}/hypotheses",
+            {"title": "Possible role bypass", "observation_id": observation["id"]},
+        )
+
+        response = self._post_json(f"/api/v1/programs/{pid}/workspace/sync", {})
+
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertEqual(data["counts"]["observations"], 1)
+        workspace = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"])
+        observation_path = os.path.join(workspace, "observations", f"observation-{observation['id']}.generated.md")
+        with open(observation_path, encoding="utf-8") as mirror:
+            text = mirror.read()
+        self.assertIn("Unexpected role", text)
+        self.assertIn("Changes will be overwritten", text)
+        self.assertTrue(os.path.exists(os.path.join(workspace, "surface", "assets.json")))
+
     @patch("app.utils.notify_event_async")
     def test_inbox_create_filter_answer_and_portal_render(self, notify):
         program = self._post_json("/api/v1/programs", {"name": "Inbox Target"}).get_json()

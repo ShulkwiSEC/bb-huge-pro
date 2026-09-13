@@ -73,7 +73,13 @@ class HarnessParityTests(unittest.TestCase):
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
         self.assertIn("mcp_servers", codex_config)
-        self.assertEqual(codex_config["mcp_servers"]["bb-huge"]["args"], ["scripts/run_bb_huge_mcp.py"])
+        # d9030a1 emits an absolute launcher path so Codex resolves it from nested program
+        # workspaces; the interpreter is the stable /usr/bin/python3, not sys.executable.
+        bb_huge = codex_config["mcp_servers"]["bb-huge"]
+        self.assertEqual(bb_huge["command"], "/usr/bin/python3")
+        self.assertEqual(len(bb_huge["args"]), 1)
+        self.assertTrue(Path(bb_huge["args"][0]).is_absolute())
+        self.assertTrue(bb_huge["args"][0].endswith("scripts/run_bb_huge_mcp.py"))
         self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]

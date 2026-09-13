@@ -814,6 +814,15 @@ def patch_target_context(pid):
     return jsonify(ctx.to_dict()), 200
 
 
+@api_bp.post("/programs/<int:pid>/workspace/sync")
+@api_key_required
+def sync_workspace(pid):
+    program = Program.query.get_or_404(pid)
+    from ..workspaces import sync_program_workspace
+
+    return jsonify(sync_program_workspace(program))
+
+
 # ── Credential Vault ────────────────────────────────────────────────────────────
 
 
