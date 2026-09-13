@@ -635,7 +635,7 @@ TOOLS = [
     },
     {
         "name": "bb_sync_workspace",
-        "description": "Regenerate the DB-authoritative, agent-readable workspace mirror for a program (observations/, hypotheses/, findings/ as *.generated.md and surface/*.json). Read these files instead of re-fetching; they are overwritten on each sync.",
+        "description": "Regenerate the DB-authoritative, agent-readable workspace mirror for a program (observations/, hypotheses/, findings/ as *.generated.md and surface/*.json). Read these files instead of re-fetching; they are overwritten on each sync. Returns a `report_drift` list of hand-written findings/<id>-<slug>.md or reports/<id>-<slug>.md copies whose title no longer matches the portal finding (`stale`) or confirmed/reported/rewarded findings with no hand report yet (`missing`); reconcile each listed path to the portal record.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],

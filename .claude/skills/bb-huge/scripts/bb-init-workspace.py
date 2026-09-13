@@ -235,6 +235,18 @@ bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
 create one evidence-backed finding per report. Report submission and external
 follow-up require operator approval.
 
+## Report copy sync (portal DB is source of truth)
+`bb_sync_workspace` rewrites the DB mirror (findings/finding-<id>.generated.md,
+surface/*.json) and returns a `report_drift` list: any hand-written
+findings/<id>-<slug>.md or reports/<id>-<slug>.md whose title no longer matches
+the portal finding (`stale`), or a confirmed/reported/rewarded finding with no
+hand report yet (`missing`). When `report_drift` is non-empty, reconcile each
+listed path to the portal record before moving on. The submitted/pushed platform
+report is NOT auto-synced: when the portal finding differs from the platform
+copy, regenerate a bbsa draft with `bbsa reports draft`; a pushed bbsa report is
+irreversible, so flag the mismatch to the operator via `bb_ask_operator` instead
+of editing. Never push without operator approval.
+
 ## Continuity
 {CONTINUITY_BLOCK}
 
