@@ -87,6 +87,10 @@ and `./bb-continuity commit --actor <provider> --message <reason>`. Its independ
 versions durable workspace artifacts; this is separate from continuity state and Git commits still
 require explicit operator authorization.
 
+Parallel workers run in Git worktrees created by `bb-continuity swarm create`. Their shared object
+store uses private staging and `refs/workers/<id>` selected from `.bb-worktree.json`. The lead alone
+advances aggregate `HEAD`; portal claims remain authoritative for portal records.
+
 After every meaningful action or specialist handoff, atomically rewrite the
 latest-state file and append one sanitized event. The cursor must contain:
 

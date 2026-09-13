@@ -65,6 +65,9 @@ progress view. At every Verify/checkpoint boundary, stage complete state with
 `bb-continuity add --state <state.json>` and create an immutable checkpoint with
 `bb-continuity commit --actor <provider> --message <reason>`. If another provider
 moved `HEAD`, reload and merge independent results before continuing.
+Inside a swarm worktree, these commands automatically select the worker ref recorded in
+`.bb-worktree.json`; they must not advance aggregate `HEAD`. Only the lead works from the canonical
+program directory and integrates reviewed worker branches.
 
 For an active terminal objective, repeat this bounded loop without waiting for
 another prompt while safe, independent work remains:

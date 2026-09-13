@@ -23,10 +23,13 @@ stores the resumable execution cursor and references to those records.
 ```text
 .bb-continuity/
 ├── VERSION
-├── HEAD
+├── HEAD                         # lead aggregate cursor
 ├── HEAD.lock
+├── index.json                   # lead staging
+├── index/<ref-sha256>.json      # private worker staging
 ├── objects/aa/<remaining-sha256>.json
 ├── refs/tasks/<sha256(task-key)>.json
+├── refs/workers/<worker-id>     # independent worker cursors
 └── logs/HEAD.jsonl
 ```
 
@@ -35,6 +38,69 @@ stores the resumable execution cursor and references to those records.
 - The reflog records every old/new `HEAD`, actor, session, timestamp, and reason.
 - Task refs provide compare-and-swap ownership for development work. Program claims stay in the portal.
 - `HEAD.lock` serializes only the compare-and-move operation.
+
+## Swarm isolation model
+
+One shared `HEAD` prevents lost updates but does not make simultaneous writers collaborate: agents
+still overwrite the same staging file, progress view, and artifacts. Swarm mode separates those
+mutable surfaces while retaining one content-addressed object store.
+
+```text
+canonical program workspace (lead)
+  ├─ aggregate continuity: HEAD
+  ├─ task ownership: refs/tasks/*
+  └─ reviewed Git integration
+       ├─ worker worktree A → refs/workers/a + private index + branch A
+       ├─ worker worktree B → refs/workers/b + private index + branch B
+       └─ worker worktree C → refs/workers/c + private index + branch C
+```
+
+- The canonical program directory is the lead/integration worktree.
+- One independent task key has one stable owner and one Git worktree.
+- Workers share immutable checkpoint objects but stage and checkpoint through private refs.
+- Worker hooks detect `.bb-worktree.json` and never advance aggregate `HEAD`.
+- Portal claims remain authoritative for observations, hypotheses, validation, and reports. Local
+  refs isolate files and execution state; they do not replace portal authorization.
+- The lead reviews branch changes and handoffs before native Git integration.
+
+### Start a swarm worker
+
+Git worktrees require a baseline commit. Because program data may be sensitive, the tool never
+creates that commit automatically. The operator first reviews and explicitly commits safe baseline
+paths. The integration workspace must then be clean.
+Runtime continuity files (`.bb-continuity`, `.bb-hunt-progress*`, console history, and worker
+metadata) are ignored so lifecycle checkpoints do not make the Git integration worktree dirty.
+
+```bash
+# In programs/<slug>/, after an operator-authorized baseline commit:
+./bb-continuity swarm create \
+  --task-key 42:validate:117 \
+  --owner codex/session-20260913-a
+
+./bb-continuity swarm list --json
+```
+
+Run the provider from the returned sibling path under `programs/.bb-worktrees/<slug>/`. The command
+creates a unique `bb-swarm/...` branch, a CAS-protected task assignment, runtime harness symlinks,
+`.bb-worktree.json`, and a worker ref forked from current aggregate state. A duplicate task claim,
+dirty integration worktree, invalid owner, or unborn repository fails with an actionable error.
+The local assignment includes a 30-minute lease by default. A long-running worker renews it from
+its own worktree with `./bb-continuity swarm renew --owner <provider/session-id>`; only the matching
+owner and worktree may renew or finish the task.
+
+### Finish and integrate
+
+The worker changes only its assigned paths, checkpoints normally, and requests authorization before
+creating its local Git commit. Once its branch is clean:
+
+```bash
+./bb-continuity swarm finish --owner codex/session-20260913-a
+```
+
+`finish` CAS-updates the task to `ready` and returns `base_commit`, `head_commit`, branch, worktree,
+and exact review/merge commands. It does not merge. The lead verifies the diff, scope, evidence, and
+tests, performs the native Git merge, advances aggregate continuity, and removes the worktree with
+`git worktree remove`. A worker never writes another worker's branch, paths, ref, or portal record.
 
 ## Checkpoint and concurrency protocol
 
@@ -107,6 +173,9 @@ the canonical hook or settings.
 - Corrupt/missing `HEAD`: walk `logs/HEAD.jsonl` newest-to-oldest and select the last object whose
   hash verifies.
 - Stale writer: reload `HEAD`, preserve independent evidence/attempts, and resolve overlapping fields.
+- Worker conflict: inspect `swarm list`; only the recorded owner continues or finishes the task.
+- Worker crash: preserve its branch/worktree and ref for review; release or remove it only after the
+  lead records the blocker and confirms no unique evidence will be lost.
 - Abandoned program claim: use portal stale-claim recovery, then checkpoint the resulting state.
 - Orphan object: retain it; garbage collection is intentionally deferred.
 
@@ -126,9 +195,10 @@ progress for program workspaces or preserves root development state, and perform
 
 ## Deliberate limits and implementation
 
-This foundation uses only the Python standard library. It has no packfiles, garbage collection,
-remote replication, automatic semantic merge, or second database. `fcntl` makes locking Unix-only;
-the current deployment is Linux.
+This foundation uses only the Python standard library and native Git. It has no packfiles, garbage
+collection, remote replication, automatic semantic merge, worktree auto-commit, or second database.
+`fcntl` makes locking Unix-only; the current deployment is Linux. The store uses one short global
+lock for ref CAS updates; move to per-ref locks only if measured contention warrants it.
 
 - `app/continuity.py`: objects, integrity, CAS checkpoints, reflog, task refs, legacy parser.
 - `app/workspaces.py`: program initialization/migration.

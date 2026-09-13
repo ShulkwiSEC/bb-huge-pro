@@ -12,6 +12,7 @@ from pathlib import Path
 
 SCHEMA = 1
 PHASES = {"ready", "active", "hunting", "paused", "awaiting_input", "blocked", "completed", "safety_stop"}
+REF_RE = re.compile(r"^(?:HEAD|refs/[a-z0-9._-]+(?:/[a-z0-9._-]+)*)$")
 
 
 class ConcurrentCheckpointError(RuntimeError):
@@ -50,9 +51,19 @@ def ensure_store(root: Path) -> Path:
     return store
 
 
+def _ref_path(root: Path, ref: str) -> Path:
+    if not REF_RE.fullmatch(ref) or ".." in ref.split("/"):
+        raise ValueError(f"invalid continuity ref: {ref}")
+    return root / ".bb-continuity" / ref
+
+
+def read_ref(root: Path, ref: str = "HEAD") -> str | None:
+    path = _ref_path(root, ref)
+    return path.read_text(encoding="utf-8").strip() or None if path.exists() else None
+
+
 def read_head(root: Path) -> str | None:
-    head = root / ".bb-continuity" / "HEAD"
-    return head.read_text(encoding="utf-8").strip() or None if head.exists() else None
+    return read_ref(root)
 
 
 def read_checkpoint(root: Path, object_id: str | None = None) -> dict | None:
@@ -76,12 +87,14 @@ def checkpoint(
     reason: str,
     expected_head: str | None,
     session_id: str | None = None,
+    ref: str = "HEAD",
 ) -> str:
     store = ensure_store(root)
+    ref_path = _ref_path(root, ref)
     with _locked(store):
-        current = read_head(root)
+        current = read_ref(root, ref)
         if current != expected_head:
-            raise ConcurrentCheckpointError(f"HEAD moved: expected {expected_head or 'empty'}, found {current or 'empty'}")
+            raise ConcurrentCheckpointError(f"{ref} moved: expected {expected_head or 'empty'}, found {current or 'empty'}")
         parent = read_checkpoint(root, current) if current else None
         document = {
             "schema": SCHEMA,
@@ -99,9 +112,13 @@ def checkpoint(
         object_path.parent.mkdir(exist_ok=True)
         if not object_path.exists():
             _atomic_write(object_path, payload)
-        _atomic_write(store / "HEAD", f"{object_id}\n".encode())
-        with (store / "logs" / "HEAD.jsonl").open("ab") as log:
+        ref_path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write(ref_path, f"{object_id}\n".encode())
+        log_path = store / "logs" / f"{ref}.jsonl"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("ab") as log:
             log.write(_canonical({
+                "ref": ref,
                 "old": current,
                 "new": object_id,
                 "sequence": document["sequence"],
@@ -119,8 +136,15 @@ def initialize(root: Path, state: dict, *, actor: str = "system", reason: str = 
     return current or checkpoint(root, state, actor=actor, reason=reason, expected_head=None)
 
 
-def history(root: Path) -> list[dict]:
-    path = root / ".bb-continuity" / "logs" / "HEAD.jsonl"
+def initialize_ref(root: Path, ref: str, state: dict, *, actor: str, reason: str) -> str:
+    ensure_store(root)
+    current = read_ref(root, ref)
+    return current or checkpoint(root, state, actor=actor, reason=reason, expected_head=None, ref=ref)
+
+
+def history(root: Path, ref: str = "HEAD") -> list[dict]:
+    _ref_path(root, ref)
+    path = root / ".bb-continuity" / "logs" / f"{ref}.jsonl"
     if not path.exists():
         return []
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -172,3 +196,13 @@ def update_task_ref(root: Path, task_key: str, value: dict | None, *, expected: 
             path.unlink(missing_ok=True)
         else:
             _atomic_write(path, _canonical({"task_key": task_key, **value}))
+
+
+def read_task_ref(root: Path, task_key: str) -> dict | None:
+    path = root / ".bb-continuity" / "refs" / "tasks" / f"{hashlib.sha256(task_key.encode()).hexdigest()}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def task_refs(root: Path) -> list[dict]:
+    directory = root / ".bb-continuity" / "refs" / "tasks"
+    return [json.loads(path.read_text(encoding="utf-8")) for path in sorted(directory.glob("*.json"))]

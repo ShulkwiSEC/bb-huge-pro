@@ -18,6 +18,11 @@ Each program workspace is an independent Git repository for durable artifacts; c
 are separate from Git commits. Preserve unrelated work and never Git-commit, push, submit a
 report, or contact a target without explicit operator authorization.
 
+For simultaneous filesystem writers, keep the canonical program directory as the lead worktree and
+use `bb-continuity swarm create` for one independent task per provider/session. Workers use unique
+Git branches, task leases, private staging indexes, and `refs/workers/*`; only the lead advances
+aggregate `HEAD` and integrates reviewed branches.
+
 All three providers follow the shared ReAct/OODA execution cycle, continuous
 mission terminal states, persistent cursor contract, and claimed-task parallel
 coordination in the active provider's generated `rules/orchestration.md`,

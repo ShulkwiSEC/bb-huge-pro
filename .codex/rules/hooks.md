@@ -116,3 +116,5 @@ Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. O
 events. Lifecycle checkpoint hooks are best-effort and never
 invent a new objective; they snapshot the current structured state or migrated progress view. A
 concurrent `HEAD` change is reported and skipped so a stop hook cannot overwrite or loop.
+When `.bb-worktree.json` exists, checkpoint its worker ref instead. A worker hook never advances
+aggregate `HEAD` or rewrites the canonical program workspace.

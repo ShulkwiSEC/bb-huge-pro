@@ -13,7 +13,7 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GITIGNORE_START = "# bb-huge managed ignores: start"
 GITIGNORE_END = "# bb-huge managed ignores: end"
 GITIGNORE_BLOCK = f"""{GITIGNORE_START}
-.bb-continuity/
+.bb-continuity
 .env*
 secrets.md
 .claude
@@ -26,6 +26,9 @@ graphify-out
 *.log
 __pycache__/
 .pytest_cache/
+.bb-worktree.json
+.bb-console-history.jsonl
+.bb-hunt-progress*
 {GITIGNORE_END}"""
 
 
@@ -67,7 +70,7 @@ def _ensure_program_git(workspace: Path) -> None:
     else:
         text = text.rstrip() + ("\n\n" if text.strip() else "") + GITIGNORE_BLOCK + "\n"
     ignore.write_text(text, encoding="utf-8")
-    if not (workspace / ".git").is_dir():
+    if not ((workspace / ".git").is_dir() or (workspace / ".git").is_file()):
         subprocess.run(["git", "init", "--quiet", str(workspace)], check=True)
 
 
@@ -117,6 +120,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Use the workspace's native Git repository for versioning reports, evidence, policy, and other
   durable artifacts. Continuity commits and Git commits are separate; never create a Git commit
   without explicit operator authorization.
+- For concurrent filesystem writers, keep this directory as the lead integration worktree and run
+  `./bb-continuity swarm create --task-key <key> --owner <provider/session-id>` for each independent
+  task. Workers checkpoint private refs; portal claims remain authoritative.
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
 - At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
 - Put evidence-backed durable knowledge in `memory/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
