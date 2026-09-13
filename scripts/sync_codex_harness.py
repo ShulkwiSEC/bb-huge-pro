@@ -128,7 +128,7 @@ def _generate() -> dict[Path, bytes]:
         b"[agents]\n\n"
         b"[mcp_servers.bb-huge]\n"
         + f'command = {json.dumps(sys.executable)}\n'.encode()
-        + b'args = ["scripts/run_bb_huge_mcp.py"]\n\n'
+        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py"))}]\n\n'.encode()
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n'

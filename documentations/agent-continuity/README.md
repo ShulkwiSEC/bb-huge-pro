@@ -85,6 +85,11 @@ compatibility view during staged adoption; the immutable checkpoint is the prote
 The same idempotent operation runs `git init`, merges a managed secret/runtime block into
 `.gitignore`, and creates the `bb-continuity` symlink. It never stages or Git-commits files.
 
+Because each program is its own Git working directory, provider subprocess configuration must not
+resolve repository tools relative to the session's current directory. The Codex harness generator
+therefore writes the absolute repository path to `scripts/run_bb_huge_mcp.py`; validate MCP startup
+from inside a program workspace, not only from the repository root.
+
 ## Recovery
 
 - Corrupt/missing `HEAD`: walk `logs/HEAD.jsonl` newest-to-oldest and select the last object whose

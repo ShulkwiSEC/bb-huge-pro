@@ -37,3 +37,10 @@ Last validation passed: full unit-test discovery, both harness sync checks, Pyth
 Run `scripts/bb-continuity status --json`, inspect `git status --short`, re-run the focused checks,
 then continue from the recorded next action. Exclude `GOAL.md` and `artifacts/mcp-eval/` from future
 commits unless the operator separately identifies them as intended changes.
+
+## Follow-up correction
+
+Codex MCP startup from a nested program workspace initially failed because generated
+`.codex/config.toml` used the cwd-relative `scripts/run_bb_huge_mcp.py`. The generator now emits its
+absolute repository path. A raw MCP initialize request and `codex doctor --json` both pass from
+`programs/nearpay`; this correction is not included in commit `aa1d110` yet.
