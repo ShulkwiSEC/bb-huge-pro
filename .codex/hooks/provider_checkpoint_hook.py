@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Best-effort lifecycle checkpoint for native provider compact/stop hooks."""
+"""Checkpoint provider lifecycle events and keep active Codex missions moving."""
 
 import argparse
 import json
@@ -12,6 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from app.continuity import ConcurrentCheckpointError, checkpoint, read_checkpoint, read_ref, state_from_progress
 
 
+TERMINAL_PHASES = {"completed", "awaiting_input", "stopped", "safety_stop"}
+
+
 def _workspace(start: Path) -> Path | None:
     for path in (start, *start.parents):
         if (path / ".bb-continuity").is_dir():
@@ -19,15 +22,34 @@ def _workspace(start: Path) -> Path | None:
     return None
 
 
+def _codex_stop_output(state: dict, payload: dict) -> dict:
+    """Codex Stop hooks require JSON and may continue an unfinished turn once."""
+    phase = str(state.get("phase") or state.get("status") or "").lower()
+    next_action = str(state.get("next_action") or "").strip()
+    if phase not in TERMINAL_PHASES and next_action and not payload.get("stop_hook_active"):
+        return {
+            "decision": "block",
+            "reason": (
+                "The durable mission is still active. Continue now with its next action: "
+                f"{next_action} Use the native goal for an explicit terminal objective when available; "
+                "yield only after persisting completed, awaiting_input, stopped, or safety_stop."
+            ),
+        }
+    return {}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=("claude", "codex", "opencode"), required=True)
     parser.add_argument("--event", required=True)
     args = parser.parse_args()
-    try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, TypeError):
+    if args.provider == "opencode":
         payload = {}
+    else:
+        try:
+            payload = json.load(sys.stdin)
+        except (json.JSONDecodeError, TypeError):
+            payload = {}
     root = _workspace(Path(payload.get("cwd") or os.getcwd()).resolve())
     if root is None:
         return 0
@@ -48,6 +70,8 @@ def main() -> int:
                    expected_head=head, session_id=payload.get("session_id"), ref=ref)
     except ConcurrentCheckpointError as exc:
         print(f"continuity checkpoint skipped: {exc}", file=sys.stderr)
+    if args.event == "stop":
+        print(json.dumps(_codex_stop_output(state, payload) if args.provider == "codex" else {}))
     return 0
 
 

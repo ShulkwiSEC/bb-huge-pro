@@ -106,6 +106,7 @@ def _generate() -> dict[Path, bytes]:
     # A project config layer is required for the installed role loader to scan
     # .codex/agents/. This empty table changes no operator policy.
     desired[Path("config.toml")] = (
+        b'model_reasoning_effort = "high"\n\n'
         b"[features]\n"
         b"hooks = true\n\n"
         b"[hooks]\n"
@@ -131,7 +132,10 @@ def _generate() -> dict[Path, bytes]:
         b'type = "command"\n'
         b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event stop'\n"
         b"timeout = 10\n\n"
-        b"[agents]\n\n"
+        b"[agents]\n"
+        b"enabled = true\n"
+        b"max_concurrent_threads_per_session = 3\n"
+        b'default_subagent_reasoning_effort = "high"\n\n'
         b"[mcp_servers.bb-huge]\n"
         # Stable interpreter (matches the hook commands above), not sys.executable —
         # otherwise --check falsely reports stale whenever a different python regenerates.

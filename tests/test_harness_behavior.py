@@ -187,8 +187,16 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIn("[[hooks.PostToolUse]]", codex)
         self.assertIn("provider_workspace_sync.py", codex)
         self.assertIn('"tool.execute.after"', opencode)
+        checkpoint = (ROOT / ".claude/hooks/provider_checkpoint_hook.py").read_text()
+        self.assertIn('"decision": "block"', checkpoint)
+        self.assertIn("stop_hook_active", checkpoint)
 
-    def test_24_write_guard_keeps_canonical_source_editable(self):
+    def test_24_codex_native_goal_contract(self):
+        orchestration = (ROOT / ".claude/rules/orchestration.md").read_text()
+        self.assertIn("create_goal", orchestration)
+        self.assertIn("/goal", orchestration)
+
+    def test_25_write_guard_keeps_canonical_source_editable(self):
         import runpy
         protected_path = runpy.run_path(ROOT / ".claude/hooks/provider_write_guard.py")["protected_path"]
         self.assertIsNone(protected_path(".claude/rules/orchestration.md", "codex"))
@@ -198,7 +206,7 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIsNotNone(protected_path("../.codex/rules/orchestration.md", "codex"))
         self.assertIsNotNone(protected_path(str(ROOT / ".env"), "claude"))
 
-    def test_25_continuity_context_reaches_every_provider_and_initializer(self):
+    def test_26_continuity_context_reaches_every_provider_and_initializer(self):
         for path in ("AGENTS.md", ".claude/CLAUDE.md", ".opencode/context.md",
                      ".codex/rules/memory.md", ".opencode/rules/memory.md"):
             self.assertIn(".bb-continuity/HEAD", (ROOT / path).read_text(), path)
