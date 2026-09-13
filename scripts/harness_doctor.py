@@ -108,10 +108,15 @@ def _skills() -> dict:
         names.setdefault(value, []).append(str(path.relative_to(ROOT)))
     duplicates = {name: paths for name, paths in names.items() if name and len(paths) > 1}
     shadows = [str(path.relative_to(ROOT)) for path in (ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
-    if (ROOT / ".agents" / "skills").exists():
-        shadows.append(".agents/skills")
+    aliases = []
+    agents_skills = ROOT / ".agents" / "skills"
+    if agents_skills.exists():
+        for path in (ROOT / ".claude" / "skills").iterdir():
+            if path.is_symlink() and path.resolve().parent == agents_skills.resolve():
+                aliases.append(str(path.relative_to(ROOT)))
     return {"status": "ok" if not problems and not duplicates and not shadows else "invalid",
-            "count": len(names), "invalid": problems, "duplicates": duplicates, "shadow_paths": shadows}
+            "count": len(names), "invalid": problems, "duplicates": duplicates,
+            "shadow_paths": shadows, "aliases": aliases}
 
 
 def _roles() -> dict:

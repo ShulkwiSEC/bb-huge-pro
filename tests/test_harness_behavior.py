@@ -118,6 +118,11 @@ class HarnessBehaviorTests(unittest.TestCase):
             text=(ROOT / path).read_text()
             self.assertIn("subagent_type", text, path); self.assertIn("never", text.lower(), path)
 
+    def test_17a_local_harness_evaluations_do_not_force_delegation(self):
+        text = (ROOT / ".claude/rules/orchestration.md").read_text()
+        self.assertIn("local code-review benchmark", text)
+        self.assertIn("do not dispatch a specialist solely", text)
+
     def test_18_poc_script_mandate_all_providers(self):
         for path in (".claude/rules/reporting.md", ".codex/rules/reporting.md",
                      ".opencode/rules/reporting.md"):
@@ -189,7 +194,7 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIn('"tool.execute.after"', opencode)
         checkpoint = (ROOT / ".claude/hooks/provider_checkpoint_hook.py").read_text()
         self.assertIn('"decision": "block"', checkpoint)
-        self.assertIn("stop_hook_active", checkpoint)
+        self.assertIn("stop_continuation_count", checkpoint)
 
     def test_24_codex_native_goal_contract(self):
         orchestration = (ROOT / ".claude/rules/orchestration.md").read_text()

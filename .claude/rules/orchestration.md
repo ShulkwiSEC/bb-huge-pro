@@ -14,6 +14,11 @@ a hypothesis inline instead of dispatching the matching specialist is a rule
 violation. If the Task dispatch fails, record the exact error as the blocker;
 do not fall back to doing the work yourself except to preserve evidence.
 
+This mandate applies to live bounty work and findings entering the portal/report
+lifecycle. A bounded synthetic fixture, local code-review benchmark, or harness
+acceptance test may be completed inline when it cannot create or mutate a bounty
+finding; do not dispatch a specialist solely to restate that local analysis.
+
 ## Execution cycle (mandatory — lead and all specialists)
 
 Use one evidence-driven cycle for every meaningful branch. OODA supplies the
@@ -197,6 +202,7 @@ reasoning is rejected.
 - Recon, validation, chaining, and Web3 specialists return evidence to the lead.
   The report-writer is the only specialist allowed to make final finding verdicts,
   snapshot drafts, and rewrite submission fields under `.claude/rules/reporting.md`.
+  This ownership concerns bounty findings, not synthetic/local harness evaluations.
 - The `identity-manager` is the only specialist that provisions accounts and mutates
   identity/session state (`bb_provision_identity`, `bb_save_session`, identity
   lifecycle). It is gated by `self_registration_allowed`; when disabled, the

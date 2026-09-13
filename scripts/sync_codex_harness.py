@@ -50,9 +50,29 @@ _REWRITE_RE = re.compile(
 
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 
+_CANONICAL_REFS = {
+    "`.claude/` is the hand-authored source": "@@CANONICAL_ROOT@@ is the hand-authored source",
+    "canonical `.claude/` source": "canonical @@CANONICAL_ROOT@@ source",
+    "canonical `.claude/` sources": "canonical @@CANONICAL_ROOT@@ sources",
+    "canonical `.claude/hooks/`": "canonical @@CANONICAL_HOOKS@@",
+    "executable scripts under `.claude/hooks/`": "executable scripts under @@CANONICAL_HOOKS@@",
+    "Canonical scripts live in `.claude/hooks/`": "Canonical scripts live in @@CANONICAL_HOOKS@@",
+    "implementation is `.claude/hooks/provider_workspace_sync.py`": (
+        "implementation is @@CANONICAL_WORKSPACE_SYNC@@"
+    ),
+    "shared deterministic Python behavior in `.claude/hooks/`": (
+        "shared deterministic Python behavior in @@CANONICAL_HOOKS@@"
+    ),
+}
+
 
 def _rewrite(text: str) -> str:
-    return _REWRITE_RE.sub(".codex/", text)
+    for source, placeholder in _CANONICAL_REFS.items():
+        text = text.replace(source, placeholder)
+    text = _REWRITE_RE.sub(".codex/", text)
+    return text.replace("@@CANONICAL_ROOT@@", "`.claude/`").replace(
+        "@@CANONICAL_HOOKS@@", "`.claude/hooks/`"
+    ).replace("@@CANONICAL_WORKSPACE_SYNC@@", "`.claude/hooks/provider_workspace_sync.py`")
 
 
 def _normalize_skill(text: str) -> str:

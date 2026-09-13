@@ -23,7 +23,7 @@ time.** You are not a hunting specialist.
 ## Read first
 - `documentations/system/14-ux-and-interfaces.md` — the dual-audience principle and per-interface rules.
 - The `frontend-design` and `impeccable` skills for aesthetic direction (avoid templated defaults).
-- `app/templates/`, `app/static/` (web) and `.opencode/skills/bb-huge/scripts/bb.py` (CLI) to see current state.
+- `app/templates/`, `app/static/` (web) and `.claude/skills/bb-huge/scripts/bb.py` (CLI) to see current state.
 
 ## The contract you enforce (across both interfaces)
 1. **The human view renders from the same data the agent consumes.** Never a parallel UI-only data

@@ -29,6 +29,11 @@ also weakened routing and analysis compared with the other provider harnesses.
    session first tried the nonexistent path `.codex/skills/recon-osint/SKILL.md`.
 5. Global Codex config selected `model_reasoning_effort = "low"` for a complex,
    long-running security workflow.
+6. The first live acceptance run warned that 325 skill descriptions exceeded
+   Codex's catalog budget and used 150,042 input tokens for a trivial prompt.
+7. Generated specialist roles referenced 30 nonexistent `.opencode/skills/*`
+   paths, while generated ownership prose incorrectly told Codex that `.codex/`
+   was the hand-authored source.
 
 Expected: native Goal mode owns automatic continuation, the Stop hook catches
 an active checkpoint, and valid native skill IDs route without guessed paths.
@@ -37,7 +42,7 @@ Actual: continuity recorded the unfinished mission but did not control the turn.
 
 ## Proposed change
 Use Codex Goal mode for explicit terminal objectives, make the canonical Stop
-hook emit Codex JSON and request one continuation for active state, set high
+hook emit Codex JSON and request up to three bounded continuations for active state, set high
 project reasoning for lead and specialists, and repair canonical skill IDs.
 
 ## Acceptance checks
@@ -45,8 +50,22 @@ project reasoning for lead and specialists, and repair canonical skill IDs.
 - [x] Codex orchestration invokes `/goal` or `create_goal` for explicit terminal objectives.
 - [x] Project lead and subagents use high reasoning with at most three concurrent specialists.
 - [x] Canonical invalid skill count is zero.
+- [x] Every canonical specialist skill path exists and generates per-provider paths.
+- [x] Generated Codex prose preserves `.claude/` as canonical ownership.
+- [x] A live installed-Codex run continued after its initial final answer and committed terminal durable state.
+- [~] A fresh skill-catalog probe uses ~24,882 input tokens (down from 150,042), but the
+  budget warning PERSISTS — Codex still removes all descriptions and drops ~28 tail skills.
+  This is a Codex platform limit: project `.codex/config.toml` `skills.config` is a no-op
+  (only the global/`-c` layer honors it), verified 2026-09-13 via `codex debug prompt-input`
+  and `codex exec`. The dead 294-entry disable block was removed from the generator.
 - [x] Codex and OpenCode generated harnesses are current.
+- [x] Focused continuity/harness/doctor suite passes all 51 tests.
+- [x] Harness doctor reports 325 valid skills, zero duplicates/shadows, and healthy provider generation.
 
 ## Progress
 - 2026-09-13: Root cause reproduced from the exported transcript and native rollout.
 - 2026-09-13: Canonical hook, orchestration, skill metadata, generator, and regression checks updated.
+- 2026-09-13: Fixed generated ownership semantics and 30 broken specialist skill paths.
+- 2026-09-13: Attempted to curate the Codex discovery catalog via project `skills.config`; proven a no-op and removed. Full catalog stays discoverable; the budget drop of ~28 tail skills is an unresolved Codex platform limit (see acceptance check above).
+- 2026-09-13: Native acceptance passed; transcript and summary stored under `artifacts/harness-eval/20260913T223500Z-codex-stop-live/`.
+- 2026-09-13: Final regression passed 51/51 focused checks and 108/109 repository-wide checks; the sole unrelated failure is a pre-existing Discord notification copy mismatch.

@@ -44,5 +44,5 @@ without a use case, or duplicates of an existing harness report.
   scope expansion.
 
 When the operator says to ship it, implement the smallest root-cause fix in the
-canonical `.codex/` source, regenerate `.codex/` and `.opencode/`, run parity
+canonical `.claude/` source, regenerate `.codex/` and `.opencode/`, run parity
 and relevant tests, then update the report status to `shipped` with proof.

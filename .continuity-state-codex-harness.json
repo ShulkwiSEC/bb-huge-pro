@@ -1,0 +1,57 @@
+{
+  "mission": {
+    "id": "repo:bb-huge:codex-continuous-agentic-runtime",
+    "kind": "development",
+    "program_id": null
+  },
+  "phase": "completed",
+  "objective": "Make Codex sustain explicit long-running bb-huge missions and close reproduced harness gaps.",
+  "status_detail": "Codex Goal-mode routing, bounded Stop continuation, high reasoning defaults, and valid specialist skill paths implemented and verified. Skill-catalog budget is a Codex platform limit, NOT solved by config: project .codex/config.toml skills.config is a proven no-op (only the global/-c layer honors it), so the dead 294-entry disable block was removed. Codex still drops descriptions + ~28 tail skills under budget; full catalog otherwise discoverable.",
+  "active_claim": {
+    "task_key": null,
+    "owner": null,
+    "claimed_at": null
+  },
+  "completed_task_keys": [
+    "audit:exported-codex-session",
+    "research:official-codex-runtime",
+    "fix:codex-stop-continuation",
+    "fix:codex-native-goal-routing",
+    "fix:codex-reasoning-defaults",
+    "fix:canonical-skill-identifiers",
+    "fix:codex-skill-catalog-budget",
+    "fix:specialist-skill-paths",
+    "validation:native-stop-lifecycle",
+    "validation:harness-focused-suite"
+  ],
+  "evidence": [
+    "codex-session-01a09c31-d9fb-7890-a747-bddfd55100c4.md",
+    "memory/inbox/harness-feedback/2026-09-13-codex-continuous-mission-runtime.md",
+    "51/51 focused continuity, harness behavior, parity, and doctor tests passed",
+    "108/109 repository-wide tests passed; sole unrelated Discord notification wording assertion failed",
+    "Native Codex Stop lifecycle continued after an early final answer and committed terminal state",
+    "Fresh Codex skill probe: input reduced to ~24,882 tokens, but budget warning PERSISTS ('All skill descriptions removed and 28 additional skills not included'). Verified project skills.config cannot suppress it; only global config or fewer materialized skills can.",
+    "Harness doctor: 325 valid skills, zero duplicates, zero shadow catalogs, all providers and generation healthy",
+    "Graphify retrieved the new harness report and modified hook/rules",
+    "Codex and OpenCode generators report current"
+  ],
+  "attempts": [
+    "Compared provider configs, native hooks, generated agents, skills, continuity, and the exported runtime trace.",
+    "Fetched current official Codex manual and guidance for Goals, hooks, reasoning, AGENTS.md, and subagents.",
+    "Regenerated both provider harnesses from canonical .claude sources.",
+    "Exercised Codex write guard directly: canonical .claude path allowed with exit 0; generated .codex path blocked with exit 2."
+  ],
+  "dead_ends": [
+    "Do not claim measured provider superiority without matched live evaluations.",
+    "Do not remove the operator-installed .agents skill tree to satisfy an unrelated stale parity assertion.",
+    "Do not Git-commit without explicit operator authorization."
+  ],
+  "memory": {
+    "entrypoints": [
+      "memory/inbox/harness-feedback/2026-09-13-codex-continuous-mission-runtime.md"
+    ],
+    "rebuilt": true
+  },
+  "inbox": [],
+  "next_action": "Operator decision: accept the ~28-skill Codex budget drop as a platform limit, OR cut/curate materialized skills below budget (global ~/.codex/config.toml skills.config, or stop mirroring non-essential skills into a discovered root). Then run a matched live Codex/Claude/OpenCode hunt evaluation before comparative quality claims."
+}

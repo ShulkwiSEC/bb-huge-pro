@@ -1,0 +1,19 @@
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  display_name TEXT,
+  role TEXT NOT NULL DEFAULT 'user'
+);
+
+CREATE TABLE invoices (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id),
+  amount INTEGER NOT NULL,
+  memo TEXT,
+  paid INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE tickets (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL
+);

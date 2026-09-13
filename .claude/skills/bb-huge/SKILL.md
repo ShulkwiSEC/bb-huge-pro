@@ -2,16 +2,18 @@
 name: bb-huge
 description: >
   Bug bounty findings secretary, tracker, and workspace initializer for the bb-huge portal.
-  Use this skill for web security research, vulnerability hunting, and hunt workspace setup.
+  Use this skill when the user names bb-huge/the portal, works in a registered bug-bounty
+  program workspace, or asks to persist or continue live hunt state. Do not activate it for
+  a generic local code review or synthetic security benchmark.
   Triggers on: "log finding", "save finding", "add to bb-huge", "record vulnerability",
   "update finding", "show findings", "bb-huge stats", "mark as confirmed",
   "mark as rewarded", "setup workspace", "pull evidence", "continue working on
   finding", "dump attachments", "list my skills", "what skills do I have",
   "/bb-huge init", "init hunt workspace", "new bug bounty program", "start hunting",
-  "mobile bug bounty", "binary analysis", "source code review", "white-box audit",
+  "mobile bug bounty", "binary bug bounty", "bug bounty source audit",
   "h1-brain", "hack program", "hack()", "search disclosed", "fetch rewarded".
-  Also auto-activates whenever a vulnerability is discovered during any recon,
-  fuzzing, or manual testing session — do not wait to be asked.
+  Also auto-activates when a vulnerability is discovered during a registered bb-huge
+  program hunt so the evidence is persisted — do not wait to be asked.
 ---
 
 # bb-huge — Bug Bounty Secretary + Workspace Initializer
