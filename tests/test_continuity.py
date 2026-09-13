@@ -1,5 +1,6 @@
 import json
 import subprocess
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,8 +10,10 @@ from app.continuity import (
     checkpoint,
     history,
     initialize,
+    initialize_ref,
     read_checkpoint,
     read_head,
+    read_ref,
     state_from_progress,
     update_task_ref,
 )
@@ -43,6 +46,22 @@ class ContinuityTests(unittest.TestCase):
             update_task_ref(self.root, "repo:change:1", {"owner": "claude"}, expected=None)
         update_task_ref(self.root, "repo:change:1", None,
                         expected={"task_key": "repo:change:1", **claim})
+
+    def test_worker_ref_does_not_move_aggregate_head(self):
+        aggregate = initialize(self.root, self.state, actor="codex")
+        worker = initialize_ref(self.root, "refs/workers/session-1", self.state,
+                                actor="codex", reason="fork")
+        checkpoint(self.root, {**self.state, "phase": "active"}, actor="codex", reason="work",
+                   expected_head=worker, ref="refs/workers/session-1")
+        self.assertEqual(read_head(self.root), aggregate)
+        self.assertNotEqual(read_ref(self.root, "refs/workers/session-1"), aggregate)
+
+    def test_workspace_sync_skips_swarm_workers(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_workspace_sync.py"
+        is_worker = runpy.run_path(hook)["is_worker"]
+        self.assertFalse(is_worker(self.root))
+        (self.root / ".bb-worktree.json").write_text("{}")
+        self.assertTrue(is_worker(self.root))
 
     def test_legacy_progress_becomes_structured_state(self):
         state = state_from_progress(
@@ -95,6 +114,45 @@ class ContinuityTests(unittest.TestCase):
                                  "--message", "stale", "--json"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 5)
         self.assertEqual(json.loads(result.stdout)["error"]["code"], "HEAD_CONFLICT")
+
+    def test_cli_swarm_worktree_isolates_state_and_artifacts(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-continuity"
+        subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
+        (self.root / ".gitignore").write_text(".bb-continuity\n.bb-worktree.json\n")
+        (self.root / "README.md").write_text("baseline\n")
+        subprocess.run(["git", "-C", str(self.root), "add", ".gitignore", "README.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=test", "-c",
+                        "user.email=test@example.invalid", "commit", "--quiet", "-m", "baseline"], check=True)
+        aggregate = initialize(self.root, self.state, actor="codex")
+        created = subprocess.run(
+            [str(cli), "--root", str(self.root), "swarm", "create", "--task-key", "test:docs:1",
+             "--owner", "codex/session-1", "--json"], text=True, capture_output=True, check=True,
+        )
+        data = json.loads(created.stdout)["data"]
+        worker = Path(data["worktree"])
+        aggregate_before_hook = read_head(self.root)
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
+        subprocess.run(["python", str(hook), "--provider", "codex", "--event", "stop"], cwd=worker,
+                       input=json.dumps({"cwd": str(worker), "session_id": "session-1"}), text=True, check=True)
+        self.assertEqual(read_head(self.root), aggregate_before_hook)
+        self.assertNotEqual(read_ref(self.root, data["continuity_ref"]), aggregate_before_hook)
+        renewed = subprocess.run(
+            [str(cli), "--root", str(worker), "swarm", "renew", "--owner", "codex/session-1", "--json"],
+            text=True, capture_output=True, check=True,
+        )
+        self.assertIn("lease_expires_at", json.loads(renewed.stdout)["data"])
+        (worker / "README.md").write_text("worker\n")
+        subprocess.run(["git", "-C", str(worker), "add", "README.md"], check=True)
+        subprocess.run(["git", "-C", str(worker), "-c", "user.name=test", "-c",
+                        "user.email=test@example.invalid", "commit", "--quiet", "-m", "worker"], check=True)
+        finished = subprocess.run(
+            [str(cli), "--root", str(worker), "swarm", "finish", "--owner", "codex/session-1", "--json"],
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(finished.returncode, 0, finished.stderr or finished.stdout)
+        self.assertEqual(json.loads(finished.stdout)["data"]["status"], "ready")
+        self.assertEqual(read_head(self.root), aggregate)
+        self.assertEqual((self.root / "README.md").read_text(), "baseline\n")
 
 
 if __name__ == "__main__":

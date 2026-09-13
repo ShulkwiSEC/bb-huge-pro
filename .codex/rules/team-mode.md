@@ -20,10 +20,23 @@ not the default.
 
 ## Parallel Dispatch Rules
 
-The lead records active and completed task keys in `.bb-continuity/HEAD`.
+The lead records active and completed task keys in aggregate `.bb-continuity/HEAD`.
 Program claims remain authoritative in the portal; development-only task refs
 use `.bb-continuity/refs/tasks/`. Never create a filesystem claim that competes
 with a portal claim.
+
+For simultaneous filesystem writers, keep the canonical program directory as the lead/integration
+worktree and create one isolated worker per task:
+
+```bash
+./bb-continuity swarm create --task-key <program:kind:id> --owner <provider/session-id>
+```
+
+This requires a clean workspace and an operator-authorized baseline Git commit. It creates a unique
+branch, sibling worktree, task ref, private staging index, and worker continuity ref. Run the
+provider from the returned directory. Workers checkpoint `refs/workers/<id>`; only the lead advances
+`HEAD`. After an authorized worker commit, run `./bb-continuity swarm finish --owner
+<provider/session-id>` and hand its output to the lead.
 
 1. **Max 3 parallel workers.** More than 3 overwhelms the lead's review capacity.
 2. **Independent items only.** Each worker must have its own isolated work item.
@@ -31,6 +44,7 @@ with a portal claim.
    Claim it atomically before dispatch; a 409 means another worker owns it.
 4. **Disjoint mutations.** Workers must not modify the same portal records or
    artifact paths. Read-only overlap is allowed.
+   Filesystem-writing workers require separate swarm worktrees.
 5. **Lease while active.** Re-call `bb_claim_work_item` with the same stable
    `claimed_by` after each meaningful result and before 30 minutes elapse. This
    renews `claimed_at`; only that owner may release the claim.
@@ -70,6 +84,8 @@ Lead: Reviews both, promotes both, rotates to next batch
 
 Each parallel worker must:
 - Use its own work tree / file paths
+- Keep `.bb-worktree.json` unchanged; it binds the owner, task, branch, base commit, canonical
+  workspace, and worker continuity ref.
 - Not modify portal records that another worker reads
 - Store evidence in separate directories under `programs/<slug>/recon/`
 
@@ -81,3 +97,10 @@ If any parallel worker fails:
 3. Continue reviewing remaining workers
 4. Rotate the failed item to a new specialist or new target
 5. Do NOT abort the entire batch for one failure
+
+## Integration gate
+
+The lead reviews `base_commit..head_commit`, changed paths, scope, evidence, and tests before a
+native Git merge. A ready task is not integrated merely because its branch committed. Git conflicts
+pause only that task. After integration, record the completed task in aggregate `HEAD`, then remove
+the worktree with native `git worktree remove`; never recursively delete a metadata-derived path.

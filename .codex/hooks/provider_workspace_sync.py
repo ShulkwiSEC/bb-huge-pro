@@ -13,6 +13,10 @@ from pathlib import Path
 MUTATING = re.compile(r"(?:create|log|update|patch|delete|promote|save|add|import|generate|answer|claim|release)", re.I)
 
 
+def is_worker(root):
+    return (root / ".bb-worktree.json").is_file()
+
+
 def values(value):
     yield value
     if isinstance(value, dict):
@@ -57,6 +61,8 @@ def main() -> int:
     root = Path(payload.get("cwd") or os.getcwd()).resolve()
     while root != root.parent and not (root / ".bb-continuity").is_dir():
         root = root.parent
+    if is_worker(root):
+        return 0
     pid = program_id(payload, root)
     if pid is None:
         return 0

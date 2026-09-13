@@ -59,6 +59,9 @@ records as operational truth. Stage complete state with
 handoff, or yield. A HEAD conflict means reload and merge, never overwrite.
 The workspace's `.git/` versions durable artifacts; Git commits still require
 explicit operator authorization and are separate from continuity commits.
+Concurrent writers use `./bb-continuity swarm create --task-key <key> --owner
+<provider/session-id>` from the clean canonical workspace and run inside the returned worktree.
+Workers checkpoint private refs; the lead alone advances aggregate `HEAD` and integrates branches.
 `.bb-hunt-progress*` remains a human-readable compatibility view.
 {CONTINUITY_END}"""
 

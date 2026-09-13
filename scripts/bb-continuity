@@ -2,9 +2,13 @@
 """Human- and agent-friendly CLI for .bb-continuity state."""
 
 import argparse
+import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -14,8 +18,13 @@ from app.continuity import (  # noqa: E402
     checkpoint,
     history,
     initialize,
+    initialize_ref,
     read_checkpoint,
     read_head,
+    read_ref,
+    read_task_ref,
+    task_refs,
+    update_task_ref,
 )
 
 VERSION = "1.0.0"
@@ -86,12 +95,40 @@ def require_store(root: Path) -> None:
                        "Run: bb-continuity init --kind program --mission-id <id>", EXIT_NOT_FOUND)
 
 
+def active_ref(root: Path) -> str:
+    metadata = root / ".bb-worktree.json"
+    if metadata.exists():
+        return json.loads(metadata.read_text(encoding="utf-8"))["continuity_ref"]
+    return "HEAD"
+
+
+def run_git(root: Path, *arguments: str) -> str:
+    result = subprocess.run(["git", "-C", str(root), *arguments], text=True, capture_output=True)
+    if result.returncode:
+        raise CliError("GIT_FAILED", result.stderr.strip() or "Git command failed.",
+                       "Resolve the Git state shown above, then retry.", EXIT_CONFLICT)
+    return result.stdout.strip()
+
+
+def link_runtime(source_root: Path, worktree: Path) -> None:
+    for name in (".claude", ".codex", ".opencode", ".mcp.json", "memory", "graphify-out", "bb-continuity"):
+        source = source_root / name
+        target = worktree / name
+        if source.exists() or source.is_symlink():
+            target.symlink_to(Path(os.path.relpath(source.resolve(), worktree)), target_is_directory=source.is_dir())
+    (worktree / ".bb-continuity").symlink_to(
+        Path(os.path.relpath((source_root / ".bb-continuity").resolve(), worktree)), target_is_directory=True
+    )
+
+
 def parser() -> argparse.ArgumentParser:
     examples = """examples:
   bb-continuity status --json
   bb-continuity add --state next-state.json --dry-run
   bb-continuity add --state next-state.json && bb-continuity commit --actor codex --message "verified"
   bb-continuity log --oneline --limit 10
+  bb-continuity swarm create --task-key 42:validate:7 --owner codex/session-a
+  bb-continuity swarm list --json
 """
     result = argparse.ArgumentParser(description="Version resumable agent state.", epilog=examples,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -125,6 +162,22 @@ def parser() -> argparse.ArgumentParser:
     show.add_argument("object_id", nargs="?")
     commands.add_parser("verify", help="verify every logged checkpoint")
 
+    swarm = commands.add_parser("swarm", help="manage isolated worker worktrees")
+    swarm_commands = swarm.add_subparsers(dest="swarm_command", required=True)
+    create = swarm_commands.add_parser("create", help="claim a task and create its worktree")
+    create.add_argument("--task-key", required=True)
+    create.add_argument("--owner", required=True, help="stable provider/session identity")
+    create.add_argument("--lease-minutes", type=int, default=30)
+    create.add_argument("--dry-run", action="store_true")
+    swarm_commands.add_parser("list", help="list worktree task assignments")
+    renew = swarm_commands.add_parser("renew", help="renew the current worker task lease")
+    renew.add_argument("--owner", required=True)
+    renew.add_argument("--lease-minutes", type=int, default=30)
+    renew.add_argument("--dry-run", action="store_true")
+    finish = swarm_commands.add_parser("finish", help="mark a committed worker branch ready for lead review")
+    finish.add_argument("--owner", required=True)
+    finish.add_argument("--dry-run", action="store_true")
+
     legacy = commands.add_parser("checkpoint", help=argparse.SUPPRESS)
     legacy.add_argument("--state", required=True)
     legacy.add_argument("--expected-head", required=True)
@@ -136,7 +189,9 @@ def parser() -> argparse.ArgumentParser:
 
 def run(args) -> None:
     root = args.root.resolve()
-    store, index = root / ".bb-continuity", root / ".bb-continuity" / "index.json"
+    ref = active_ref(root)
+    index_name = "index.json" if ref == "HEAD" else f"index/{hashlib.sha256(ref.encode()).hexdigest()}.json"
+    store, index = root / ".bb-continuity", root / ".bb-continuity" / index_name
     if args.command == "init":
         state = {"mission": {"kind": args.kind, "id": args.mission_id, "program_id": None},
                  "phase": "ready", "status_detail": "ready", "session_id": None,
@@ -155,14 +210,14 @@ def run(args) -> None:
 
     require_store(root)
     if args.command == "status":
-        head = read_head(root)
+        head = read_ref(root, ref)
         staged = index.exists()
-        data = {"head": head, "staged": staged, "root": str(root)}
-        emit(args, data, f"HEAD {head[:12] if head else 'empty'}\nStaged: {'yes' if staged else 'no'}",
+        data = {"head": head, "ref": ref, "staged": staged, "root": str(root)}
+        emit(args, data, f"{ref} {head[:12] if head else 'empty'}\nStaged: {'yes' if staged else 'no'}",
              (("bb-continuity commit --actor <provider> --message <reason>" if staged else "bb-continuity add --state <file.json>"),))
     elif args.command == "add":
         state = load_json(args.state)
-        staged = {"base_head": read_head(root), "state": state}
+        staged = {"base_head": read_ref(root, ref), "ref": ref, "state": state}
         if not args.dry_run:
             atomic_json(index, staged)
         emit(args, {"base_head": staged["base_head"], "staged": not args.dry_run, "dry_run": args.dry_run},
@@ -179,34 +234,154 @@ def run(args) -> None:
                  ("bb-continuity commit --actor " + args.actor + " --message <reason>",))
             return
         object_id = checkpoint(root, staged["state"], actor=args.actor, reason=args.message,
-                               expected_head=staged["base_head"], session_id=args.session_id)
+                               expected_head=staged["base_head"], session_id=args.session_id,
+                               ref=staged.get("ref", "HEAD"))
         index.unlink()
         emit(args, {"head": object_id, "parent": staged["base_head"]}, f"Committed {object_id[:12]}: {args.message}",
              ("bb-continuity status", "bb-continuity log --oneline"))
     elif args.command == "log":
         if args.limit < 1:
             raise CliError("INVALID_LIMIT", "--limit must be at least 1.", "Use: bb-continuity log --limit 20", EXIT_USAGE)
-        entries = list(reversed(history(root)))[:args.limit]
+        entries = list(reversed(history(root, ref)))[:args.limit]
         if args.oneline:
             human = "\n".join(f"{entry['new'][:12]} {entry['actor']} {entry['reason']}" for entry in entries) or "No checkpoints."
         else:
             human = "\n\n".join(f"checkpoint {entry['new']}\nActor: {entry['actor']}\nReason: {entry['reason']}\nDate: {entry['timestamp']}" for entry in entries) or "No checkpoints."
         emit(args, {"entries": entries, "count": len(entries)}, human, ("bb-continuity show <checkpoint>",))
     elif args.command == "show":
-        document = read_checkpoint(root, args.object_id)
+        document = read_checkpoint(root, args.object_id or read_ref(root, ref))
         if document is None:
             raise CliError("CHECKPOINT_NOT_FOUND", "No checkpoint exists.", "Run: bb-continuity init ...", EXIT_NOT_FOUND)
         emit(args, document, json.dumps(document, indent=2, ensure_ascii=False), ("bb-continuity log --oneline",))
     elif args.command == "verify":
-        ids = [entry["new"] for entry in history(root)]
+        ids = [entry["new"] for entry in history(root, ref)]
         for object_id in ids:
             read_checkpoint(root, object_id)
-        emit(args, {"verified": len(ids), "head": read_head(root)}, f"Verified {len(ids)} checkpoint(s).",
+        emit(args, {"verified": len(ids), "head": read_ref(root, ref), "ref": ref}, f"Verified {len(ids)} checkpoint(s).",
              ("bb-continuity status",))
+    elif args.command == "swarm":
+        if args.swarm_command == "list":
+            assignments = [item for item in task_refs(root) if item.get("worktree")]
+            human = "\n".join(f"{item['status']:10} {item['owner']:20} {item['task_key']}\n  {item['worktree']}" for item in assignments) or "No swarm worktrees."
+            emit(args, {"assignments": assignments, "count": len(assignments)}, human,
+                 ("bb-continuity swarm create --task-key <key> --owner <provider/session>",))
+        elif args.swarm_command == "create":
+            if ref != "HEAD":
+                raise CliError("NOT_LEAD_WORKTREE", "Create workers from the integration workspace.",
+                               "Run this command from the canonical program workspace.", EXIT_USAGE)
+            git_dir = root / ".git"
+            if not (git_dir.is_dir() or git_dir.is_file()):
+                raise CliError("GIT_NOT_FOUND", f"{root} is not a Git workspace.", "Run git init first.", EXIT_NOT_FOUND)
+            try:
+                base = run_git(root, "rev-parse", "--verify", "HEAD")
+            except CliError as exc:
+                raise CliError("BASELINE_REQUIRED", "The program repository has no baseline commit.",
+                               "Review safe files, then explicitly run git add <paths> && git commit -m 'Initialize program workspace'.",
+                               EXIT_CONFIG) from exc
+            if run_git(root, "status", "--porcelain"):
+                raise CliError("DIRTY_INTEGRATION_WORKTREE", "The integration workspace has uncommitted changes.",
+                               "Commit or stash reviewed changes before creating a worker.", EXIT_CONFLICT)
+            if read_task_ref(root, args.task_key):
+                raise CliError("TASK_CLAIMED", f"Task already claimed: {args.task_key}",
+                               "Run: bb-continuity swarm list", EXIT_CONFLICT)
+            if not re.fullmatch(r"(?:claude|codex|opencode)/[A-Za-z0-9._-]+", args.owner):
+                raise CliError("INVALID_OWNER", "--owner must be provider/session-id.",
+                               "Use a stable identity such as codex/session-123.", EXIT_USAGE)
+            if args.lease_minutes < 1:
+                raise CliError("INVALID_LEASE", "--lease-minutes must be at least 1.",
+                               "Use: --lease-minutes 30", EXIT_USAGE)
+            digest = hashlib.sha256(f"{args.owner}:{args.task_key}".encode()).hexdigest()[:12]
+            safe_owner = re.sub(r"[^a-z0-9._-]+", "-", args.owner.lower()).strip("-")[:32] or "worker"
+            branch = f"bb-swarm/{safe_owner}/{digest}"
+            worktree = root.parent / ".bb-worktrees" / root.name / f"{safe_owner}-{digest}"
+            worker_ref = f"refs/workers/{digest}"
+            claimed_at = datetime.now(timezone.utc)
+            assignment = {"owner": args.owner, "status": "active", "branch": branch,
+                          "worktree": str(worktree), "base_commit": base, "continuity_ref": worker_ref,
+                          "claimed_at": claimed_at.isoformat(),
+                          "lease_expires_at": (claimed_at + timedelta(minutes=args.lease_minutes)).isoformat()}
+            if args.dry_run:
+                emit(args, {**assignment, "task_key": args.task_key, "dry_run": True},
+                     f"Would create {worktree} on {branch}.",
+                     (f"bb-continuity swarm create --task-key {args.task_key} --owner {args.owner}",))
+                return
+            update_task_ref(root, args.task_key, assignment, expected=None)
+            try:
+                run_git(root, "worktree", "add", "-b", branch, str(worktree), base)
+                link_runtime(root, worktree)
+                state = dict(read_checkpoint(root)["state"])
+                state["active_claim"] = {"task_key": args.task_key, "owner": args.owner,
+                                         "claimed_at": assignment["claimed_at"]}
+                initialize_ref(worktree, worker_ref, state, actor=args.owner.split("/", 1)[0],
+                               reason=f"swarm worker fork: {args.task_key}")
+                atomic_json(worktree / ".bb-worktree.json", {"schema": 1, "task_key": args.task_key,
+                            "owner": args.owner, "canonical_workspace": str(root), **assignment})
+            except Exception:
+                update_task_ref(root, args.task_key, None, expected={"task_key": args.task_key, **assignment})
+                subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(worktree)],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["git", "-C", str(root), "branch", "-D", branch],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                raise
+            emit(args, {**assignment, "task_key": args.task_key}, f"Created worker worktree {worktree}.",
+                 (f"cd {worktree}", "./bb-continuity status"))
+        elif args.swarm_command == "renew":
+            metadata_path = root / ".bb-worktree.json"
+            if not metadata_path.exists():
+                raise CliError("WORKER_METADATA_NOT_FOUND", "This is not a swarm worker worktree.",
+                               "Run renew from the worker path returned by swarm create.", EXIT_NOT_FOUND)
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            main = Path(metadata["canonical_workspace"])
+            current = read_task_ref(main, metadata["task_key"])
+            if (current is None or current.get("owner") != args.owner
+                    or Path(current.get("worktree", "")).resolve() != root
+                    or current.get("continuity_ref") != metadata.get("continuity_ref")):
+                raise CliError("OWNER_MISMATCH", "The task lease is missing or belongs to another owner.",
+                               "Run bb-continuity swarm list from the canonical workspace.", EXIT_CONFLICT)
+            if args.lease_minutes < 1:
+                raise CliError("INVALID_LEASE", "--lease-minutes must be at least 1.",
+                               "Use: --lease-minutes 30", EXIT_USAGE)
+            renewed = {key: value for key, value in current.items() if key != "task_key"}
+            renewed["lease_expires_at"] = (datetime.now(timezone.utc) + timedelta(minutes=args.lease_minutes)).isoformat()
+            if not args.dry_run:
+                update_task_ref(main, metadata["task_key"], renewed, expected=current)
+            emit(args, {"task_key": metadata["task_key"], **renewed, "dry_run": args.dry_run},
+                 f"Renewed {metadata['task_key']} until {renewed['lease_expires_at']}.",
+                 ("./bb-continuity status",))
+        else:
+            metadata_path = root / ".bb-worktree.json"
+            if not metadata_path.exists():
+                raise CliError("WORKER_METADATA_NOT_FOUND", "This is not a swarm worker worktree.",
+                               "Run finish from the worker path returned by swarm create.", EXIT_NOT_FOUND)
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            if metadata["owner"] != args.owner:
+                raise CliError("OWNER_MISMATCH", f"Task belongs to {metadata['owner']}.",
+                               f"Use --owner {metadata['owner']} from this worktree.", EXIT_CONFLICT)
+            if run_git(root, "status", "--porcelain"):
+                raise CliError("UNCOMMITTED_WORK", "Worker artifacts are not committed.",
+                               "Review and commit the assigned paths, then rerun swarm finish.", EXIT_CONFLICT)
+            main = Path(metadata["canonical_workspace"])
+            current = read_task_ref(main, metadata["task_key"])
+            if current is None:
+                raise CliError("TASK_REF_NOT_FOUND", "The canonical task assignment is missing.",
+                               "Run bb-continuity swarm list from the canonical workspace.", EXIT_NOT_FOUND)
+            if (current.get("owner") != args.owner or Path(current.get("worktree", "")).resolve() != root
+                    or current.get("branch") != metadata.get("branch")):
+                raise CliError("WORKER_METADATA_MISMATCH", "Worker metadata does not match the canonical task ref.",
+                               "Stop and have the lead inspect bb-continuity swarm list.", EXIT_CONFLICT)
+            ready = {key: value for key, value in current.items() if key != "task_key"}
+            ready.update({"status": "ready", "head_commit": run_git(root, "rev-parse", "HEAD"),
+                          "finished_at": datetime.now(timezone.utc).isoformat()})
+            if not args.dry_run:
+                update_task_ref(main, metadata["task_key"], ready, expected=current)
+            emit(args, {"task_key": metadata["task_key"], **ready, "dry_run": args.dry_run},
+                 f"Worker {metadata['task_key']} is ready for lead review.",
+                 (f"git -C {main} diff {metadata['base_commit']}..{ready['head_commit']}",
+                  f"git -C {main} merge --no-ff {metadata['branch']}"))
     else:
         state = load_json(args.state)
         object_id = checkpoint(root, state, actor=args.actor, reason=args.reason,
-                               expected_head=args.expected_head, session_id=args.session_id)
+                               expected_head=args.expected_head, session_id=args.session_id, ref=ref)
         emit(args, {"head": object_id}, object_id, ("bb-continuity status",))
 
 
@@ -226,11 +401,15 @@ def main() -> int:
     args = parser().parse_args(argv)
     try:
         run(args)
+    except CliError as exc:
+        return fail(args, exc)
     except ConcurrentCheckpointError as exc:
         return fail(args, CliError("HEAD_CONFLICT", str(exc),
                                    "Run bb-continuity status, merge the newer state, then add and commit again.", EXIT_CONFLICT))
     except (ValueError, KeyError, json.JSONDecodeError) as exc:
         return fail(args, CliError("INVALID_STORE", str(exc), "Run: bb-continuity verify", EXIT_CONFIG))
+    except OSError as exc:
+        return fail(args, CliError("IO_ERROR", str(exc), "Check filesystem permissions and retry.", 1))
     return 0
 
 

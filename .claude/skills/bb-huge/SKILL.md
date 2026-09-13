@@ -341,6 +341,9 @@ See `programs/nournet/` for a worked example of this exact layout.
 On every init or refresh, verify `.git/`, `./bb-continuity`, and
 `.bb-continuity/HEAD`, then merge the managed continuity block into `AGENTS.md`.
 Preserve all existing program-local instructions, evidence, notes, and goals.
+For simultaneous filesystem writers, create one task-owned worktree with
+`./bb-continuity swarm create --task-key <key> --owner <provider/session-id>`. Run each provider
+inside its returned worktree and use `swarm finish` only after an authorized worker commit.
 
 #### Step 6 — Initial Asset Logging
 For every in-scope domain/subdomain, create an asset entry using the correct bb_add_asset

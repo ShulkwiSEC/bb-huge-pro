@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from app.continuity import ConcurrentCheckpointError, checkpoint, read_checkpoint, read_head, state_from_progress
+from app.continuity import ConcurrentCheckpointError, checkpoint, read_checkpoint, read_ref, state_from_progress
 
 
 def _workspace(start: Path) -> Path | None:
@@ -31,7 +31,9 @@ def main() -> int:
     root = _workspace(Path(payload.get("cwd") or os.getcwd()).resolve())
     if root is None:
         return 0
-    head = read_head(root)
+    metadata = root / ".bb-worktree.json"
+    ref = json.loads(metadata.read_text(encoding="utf-8"))["continuity_ref"] if metadata.exists() else "HEAD"
+    head = read_ref(root, ref)
     current = read_checkpoint(root, head)
     progress = root / ".bb-hunt-progress"
     if progress.exists():
@@ -43,7 +45,7 @@ def main() -> int:
     state["last_lifecycle_event"] = args.event
     try:
         checkpoint(root, state, actor=args.provider, reason=f"provider lifecycle: {args.event}",
-                   expected_head=head, session_id=payload.get("session_id"))
+                   expected_head=head, session_id=payload.get("session_id"), ref=ref)
     except ConcurrentCheckpointError as exc:
         print(f"continuity checkpoint skipped: {exc}", file=sys.stderr)
     return 0
