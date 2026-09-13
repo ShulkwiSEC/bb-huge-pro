@@ -177,6 +177,7 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIn(".codex/hooks/provider_write_guard.py", codex)
         self.assertIn(".codex/hooks/provider_checkpoint_hook.py", codex)
         self.assertIn("--provider codex", codex)
+        self.assertIn(str(ROOT / "scripts" / "run_bb_huge_mcp.py"), codex)
         opencode = (ROOT / ".opencode/plugins/bb-huge-write-guard.js").read_text()
         self.assertIn('"tool.execute.before"', opencode)
         self.assertIn('"experimental.session.compacting"', opencode)
