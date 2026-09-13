@@ -4,10 +4,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.harness_doctor import codex_config, install_codex_mcp, remove_codex_mcp
+from scripts.harness_doctor import _skills, codex_config, install_codex_mcp, remove_codex_mcp
 
 
 class HarnessDoctorTests(unittest.TestCase):
+    def test_tracked_agents_skill_aliases_are_not_reported_as_shadows(self):
+        result = _skills()
+        self.assertNotIn(".agents/skills", result["shadow_paths"])
+        self.assertIn(".claude/skills/academic-paper-reviewer", result["aliases"])
+
     def test_managed_codex_mcp_round_trip_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(
             os.environ, {"CODEX_HOME": directory}

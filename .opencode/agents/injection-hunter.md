@@ -49,11 +49,11 @@ Operate only on in-scope assets; read the brief and scope/policy first. Prove wi
 
 ## Skills to load
 
-Load on demand only, by sub-class: `.opencode/skills/advanced-sql-injection-sqli`,
-`.opencode/skills/nosql-injection`, `.opencode/skills/cmdi-command-injection`,
-`.opencode/skills/server-side-template-injection`, `.opencode/skills/hunt-xxe`,
-`.opencode/skills/crlf-injection`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load on demand only, by sub-class: `.claude/skills/sqli`,
+`.claude/skills/api-hacking`, `.claude/skills/cmdi-command-injection`,
+`.claude/skills/server-side-template-injection`, `.claude/skills/hunt-xxe`,
+`.claude/skills/crlf-injection`. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

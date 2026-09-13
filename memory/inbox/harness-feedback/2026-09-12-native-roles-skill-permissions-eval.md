@@ -79,3 +79,28 @@ successfully executes a child and returns a private marker. Global user skill
 duplicates are operator-owned and were not modified. Hooks, plugins, a second
 MCP router, provider SDK runtime, and memory rotation remain unnecessary until
 a deterministic failure demonstrates value.
+
+## Update 2026-09-13 — project skills.config disable block was a no-op (removed)
+
+A later thread tried to shrink the Codex catalog by emitting `[[skills.config]]`
+`enabled=false` entries into project `.codex/config.toml`. Confirmed this is a
+no-op: Codex (codex-cli 0.154.0) honors `skills.config` **only** from the global
+/`-c` config layer, not a project `.codex/config.toml`.
+
+Evidence (all from repo root, `codex debug prompt-input` + `codex exec`):
+- `-c 'skills.config=[{path=".codex/skills/01-recon-osint/SKILL.md",enabled=false}]'`
+  removed the skill (330→329).
+- The same 294 entries written into `.codex/config.toml` removed nothing
+  (still 330 visible, `catalog_warning=yes`) under both `debug prompt-input`
+  and real `codex exec --json`.
+- Skill roots: r0=`.codex/skills` (245), r5=`.agents/skills` (75, disjoint from
+  r0 — no cross-root duplication), r3=host `.system` (5).
+
+Action taken: removed the dead block, `_CODEX_CATALOG_SKILLS`, and `_catalog_skill`
+from `scripts/sync_codex_harness.py`; dropped the false test assertions in
+`tests/test_harness_parity.py` (now asserts `skills` key is absent). Regenerated;
+`--check` clean; 11/11 parity tests pass. This confirms the report's original
+"retain catalog / warning benign" decision — the budget warning only shortens
+descriptions and drops no skill.
+
+Status: shipped (canonical `.claude`/generator fix + regenerated `.codex`).

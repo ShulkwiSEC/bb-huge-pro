@@ -98,25 +98,25 @@ Every hook that passes is silent — no output, no delay.
 
 The canonical write boundary is implemented in each provider's native hook system:
 
-- Claude uses `.claude/settings.json` `PreToolUse` and executable scripts under `.codex/hooks/`.
+- Claude uses `.claude/settings.json` `PreToolUse` and executable scripts under `.claude/hooks/`.
 - Claude also registers `PostToolUse` for `mcp__bb-huge__*` mutations.
 - Codex enables `[features].hooks`, registers `PreToolUse` and `PostToolUse` in generated `.codex/config.toml`, and
   runs generated `.codex/hooks/` scripts resolved from the Git root.
 - OpenCode auto-loads `.opencode/plugins/bb-huge-write-guard.js`, which exports the native flat
   `"tool.execute.before"` and `"tool.execute.after"` hooks.
 
-The shared post-tool implementation is `.codex/hooks/provider_workspace_sync.py`; it is copied
+The shared post-tool implementation is `.claude/hooks/provider_workspace_sync.py`; it is copied
 to `.codex/hooks/` and invoked by the OpenCode plugin. Edit only the canonical source and run both
 sync generators after changes.
 
-All three allow edits to canonical `.codex/` sources, but reject generated provider rules/agents,
+All three allow edits to canonical `.claude/` sources, but reject generated provider rules/agents,
 `.env` files, and program `secrets.md`. Keep the guard fast, deterministic, and fail-closed only for
 known protected paths; it must not replace the portal's scope, identity, or claim enforcement.
 
 Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. A Codex Stop hook
 must emit JSON; active state returns `decision: block` so Codex creates a continuation prompt,
-while terminal state returns `{}`. `stop_hook_active` prevents a hook-only infinite loop; native
-Goal mode supplies long-running continuation for an explicit terminal objective. OpenCode uses
+while terminal state returns `{}`. The hook allows at most three continuation prompts to prevent
+a hook-only infinite loop; native Goal mode supplies long-running continuation for an explicit terminal objective. OpenCode uses
 `"experimental.session.compacting"` before compaction and the `session.compacted`/`session.idle`
 events. Lifecycle checkpoint hooks are best-effort and never
 invent a new objective; they snapshot the current structured state or migrated progress view. A

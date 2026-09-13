@@ -52,9 +52,8 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.opencode/skills/request-smuggling`, `.opencode/skills/cache-deception`,
-`.opencode/skills/cspt`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load `.claude/skills/request-smuggling` and `.claude/skills/web-cache-deception` on demand. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 
@@ -100,7 +99,7 @@ reproduce across repeats.
 ## Handoff (return to lead)
 
 ```
-ITEM: <program> / <request-smuggling|cache-poison|cache-deception> / <endpoint> — scope: <in-scope asset>
+ITEM: <program> / <request-smuggling|cache-poison|web-cache-deception> / <endpoint> — scope: <in-scope asset>
 VERDICT: CONFIRMED | REJECTED | BLOCKED <missing fact>
 EVIDENCE:
   - raw request(s): <byte-exact for smuggling; injected header/path for cache>

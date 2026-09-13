@@ -7,6 +7,7 @@ import json
 import importlib.util
 import subprocess
 import shutil
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -67,7 +68,8 @@ class HarnessParityTests(unittest.TestCase):
 
     def test_project_discovery_and_opencode_mcp_contracts(self):
         self.assertTrue((REPO / "AGENTS.md").is_file())
-        self.assertFalse((REPO / ".agents" / "skills").exists())
+        self.assertTrue((REPO / ".agents" / "skills").is_dir())
+        self.assertTrue((REPO / ".claude" / "skills" / "academic-paper-reviewer").is_symlink())
         self.assertFalse((REPO / ".opencode" / "skills").exists())
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
@@ -76,6 +78,14 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue(codex_config["agents"]["enabled"])
         self.assertEqual(codex_config["agents"]["max_concurrent_threads_per_session"], 3)
         self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "high")
+        # Codex honors skills.config only from the global config layer, never a
+        # project .codex/config.toml — a per-project disable block is a proven
+        # no-op (verified via `codex debug prompt-input` and `codex exec`), so we
+        # emit none. The full skill catalog stays discoverable; the benign
+        # "skills context budget" warning only shortens descriptions.
+        self.assertNotIn("skills", codex_config)
+        bb_huge_skill = (REPO / ".codex/skills/bb-huge/SKILL.md").read_text()
+        self.assertIn("Do not activate it for", bb_huge_skill)
         self.assertIn("mcp_servers", codex_config)
         # d9030a1 emits an absolute launcher path so Codex resolves it from nested program
         # workspaces; the interpreter is the stable /usr/bin/python3, not sys.executable.
@@ -93,12 +103,14 @@ class HarnessParityTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("opencode"), "OpenCode is not installed")
     def test_opencode_effective_agent_is_restricted_subagent(self):
-        result = subprocess.run(
-            ["opencode", "debug", "agent", "recon-agent", "--pure"],
-            cwd=REPO, capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        agent = json.loads(result.stdout)
+        with tempfile.TemporaryFile(mode="w+") as output:
+            result = subprocess.run(
+                ["opencode", "debug", "agent", "recon-agent", "--pure"],
+                cwd=REPO, stdout=output, stderr=subprocess.PIPE, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output.seek(0)
+            agent = json.load(output)
         self.assertEqual(agent["mode"], "subagent")
         self.assertFalse(agent["tools"]["task"])
         self.assertTrue(agent["tools"]["read"])
@@ -130,6 +142,28 @@ class HarnessParityTests(unittest.TestCase):
             )
             self.assertEqual(r.returncode, 0,
                              f"{script} reports stale — run it. {r.stdout}{r.stderr}")
+
+    def test_codex_generation_preserves_canonical_ownership_and_runtime_paths(self):
+        hooks_skill = (REPO / ".codex/skills/provider-hooks/SKILL.md").read_text()
+        hooks_rule = (REPO / ".codex/rules/hooks.md").read_text()
+        self.assertIn("`.claude/` is the hand-authored source", hooks_skill)
+        self.assertIn("Canonical scripts live in `.claude/hooks/`", hooks_skill)
+        self.assertIn("shared deterministic Python behavior in `.claude/hooks/`", hooks_skill)
+        self.assertIn("generated `.codex/hooks/`", hooks_skill)
+        self.assertIn("canonical `.claude/` sources", hooks_rule)
+        self.assertIn("executable scripts under `.claude/hooks/`", hooks_rule)
+        self.assertIn("implementation is `.claude/hooks/provider_workspace_sync.py`", hooks_rule)
+        self.assertIn("generated provider rules/agents", hooks_rule)
+
+    def test_canonical_agents_do_not_reference_missing_opencode_skills(self):
+        for path in (REPO / ".claude/agents").glob("*.md"):
+            self.assertNotIn(".opencode/skills/", path.read_text(), path.name)
+
+    def test_canonical_agent_skill_paths_exist(self):
+        import re
+        for path in (REPO / ".claude/agents").glob("*.md"):
+            for name in re.findall(r"\.claude/skills/([^/`,)\s]+)", path.read_text()):
+                self.assertTrue((REPO / ".claude/skills" / name).exists(), f"{path.name}: {name}")
 
     def test_mission_persistence_contract_exists_in_all_providers(self):
         for provider in (".claude", ".codex"):

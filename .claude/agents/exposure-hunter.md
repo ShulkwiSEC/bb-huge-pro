@@ -36,9 +36,9 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.opencode/skills/subdomain-takeover`, `.opencode/skills/insecure-source-code-management`,
-`.opencode/skills/info-disclosure`. Reuse them — do not restate methodology here. Also load
-`.opencode/skills/bb-huge/references/tool-arsenal.md`. Check `bb_get_recon_summary` before re-running recon.
+Load on demand only: `.claude/skills/subdomain-takeover`, `.claude/skills/insecure-source-code-management`,
+`.claude/skills/info-disclosure`. Reuse them — do not restate methodology here. Also load
+`.claude/skills/bb-huge/references/tool-arsenal.md`. Check `bb_get_recon_summary` before re-running recon.
 
 ## Tools — run these first, then verify by hand
 

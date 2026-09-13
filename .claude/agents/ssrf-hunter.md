@@ -32,9 +32,9 @@ with `bb_log_observation` / `bb_log_hypothesis`.
 
 ## Skills to load
 
-Load on demand only: `.opencode/skills/aws-metadata-ssrf`, `.opencode/skills/aws-imdsv2-ssrf-bypass`,
-`.opencode/skills/aws-metadata-ssrf-exploitation`. Reuse them — do not restate methodology here.
-Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load `.claude/skills/ssrf`, `.claude/skills/ssrf-nextjs-server-actions`, and
+`.claude/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
+Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

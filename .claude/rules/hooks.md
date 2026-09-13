@@ -115,8 +115,8 @@ known protected paths; it must not replace the portal's scope, identity, or clai
 
 Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. A Codex Stop hook
 must emit JSON; active state returns `decision: block` so Codex creates a continuation prompt,
-while terminal state returns `{}`. `stop_hook_active` prevents a hook-only infinite loop; native
-Goal mode supplies long-running continuation for an explicit terminal objective. OpenCode uses
+while terminal state returns `{}`. The hook allows at most three continuation prompts to prevent
+a hook-only infinite loop; native Goal mode supplies long-running continuation for an explicit terminal objective. OpenCode uses
 `"experimental.session.compacting"` before compaction and the `session.compacted`/`session.idle`
 events. Lifecycle checkpoint hooks are best-effort and never
 invent a new objective; they snapshot the current structured state or migrated progress view. A
