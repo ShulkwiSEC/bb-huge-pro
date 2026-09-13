@@ -12,6 +12,8 @@ Pages should be composed from several focused files rather than a monolithic tem
 
 Collapsed navigation must remain useful rather than becoming an empty rail. Preserve compact access to primary navigation, recent findings, active programs, and footer actions with accessible tooltips. Normal pages should reclaim released width, while full-viewport workspaces must remain clear of any visible rail.
 
+Reading documents (exported reports, writeups) are the exception to restrained typography: the operator prefers several fonts, sizes, and colours on one page there. See [[report-export-typography]].
+
 Implementation checklist and exact defaults live in `.claude/rules/operator-ui-preferences.md`, which is mirrored to the Codex and OpenCode harnesses.
 
 Related: [[repo-architecture]], [[knowledge-capture]], [[decisions]].

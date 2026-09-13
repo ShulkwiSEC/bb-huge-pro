@@ -1,0 +1,14 @@
+{% set facts = [
+  ('Program', finding.program.name if finding.program else None),
+  ('Platform', finding.platform),
+  ('Confidence', finding.confidence),
+  ('Researcher', finding.agent),
+  ('Discovered', finding.created_at.strftime('%Y-%m-%d') if finding.created_at else None),
+  ('Updated', finding.updated_at.strftime('%Y-%m-%d') if finding.updated_at else None),
+] | selectattr(1) | list %}
+<section class="facts" aria-label="Finding details">
+  <dl>
+    {% for label, value in facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+  </dl>
+  {% if finding.tags %}<ul class="tags" aria-label="Tags">{% for tag in finding.tags %}<li>#{{ tag }}</li>{% endfor %}</ul>{% endif %}
+</section>

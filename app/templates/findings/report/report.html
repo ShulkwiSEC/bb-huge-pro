@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="bb-huge">
+  <title>Finding #{{ finding.id }} — {{ finding.title }}</title>
+  <link rel="icon" href="data:image/webp;base64,{{ logo_data }}">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;0,9..144,800;1,9..144,500&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {% include "findings/_writeup_enhancements.html" %}
+  {% include "findings/report/_styles.html" %}
+</head>
+<body class="sev-{{ finding.severity }}">
+  <main class="dossier">
+    {% include "findings/report/_cover.html" %}
+    {% include "findings/report/_facts.html" %}
+    <div class="dossier-body">
+      {% set chapters = [('Description', finding.description), ('Proof of Concept', finding.poc)] | selectattr(1) | list %}
+      {% for title, source in chapters %}
+      <section class="chapter">
+        <header class="chapter-head"><span>{{ '%02d' | format(loop.index) }}</span><h2>{{ title }}</h2></header>
+        <article class="writeup-content">{{ source | report_md | safe }}</article>
+      </section>
+      {% else %}
+      <p class="empty">No description or proof of concept has been recorded for this finding.</p>
+      {% endfor %}
+    </div>
+    <footer class="dossier-foot">
+      <div><img src="data:image/webp;base64,{{ logo_data }}" alt="bb-huge"><span>Generated {{ generated_at.strftime('%Y-%m-%d %H:%M UTC') }}</span></div>
+      <p>Finding #{{ finding.id }} · Confidential — share only with the program's triage team.</p>
+    </footer>
+  </main>
+</body>
+</html>

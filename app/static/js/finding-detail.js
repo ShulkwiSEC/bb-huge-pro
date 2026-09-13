@@ -7,7 +7,7 @@
     document.querySelectorAll('[data-markdown]').forEach((element) => {
       element.innerHTML = DOMPurify.sanitize(marked.parse(element.textContent));
     });
-    if (window.hljs) document.querySelectorAll('pre code').forEach((code) => hljs.highlightElement(code));
+    if (window.hljs) document.querySelectorAll('[data-markdown] pre code').forEach((code) => hljs.highlightElement(code));
   }
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];

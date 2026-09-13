@@ -1,0 +1,55 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.css" integrity="sha384-1vdNCNel6Tx/NQa8IR1mGOGKsbGreCkOPfbtPPnUURJ5Tu2PRVfQ/7KLZC+Pi1p1" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/katex.min.js" integrity="sha384-ycJ6GAwiS15LoUPipwJOrWTvkUHl/YqELValBwI5I4awP1EeEQJYarj+w85ntcz7" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous" onload="document.querySelectorAll('.writeup-content').forEach((node) => renderMathInElement(node, {throwOnError:false}))"></script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.17.0/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: { primaryColor: '#14141f', primaryTextColor: '#e8e8f2', primaryBorderColor: '#7c6af5', lineColor: '#6b6b8a', secondaryColor: '#1c1c2b', tertiaryColor: '#0d0d18', fontFamily: 'Inter, sans-serif' } });
+  mermaid.run({ querySelector: '.writeup-content .mermaid' });
+</script>
+<style>
+  .writeup-content { --wu-accent:#a898ff; --wu-good:#4fd1a5; --wu-warn:#ffc942; --wu-danger:#ff4060; --wu-line:rgba(168,152,255,.16); --wu-panel:rgba(7,7,13,.45); }
+  .writeup-content .highlight { margin:1.2rem 0; }
+  .writeup-content .highlight pre { margin:0; }
+  .writeup-content .highlight .hll { display:block; margin-inline:-.7rem; padding-inline:.7rem; background:rgba(255,201,66,.12); }
+  .writeup-content [data-linenos]::before { content:attr(data-linenos); display:inline-block; width:2.4rem; margin-right:.8rem; color:#676a65; text-align:right; user-select:none; }
+  .writeup-content .highlight .k, .writeup-content .highlight .kd, .writeup-content .highlight .kn { color:#ff8c69; }
+  .writeup-content .highlight .s, .writeup-content .highlight .s1, .writeup-content .highlight .s2 { color:#8bd9bc; }
+  .writeup-content .highlight .nf, .writeup-content .highlight .nb { color:#eacb75; }
+  .writeup-content .highlight .c, .writeup-content .highlight .c1 { color:#74776f; font-style:italic; }
+  .writeup-content .highlight .mi, .writeup-content .highlight .mf { color:#bea6ff; }
+  .writeup-content .admonition, .writeup-content details { margin:1.4rem 0; padding:1rem 1.1rem; border:1px solid var(--wu-line); background:var(--wu-panel); }
+  .writeup-content .admonition-title, .writeup-content details > summary { margin:-1rem -1.1rem .8rem; padding:.7rem 1.1rem; color:var(--wu-accent); border-bottom:1px solid var(--wu-line); font:600 .68rem/1.4 ui-monospace,monospace; letter-spacing:.07em; text-transform:uppercase; }
+  .writeup-content .admonition.success .admonition-title { color:var(--wu-good); }
+  .writeup-content .admonition.warning .admonition-title { color:var(--wu-warn); }
+  .writeup-content .admonition.danger .admonition-title, .writeup-content .admonition.failure .admonition-title { color:var(--wu-danger); }
+  .writeup-content details > summary { margin-bottom:-1rem; border-bottom:0; cursor:pointer; }
+  .writeup-content details[open] > summary { margin-bottom:.8rem; border-bottom:1px solid var(--wu-line); }
+  .writeup-content figure { margin:1.6rem 0; }
+  .writeup-content figcaption { margin-top:.55rem; color:#858277; font:.68rem/1.5 ui-monospace,monospace; text-align:center; }
+  .writeup-content .task-list { padding-left:0; list-style:none; }
+  .writeup-content .task-list-item { list-style:none; }
+  .writeup-content .task-list-control { display:inline; margin:0; }
+  .writeup-content .task-list-control input { position:absolute; opacity:0; }
+  .writeup-content .task-list-indicator { display:inline-grid; width:1rem; height:1rem; margin-right:.45rem; place-items:center; border:1px solid var(--wu-line); vertical-align:-.15rem; }
+  .writeup-content input:checked + .task-list-indicator { border-color:var(--wu-good); background:var(--wu-good); }
+  .writeup-content input:checked + .task-list-indicator::after { content:'✓'; color:#102018; font:700 .7rem sans-serif; }
+  .writeup-content .tabbed-set { margin:1.4rem 0; }
+  .writeup-content .tabbed-set > input { position:absolute; opacity:0; }
+  .writeup-content .tabbed-labels { display:flex; gap:.25rem; overflow-x:auto; border-bottom:1px solid var(--wu-line); }
+  .writeup-content .tabbed-labels label { padding:.6rem .8rem; color:#858277; font:600 .66rem ui-monospace,monospace; cursor:pointer; }
+  .writeup-content .tabbed-labels label:hover { color:var(--wu-accent); }
+  .writeup-content .tabbed-content { padding:1rem; background:var(--wu-panel); }
+  .writeup-content .tabbed-content > div { display:none; }
+  /* ponytail: four tabs covers writeups; extend these selectors if real content exceeds it. */
+  .writeup-content .tabbed-set > input:nth-of-type(1):checked ~ .tabbed-content > div:nth-child(1),
+  .writeup-content .tabbed-set > input:nth-of-type(2):checked ~ .tabbed-content > div:nth-child(2),
+  .writeup-content .tabbed-set > input:nth-of-type(3):checked ~ .tabbed-content > div:nth-child(3),
+  .writeup-content .tabbed-set > input:nth-of-type(4):checked ~ .tabbed-content > div:nth-child(4) { display:block; }
+  .writeup-content .tabbed-set > input:nth-of-type(1):checked ~ .tabbed-labels > label:nth-child(1),
+  .writeup-content .tabbed-set > input:nth-of-type(2):checked ~ .tabbed-labels > label:nth-child(2),
+  .writeup-content .tabbed-set > input:nth-of-type(3):checked ~ .tabbed-labels > label:nth-child(3),
+  .writeup-content .tabbed-set > input:nth-of-type(4):checked ~ .tabbed-labels > label:nth-child(4) { color:var(--wu-accent); box-shadow:inset 0 -2px var(--wu-accent); }
+  .writeup-content .mermaid { padding:1.2rem; overflow:auto; border:1px solid var(--wu-line); background:#0d0d18; text-align:center; }
+  .writeup-content .arithmatex { overflow-x:auto; }
+  @media print { .writeup-content details { break-inside:avoid; } .writeup-content details:not([open]) > :not(summary), .writeup-content .tabbed-content > div { display:block; } .writeup-content .tabbed-labels, .writeup-content .tabbed-set > input { display:none; } }
+</style>
