@@ -49,6 +49,16 @@ value does not override explicit evidence that the program is hosted elsewhere.
   `bbsa reports draft`, have the operator review with `bbsa reports show`, and let
   the operator push it — `bbsa reports push` is disabled unless `BBSA_ALLOW_PUSH=1`
   and `--agree` are both set. Never push, and never persist `BBSA_ALLOW_PUSH`.
+  A Bugbounty.sa report is not complete until the handoff records the bbsa draft ID
+  and path and `bbsa reports push <id> --dry-run --agree` shows HTML in `summary`,
+  `poc`, `impact`, and `remediation`; never give raw Markdown as the platform-ready
+  copy. Create the draft with repeatable `--attach` flags for the executed PoC
+  script and every sanitized evidence file needed to verify the claim, and confirm
+  those paths appear in the dry-run. Do not attach credentials, unredacted PII,
+  raw bulk scanner output, or unrelated artifacts. The submission API has no
+  severity field, so the platform may display `Unspecified` until triage. Put the
+  evidence-backed CVSS vector and severity in Summary; never claim the agent or
+  bbsa can set the platform severity badge.
 
 For a confirmed finding, `title` and `description` must be copy-ready for the chosen
 platform. The description includes summary, affected asset, severity justification,

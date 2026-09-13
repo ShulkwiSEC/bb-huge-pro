@@ -41,6 +41,13 @@ four rich-text body sections:
 - Body: `summary`, `poc`, `impact`, `remediation`.
 - Three required legal agreement checkboxes.
 - Attachments (screenshots, files) upload separately, not as inline images.
+  The bbsa draft records local files through repeatable `--attach` flags; the
+  operator-gated push uploads them as `bug_reports` and sends returned IDs in
+  the report's `attachments` list.
+
+The submission API has no severity or CVSS field. Put the evidence-backed CVSS
+vector and severity in Summary. The platform may display `Unspecified` until
+its triage workflow assigns the badge.
 
 ## Submission is irreversible
 

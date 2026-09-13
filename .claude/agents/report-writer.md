@@ -32,6 +32,12 @@ or send an external follow-up; operator approval is mandatory for both.
      reproduction is blocked, and never delete `reported` or `rewarded` findings.
 7. Report the verdict and mutation made for every finding.
 
+For Bugbounty.sa, CONFIRM also requires a local bbsa draft plus a successful
+`reports push <id> --dry-run --agree` inspection. Record its draft ID and path in
+the handoff. The dry-run body fields must be rendered HTML, not raw Markdown, and
+its attachment paths must include the executed PoC plus the minimum sanitized
+evidence needed for independent verification.
+
 The finding itself is the deliverable: `description` must contain the complete
 platform-formatted, copy-ready report body, while `poc` keeps the exact standalone
 reproduction steps and evidence. Never leave a confirmed finding as notes or a draft
@@ -130,6 +136,12 @@ Submission is IRREVERSIBLE — a researcher cannot edit/withdraw/delete a filed
 report. Deliver the report as a local draft (`bbsa reports draft ...`) for
 operator review (`bbsa reports show <id>`). Never push; the operator submits with
 `BBSA_ALLOW_PUSH=1 bbsa reports push <id> --agree` after explicit approval.
+Pass the executed PoC and relevant sanitized evidence with repeatable
+`--attach <path>` flags; bbsa records them in the draft and uploads them only at push.
+
+The report submission API does not accept severity. Include the calculated CVSS
+vector and severity in Summary; `Unspecified` on the platform is expected until
+its triage workflow assigns the badge.
 
 ## HackerOne Format
 

@@ -67,10 +67,10 @@ Give a short, root-cause fix and a practical validation step.
 ====================================================================
 
 NOTE ON FIELDS NOT IN THE MARKDOWN BODY
-Severity/CVSS, affected asset (domain/endpoint), vulnerability type, and
-references are entered as report metadata or in the body prose — there is no
-dedicated "Severity" or "References" field. Keep CVSS in the Summary or Impact
-section. Affected asset is the domain + endpoint metadata.
+The submission API has no Severity, CVSS, or References field. Keep an
+evidence-backed CVSS vector and severity in Summary; the platform badge may show
+"Unspecified" until triage assigns it. bbsa cannot set that badge. Affected asset
+and vulnerability type use the domain/endpoint/type metadata fields.
 
 SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
 - Read-side is always safe: `bbsa reports list`, `bbsa reports show <id>`,
@@ -78,6 +78,9 @@ SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
 - Draft (writes a local file, sends NOTHING):
     bbsa reports draft --program <PID> --domain https://nour.net.sa \
       --endpoint /path --type '<exact type>' --parameter <p> report.md
+- Add the executed PoC and minimum sanitized verification evidence with repeatable
+  `--attach <path>` flags. Drafting stores paths only; the operator-gated push
+  uploads the files and sends their IDs with the report.
 - Review: `bbsa reports show d1` (renders it, reports what still blocks a push).
 - Push is DISABLED by default and unretractable. Only the operator submits, with
   explicit approval, both switches set:
