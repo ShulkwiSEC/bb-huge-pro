@@ -6,7 +6,7 @@
   },
   "phase": "completed",
   "objective": "Make Codex sustain explicit long-running bb-huge missions and close reproduced harness gaps.",
-  "status_detail": "Codex Goal-mode routing, bounded Stop continuation, high reasoning defaults, and valid specialist skill paths implemented and verified. Skill-catalog budget is a Codex platform limit, NOT solved by config: project .codex/config.toml skills.config is a proven no-op (only the global/-c layer honors it), so the dead 294-entry disable block was removed. Codex still drops descriptions + ~28 tail skills under budget; full catalog otherwise discoverable.",
+  "status_detail": "Codex Goal-mode routing, bounded Stop continuation, high reasoning defaults, valid specialist skill paths, and a budget-fit curated Codex skill catalog implemented and verified. Project skills.config is a no-op (global-only), so the catalog is curated by MATERIALIZATION: the generator writes only ~60 skills into .codex/skills (the routing base UNION every skill any canonical agent/rule names). Real `codex exec` now reports the soft 'descriptions shortened, Codex can still see every skill' state instead of 'all descriptions removed + ~28 skills omitted'. Full library retained for Claude/OpenCode.",
   "active_claim": {
     "task_key": null,
     "owner": null,
@@ -30,7 +30,7 @@
     "51/51 focused continuity, harness behavior, parity, and doctor tests passed",
     "108/109 repository-wide tests passed; sole unrelated Discord notification wording assertion failed",
     "Native Codex Stop lifecycle continued after an early final answer and committed terminal state",
-    "Fresh Codex skill probe: input reduced to ~24,882 tokens, but budget warning PERSISTS ('All skill descriptions removed and 28 additional skills not included'). Verified project skills.config cannot suppress it; only global config or fewer materialized skills can.",
+    "After trimming .codex/skills to ~60 curated skills, `codex exec` budget message downgraded from hard omission ('All descriptions removed and 28 skills not included') to soft ('descriptions shortened, Codex can still see every skill'). All 48 agent-referenced skills present; harness doctor green; 41/41 focused tests pass.",
     "Harness doctor: 325 valid skills, zero duplicates, zero shadow catalogs, all providers and generation healthy",
     "Graphify retrieved the new harness report and modified hook/rules",
     "Codex and OpenCode generators report current"
@@ -53,5 +53,5 @@
     "rebuilt": true
   },
   "inbox": [],
-  "next_action": "Operator decision: accept the ~28-skill Codex budget drop as a platform limit, OR cut/curate materialized skills below budget (global ~/.codex/config.toml skills.config, or stop mirroring non-essential skills into a discovered root). Then run a matched live Codex/Claude/OpenCode hunt evaluation before comparative quality claims."
+  "next_action": "Optional further tightening: if a zero-warning fully-described list is wanted, reduce the .agents/skills (r5, 75) marketplace root Codex also discovers, or narrow _KEEP_BASE. Then run a matched live Codex/Claude/OpenCode hunt evaluation before comparative quality claims."
 }

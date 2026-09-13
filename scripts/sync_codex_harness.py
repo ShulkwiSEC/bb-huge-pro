@@ -50,6 +50,58 @@ _REWRITE_RE = re.compile(
 
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 
+# Codex caps the model-visible skills list at ~2% of the context window (8 KB when
+# unknown); over budget it strips ALL descriptions and silently omits skills. The
+# full ~350-skill library overflows that, so Codex would browse skills half-blind.
+# We therefore materialize into .codex/skills only a curated routing set — the
+# always-useful methodology/routing skills below, UNIONED with every skill any
+# canonical agent/rule/persona explicitly names (_referenced_skills). Skills left
+# out stay in .claude/skills (Claude) and .agents/skills (marketplace) but are not
+# discovered by Codex. Because our specialists load skills by explicit name and
+# Codex loads a selected skill's full SKILL.md regardless of budget, this loses no
+# skill we actually invoke while keeping the browse list fully described.
+_KEEP_BASE = {
+    "access-control", "agent-acceptance-test", "aikido-triage", "api-security",
+    "authentication", "bb-huge", "bb-methodology", "business-logic",
+    "cloakbrowser-automation", "essential-skills", "file-upload", "graphql", "hack",
+    "hackerone-brain-mcp", "idor", "info-disclosure", "oauth", "path-traversal",
+    "provider-hooks", "race-condition", "recon-and-methodology", "recon-scope-triage",
+    "report-writing", "request-smuggling", "secure-code-review", "sqli", "ssrf",
+    "subdomain-takeover", "web2-recon", "web3-audit", "xss", "webhook-oob",
+}
+
+# Canonical files whose text explicitly names skills the roles must be able to load.
+_SKILL_REF_RE = re.compile(r"(?:\.claude|\.codex|\.opencode)/skills/([a-zA-Z0-9_-]+)")
+
+
+def _referenced_skills() -> set[str]:
+    """Every skill named by a canonical agent/rule/persona/coordinator file that
+    exists as a real skill. These are always kept so trimming can never strip a
+    skill a specialist explicitly loads."""
+    names: set[str] = set()
+    roots = [
+        CLAUDE_DIR / "agents",
+        CLAUDE_DIR / "rules",
+        CLAUDE_DIR / "provider-contexts",
+        CLAUDE_DIR / "skills" / "bb-huge",
+    ]
+    files = [CLAUDE_DIR / "coordinators.json", CLAUDE_DIR / "CLAUDE.md", REPO_ROOT / "CLAUDE.md"]
+    for root in roots:
+        if root.is_dir():
+            files.extend(p for p in root.rglob("*") if p.suffix in _TEXT_SUFFIXES)
+    for f in files:
+        if f.is_file():
+            names.update(_SKILL_REF_RE.findall(f.read_text(errors="replace")))
+    return {n for n in names if (CLAUDE_DIR / "skills" / n / "SKILL.md").is_file()}
+
+
+def _kept_skills() -> set[str]:
+    keep = set(_KEEP_BASE) | _referenced_skills()
+    missing = {n for n in _KEEP_BASE if not (CLAUDE_DIR / "skills" / n / "SKILL.md").is_file()}
+    if missing:
+        raise SystemExit(f"_KEEP_BASE names missing from .claude/skills: {sorted(missing)}")
+    return keep
+
 _CANONICAL_REFS = {
     "`.claude/` is the hand-authored source": "@@CANONICAL_ROOT@@ is the hand-authored source",
     "canonical `.claude/` source": "canonical @@CANONICAL_ROOT@@ source",
@@ -100,6 +152,7 @@ def _normalize_skill(text: str) -> str:
 def _generate() -> dict[Path, bytes]:
     """Compute the full desired .codex/ tree as {relative_path: content}."""
     desired: dict[Path, bytes] = {}
+    keep_skills = _kept_skills()
 
     for name in SYNCED_DIRS:
         source_root = CLAUDE_DIR / name
@@ -109,6 +162,10 @@ def _generate() -> dict[Path, bytes]:
             if source.is_dir() or "__pycache__" in source.parts or source.suffix == ".pyc":
                 continue
             rel = source.relative_to(CLAUDE_DIR)
+            # Curate the Codex skills catalog to fit its context budget: only
+            # materialize kept skills. rel is skills/<skill>/... for skill files.
+            if rel.parts[0] == "skills" and len(rel.parts) > 1 and rel.parts[1] not in keep_skills:
+                continue
             if source.suffix in _TEXT_SUFFIXES:
                 text = source.read_text(errors="replace")
                 if source.name == "SKILL.md":

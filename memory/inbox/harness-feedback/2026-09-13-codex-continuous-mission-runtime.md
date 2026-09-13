@@ -53,11 +53,15 @@ project reasoning for lead and specialists, and repair canonical skill IDs.
 - [x] Every canonical specialist skill path exists and generates per-provider paths.
 - [x] Generated Codex prose preserves `.claude/` as canonical ownership.
 - [x] A live installed-Codex run continued after its initial final answer and committed terminal durable state.
-- [~] A fresh skill-catalog probe uses ~24,882 input tokens (down from 150,042), but the
-  budget warning PERSISTS — Codex still removes all descriptions and drops ~28 tail skills.
-  This is a Codex platform limit: project `.codex/config.toml` `skills.config` is a no-op
-  (only the global/`-c` layer honors it), verified 2026-09-13 via `codex debug prompt-input`
-  and `codex exec`. The dead 294-entry disable block was removed from the generator.
+- [x] Codex skill catalog fits budget. Fixed 2026-09-14 by curated materialization: the
+  generator writes only ~60 skills into `.codex/skills` (routing base UNION every skill any
+  canonical agent/rule names), keeping the full library for Claude/OpenCode. Real `codex exec`
+  message downgraded from hard omission ("All descriptions removed and 28 skills not included")
+  to soft ("descriptions shortened, Codex can still see every skill"). Project
+  `.codex/config.toml` `skills.config` is a proven no-op (global-only), so config-based
+  disabling was removed; curation is by what we materialize. `.claude/skills` is not a Codex
+  root, so a trimmed skill is unavailable to Codex — a guard keeps every agent-referenced
+  skill in the set (test_harness_parity enforces it).
 - [x] Codex and OpenCode generated harnesses are current.
 - [x] Focused continuity/harness/doctor suite passes all 51 tests.
 - [x] Harness doctor reports 325 valid skills, zero duplicates/shadows, and healthy provider generation.
@@ -66,6 +70,7 @@ project reasoning for lead and specialists, and repair canonical skill IDs.
 - 2026-09-13: Root cause reproduced from the exported transcript and native rollout.
 - 2026-09-13: Canonical hook, orchestration, skill metadata, generator, and regression checks updated.
 - 2026-09-13: Fixed generated ownership semantics and 30 broken specialist skill paths.
-- 2026-09-13: Attempted to curate the Codex discovery catalog via project `skills.config`; proven a no-op and removed. Full catalog stays discoverable; the budget drop of ~28 tail skills is an unresolved Codex platform limit (see acceptance check above).
+- 2026-09-13: Attempted to curate the Codex discovery catalog via project `skills.config`; proven a no-op and removed.
+- 2026-09-14: Curated the Codex catalog by MATERIALIZATION instead — generator writes only ~60 skills (routing base ∪ agent/rule-referenced) into `.codex/skills`. Budget message downgraded to the soft "every skill still visible" state; 41/41 focused tests pass; doctor green.
 - 2026-09-13: Native acceptance passed; transcript and summary stored under `artifacts/harness-eval/20260913T223500Z-codex-stop-live/`.
 - 2026-09-13: Final regression passed 51/51 focused checks and 108/109 repository-wide checks; the sole unrelated failure is a pre-existing Discord notification copy mismatch.
