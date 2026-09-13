@@ -514,11 +514,14 @@ def promote_hypothesis(hid):
         confidence=request.form.get("confidence", "high"),
         description=request.form.get("description", ""),
         poc=request.form.get("poc", ""),
+        victory_message=request.form.get("victory_message", ""),
     )
     hypothesis.status = "promoted"
     hypothesis.updated_at = datetime.now(timezone.utc)
     db.session.add(finding)
     db.session.commit()
+    from ..utils import notify_finding_created
+    notify_finding_created(finding)
     flash("Hypothesis promoted to finding ✓", "success")
     return redirect(url_for("findings.detail", fid=finding.id))
 

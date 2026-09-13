@@ -532,12 +532,15 @@ def create_finding():
         confidence=confidence,
         description=data.get("description", ""),
         poc=data.get("poc", ""),
+        victory_message=data.get("victory_message", ""),
         program_id=data.get("program_id") or None,
         hypothesis_id=hypothesis_id or None,
         related_finding_ids=_parse_id_list(data.get("related_finding_ids")),
         tags=data.get("tags", []),
     )
     _save(finding)
+    from ..utils import notify_finding_created
+    notify_finding_created(finding)
     if finding.program_id:
         _refresh_program_workspace(finding.program_id)
     return jsonify(finding.to_dict()), 201
@@ -550,7 +553,7 @@ def update_finding(fid):
     data = request.get_json(force=True) or {}
     _apply_fields(finding, data, [
         "title", "target", "platform", "field", "agent", "cwe",
-        "description", "poc", "program_id",
+        "description", "poc", "victory_message", "program_id",
     ])
 
     if "hypothesis_id" in data:
@@ -1930,11 +1933,14 @@ def promote_hypothesis(hid):
         confidence=confidence,
         description=data.get("description", ""),
         poc=data.get("poc", ""),
+        victory_message=data.get("victory_message", ""),
     )
     hypothesis.status = "promoted"
     _touch(hypothesis)
 
     _save(finding)
+    from ..utils import notify_finding_created
+    notify_finding_created(finding)
     _refresh_program_workspace(finding.program_id)
     return jsonify({"hypothesis": hypothesis.to_dict(), "finding": finding.to_dict()}), 201
 

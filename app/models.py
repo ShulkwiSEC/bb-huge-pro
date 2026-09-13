@@ -642,6 +642,7 @@ class Finding(db.Model):
     confidence = db.Column(db.String(20), nullable=False, default="high")
     description = db.Column(db.Text, nullable=False, default="")
     poc = db.Column(db.Text, nullable=False, default="")
+    victory_message = db.Column(db.Text, nullable=False, default="")
     _tags = db.Column("tags", db.Text, nullable=False, default="[]")
     _related_finding_ids = db.Column("related_finding_ids", db.Text, nullable=False, default="[]")
     claimed_by = db.Column(db.String(50), nullable=True)
@@ -698,6 +699,7 @@ class Finding(db.Model):
             "confidence": self.confidence,
             "description": self.description,
             "poc": self.poc,
+            "victory_message": self.victory_message,
             "tags": self.tags,
             "related_finding_ids": self.related_finding_ids,
             "claimed_by": self.claimed_by,

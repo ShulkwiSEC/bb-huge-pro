@@ -278,6 +278,7 @@ def add_finding():
             cvss=_parse_float(request.form.get("cvss")),
             description=request.form.get("description", ""),
             poc=request.form.get("poc", ""),
+            victory_message=request.form.get("victory_message", ""),
             program_id=pid,
             tags=request.form.get("tags", ""),
         )
@@ -287,6 +288,8 @@ def add_finding():
         _handle_artifacts(finding)
 
         db.session.commit()
+        from ..utils import notify_finding_created
+        notify_finding_created(finding)
         flash("Finding added ✓", "success")
         return redirect(url_for("findings.detail", fid=finding.id))
 
@@ -421,6 +424,7 @@ def edit_finding(fid):
         finding.cvss = _parse_float(request.form.get("cvss"))
         finding.description = request.form.get("description", "")
         finding.poc = request.form.get("poc", "")
+        finding.victory_message = request.form.get("victory_message", "")
         finding.program_id = request.form.get("program_id", type=int) or None
         finding.tags = request.form.get("tags", "")
         finding.updated_at = datetime.now(timezone.utc)
