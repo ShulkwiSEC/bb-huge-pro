@@ -21,6 +21,19 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "^mcp__bb-huge__",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider_workspace_sync.py\" --provider claude",
+            "timeout": 20,
+            "statusMessage": "syncing portal records to workspace"
+          }
+        ]
+      }
+    ],
     "PreCompact": [
       {
         "hooks": [

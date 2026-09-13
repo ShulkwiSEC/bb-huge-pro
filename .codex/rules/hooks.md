@@ -29,6 +29,12 @@ and OpenCode implementations, canonical-source boundary, and validation gate.
 
 ### Tier 2: Post-Tool Hooks (after tool execution)
 
+**Workspace mirror sync** — fires after a successful mutating bb-huge MCP tool:
+- Detect the program ID from the tool payload/result or the active program workspace.
+- Run `bb workspace sync --program <id> --json` through the canonical provider adapter.
+- Keep the hook silent and best-effort; the portal transaction remains authoritative.
+- Never copy secrets, raw tool output, or credentials into generated mirrors.
+
 **Evidence Collector** — fires after every tool that produces evidence:
 - Capture the exact request/response pair
 - Store to `programs/<slug>/recon/` or `programs/<slug>/findings/`
@@ -69,7 +75,7 @@ and OpenCode implementations, canonical-source boundary, and validation gate.
 ```
 1. Scope Guard → 2. Identity Guard → 3. Rate Guard
 → [TOOL EXECUTES]
-→ 4. Evidence Collector → 5. Confidence Tracker → 6. Dead-End Recorder
+→ 4. Evidence Collector → 5. Confidence Tracker → 6. Dead-End Recorder → 7. Workspace mirror sync
 ```
 
 Session hooks fire at session boundaries, independent of tool execution.
@@ -91,10 +97,15 @@ Every hook that passes is silent — no output, no delay.
 The canonical write boundary is implemented in each provider's native hook system:
 
 - Claude uses `.claude/settings.json` `PreToolUse` and executable scripts under `.codex/hooks/`.
-- Codex enables `[features].hooks`, registers `PreToolUse` in generated `.codex/config.toml`, and
+- Claude also registers `PostToolUse` for `mcp__bb-huge__*` mutations.
+- Codex enables `[features].hooks`, registers `PreToolUse` and `PostToolUse` in generated `.codex/config.toml`, and
   runs generated `.codex/hooks/` scripts resolved from the Git root.
 - OpenCode auto-loads `.opencode/plugins/bb-huge-write-guard.js`, which exports the native flat
-  `"tool.execute.before"` hook.
+  `"tool.execute.before"` and `"tool.execute.after"` hooks.
+
+The shared post-tool implementation is `.codex/hooks/provider_workspace_sync.py`; it is copied
+to `.codex/hooks/` and invoked by the OpenCode plugin. Edit only the canonical source and run both
+sync generators after changes.
 
 All three allow edits to canonical `.codex/` sources, but reject generated provider rules/agents,
 `.env` files, and program `secrets.md`. Keep the guard fast, deterministic, and fail-closed only for

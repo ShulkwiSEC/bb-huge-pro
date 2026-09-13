@@ -1,6 +1,7 @@
-from flask import Flask
+from flask import Flask, request
 from flask_sqlalchemy import SQLAlchemy
 import os
+import re
 
 db = SQLAlchemy()
 
@@ -39,6 +40,43 @@ def create_app(config_object="config.Config"):
     app.register_blueprint(programs_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(inbox_bp)
+
+    @app.after_request
+    def refresh_workspace_after_api_mutation(response):
+        """Keep DB→FS mirrors current for every API/MCP mutation."""
+        if not request.path.startswith("/api/v1/") or request.method not in {"POST", "PUT", "PATCH", "DELETE"}:
+            return response
+        if response.status_code >= 400 or request.path.endswith("/workspace/sync"):
+            return response
+        program_ids = set()
+        match = re.search(r"/programs/(\d+)(?:/|$)", request.path)
+        if match:
+            program_ids.add(int(match.group(1)))
+        try:
+            payload = response.get_json(silent=True) or {}
+            stack = [payload]
+            while stack:
+                item = stack.pop()
+                if isinstance(item, dict):
+                    if item.get("program_id") is not None:
+                        program_ids.add(int(item["program_id"]))
+                    stack.extend(item.values())
+                elif isinstance(item, list):
+                    stack.extend(item)
+        except (TypeError, ValueError):
+            pass
+        if program_ids:
+            from .workspaces import sync_program_workspace
+            from .models import Program
+            for program_id in program_ids:
+                program = db.session.get(Program, program_id)
+                if program is None:
+                    continue
+                try:
+                    sync_program_workspace(program)
+                except Exception:  # noqa: BLE001 - mirror failure must not change API success
+                    app.logger.exception("failed automatic workspace sync for program %s", program_id)
+        return response
 
     # Jinja helpers
     from .models import SEVERITY_COLORS, STATUS_COLORS, tag_style

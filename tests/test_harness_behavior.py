@@ -183,6 +183,10 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIn('"experimental.session.compacting"', opencode)
         self.assertIn("session.compacted", opencode)
         self.assertIn("WRITE_BLOCKED", opencode)
+        self.assertIn("provider_workspace_sync.py", json.dumps(claude["hooks"]))
+        self.assertIn("[[hooks.PostToolUse]]", codex)
+        self.assertIn("provider_workspace_sync.py", codex)
+        self.assertIn('"tool.execute.after"', opencode)
 
     def test_24_write_guard_keeps_canonical_source_editable(self):
         import runpy
