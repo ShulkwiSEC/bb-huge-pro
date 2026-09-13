@@ -3,12 +3,30 @@
 import json
 import os
 import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import current_app
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+GITIGNORE_START = "# bb-huge managed ignores: start"
+GITIGNORE_END = "# bb-huge managed ignores: end"
+GITIGNORE_BLOCK = f"""{GITIGNORE_START}
+.bb-continuity/
+.env*
+secrets.md
+.claude
+.codex
+.opencode
+.agents
+.mcp.json
+memory
+graphify-out
+*.log
+__pycache__/
+.pytest_cache/
+{GITIGNORE_END}"""
 
 
 def slugify(value: str) -> str:
@@ -37,6 +55,20 @@ def _ensure_symlink(link: Path, target: Path, *, directory: bool = False) -> Non
         raise RuntimeError(f"{link} exists and is not a symlink")
     else:
         link.symlink_to(Path(os.path.relpath(target, link.parent)), target_is_directory=directory)
+
+
+def _ensure_program_git(workspace: Path) -> None:
+    ignore = workspace / ".gitignore"
+    text = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
+    if GITIGNORE_START in text and GITIGNORE_END in text:
+        before, rest = text.split(GITIGNORE_START, 1)
+        _, after = rest.split(GITIGNORE_END, 1)
+        text = before.rstrip() + "\n\n" + GITIGNORE_BLOCK + after
+    else:
+        text = text.rstrip() + ("\n\n" if text.strip() else "") + GITIGNORE_BLOCK + "\n"
+    ignore.write_text(text, encoding="utf-8")
+    if not (workspace / ".git").is_dir():
+        subprocess.run(["git", "init", "--quiet", str(workspace)], check=True)
 
 
 def _managed_prompt(program) -> str:
@@ -78,6 +110,13 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
 - Need a target login? Read `secrets.md` in this workspace — it holds every stored account (email/login creds) and captured session (cookies/headers) for this program in plaintext, refreshed by the portal. Save new sessions/creds with `bb_save_session` / `bb_update_identity`; that file is a read mirror (do not hand-edit).
 - Keep `.bb-hunt-progress` current after every meaningful attempt.
+- Treat `.bb-continuity/HEAD` as the versioned execution cursor: load it on resume and checkpoint
+  with `./bb-continuity status`, then stage and commit complete state with
+  `./bb-continuity add --state <state.json>` and
+  `./bb-continuity commit --actor <provider> --message <reason>` before compact, handoff, or yield.
+- Use the workspace's native Git repository for versioning reports, evidence, policy, and other
+  durable artifacts. Continuity commits and Git commits are separate; never create a Git commit
+  without explicit operator authorization.
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
 - At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
 - Put evidence-backed durable knowledge in `memory/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
@@ -158,6 +197,8 @@ def ensure_program_workspace(program) -> Path:
     _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
+    _ensure_symlink(workspace / "bb-continuity", repo_root / "scripts" / "bb-continuity")
+    _ensure_program_git(workspace)
 
     prompt = workspace / "CLAUDE.md"
     temporary = workspace / ".CLAUDE.md.tmp"
@@ -223,6 +264,18 @@ Load the program brief and local policy files.
     ledger.touch(exist_ok=True)
 
     upgraded = not initialized and _upgrade_progress(progress)
+
+    from .continuity import initialize, state_from_progress
+    initialize(
+        workspace,
+        state_from_progress(
+            progress.read_text(encoding="utf-8"),
+            mission_id=f"program:{program.id}",
+            mission_kind="program",
+            program_id=program.id,
+        ),
+        reason="migrated legacy progress" if not initialized else "workspace initialized",
+    )
 
     write_program_secrets(program, workspace)
 

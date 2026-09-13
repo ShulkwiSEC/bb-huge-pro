@@ -15,6 +15,8 @@ class WorkspaceTests(unittest.TestCase):
         (root / ".opencode").mkdir()
         (root / ".mcp.json").write_text("{}")
         (root / "memory").mkdir()
+        (root / "scripts").mkdir()
+        (root / "scripts" / "bb-continuity").write_text("#!/bin/sh\n")
 
         class Config:
             TESTING = True
@@ -64,6 +66,12 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("Do not declare the hunt blocked", (workspace / "CLAUDE.md").read_text())
         self.assertIn("harness-feedback.md", (workspace / "CLAUDE.md").read_text())
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
+        self.assertTrue((workspace / ".bb-continuity" / "HEAD").is_file())
+        self.assertTrue((workspace / ".git").is_dir())
+        self.assertEqual((workspace / "bb-continuity").resolve(), self.root / "scripts" / "bb-continuity")
+        ignores = (workspace / ".gitignore").read_text()
+        self.assertIn(".bb-continuity/", ignores)
+        self.assertIn("secrets.md", ignores)
         self.assertIn("## Memory and Graph", (workspace / ".bb-hunt-progress").read_text())
         self.assertIn("## Inbox", (workspace / ".bb-hunt-progress").read_text())
         self.assertIn("## Mission state and success criteria", (workspace / ".bb-hunt-progress").read_text())

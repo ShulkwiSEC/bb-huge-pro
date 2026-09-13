@@ -12,6 +12,7 @@ CLAUDE_DIR = REPO_ROOT / ".claude"
 OPENCODE_DIR = REPO_ROOT / ".opencode"
 SYNCED_DIRS = ("rules", "agents")
 STALE_DIRS = ("skills",)
+GENERATED_DIRS = ("plugins",)
 SYNCED_FILES = ("coordinators.json",)
 GENERATED_FILES = ("context.md",)
 REQUIRED_FILES = ("opencode.json",)
@@ -72,12 +73,15 @@ def _generate() -> dict[Path, bytes]:
     desired[Path("context.md")] = _rewrite(
         (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
     ).encode()
+    desired[Path("plugins") / "bb-huge-write-guard.js"] = (
+        CLAUDE_DIR / "provider-contexts" / "opencode-plugin.js"
+    ).read_bytes()
     return desired
 
 
 def _current() -> dict[Path, bytes]:
     current: dict[Path, bytes] = {}
-    for name in SYNCED_DIRS + STALE_DIRS:
+    for name in SYNCED_DIRS + GENERATED_DIRS + STALE_DIRS:
         root = OPENCODE_DIR / name
         if not root.is_dir() or root.is_symlink():
             continue
@@ -125,7 +129,7 @@ def _problems() -> list[str]:
     problems = _validation_problems(desired)
     if desired != _generate():
         problems.append("generation is nondeterministic")
-    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_FILES + STALE_DIRS:
+    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS + GENERATED_FILES + STALE_DIRS:
         if (OPENCODE_DIR / name).is_symlink():
             problems.append(f".opencode/{name} is still a symlink")
     missing, stale, changed = _diff(desired, _current())
@@ -151,7 +155,7 @@ def main() -> None:
         print(f".opencode/ harness is up to date ({len(desired)} file(s)).")
         return
 
-    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_FILES + STALE_DIRS:
+    for name in SYNCED_DIRS + SYNCED_FILES + GENERATED_DIRS + GENERATED_FILES + STALE_DIRS:
         target = OPENCODE_DIR / name
         if target.is_symlink() or target.is_file():
             target.unlink()

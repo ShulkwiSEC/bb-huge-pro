@@ -77,6 +77,16 @@ Prefer specific note-title phrasing over vague questions.
 `.bb-hunt-progress.jsonl` is the append-only audit trail. At session start,
 reconcile both with newer portal records instead of trusting either blindly.
 
+The concurrency-protected cursor is `.bb-continuity/HEAD`. Read it first and create a complete
+immutable checkpoint using the exact `expected_head` before compact, handoff, or yield. A stale-head
+rejection means another provider advanced the mission: reload and merge, never overwrite it.
+`.bb-hunt-progress` remains a compatibility view during migration. Root development sessions use
+the same store with `mission.kind=development`; see `documentations/agent-continuity/README.md`.
+In a program workspace use `./bb-continuity status`, `./bb-continuity add --state <state.json>`,
+and `./bb-continuity commit --actor <provider> --message <reason>`. Its independent `.git/`
+versions durable workspace artifacts; this is separate from continuity state and Git commits still
+require explicit operator authorization.
+
 After every meaningful action or specialist handoff, atomically rewrite the
 latest-state file and append one sanitized event. The cursor must contain:
 

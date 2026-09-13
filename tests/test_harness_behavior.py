@@ -167,6 +167,40 @@ class HarnessBehaviorTests(unittest.TestCase):
         release=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_release_work_item")
         self.assertIn("claimed_by", release["inputSchema"]["required"])
 
+    def test_23_provider_write_hooks(self):
+        claude = json.loads((ROOT / ".claude/settings.json").read_text())
+        self.assertIn("PreToolUse", claude["hooks"])
+        self.assertIn("provider_write_guard.py", json.dumps(claude["hooks"]))
+        self.assertIn("provider_checkpoint_hook.py", json.dumps(claude["hooks"]))
+        codex = (ROOT / ".codex/config.toml").read_text()
+        self.assertIn("hooks = true", codex)
+        self.assertIn(".codex/hooks/provider_write_guard.py", codex)
+        self.assertIn(".codex/hooks/provider_checkpoint_hook.py", codex)
+        self.assertIn("--provider codex", codex)
+        opencode = (ROOT / ".opencode/plugins/bb-huge-write-guard.js").read_text()
+        self.assertIn('"tool.execute.before"', opencode)
+        self.assertIn('"experimental.session.compacting"', opencode)
+        self.assertIn("session.compacted", opencode)
+        self.assertIn("WRITE_BLOCKED", opencode)
+
+    def test_24_write_guard_keeps_canonical_source_editable(self):
+        import runpy
+        protected_path = runpy.run_path(ROOT / ".claude/hooks/provider_write_guard.py")["protected_path"]
+        self.assertIsNone(protected_path(".claude/rules/orchestration.md", "codex"))
+        self.assertIsNotNone(protected_path(".codex/rules/orchestration.md", "codex"))
+        self.assertIsNotNone(protected_path(str(ROOT / ".codex/rules/orchestration.md"), "codex"))
+        self.assertIsNotNone(protected_path("programs/demo/secrets.md", "claude"))
+        self.assertIsNotNone(protected_path("../.codex/rules/orchestration.md", "codex"))
+        self.assertIsNotNone(protected_path(str(ROOT / ".env"), "claude"))
+
+    def test_25_continuity_context_reaches_every_provider_and_initializer(self):
+        for path in ("AGENTS.md", ".claude/CLAUDE.md", ".opencode/context.md",
+                     ".codex/rules/memory.md", ".opencode/rules/memory.md"):
+            self.assertIn(".bb-continuity/HEAD", (ROOT / path).read_text(), path)
+        initializer = (ROOT / ".claude/skills/bb-huge/scripts/bb-init-workspace.py").read_text()
+        self.assertIn("bb-huge:continuity:start", initializer)
+        self.assertIn("merge_continuity_block", initializer)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,11 @@ not the default.
 
 ## Parallel Dispatch Rules
 
+The lead records active and completed task keys in `.bb-continuity/HEAD`.
+Program claims remain authoritative in the portal; development-only task refs
+use `.bb-continuity/refs/tasks/`. Never create a filesystem claim that competes
+with a portal claim.
+
 1. **Max 3 parallel workers.** More than 3 overwhelms the lead's review capacity.
 2. **Independent items only.** Each worker must have its own isolated work item.
 3. **One owner per task key.** The task key is `<program_id>:<kind>:<record_id>`.

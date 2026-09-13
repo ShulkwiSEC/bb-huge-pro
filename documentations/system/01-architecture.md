@@ -84,7 +84,9 @@ lifecycle, or submit; external submission always needs the operator. Full detail
 
 ## Source-of-truth rule (load-bearing)
 Structured facts live in the **portal DB**; durable knowledge lives in the **memory vault**;
-per-program continuity lives in `programs/<slug>/.bb-hunt-progress(.jsonl)`. **Nothing important
+per-program continuity lives in versioned `programs/<slug>/.bb-continuity/` checkpoints, with
+`.bb-hunt-progress(.jsonl)` retained as a compatibility view. Root development sessions use the
+same git-ignored `.bb-continuity/` engine with `mission.kind=development`. **Nothing important
 lives only in an interactive chat** — sessions end and context compacts.
 
 ## Runtime & deployment (summary; full in [09](09-deployment.md))

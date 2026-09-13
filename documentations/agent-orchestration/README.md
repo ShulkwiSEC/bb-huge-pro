@@ -309,6 +309,21 @@ The implementation intentionally does not add a new agent framework or
 dependency. The existing portal, provider-native subagent runtimes, workspace
 files, and harness generators already supply the required primitives.
 
+## 9. Write-hook implementation
+
+Hooks are useful for deterministic enforcement at the trust boundary, not for
+replacing the model's reasoning. The repository now uses each provider's native
+write interception mechanism: Claude `PreToolUse`, Codex `PreToolUse` hooks
+enabled by `[features].hooks`, and OpenCode's `tool.execute.before` plugin hook.
+Each blocks writes to generated rules/agent files and secret material while
+leaving `.claude/` editable as the canonical source. The hook is intentionally
+small and path-based; scope, portal identity, claims, and evidence remain
+server-side responsibilities.
+
+Provider references: [Claude Code hooks](https://code.claude.com/docs/en/hooks),
+[Codex lifecycle hooks](https://developers.openai.com/codex/config-advanced),
+and [OpenCode plugins and tool hooks](https://opencode.ai/docs/plugins/).
+
 ## Sources
 
 1. Yao, Shunyu, et al. “[ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629).” ICLR 2023.
@@ -326,3 +341,6 @@ files, and harness generators already supply the required primitives.
 13. Anthropic. “[How the Agent Loop Works](https://code.claude.com/docs/en/agent-sdk/agent-loop).” Claude Agent SDK documentation.
 14. OpenAI. “[Running Agents](https://openai.github.io/openai-agents-python/running_agents/).” OpenAI Agents SDK documentation.
 15. OpenAI. “[Tracing](https://openai.github.io/openai-agents-python/tracing/).” OpenAI Agents SDK documentation.
+16. Anthropic. “[Hooks](https://code.claude.com/docs/en/hooks).” Claude Code documentation.
+17. OpenAI. “[Codex configuration](https://developers.openai.com/codex/config-advanced).” Codex documentation.
+18. OpenCode. “[Plugins](https://opencode.ai/docs/plugins/).” OpenCode documentation.

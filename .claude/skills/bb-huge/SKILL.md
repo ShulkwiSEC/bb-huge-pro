@@ -290,8 +290,9 @@ Then autofill everything else as "unknown" and save context.
 `bb_create_program` (`POST /api/v1/programs`) runs, `ensure_program_workspace`
 (`app/workspaces.py`) creates it **directly at `programs/<workspace_slug>/`
 — never nested under a `workspaces/` subfolder** — and writes the *managed*
-files: `CLAUDE.md`, `.bb-hunt-progress`, `.bb-hunt-progress.jsonl`, and
-symlinks to `.claude/`, `.mcp.json`, `memory/`, `graphify-out/`. Never
+files: `CLAUDE.md`, `.git/`, `.gitignore`, `.bb-continuity/`, `.bb-hunt-progress`,
+`.bb-hunt-progress.jsonl`, and symlinks to `bb-continuity`, every provider harness,
+`.mcp.json`, `memory/`, and `graphify-out/`. Never
 recreate, move, or hand-write those — they are regenerated from the portal
 record on every `bb_create_program`/`bb_update_program` call.
 
@@ -307,6 +308,10 @@ It fetches the program record and writes, at `programs/<workspace_slug>/`:
 
 ```
 programs/<workspace_slug>/
+├── .git/                    ← independent native Git repository (managed initialization)
+├── .gitignore              ← managed secret/runtime ignores; local entries preserved
+├── bb-continuity           ← symlink to the shared continuity CLI
+├── .bb-continuity/          ← immutable checkpoints, atomic HEAD, reflog, task refs (managed)
 ├── CLAUDE.local.md          ← agent authorization + scope context (hand-written; CLAUDE.md is portal-managed)
 ├── README.md                ← short program description + pointer to the *.txt files
 ├── Scope.txt                ← plain-text in-scope list (from scope_in)
@@ -332,6 +337,10 @@ python .claude/skills/bb-huge/scripts/bb-init-workspace.py <program_id> \
 ```
 
 See `programs/nournet/` for a worked example of this exact layout.
+
+On every init or refresh, verify `.git/`, `./bb-continuity`, and
+`.bb-continuity/HEAD`, then merge the managed continuity block into `AGENTS.md`.
+Preserve all existing program-local instructions, evidence, notes, and goals.
 
 #### Step 6 — Initial Asset Logging
 For every in-scope domain/subdomain, create an asset entry using the correct bb_add_asset

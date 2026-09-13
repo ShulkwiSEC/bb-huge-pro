@@ -6,7 +6,7 @@ The bb-huge portal already auto-creates the workspace directory directly at
 PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
 moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
-files: CLAUDE.md, .bb-hunt-progress, .bb-hunt-progress.jsonl, and symlinks to
+files: CLAUDE.md, `.bb-continuity/`, legacy progress views, and symlinks to
 .claude/.mcp.json/memory/graphify-out/.agents. Never recreate or move those.
 
 This script only adds the *hand-written* layer that the portal does not
@@ -43,6 +43,20 @@ from pathlib import Path
 
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
+CONTINUITY_START = "<!-- bb-huge:continuity:start -->"
+CONTINUITY_END = "<!-- bb-huge:continuity:end -->"
+CONTINUITY_BLOCK = f"""{CONTINUITY_START}
+## Versioned continuity
+Run `./bb-continuity status` and read its immutable checkpoint before acting.
+Treat the checkpoint as the concurrency-protected execution cursor and portal
+records as operational truth. Stage complete state with
+`./bb-continuity add --state <state.json>` and checkpoint it with
+`./bb-continuity commit --actor <provider> --message <reason>` before compaction,
+handoff, or yield. A HEAD conflict means reload and merge, never overwrite.
+The workspace's `.git/` versions durable artifacts; Git commits still require
+explicit operator authorization and are separate from continuity commits.
+`.bb-hunt-progress*` remains a human-readable compatibility view.
+{CONTINUITY_END}"""
 
 
 def api_get(path: str) -> dict:
@@ -218,6 +232,8 @@ create one evidence-backed finding per report. Report submission and external
 follow-up require operator approval.
 
 ## Continuity
+{CONTINUITY_BLOCK}
+
 Keep .bb-hunt-progress current after every meaningful attempt; append concise
 evidence events (no secrets, no raw dumps) to .bb-hunt-progress.jsonl. Check
 answered Inbox messages for this program at session start. Need a target login?
@@ -232,6 +248,14 @@ goal and notify the operator when it is ready to ship.
 ## Program notes (from portal)
 {p.get('notes') or 'none recorded'}
 """
+
+
+def merge_continuity_block(text: str) -> str:
+    if CONTINUITY_START in text and CONTINUITY_END in text:
+        before, rest = text.split(CONTINUITY_START, 1)
+        _, after = rest.split(CONTINUITY_END, 1)
+        return before.rstrip() + "\n\n" + CONTINUITY_BLOCK + after
+    return text.rstrip() + "\n\n" + CONTINUITY_BLOCK + "\n"
 
 
 FILES = {
@@ -289,10 +313,17 @@ def main() -> None:
     for sub in ("recon", "findings", "reports"):
         (workspace / sub).mkdir(exist_ok=True)
 
-    created, skipped = [], []
+    created, updated, skipped = [], [], []
     for filename in FILES:
         dest = workspace / filename
         if dest.exists() and not args.force:
+            if filename == "AGENTS.md":
+                original = dest.read_text(encoding="utf-8")
+                merged = merge_continuity_block(original)
+                if merged != original:
+                    dest.write_text(merged, encoding="utf-8")
+                    updated.append(filename)
+                    continue
             skipped.append(filename)
             continue
         dest.write_text(build_content(filename, program, args), encoding="utf-8")
@@ -300,6 +331,7 @@ def main() -> None:
 
     print(f"workspace: {workspace}")
     print(f"created:   {', '.join(created) or 'none'}")
+    print(f"updated:   {', '.join(updated) or 'none'} (managed continuity block)")
     print(f"skipped:   {', '.join(skipped) or 'none'} (already existed — use --force to overwrite)")
 
 
@@ -319,6 +351,8 @@ def _selftest() -> None:
     assert "Acme" in render_claude_local(sample)
     agents = render_agents_md(sample)
     assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
+    assert CONTINUITY_START in agents
+    assert merge_continuity_block("custom\n").startswith("custom\n")
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
     assert "DoS" in render_out_of_scope_txt(sample)
