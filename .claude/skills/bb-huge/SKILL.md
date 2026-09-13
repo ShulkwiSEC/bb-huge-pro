@@ -463,6 +463,12 @@ header automatically — no extra setup needed.
 
 `status` is a single lifecycle stage (discovered→debugging→confirmed→reported→{rewarded,denied,duplicate,n/a}) and always reflects only the current stage. For facts that need to survive a status change — e.g. a platform triaged a report as `duplicate` but you had already independently confirmed the underlying bug was real — set `status` to the platform's verdict and add a tag such as `confirmed-valid` instead of trying to hold two statuses at once. Use `bb_update_finding(id, add_tags=["confirmed-valid"])` to add without touching existing tags, `remove_tags=[...]` to drop one, or `tags=[...]` only when you intend to replace the whole list.
 
+Every `bb_create_finding` call must include `victory_message`: a first-person,
+technically specific account of how you proved the issue and its impact. Name
+the decisive exploit path and tools or techniques, keep it under 700 characters,
+and write it yourself rather than using a generic template. Discord uses this
+line as the finding announcement; its surrounding tone adapts to severity.
+
 ### Programs, Recon & Context
 
 | Tool | When to use |
@@ -712,7 +718,8 @@ bb_create_finding({
   "severity": "high",
   "field": "web",
   "program_id": 1,
-  "agent": "opencode"
+  "agent": "opencode",
+  "victory_message": "I proved cross-account access by replaying the profile request with a second user's enumerable ID and receiving the victim's PII without an ownership check."
 })
 ```
 
@@ -1137,7 +1144,8 @@ bb_create_finding({
   "severity": "high",
   "program_id": 1,
   "field": "web",
-  "agent": "opencode"
+  "agent": "opencode",
+  "victory_message": "I proved cross-account access by replaying the authenticated profile request with a second user's enumerable ID, confirming the API returned the victim's email and billing address without an ownership check."
 })
 ```
 
@@ -1154,6 +1162,7 @@ bb_create_finding({
   "agent": "opencode",
   "cwe": "CWE-79",
   "cvss": 7.2,
+  "victory_message": "I confirmed script execution by tracing the q parameter into the DOM HTML sink, bypassing the missing output encoding with a script payload, and reproducing execution in three clean browser sessions.",
   "description": "The `q` parameter on `/search` reflects unsanitized input into the DOM.",
   "poc": "## Steps\n1. Navigate to `/search?q=<script>alert(document.cookie)</script>`\n2. Observe script executes.\n\n## Payload\n```\n<script>alert(document.cookie)</script>\n```"
 })
@@ -1170,6 +1179,7 @@ bb_create_finding({
   "agent": "opencode",
   "cwe": "CWE-321",
   "cvss": 7.5,
+  "victory_message": "I recovered the hardcoded RC4 key by tracing the authentication routine's reference to offset 0x4A20 in Ghidra, confirmed the same key path in IDA, and used it to decrypt captured C2 traffic.",
   "description": "Static analysis of the binary revealed a hardcoded RC4 symmetric key at offset 0x4A20 used for C2 traffic encryption.",
   "poc": "## Evidence\n- Ghidra analysis at offset 0x4A20 shows `rc4_key = [0xDE, 0xAD, 0xBE, 0xEF, ...]`\n- IDA Pro confirms the key is referenced by the decrypt routine at 0x48F0\n- Attached: binary_analysis_output evidence record"
 })

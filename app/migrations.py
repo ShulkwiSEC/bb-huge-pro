@@ -28,6 +28,7 @@ MIGRATION_OBSERVATION_PRIORITY = "20260910_observation_priority"
 MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
 MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
 MIGRATION_WEBHOOKS = "20260912_program_webhooks"
+MIGRATION_FINDING_VICTORY_MESSAGE = "20260913_finding_victory_message"
 
 
 def run_migrations():
@@ -79,7 +80,20 @@ def _migrations():
         (MIGRATION_COVERAGE_CHECKS, _migration_coverage_checks),
         (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
         (MIGRATION_WEBHOOKS, _migration_program_webhooks),
+        (MIGRATION_FINDING_VICTORY_MESSAGE, _migration_finding_victory_message),
     ]
+
+
+def _migration_finding_victory_message(conn):
+    if "findings" not in inspect(conn).get_table_names():
+        return
+    columns = {column["name"] for column in inspect(conn).get_columns("findings")}
+    _add_column_if_missing(
+        conn,
+        columns,
+        "victory_message",
+        "ALTER TABLE findings ADD COLUMN victory_message TEXT NOT NULL DEFAULT ''",
+    )
 
 
 def _migration_coverage_checks(conn):

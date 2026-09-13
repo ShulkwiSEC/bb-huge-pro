@@ -67,6 +67,20 @@ class V2ApiTests(unittest.TestCase):
     def _login(self):
         return self.client.post("/login", data={"dev_key": self.app.config["DEV_KEY"]}, follow_redirects=True)
 
+    @patch("app.utils.notify_finding_created")
+    def test_finding_creation_persists_victory_message_and_notifies(self, notify):
+        response = self._post_json("/api/v1/findings", {
+            "title": "Cross-tenant invoice access",
+            "target": "api.example.test",
+            "severity": "high",
+            "victory_message": "I swapped the tenant-scoped invoice ID and recovered another account's PDF.",
+        })
+
+        self.assertEqual(response.status_code, 201)
+        finding = response.get_json()
+        self.assertEqual(finding["victory_message"], "I swapped the tenant-scoped invoice ID and recovered another account's PDF.")
+        self.assertEqual(notify.call_args.args[0].id, finding["id"])
+
     @patch("mcp_servers.webhook.create_webhook")
     @patch("mcp_servers.webhook.get_requests")
     @patch("mcp_servers.webhook.delete_request")

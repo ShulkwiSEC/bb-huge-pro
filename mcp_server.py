@@ -97,7 +97,7 @@ TOOLS = [
         ),
         "inputSchema": {
             "type": "object",
-            "required": ["title", "target", "severity"],
+            "required": ["title", "target", "severity", "victory_message"],
             "properties": {
                 "title": {
                     "type": "string",
@@ -156,6 +156,14 @@ TOOLS = [
                 "poc": {
                     "type": "string",
                     "description": "Markdown proof of concept and steps to reproduce",
+                },
+                "victory_message": {
+                    "type": "string",
+                    "description": (
+                        "A short first-person technical victory account written by the agent: "
+                        "name the exploit path, decisive tools or techniques, and proven impact. "
+                        "Keep it detailed but under 700 characters."
+                    ),
                 },
                 "field": {
                     "type": "string",
@@ -218,7 +226,7 @@ TOOLS = [
         "description": "Get full details of a finding by id.",
         "inputSchema": {
             "type": "object",
-            "required": ["id"],
+            "required": ["id", "victory_message"],
             "properties": {
                 "id": {"type": "integer", "description": "Finding id"},
             },
@@ -257,6 +265,10 @@ TOOLS = [
                 "cvss": {"type": "number"},
                 "description": {"type": "string"},
                 "poc": {"type": "string"},
+                "victory_message": {
+                    "type": "string",
+                    "description": "Short first-person technical account of how the agent proved the finding and its impact.",
+                },
                 "field": {
                     "type": "string",
                     "enum": ["web", "mobile", "binary", "source_code"],

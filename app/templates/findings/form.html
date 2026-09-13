@@ -224,6 +224,11 @@
         <textarea id="poc" name="poc">{{ finding.poc if finding else '' }}</textarea>
       </div>
 
+      <div class="form-group">
+        <label>Victory message</label>
+        <textarea name="victory_message" rows="3" placeholder="Short technical account of how the finding was proven">{{ finding.victory_message if finding else '' }}</textarea>
+      </div>
+
       <!-- Artifacts -->
       <div class="section-divider">Artifacts</div>
       <div class="form-group">

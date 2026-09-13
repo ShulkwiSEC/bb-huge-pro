@@ -413,7 +413,7 @@ Initialization Protocol, or seems confused → [run the theory quiz](THEORY_QUIZ
 From your agent:
 
 ```
-bb_create_finding(title="IDOR on /api/users", target="api.example.com", severity="high")
+bb_create_finding(title="IDOR on /api/users", target="api.example.com", severity="high", victory_message="I swapped the authenticated user ID and recovered another account's profile without an ownership check.")
 ```
 
 That's it. The MCP server routes it to the portal. No browser, no forms, no friction.
