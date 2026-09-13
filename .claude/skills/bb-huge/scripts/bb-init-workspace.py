@@ -30,7 +30,7 @@ Each --*-file flag points at a plain text file whose contents are copied
 verbatim (e.g. text pulled from bugbounty.sa/h1-brain by the calling agent).
 Omit a flag to fall back to a default derived from the portal record.
 
-Env: BB_HUGE_URL (default http://127.0.0.1:5000), DEV_KEY, PROGRAMS_ROOT
+Env: BB_HUGE_URL (default http://127.0.0.1:5500), DEV_KEY, PROGRAMS_ROOT
 (default <repo_root>/programs).
 """
 
@@ -41,7 +41,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
-BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from _bbenv import load_env  # noqa: E402
+
+load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
 CONTINUITY_START = "<!-- bb-huge:continuity:start -->"
 CONTINUITY_END = "<!-- bb-huge:continuity:end -->"

@@ -2,9 +2,12 @@ import sys
 import requests
 import os
 
-# Match your MCP config
-BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
-DEV_KEY  = os.environ.get("DEV_KEY", "shulkwisec_123")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from _bbenv import load_env  # noqa: E402
+
+load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
+DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
 HEADERS  = {"X-Dev-Key": DEV_KEY}
 
 def dump_attachments(finding_id):

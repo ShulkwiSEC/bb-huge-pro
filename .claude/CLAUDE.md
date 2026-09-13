@@ -30,9 +30,9 @@ see `.claude/rules/memory.md`.
 @.claude/provider-contexts/specialist.md
 
 Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act →
-Verify/checkpoint. Run `./bb-continuity status` before program work; use
-`./bb-continuity add --state <state.json>` and `./bb-continuity commit --actor
-<provider> --message <reason>` to persist immutable state. The workspace `.git/`
+Verify/checkpoint. Run `./bb-continuity status` and read `.bb-continuity/HEAD`
+before program work; use `./bb-continuity add --state <state.json>` and
+`./bb-continuity commit --actor <provider> --message <reason>` to persist immutable state. The workspace `.git/`
 versions artifacts separately and Git commits require operator authorization.
 `.bb-hunt-progress*` is the compatibility view. Claim each task
 before parallel dispatch, renew long claims with the same owner, and yield only

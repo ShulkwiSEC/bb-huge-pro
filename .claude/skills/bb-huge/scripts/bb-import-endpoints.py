@@ -10,7 +10,7 @@ Usage:
     python bb-import-endpoints.py urls.txt --program-id 3 --discovered-by katana
 
 Env vars (same convention as bb-dump-attachments.py):
-    BB_HUGE_URL   default http://127.0.0.1:5000
+    BB_HUGE_URL   default http://127.0.0.1:5500
     DEV_KEY       required
 """
 
@@ -20,7 +20,12 @@ from urllib.parse import urlparse
 
 import requests
 
-BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5000")
+import sys
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from _bbenv import load_env  # noqa: E402
+
+load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
 HEADERS = {"X-Dev-Key": DEV_KEY, "Content-Type": "application/json"}
 CHUNK_SIZE = 500

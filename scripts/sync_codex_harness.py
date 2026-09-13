@@ -127,7 +127,9 @@ def _generate() -> dict[Path, bytes]:
         b"timeout = 10\n\n"
         b"[agents]\n\n"
         b"[mcp_servers.bb-huge]\n"
-        + f'command = {json.dumps(sys.executable)}\n'.encode()
+        # Stable interpreter (matches the hook commands above), not sys.executable —
+        # otherwise --check falsely reports stale whenever a different python regenerates.
+        + b'command = "/usr/bin/python3"\n'
         + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py"))}]\n\n'.encode()
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'

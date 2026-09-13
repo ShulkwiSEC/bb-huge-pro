@@ -33,8 +33,8 @@ logging.basicConfig(
     level=logging.DEBUG,
     format="%(asctime)s %(levelname)s %(message)s",
 )
-# Redirect stderr to the log file so Flask/urllib noise never hits the pipe
-sys.stderr = open(_LOG_FILE, "a", buffering=1)
+# stderr is redirected to the log file inside main() (not at import), so importing
+# this module -- e.g. from the test suite -- never hijacks the caller's stderr.
 
 # ── Config ───────────────────────────────────────────────────────────────────
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
@@ -630,6 +630,17 @@ TOOLS = [
                     "type": "integer",
                     "description": "Program ID",
                 }
+            },
+        },
+    },
+    {
+        "name": "bb_sync_workspace",
+        "description": "Regenerate the DB-authoritative, agent-readable workspace mirror for a program (observations/, hypotheses/, findings/ as *.generated.md and surface/*.json). Read these files instead of re-fetching; they are overwritten on each sync.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer", "description": "Program ID"}
             },
         },
     },
@@ -1999,6 +2010,9 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_get_program_brief":
         return api_get(f"/programs/{args['program_id']}/brief")
 
+    elif name == "bb_sync_workspace":
+        return api_post(f"/programs/{args['program_id']}/workspace/sync", {})
+
     elif name == "bb_log_observation":
         pid = args.pop("program_id")
         return api_post(f"/programs/{pid}/observations", args)
@@ -2218,6 +2232,8 @@ def _send(obj: dict) -> None:
 
 
 def main():
+    # Route stderr to the log file so Flask/urllib noise never hits the JSON-RPC pipe.
+    sys.stderr = open(_LOG_FILE, "a", buffering=1)
     # Use binary stdin so we never hit codec/buffering issues on Windows either
     stdin = open(sys.stdin.fileno(), "rb", buffering=0)
 

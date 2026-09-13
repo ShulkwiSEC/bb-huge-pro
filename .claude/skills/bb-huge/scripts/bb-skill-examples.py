@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
 """Simple example: create -> get -> update a Program with logo_url using the REST API.
-Environment variables required:
-- BB_HUGE_URL (e.g. http://localhost:5000)
-- DEV_KEY
+Config is auto-loaded from the project-root .env (real env vars win). Keys:
+- BB_HUGE_URL (default http://127.0.0.1:5500)
+- DEV_KEY (required — from .env or the environment)
 - EXAMPLE_LOGO_URL (optional)
 """
 import os
 import requests
 import sys
 
-BB_HUGE_URL = os.environ.get('BB_HUGE_URL', 'http://localhost:5000')
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from _bbenv import load_env  # noqa: E402
+
+load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
+BB_HUGE_URL = os.environ.get('BB_HUGE_URL', 'http://127.0.0.1:5500')
 DEV_KEY = os.environ.get('DEV_KEY')
 LOGO = os.environ.get('EXAMPLE_LOGO_URL', 'https://via.placeholder.com/128.png')
 
 if not DEV_KEY:
-    print('DEV_KEY required in env', file=sys.stderr)
+    print('DEV_KEY not found in env or project-root .env', file=sys.stderr)
     sys.exit(2)
 
 headers = {'X-Dev-Key': DEV_KEY, 'Content-Type': 'application/json'}

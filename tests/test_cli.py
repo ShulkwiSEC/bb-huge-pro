@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -47,6 +48,25 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("answered abc", output)
         self.assertEqual(calls[0], ("PATCH", path, {"answer": "approved"}))
+
+    def test_workspace_sync_has_structured_output(self):
+        path = "/programs/7/workspace/sync"
+        code, output, calls = self.run_cli(
+            ["workspace", "sync", "--program", "7", "--json"],
+            {path: {"program_id": 7, "files_written": 4}},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["status"], "ok")
+        self.assertEqual(calls, [("POST", path, {})])
+
+    def test_observation_create_dry_run_does_not_call_portal(self):
+        code, output, calls = self.run_cli(
+            ["observation", "create", "--program", "7", "--title", "Signal", "--dry-run", "--json"],
+            {},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["data"]["method"], "POST")
+        self.assertEqual(calls, [])
 
 if __name__ == "__main__":
     unittest.main()
