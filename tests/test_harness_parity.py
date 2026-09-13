@@ -4,6 +4,7 @@ agent has a parsable definition in all three harnesses and
 that the generated trees are not stale. Run the sync scripts if this fails."""
 
 import json
+import re
 import importlib.util
 import subprocess
 import shutil
@@ -79,11 +80,24 @@ class HarnessParityTests(unittest.TestCase):
         self.assertEqual(codex_config["agents"]["max_concurrent_threads_per_session"], 3)
         self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "high")
         # Codex honors skills.config only from the global config layer, never a
-        # project .codex/config.toml — a per-project disable block is a proven
-        # no-op (verified via `codex debug prompt-input` and `codex exec`), so we
-        # emit none. The full skill catalog stays discoverable; the benign
-        # "skills context budget" warning only shortens descriptions.
+        # project .codex/config.toml (verified via `codex debug prompt-input` and
+        # `codex exec`), so we emit none and curate by materialization instead.
         self.assertNotIn("skills", codex_config)
+        # The Codex skills list is budget-capped (~2% of context); the full ~350
+        # library overflows it (strips all descriptions + omits skills). So the
+        # generator materializes only a curated routing set into .codex/skills,
+        # and every skill any canonical agent/rule names must be in that set.
+        codex_skills = {p.name for p in (REPO / ".codex/skills").iterdir() if p.is_dir()}
+        claude_skills = {p.name for p in (REPO / ".claude/skills").iterdir() if p.is_dir()}
+        self.assertLess(len(codex_skills), len(claude_skills))
+        self.assertLessEqual(len(codex_skills), 120)
+        ref_re = re.compile(r"(?:\.claude|\.codex|\.opencode)/skills/([a-zA-Z0-9_-]+)")
+        referenced = set()
+        for role in (REPO / ".claude/agents").glob("*.md"):
+            referenced.update(ref_re.findall(role.read_text()))
+        referenced = {n for n in referenced if (REPO / ".claude/skills" / n / "SKILL.md").is_file()}
+        self.assertTrue(referenced <= codex_skills,
+                        f"agent-referenced skills missing from .codex catalog: {sorted(referenced - codex_skills)}")
         bb_huge_skill = (REPO / ".codex/skills/bb-huge/SKILL.md").read_text()
         self.assertIn("Do not activate it for", bb_huge_skill)
         self.assertIn("mcp_servers", codex_config)
