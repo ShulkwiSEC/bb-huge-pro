@@ -72,6 +72,10 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
+        self.assertEqual(codex_config["model_reasoning_effort"], "high")
+        self.assertTrue(codex_config["agents"]["enabled"])
+        self.assertEqual(codex_config["agents"]["max_concurrent_threads_per_session"], 3)
+        self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "high")
         self.assertIn("mcp_servers", codex_config)
         # d9030a1 emits an absolute launcher path so Codex resolves it from nested program
         # workspaces; the interpreter is the stable /usr/bin/python3, not sys.executable.

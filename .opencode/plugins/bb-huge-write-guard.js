@@ -43,6 +43,6 @@ export const BbHugeWriteGuard = async ({ $ }) => ({
   "tool.execute.after": async (input, output) => {
     const tool = String(input?.tool || input?.name || output?.tool || "");
     if (!tool.includes("bb_") || !/(create|log|update|patch|delete|promote|save|add|import|generate|answer|claim|release)/i.test(tool)) return;
-    await $`python3 .claude/hooks/provider_workspace_sync.py --provider opencode`;
+    await $`python3 .claude/hooks/provider_workspace_sync.py --provider opencode --tool ${tool}`;
   },
 });

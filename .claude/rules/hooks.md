@@ -59,11 +59,13 @@ and OpenCode implementations, canonical-source boundary, and validation gate.
 - Load continuity files (prior observations, dead ends)
 - Initialize the queue
 
-**Session End** — fires before session terminates:
+**Stop / Session End** — fires when a turn or session terminates:
 - Checkpoint durable progress to portal
 - Renew claims that remain actively owned; release failed or abandoned claims
 - Update continuity files
 - Run `memory/rebuild.sh` if notes changed
+- On Codex `Stop`, return a native continuation decision once when durable state
+  is non-terminal and contains a concrete next action.
 
 **Before Compact / Yield** — fires before context loss or a provider turn ends:
 - Persist the execution cursor required by `memory.md`
@@ -111,7 +113,10 @@ All three allow edits to canonical `.claude/` sources, but reject generated prov
 `.env` files, and program `secrets.md`. Keep the guard fast, deterministic, and fail-closed only for
 known protected paths; it must not replace the portal's scope, identity, or claim enforcement.
 
-Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. OpenCode uses
+Claude and Codex also checkpoint `.bb-continuity/` on pre-compaction and stop. A Codex Stop hook
+must emit JSON; active state returns `decision: block` so Codex creates a continuation prompt,
+while terminal state returns `{}`. `stop_hook_active` prevents a hook-only infinite loop; native
+Goal mode supplies long-running continuation for an explicit terminal objective. OpenCode uses
 `"experimental.session.compacting"` before compaction and the `session.compacted`/`session.idle`
 events. Lifecycle checkpoint hooks are best-effort and never
 invent a new objective; they snapshot the current structured state or migrated progress view. A

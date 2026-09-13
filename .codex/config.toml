@@ -1,3 +1,5 @@
+model_reasoning_effort = "high"
+
 [features]
 hooks = true
 
@@ -29,6 +31,9 @@ command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provi
 timeout = 10
 
 [agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+default_subagent_reasoning_effort = "high"
 
 [mcp_servers.bb-huge]
 command = "/usr/bin/python3"

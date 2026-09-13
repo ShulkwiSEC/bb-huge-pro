@@ -63,6 +63,42 @@ class ContinuityTests(unittest.TestCase):
         (self.root / ".bb-worktree.json").write_text("{}")
         self.assertTrue(is_worker(self.root))
 
+    def test_codex_stop_continues_active_mission_once(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
+        stop_output = runpy.run_path(hook)["_codex_stop_output"]
+        state = {"phase": "hunting", "next_action": "Test the next in-scope host."}
+        self.assertEqual(stop_output(state, {})["decision"], "block")
+        self.assertEqual(stop_output(state, {"stop_hook_active": True}), {})
+        self.assertEqual(stop_output({**state, "phase": "completed"}, {}), {})
+
+    def test_opencode_checkpoint_does_not_wait_for_tui_stdin(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
+        process = subprocess.Popen(
+            ["python", str(hook), "--provider", "opencode", "--event", "session.idle"],
+            cwd=self.root, stdin=subprocess.PIPE,
+        )
+        try:
+            self.assertEqual(process.wait(timeout=2), 0)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            if process.stdin:
+                process.stdin.close()
+
+    def test_opencode_workspace_sync_does_not_wait_for_tui_stdin(self):
+        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_workspace_sync.py"
+        process = subprocess.Popen(
+            ["python", str(hook), "--provider", "opencode", "--tool", "bb_update_program"],
+            cwd=self.root, stdin=subprocess.PIPE,
+        )
+        try:
+            self.assertEqual(process.wait(timeout=2), 0)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            if process.stdin:
+                process.stdin.close()
+
     def test_legacy_progress_becomes_structured_state(self):
         state = state_from_progress(
             "Status: hunting\nSession ID: c1\nUpdated at: now\n\n## Objective\nFind proof.\n\n"

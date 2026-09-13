@@ -59,6 +59,13 @@ viewpoints (see `brainstorm-poll.md`):
 
 ## Continuous mission loop
 
+When the operator explicitly gives a terminal, long-running objective and the
+provider exposes native Goal mode or a goal tool, start that goal immediately
+with the operator's outcome as its completion criterion. In Codex, use `/goal`
+in an interactive CLI/IDE session or `create_goal` when that tool is available.
+The native goal owns turn continuation; the continuity store owns recovery
+across compaction, interruption, and later sessions.
+
 At loop entry, run `./bb-continuity status` (or `scripts/bb-continuity status`
 at repository root) and load its checkpoint before consulting the compatibility
 progress view. At every Verify/checkpoint boundary, stage complete state with

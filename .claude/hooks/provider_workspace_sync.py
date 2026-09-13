@@ -50,12 +50,16 @@ def program_id(payload, root):
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--provider", choices=("claude", "codex", "opencode"), required=True)
+    parser.add_argument("--tool", default="")
     args = parser.parse_args()
-    try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, TypeError):
+    if args.provider == "opencode":
         payload = {}
-    tool = str(payload.get("tool_name") or payload.get("tool") or payload.get("name") or "")
+    else:
+        try:
+            payload = json.load(sys.stdin)
+        except (json.JSONDecodeError, TypeError):
+            payload = {}
+    tool = str(args.tool or payload.get("tool_name") or payload.get("tool") or payload.get("name") or "")
     if "bb_" not in tool or not MUTATING.search(tool):
         return 0
     root = Path(payload.get("cwd") or os.getcwd()).resolve()
