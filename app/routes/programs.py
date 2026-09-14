@@ -5,6 +5,7 @@ import threading
 from datetime import datetime, timezone
 from flask import (Blueprint, render_template, request, redirect,
                    url_for, flash, current_app, jsonify)
+from sqlalchemy import func
 from .. import db
 from .. import mailclient
 from ..models import (
@@ -28,6 +29,7 @@ from ..models import (
     Artifact,
     Finding,
     Hypothesis,
+    InboxMessage,
     Observation,
     Program,
     ProgramWebhook,
@@ -60,8 +62,86 @@ programs_bp = Blueprint("programs", __name__)
 @login_required
 def list_programs():
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
+    stats = {p.id: p.stats() for p in programs}
+
+    def counts(column, *where):
+        q = db.session.query(column, func.count()).filter(*where).group_by(column)
+        return dict(q.all())
+
+    obs = counts(Observation.program_id)
+    obs_open = counts(Observation.program_id, Observation.status.in_(["open", "testing"]))
+    hyp = counts(Hypothesis.program_id)
+    hyp_open = counts(Hypothesis.program_id, Hypothesis.status.in_(["open", "testing"]))
+    assets = counts(Asset.program_id)
+    identities = counts(Identity.program_id)
+    inbox = counts(InboxMessage.program_id, InboxMessage.status == "pending")
+    last = {}
+    for column, stamp in [(Observation.program_id, Observation.updated_at),
+                          (Hypothesis.program_id, Hypothesis.updated_at),
+                          (Finding.program_id, Finding.updated_at),
+                          (ReconEntry.program_id, ReconEntry.created_at)]:
+        for pid, when in db.session.query(column, func.max(stamp)).group_by(column):
+            if when and (pid not in last or when > last[pid]):
+                last[pid] = when
+
+    def plural(n, one, many=None):
+        return f"{n} {one if n == 1 else many or one + 's'}"
+
+    now = datetime.now(timezone.utc)
+    rows = {}
+    for p in programs:
+        s = stats[p.id]
+        when = last.get(p.id) or p.updated_at
+        if when and when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        age = (now - when).total_seconds() if when else None
+        row = dict(obs=obs.get(p.id, 0), obs_open=obs_open.get(p.id, 0),
+                   hyp=hyp.get(p.id, 0), hyp_open=hyp_open.get(p.id, 0),
+                   assets=assets.get(p.id, 0), identities=identities.get(p.id, 0),
+                   inbox=inbox.get(p.id, 0), recon=len(p.recon), age=age,
+                   scope=len([line for line in p.scope_in.splitlines() if line.strip()]),
+                   recent=sorted(p.findings, key=lambda f: f.created_at or now, reverse=True)[:3])
+        confirmed = s["by_status"]["confirmed"]
+        if not p.active:
+            row["heat"] = "paused"
+        elif confirmed or row["inbox"]:
+            row["heat"] = "needs"
+        elif age is not None and age < 7 * 86400:
+            row["heat"] = "progress"
+        else:
+            row["heat"] = "idle"
+        detail = url_for("programs.detail", pid=p.id)
+        if not p.active:
+            row["next"] = ("Research paused", None, None)
+        elif row["inbox"]:
+            row["next"] = (f"{plural(row['inbox'], 'operator question')} waiting",
+                           "Answer", url_for("inbox.index", program_id=p.id))
+        elif confirmed:
+            row["next"] = (f"{confirmed} confirmed · ready to report", "Review",
+                           url_for("findings.list_findings", program_id=p.id, status="confirmed"))
+        elif not p.scope_in.strip():
+            row["next"] = ("Scope not set", "Add scope", url_for("programs.edit_program", pid=p.id))
+        elif row["hyp_open"]:
+            row["next"] = (f"{plural(row['hyp_open'], 'hypothesis', 'hypotheses')} to validate", "Validate", detail + "#hypotheses")
+        elif row["obs_open"]:
+            row["next"] = (f"{plural(row['obs_open'], 'observation')} to triage", "Triage", detail + "#observations")
+        elif not row["recon"]:
+            row["next"] = ("No recon yet", "Start recon", detail + "#recon")
+        else:
+            row["next"] = ("Surface mapped · keep exploring", "Hunt", detail)
+        rows[p.id] = row
     return render_template("programs/list.html", programs=programs,
-                           program_stats={p.id: p.stats() for p in programs})
+                           program_stats=stats, rows=rows)
+
+
+@programs_bp.route("/programs/<int:pid>/active/toggle", methods=["POST"])
+@login_required
+def toggle_active(pid):
+    program = Program.query.get_or_404(pid)
+    program.active = not program.active
+    db.session.commit()
+    flash(f"{program.name} {'resumed' if program.active else 'paused'}.", "info")
+    return redirect(url_for("programs.list_programs"))
 
 
 # ── Detail ────────────────────────────────────────────────────────────────────

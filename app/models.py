@@ -267,6 +267,8 @@ class Program(db.Model):
     def tech_stack(self, value):
         if value is None:
             value = []
+        elif isinstance(value, str) and value.strip().startswith("["):
+            value = _load_json(value, [])
         elif isinstance(value, str):
             value = [item.strip() for item in value.split(",") if item.strip()]
         self._tech_stack = _dump_json(value, [])

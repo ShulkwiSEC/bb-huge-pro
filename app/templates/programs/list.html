@@ -1,15 +1,10 @@
 {% extends "base.html" %}
+{% from "programs/_program_row.html" import program_row with context %}
 {% block title %}Programs{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/programs.css') }}">{% endblock %}
 {% block content %}
-{% set totals = namespace(findings=0, confirmed=0, rewarded=0, ready=0) %}
-{% for p in programs %}
-  {% set s = program_stats[p.id] %}
-  {% set totals.findings = totals.findings + s.total %}
-  {% set totals.confirmed = totals.confirmed + s.by_status.confirmed %}
-  {% set totals.rewarded = totals.rewarded + s.by_status.rewarded %}
-  {% if p.active and s.by_status.confirmed %}{% set totals.ready = totals.ready + 1 %}{% endif %}
-{% endfor %}
+{% set heats = rows.values()|map(attribute='heat')|list %}
+{% set groups = [('needs', 'Needs you'), ('progress', 'In progress'), ('idle', 'Idle'), ('paused', 'Paused')] %}
 <div class="container programs-page">
   <div class="page-header">
     <div class="page-title">Programs</div>
@@ -17,56 +12,36 @@
     <div class="program-add"><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add Program</a></div>
   </div>
   <dl class="portfolio-stats" aria-label="Portfolio overview">
-    <div><dt>Active programs</dt><dd>{{ programs|selectattr('active')|list|length }}<small> / {{ programs|length }}</small></dd></div>
-    <div><dt>Total findings</dt><dd>{{ totals.findings }}</dd></div>
-    <div><dt>Confirmed</dt><dd class="stat-confirmed">{{ totals.confirmed }}</dd></div>
-    <div><dt>Rewarded findings</dt><dd>{{ totals.rewarded }}</dd></div>
+    <div><dt>Active</dt><dd>{{ programs|selectattr('active')|list|length }}<small> / {{ programs|length }}</small></dd></div>
+    <div><dt>Open signals</dt><dd>{{ rows.values()|sum(attribute='obs_open') + rows.values()|sum(attribute='hyp_open') }}</dd></div>
+    <div><dt>Findings</dt><dd>{{ program_stats.values()|sum(attribute='total') }}</dd></div>
+    <div><dt>Confirmed</dt><dd class="stat-confirmed">{{ program_stats.values()|map(attribute='by_status')|sum(attribute='confirmed') }}</dd></div>
+    <div><dt>Needs you</dt><dd class="{{ 'stat-needs' if 'needs' in heats }}">{{ heats|select('equalto', 'needs')|list|length }}</dd></div>
   </dl>
   {% if programs %}
   <form class="programs-controls" id="programs-controls" role="search" aria-label="Filter programs">
-    <div class="programs-search"><label for="prog-search">Search portfolio</label><input type="text" id="prog-search" placeholder="Name, technology, platform, or scope…" autocomplete="off"></div>
+    <div class="programs-search"><label for="prog-search">Search</label><input type="text" id="prog-search" placeholder="Name, technology, platform, or scope…" autocomplete="off"></div>
     <div><label for="prog-platform">Platform</label><select id="prog-platform"><option value="all">All platforms</option>{% for platform in programs|map(attribute='platform')|unique|sort %}<option value="{{ platform }}">{{ platform }}</option>{% endfor %}</select></div>
-    <div><label for="prog-sort">Sort by</label><select id="prog-sort"><option value="default">Active first</option><option value="name">Name A–Z</option><option value="confirmed">Most confirmed</option><option value="findings">Most findings</option><option value="critical">Most critical</option><option value="rewarded">Most rewarded</option><option value="newest">Newest added</option><option value="oldest">Oldest added</option></select></div>
+    <div><label for="prog-sort">Sort by</label><select id="prog-sort"><option value="default">Name</option><option value="activity">Recent activity</option><option value="signals">Most signals</option><option value="findings">Most findings</option><option value="confirmed">Most confirmed</option><option value="newest">Newest added</option><option value="oldest">Oldest added</option></select></div>
   </form>
   <div class="programs-filter-row">
-    <div class="programs-filters" role="group" aria-label="Program status">
+    <div class="programs-filters" role="group" aria-label="Program state">
       <button type="button" class="fopt" data-filter="all" aria-pressed="true">All <span>{{ programs|length }}</span></button>
-      <button type="button" class="fopt" data-filter="active" aria-pressed="false">Active <span>{{ programs|selectattr('active')|list|length }}</span></button>
-      <button type="button" class="fopt" data-filter="inactive" aria-pressed="false">Inactive <span>{{ programs|rejectattr('active')|list|length }}</span></button>
-      <button type="button" class="fopt" data-filter="ready" aria-pressed="false" title="Active programs with confirmed findings">Ready to report <span>{{ totals.ready }}</span></button>
+      {% for key, label in groups %}<button type="button" class="fopt" data-filter="{{ key }}" aria-pressed="false">{{ label }} <span>{{ heats|select('equalto', key)|list|length }}</span></button>{% endfor %}
     </div>
     <p id="programs-count" role="status" aria-live="polite">{{ programs|length }} of {{ programs|length }} programs</p>
   </div>
-  <div class="programs-grid" id="programs-grid">
-    {% for p in programs %}
-    {% set s = program_stats[p.id] %}
-    <article class="program-card" data-name="{{ p.name|lower }}" data-search="{{ (p.name ~ ' ' ~ p.platform ~ ' ' ~ p.field ~ ' ' ~ p.summary ~ ' ' ~ p.scope_in ~ ' ' ~ p.tech_stack|join(' '))|lower }}"
-      data-platform="{{ p.platform }}" data-active="{{ 'true' if p.active else 'false' }}" data-order="{{ loop.index }}"
-      data-findings="{{ s.total }}" data-critical="{{ s.by_severity.critical }}" data-confirmed="{{ s.by_status.confirmed }}" data-rewarded="{{ s.by_status.rewarded }}" data-created="{{ p.created_at.strftime('%Y%m%d%H%M%S') if p.created_at else '0' }}">
-      <div class="pc-platform-row">
-        <span class="pc-platform">{{ p.platform }}</span>
-        <span class="pc-status {{ 'is-active' if p.active }}">{{ 'Active' if p.active else 'Inactive' }}</span>
+  <div id="programs-groups">
+    {% for key, label in groups %}
+    <section class="program-group" data-group="{{ key }}" aria-labelledby="group-{{ key }}"{% if key not in heats %} hidden{% endif %}>
+      <h2 class="group-title heat-{{ key }}" id="group-{{ key }}">{{ label }} <span></span></h2>
+      <div class="programs-list">
+        {% for p in programs if rows[p.id].heat == key %}{{ program_row(p, program_stats[p.id], rows[p.id], loop.index) }}{% endfor %}
       </div>
-      <div class="pc-head">
-        <div class="pc-logo" aria-hidden="true"><span>{{ p.name[:1]|upper }}</span>{% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</div>
-        <div class="pc-identity"><h2><a href="{{ url_for('programs.detail', pid=p.id) }}">{{ p.name }}</a></h2><p>{{ p.field }} program</p></div>
-      </div>
-      <p class="pc-summary">{{ p.summary or 'No brief yet. Add a summary to capture your research focus.' }}</p>
-      <div class="pc-tech" aria-label="Technologies">{% for tech in p.tech_stack[:3] %}<span>{{ tech }}</span>{% else %}<span class="pc-unset">Tech stack not added</span>{% endfor %}{% if p.tech_stack|length > 3 %}<span title="{{ p.tech_stack[3:]|join(', ') }}">+{{ p.tech_stack|length - 3 }}</span>{% endif %}</div>
-      <dl class="pc-stats"><div><dt>Findings</dt><dd>{{ s.total }}</dd></div><div><dt>Critical / high</dt><dd class="{{ 'pc-risk' if s.by_severity.critical + s.by_severity.high }}">{{ s.by_severity.critical }} / {{ s.by_severity.high }}</dd></div><div><dt>Recon entries</dt><dd>{{ p.recon|length }}</dd></div></dl>
-      <div class="pc-severity" role="img" aria-label="Severity mix: {{ s.by_severity.critical }} critical, {{ s.by_severity.high }} high, {{ s.by_severity.medium }} medium, {{ s.by_severity.low }} low, {{ s.by_severity.info }} info">{% for severity, count in s.by_severity.items() %}{% if count %}<span style="flex:{{ count }};background:{{ severity_color(severity) }}" title="{{ count }} {{ severity }}"></span>{% endif %}{% endfor %}</div>
-      <div class="pc-next">
-        {% if not p.active %}<span>Research paused</span><a href="{{ url_for('programs.edit_program', pid=p.id) }}">Manage program ↗</a>
-        {% elif s.by_status.confirmed %}<span class="stat-confirmed">{{ s.by_status.confirmed }} confirmed · ready to report</span><a href="{{ url_for('findings.list_findings', program_id=p.id, status='confirmed') }}">Review findings ↗</a>
-        {% elif not p.scope_in|trim %}<span>Set the research boundaries</span><a href="{{ url_for('programs.edit_program', pid=p.id) }}">Add scope ↗</a>
-        {% elif not p.recon %}<span>Scope added · start exploring</span><a href="{{ url_for('programs.detail', pid=p.id) }}#recon">Open recon ↗</a>
-        {% else %}<span>{{ s.by_status.rewarded }} rewarded · keep exploring</span><a href="{{ url_for('programs.detail', pid=p.id) }}">Open workspace ↗</a>{% endif %}
-      </div>
-      <footer class="pc-footer"><span>{{ 'Scope added' if p.scope_in|trim else 'Scope not added' }}</span><span>Added {{ p.created_at.strftime('%d %b %Y') if p.created_at else '—' }}</span></footer>
-    </article>
+    </section>
     {% endfor %}
   </div>
-  <div id="no-results" class="programs-empty" hidden><h2>No matching programs</h2><p>Try another search or clear your filters to see the whole portfolio.</p><button type="button" class="btn btn-ghost" id="programs-reset">Clear filters</button></div>
+  <div id="no-results" class="programs-empty" hidden><h2>No matching programs</h2><p>Try another search or clear your filters.</p><button type="button" class="btn btn-ghost" id="programs-reset">Clear filters</button></div>
   {% else %}
   <div class="programs-empty"><h2>No programs yet</h2><p>Add a program to organize its scope, research, and findings.</p><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add your first program</a></div>
   {% endif %}
