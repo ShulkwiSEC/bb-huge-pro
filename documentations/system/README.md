@@ -21,6 +21,7 @@ not launch or manage provider SDK sessions.
 12. [Platform-specific reporting](15-platform-reporting.md)
 13. [Finding HTML report export](16-report-export.md)
 14. [Adding a bug bounty platform (runbook)](17-adding-a-platform.md)
+15. [Pre-submission vulnerability evaluation](../vulnerability-evaluation/README.md) *(planned)*
 
 For resuming a hunt in a fresh interactive provider session, use
 [`interactive-session-resume.md`](../../.claude/skills/bb-huge/references/interactive-session-resume.md).

@@ -20,8 +20,6 @@ app/static/uploads/*
 .DS_Store
 *.log
 .omo
-# Community security skills bundle (numbered dirs), not the numbered system docs
-.claude/skills/[0-9][0-9]-*/
 .understand-anything/
 discord_server_init.py
 fine_tune_dataset.jsonl
@@ -43,9 +41,4 @@ graphify-out/
 .bb-hunt-progress.jsonl
 .bb-continuity/
 .serena/
-.codex/skills/
 .playwright-mcp/
-.opencode/skills/
-mcp_servers/yeswehack-mcp/
-mcp_servers/bugcrowd-mcp/
-mcp_servers/intigriti-mcp/
