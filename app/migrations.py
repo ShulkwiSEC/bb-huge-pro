@@ -31,6 +31,7 @@ MIGRATION_WEBHOOKS = "20260912_program_webhooks"
 MIGRATION_FINDING_VICTORY_MESSAGE = "20260913_finding_victory_message"
 MIGRATION_VULNERABILITY_EVALUATIONS = "20260914_vulnerability_evaluations"
 MIGRATION_FINDING_RESOLUTION = "20260914_finding_resolution"
+MIGRATION_EVALUATION_COLUMNS_BACKFILL = "20260914_evaluation_columns_backfill"
 
 
 def run_migrations():
@@ -85,7 +86,26 @@ def _migrations():
         (MIGRATION_FINDING_VICTORY_MESSAGE, _migration_finding_victory_message),
         (MIGRATION_VULNERABILITY_EVALUATIONS, _migration_vulnerability_evaluations),
         (MIGRATION_FINDING_RESOLUTION, _migration_finding_resolution),
+        (MIGRATION_EVALUATION_COLUMNS_BACKFILL, _migration_evaluation_columns_backfill),
     ]
+
+
+def _migration_evaluation_columns_backfill(conn):
+    """Self-heal DBs where 20260914_vulnerability_evaluations was recorded as applied before
+    its handler added these columns (the migration body was edited after the version was
+    already recorded, so it can never re-run). Idempotent: a no-op where the columns exist."""
+    inspector = inspect(conn)
+    tables = inspector.get_table_names()
+    for table in ("hypotheses", "findings"):
+        if table not in tables:
+            continue
+        columns = {column["name"] for column in inspector.get_columns(table)}
+        _add_column_if_missing(conn, columns, "asset_id", f"ALTER TABLE {table} ADD COLUMN asset_id INTEGER REFERENCES assets(id)")
+        _add_column_if_missing(conn, columns, "endpoint_id", f"ALTER TABLE {table} ADD COLUMN endpoint_id INTEGER REFERENCES endpoints(id)")
+    if "artifacts" in tables:
+        columns = {column["name"] for column in inspector.get_columns("artifacts")}
+        _add_column_if_missing(conn, columns, "sha256", "ALTER TABLE artifacts ADD COLUMN sha256 VARCHAR(64)")
+        _add_column_if_missing(conn, columns, "metadata_json", "ALTER TABLE artifacts ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
 
 
 def _migration_finding_resolution(conn):
