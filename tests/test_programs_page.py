@@ -47,10 +47,31 @@ class ProgramsPageTests(unittest.TestCase):
             db.session.commit()
         page = self.client.get("/programs")
         self.assertEqual(page.status_code, 200)
-        for text in [b"Atlas &lt;Cloud&gt;", b"Python", b"1 confirmed", b"Research paused", b"Add scope", b"3 of 3 programs", b"status=confirmed", b'data-confirmed="1"', b'class="pc-platform">hackerone</span>', b"web program"]:
+        for text in [b"Atlas &lt;Cloud&gt;", b"Python", b"1 confirmed \xc2\xb7 ready to report", b"Research paused", b"Add scope", b"3 of 3 programs", b"status=confirmed", b'data-confirmed="1"', b'data-heat="needs"', b'data-heat="paused"', b'data-heat="progress"', b">hackerone</span>"]:
             self.assertIn(text, page.data)
         self.assertNotIn(b"Atlas <Cloud>", page.data)
-        self.assertEqual(page.data.count(b'class="program-card"'), 3)
+        self.assertEqual(page.data.count(b'<article class="program-row'), 3)
+
+    def test_tech_stack_accepts_json_string(self):
+        program = Program(name="Json", workspace_slug="json", tech_stack='["nginx", "PHP"]')
+        self.assertEqual(program.tech_stack, ["nginx", "PHP"])
+        program.tech_stack = "[]"
+        self.assertEqual(program.tech_stack, [])
+        program.tech_stack = "React, Go"
+        self.assertEqual(program.tech_stack, ["React", "Go"])
+
+    def test_toggle_active_pauses_and_resumes(self):
+        with self.app.app_context():
+            program = Program(name="Orbit", workspace_slug="orbit")
+            db.session.add(program)
+            db.session.commit()
+            pid = program.id
+        self.assertEqual(self.client.post(f"/programs/{pid}/active/toggle").status_code, 302)
+        with self.app.app_context():
+            self.assertFalse(db.session.get(Program, pid).active)
+        self.client.post(f"/programs/{pid}/active/toggle")
+        with self.app.app_context():
+            self.assertTrue(db.session.get(Program, pid).active)
 
 if __name__ == "__main__":
     unittest.main()
