@@ -11,7 +11,7 @@
   "mcp": {
     "bb-huge": {
       "type": "local",
-      "command": ["python", ".opencode/run-bb-huge-mcp.py"],
+      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 .opencode/run-bb-huge-mcp.py"],
       "enabled": true
     },
     "cloakbrowser": {
@@ -28,19 +28,19 @@
     "bugcrowd": {
       "type": "local",
       "comment": "Community read-only Bugcrowd MCP. Run scripts/setup_platform_mcps.sh; needs BUGCROWD_API_USERNAME/PASSWORD.",
-      "command": ["python", "scripts/run_platform_mcp.py", "bugcrowd"],
+      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 scripts/run_platform_mcp.py bugcrowd"],
       "enabled": true
     },
     "yeswehack": {
       "type": "local",
       "comment": "Community read-only YesWeHack MCP. Run scripts/setup_platform_mcps.sh; needs YWH_PAT.",
-      "command": ["python", "scripts/run_platform_mcp.py", "yeswehack"],
+      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 scripts/run_platform_mcp.py yeswehack"],
       "enabled": true
     },
     "intigriti": {
       "type": "local",
       "comment": "Community read-only Intigriti MCP. Run scripts/setup_platform_mcps.sh; needs INTIGRITI_API_TOKEN.",
-      "command": ["python", "scripts/run_platform_mcp.py", "intigriti"],
+      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 scripts/run_platform_mcp.py intigriti"],
       "enabled": true
     }
   },

@@ -5,6 +5,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -26,7 +27,10 @@ def codex_config() -> Path:
 
 
 def expected_args() -> list[str]:
-    return [str(ROOT / "scripts" / "run_bb_huge_mcp.py")]
+    command = "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec " + shlex.join([
+        sys.executable, str(ROOT / "scripts" / "run_bb_huge_mcp.py")
+    ])
+    return ["-fc", command]
 
 
 def read_config(path: Path) -> tuple[str, dict]:
@@ -38,7 +42,7 @@ def install_codex_mcp(path: Path) -> str:
     text, config = read_config(path)
     existing = config.get("mcp_servers", {}).get("bb-huge")
     if existing:
-        if existing.get("command") == sys.executable and existing.get("args") == expected_args():
+        if existing.get("command") == "/usr/bin/zsh" and existing.get("args") == expected_args():
             return "already installed"
         raise RuntimeError("bb-huge MCP already exists with different settings; left unchanged")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +52,7 @@ def install_codex_mcp(path: Path) -> str:
             shutil.copy2(path, backup)
     block = (
         f"{BEGIN}\n[mcp_servers.bb-huge]\n"
-        f"command = {json.dumps(sys.executable)}\n"
+        f'command = "/usr/bin/zsh"\n'
         f"args = {json.dumps(expected_args())}\nrequired = true\n{END}\n"
     )
     path.write_text(text.rstrip() + ("\n\n" if text.strip() else "") + block)
@@ -185,7 +189,7 @@ def report() -> dict:
     try:
         config = read_config(path)[1]
         server = config.get("mcp_servers", {}).get("bb-huge")
-        mcp = "ok" if server and server.get("args") == expected_args() else "missing_or_mismatched"
+        mcp = "ok" if server and server.get("command") == "/usr/bin/zsh" and server.get("args") == expected_args() else "missing_or_mismatched"
     except (OSError, tomllib.TOMLDecodeError) as error:
         mcp = f"invalid_config: {error}"
     return {

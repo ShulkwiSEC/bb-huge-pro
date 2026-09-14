@@ -95,9 +95,10 @@ operator gate.
    - `.opencode/opencode.json` (`"type":"local"`, `"enabled":true`).
    - the Codex generator block in `scripts/sync_codex_harness.py` (TOML has no clean
      disable flag — an active `[mcp_servers.<name>]` block, or `#`-commented to ship off).
-4. **Add any token slot** to `.env.example` (and document it). Tokens live in `.env` or
-   the operator's shell rc (exported); the wrapper's `load_dotenv(override=False)` won't
-   clobber shell env. Public servers need no empty placeholder.
+4. **Add any token slot** to `.env.example` (and document it). Provider MCP commands
+   launch through `/usr/bin/zsh -fc`, source `~/.zshrc` with `set -a`, suppress profile
+   output, then `exec` the server. This supports non-exported assignments without
+   contaminating MCP stdio; each Python wrapper retains `.env` as fallback.
 
 If no runnable/safe MCP exists, document the API/CLI in the reference and stop — don't
 ship a guessed or broken server.

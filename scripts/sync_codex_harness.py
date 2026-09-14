@@ -26,6 +26,7 @@ Usage: python3 scripts/sync_codex_harness.py
 
 import json
 import re
+import shlex
 import shutil
 import sys
 import tomllib
@@ -182,6 +183,16 @@ def _generate() -> dict[Path, bytes]:
 
     # A project config layer is required for the installed role loader to scan
     # .codex/agents/. This empty table changes no operator policy.
+    profile = "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec "
+    bb_huge_command = profile + shlex.join([
+        "/usr/bin/python3", str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py")
+    ])
+    platform_commands = {
+        name: profile + shlex.join([
+            "/usr/bin/python3", str(REPO_ROOT / "scripts" / "run_platform_mcp.py"), name
+        ])
+        for name in ("bugcrowd", "yeswehack", "intigriti")
+    }
     desired[Path("config.toml")] = (
         b'model_reasoning_effort = "high"\n\n'
         b"[features]\n"
@@ -214,10 +225,8 @@ def _generate() -> dict[Path, bytes]:
         b"max_concurrent_threads_per_session = 3\n"
         b'default_subagent_reasoning_effort = "high"\n\n'
         b"[mcp_servers.bb-huge]\n"
-        # Stable interpreter (matches the hook commands above), not sys.executable —
-        # otherwise --check falsely reports stale whenever a different python regenerates.
-        + b'command = "/usr/bin/python3"\n'
-        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py"))}]\n\n'.encode()
+        + b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(bb_huge_command)}]\n\n'.encode()
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n\n'
@@ -228,14 +237,14 @@ def _generate() -> dict[Path, bytes]:
         b'command = "/usr/bin/python3"\n'
         + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "hackerone"]\n\n'.encode()
         + b"[mcp_servers.bugcrowd]\n"
-        b'command = "/usr/bin/python3"\n'
-        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "bugcrowd"]\n\n'.encode()
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(platform_commands["bugcrowd"])}]\n\n'.encode()
         + b"[mcp_servers.yeswehack]\n"
-        b'command = "/usr/bin/python3"\n'
-        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "yeswehack"]\n\n'.encode()
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(platform_commands["yeswehack"])}]\n\n'.encode()
         + b"[mcp_servers.intigriti]\n"
-        b'command = "/usr/bin/python3"\n'
-        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "intigriti"]\n'.encode()
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(platform_commands["intigriti"])}]\n'.encode()
     )
 
     agents = CLAUDE_DIR / "agents"
