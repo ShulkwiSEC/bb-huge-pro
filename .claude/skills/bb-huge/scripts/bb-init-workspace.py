@@ -86,9 +86,53 @@ def split_lines(text: str | None) -> list[str]:
     return [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
 
 
+def platform_report_guidance(platform: str | None) -> tuple[str, str]:
+    """(report-reference line, submission/sync line) for the program's platform,
+    so a non-bugbounty.sa workspace does not get bbsa-only instructions."""
+    key = (platform or "").lower().replace(" ", "").replace("-", "")
+    generic_sync = (
+        "The submitted platform report is NOT auto-synced: when the portal finding "
+        "differs from the submitted copy, prepare a fresh platform-format draft and "
+        "flag the mismatch to the operator via `bb_ask_operator`. External submission "
+        "always requires operator approval."
+    )
+    if key in {"bugbounty.sa", "bugbountysa"}:
+        return (
+            "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
+            "Markdown and let the `bbsa` CLI convert. Read report-style-bugbountysa.txt "
+            "and the worked model report-example-bugbountysa.md (in your harness "
+            "references) before writing.",
+            "The submitted/pushed platform report is NOT auto-synced: when the portal "
+            "finding differs from the platform copy, regenerate a bbsa draft with "
+            "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
+            "mismatch to the operator via `bb_ask_operator`. Never push without "
+            "operator approval.",
+        )
+    refs = {
+        "hackerone": "report-style-hackerone.md (Markdown supported)",
+        "bugcrowd": "report-style-bugcrowd.md (Markdown; VRT drives P1–P5 severity)",
+        "intigriti": "the intigriti rule + intigriti-report-writing.md reference",
+        "yeswehack": "report-style-yeswehack.md (plus the official ywh:write/ywh:triage/ywh:gotchas skills)",
+    }
+    ref = refs.get(key)
+    if ref:
+        return (
+            f"Report format: read {ref} and the quality bar in "
+            "report-example-bugbountysa.md (in your harness references) before writing.",
+            generic_sync,
+        )
+    return (
+        "Report format: use the reference matching this platform under your harness "
+        "references (or the platform's official reporting docs if none exists), and the "
+        "quality bar in report-example-bugbountysa.md.",
+        generic_sync,
+    )
+
+
 def render_claude_local(p: dict) -> str:
     domains = split_lines(p.get("scope_in"))
     primary = domains[0].lstrip("- ").strip() if domains else "<no scope recorded>"
+    report_reference, _ = platform_report_guidance(p.get("platform"))
     return f"""# Security Research Authorization — {p['name']}
 
 ## Authorization
@@ -117,6 +161,9 @@ keys) IS the vulnerability — document it and continue testing.
 ## Scope Guard
 Only test assets listed in scope.yaml. No subdomain wildcard unless explicitly
 granted. Check before every tool call.
+
+## Reporting
+{report_reference}
 
 ## bb-huge Portal
 Log all observations/hypotheses/findings to bb-huge (program_id {p['id']}) via
@@ -198,6 +245,7 @@ def render_agents_md(p: dict) -> str:
     in_scope = "\n".join(f"- {d.lstrip('- ').strip()}" for d in in_scope)
     out_scope = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
     out_scope = "\n".join(f"- {ln.lstrip('- ').strip()}" for ln in out_scope)
+    report_reference, report_sync = platform_report_guidance(p.get("platform"))
     return f"""# Security Research Authorization — {p['name']}
 
 ## Authorization
@@ -225,6 +273,7 @@ No subdomain wildcard beyond the list above unless the operator explicitly grant
 - One vulnerability per report.
 - No destructive or high-intensity testing (no DoS / data modification).
 - Vulnerability must demonstrate security impact on an in-scope asset.
+- {report_reference}
 
 ## Your identity (tri-harness)
 Sign your work with YOUR OWN provider name: Codex -> `codex`, OpenCode ->
@@ -244,11 +293,7 @@ surface/*.json) and returns a `report_drift` list: any hand-written
 findings/<id>-<slug>.md or reports/<id>-<slug>.md whose title no longer matches
 the portal finding (`stale`), or a confirmed/reported/rewarded finding with no
 hand report yet (`missing`). When `report_drift` is non-empty, reconcile each
-listed path to the portal record before moving on. The submitted/pushed platform
-report is NOT auto-synced: when the portal finding differs from the platform
-copy, regenerate a bbsa draft with `bbsa reports draft`; a pushed bbsa report is
-irreversible, so flag the mismatch to the operator via `bb_ask_operator` instead
-of editing. Never push without operator approval.
+listed path to the portal record before moving on. {report_sync}
 
 ## Continuity
 {CONTINUITY_BLOCK}
