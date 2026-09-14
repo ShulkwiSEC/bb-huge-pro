@@ -72,6 +72,11 @@ Canonical detail: `.claude/references/report-style-bugbountysa.txt` and
 
 ## Adding a new platform
 
+> Full operational runbook (report reference + MCP/tooling wiring across all three
+> harnesses + platform-aware workspace generator + migrating existing workspaces +
+> validation + gotchas): **`17-adding-a-platform.md`**. The steps below are the
+> reporting-reference subset.
+
 1. Verify current behavior from official documentation or observed requests;
    save reusable facts in `memory/platforms/<platform>.md`.
 2. Add `.claude/references/report-style-<platform>.md` with a copy-ready

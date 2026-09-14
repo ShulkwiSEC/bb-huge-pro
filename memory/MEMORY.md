@@ -75,6 +75,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 # Playbook Index
 
 - [[playbooks/README|Playbook memory]]
+- [[playbooks/adding-a-platform|Adding a bug bounty platform]] — report style + MCP wiring + workspace generator + migration runbook
 
 ---
 
