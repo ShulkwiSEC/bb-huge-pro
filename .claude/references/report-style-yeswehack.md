@@ -72,11 +72,16 @@ your own under Profile > My YesWeHack tools > Report templates.
   https://api.yeswehack.com/reports/<id>`.
 - **ywh2bt** (official — YesWeHack to Bug Tracker): `pip install ywh2bt`, syncs reports
   to GitHub/GitLab/Jira/ServiceNow. Closest official automation path.
-- **No official MCP.** Community read-only MCP: `sebastianolaru3008/yeswehack-mcp`
-  (Python/uv + playwright; auth `YWH_PAT`/`YWH_TOKEN`; tools: list/get programs,
-  list/get reports, comments, hacktivity, email aliases, program credentials — no
-  submit tool). **Disabled by default** in our MCP configs; enable after operator
-  review and set `YWH_PAT` in `.env`. See `.env.example`.
+- **No official MCP.** We vendor the community read-only `sebastianolaru3008/yeswehack-mcp`
+  (auth `YWH_PAT`/`YWH_TOKEN`; tools: list/get programs, list/get reports, comments,
+  hacktivity, email aliases, program credentials — no submit tool). It is **wired into
+  all three harnesses, disabled by default**. To enable: run
+  `scripts/setup_platform_mcps.sh` (clones it under `mcp_servers/yeswehack-mcp/` and
+  installs its pinned deps via `uv --locked`), set `YWH_PAT` in `.env`, then flip
+  `enabled:true` in `.mcp.json` / `.opencode/opencode.json` and uncomment the
+  `[mcp_servers.yeswehack]` block in `.codex/config.toml`. Launcher:
+  `scripts/run_platform_mcp.py yeswehack`. (Browser-login mode needs
+  `uv run playwright install chromium`; PAT auth does not.)
 - Official Burp/Caido extensions: `yeswehack/YesWeBurp`, `yeswehack/yeswecaido` (recon).
 
 ## Operator gate

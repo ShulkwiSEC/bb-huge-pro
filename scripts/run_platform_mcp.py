@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Launch a vendored community bug-bounty platform MCP server with the repo `.env`
+loaded, so all three harnesses (Claude/Codex/OpenCode) start it the same way and
+tokens never live in a tracked config file.
+
+Usage: run_platform_mcp.py <bugcrowd|yeswehack>
+
+Clone the servers first with scripts/setup_platform_mcps.sh. These are third-party,
+read-only intel servers — bb-huge never auto-submits externally.
+"""
+
+import os
+import sys
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env", override=False)
+
+# Each entry is the exact verified launch command. Bugcrowd's repo pins FastMCP>=2
+# but imports the mcp-v1 bundled path, so we run it with `mcp<2` and no project deps;
+# YesWeHack ships a uv.lock, so we run it --locked.
+SERVERS = {
+    "yeswehack": [
+        "uv", "run", "--directory", str(ROOT / "mcp_servers" / "yeswehack-mcp"),
+        "--locked", "server.py",
+    ],
+    "bugcrowd": [
+        "uv", "run", "--no-project",
+        "--with", "mcp<2", "--with", "httpx", "--with", "python-dotenv",
+        "python", str(ROOT / "mcp_servers" / "bugcrowd-mcp" / "server.py"),
+    ],
+}
+
+
+def main() -> None:
+    if len(sys.argv) != 2 or sys.argv[1] not in SERVERS:
+        sys.exit(f"usage: {Path(sys.argv[0]).name} <{'|'.join(SERVERS)}>")
+    name = sys.argv[1]
+    server_dir = ROOT / "mcp_servers" / f"{name}-mcp"
+    if not server_dir.is_dir():
+        sys.exit(
+            f"error: {server_dir} not found — run scripts/setup_platform_mcps.sh first."
+        )
+    os.chdir(ROOT)
+    os.execvp(SERVERS[name][0], SERVERS[name])
+
+
+if __name__ == "__main__":
+    main()
