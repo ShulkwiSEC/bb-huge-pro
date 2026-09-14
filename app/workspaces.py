@@ -74,7 +74,56 @@ def _ensure_program_git(workspace: Path) -> None:
         subprocess.run(["git", "init", "--quiet", str(workspace)], check=True)
 
 
+def platform_report_guidance(platform: str | None) -> tuple[str, str]:
+    """(reference line, submission/sync line) for the program's platform.
+
+    Keeps the generated CLAUDE.md/AGENTS.md pointing at the right report-style
+    reference and platform-correct submission mechanics, instead of assuming
+    bugbounty.sa/bbsa for every program.
+    """
+    key = (platform or "").lower().replace(" ", "").replace("-", "")
+    generic_sync = (
+        "The submitted platform report is NOT auto-synced. When the portal finding "
+        "differs from the submitted copy, prepare a fresh platform-format draft and "
+        "flag the mismatch to the operator via `bb_ask_operator`. External submission "
+        "and follow-up always require operator approval."
+    )
+    if key in {"bugbounty.sa", "bugbountysa"}:
+        return (
+            "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
+            "Markdown and let the `bbsa` CLI convert. Read "
+            "`.claude/references/report-style-bugbountysa.txt` and the worked model "
+            "`.claude/references/report-example-bugbountysa.md` before writing.",
+            "The submitted/pushed platform report is NOT auto-synced. When the portal "
+            "finding differs from the platform copy, regenerate a bbsa draft with "
+            "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
+            "mismatch to the operator via `bb_ask_operator` instead of editing. Never "
+            "push without operator approval.",
+        )
+    references = {
+        "hackerone": "`.claude/references/report-style-hackerone.md` (Markdown supported)",
+        "bugcrowd": "`.claude/references/report-style-bugcrowd.md` (Markdown; VRT drives P1–P5 severity)",
+        "intigriti": "`.claude/rules/intigriti.md` + `.claude/skills/bb-huge/references/intigriti-report-writing.md`",
+        "yeswehack": "`.claude/references/report-style-yeswehack.md` (plus the official `ywh:write`/`ywh:triage`/`ywh:gotchas` skills)",
+    }
+    ref = references.get(key)
+    if ref:
+        return (
+            f"Report format: read {ref} and the quality bar in "
+            "`.claude/references/report-example-bugbountysa.md` before writing.",
+            generic_sync,
+        )
+    return (
+        "Report format: pick the reference matching this program's platform under "
+        "`.claude/references/` (or read the platform's official reporting docs if none "
+        "exists). Use the quality bar in "
+        "`.claude/references/report-example-bugbountysa.md`.",
+        generic_sync,
+    )
+
+
 def _managed_prompt(program) -> str:
+    report_reference, report_sync = platform_report_guidance(program.platform)
     return f"""# {program.name} — bbhunt program specialist
 
 Program ID: {program.id}
@@ -130,8 +179,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
+- {report_reference}
 - Keep the report copies in sync (portal DB is the source of truth). `bb_sync_workspace` rewrites the DB mirror (`findings/finding-<id>.generated.md`, `surface/*.json`) and returns a `report_drift` list: any hand-written `findings/<id>-<slug>.md` or `reports/<id>-<slug>.md` whose title no longer matches the portal finding (`stale`), or a confirmed/reported/rewarded finding with no hand report yet (`missing`). When `report_drift` is non-empty, reconcile each listed path to the portal record before moving on.
-- The submitted/pushed platform report is NOT auto-synced. When the portal finding differs from the platform copy, reconcile it: regenerate a bbsa draft with `bbsa reports draft`; a pushed bbsa report is irreversible, so flag the mismatch to the operator via `bb_ask_operator` instead of editing. Never push without operator approval.
+- {report_sync}
 - Report submission and external follow-up require operator approval.
 
 Put hand-written program instructions in `CLAUDE.local.md`; this managed file is regenerated from the portal.
