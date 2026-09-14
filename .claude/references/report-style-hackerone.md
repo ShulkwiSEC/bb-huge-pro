@@ -65,10 +65,7 @@ unjustified score gets downgraded.
 ## Tooling (read-only intel; never auto-submit)
 - **Official API:** REST `https://api.hackerone.com/v1/` (HTTP Basic: token id + token
   value, from hackerone.com/settings/api_token/edit) and GraphQL `hackerone.com/graphql`.
-- **Official MCP:** `Hacker0x01/hackerone-graphql-mcp-server` (Docker). Read-only by
-  default via `MUTATION_MODE=none`; auth `TOKEN=base64(username:api_key)`. This is the
-  safe integration for pulling program scope/weaknesses/templates into a draft. Wired
-  **disabled by default** in our MCP configs — set `H1_MCP_TOKEN` in `.env` and enable
-  to use. See `.env.example`.
+- **Public MCP:** `lordx64/hackerone-mcp` (Python stdlib, no credentials). It is wired
+  read-only for program discovery, public scope, and disclosed-report intelligence.
 - Community submit-capable MCPs exist (`alpernae/hackerone-mcp`, `Sicks3c/hackerone-mcp-server`)
   but any create/submit tool stays behind the operator gate — never auto-file.

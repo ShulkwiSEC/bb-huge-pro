@@ -44,8 +44,8 @@ command = "npx"
 args = ["-y", "cloakbrowser-mcp@latest"]
 
 [mcp_servers.hackerone]
-command = "docker"
-args = ["run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"]
+command = "/usr/bin/python3"
+args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "hackerone"]
 
 [mcp_servers.bugcrowd]
 command = "/usr/bin/python3"

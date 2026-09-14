@@ -109,11 +109,15 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue(Path(bb_huge["args"][0]).is_absolute())
         self.assertTrue(bb_huge["args"][0].endswith("scripts/run_bb_huge_mcp.py"))
         self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
+        hackerone = codex_config["mcp_servers"]["hackerone"]
+        self.assertEqual(hackerone["command"], "/usr/bin/python3")
+        self.assertEqual(hackerone["args"][-1], "hackerone")
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]
         self.assertEqual(server["type"], "local")
         self.assertEqual(server["command"], ["python", ".opencode/run-bb-huge-mcp.py"])
         self.assertTrue((REPO / ".opencode" / "run-bb-huge-mcp.py").is_file())
+        self.assertEqual(config["mcp"]["hackerone"]["command"][-1], "hackerone")
 
     @unittest.skipUnless(shutil.which("opencode"), "OpenCode is not installed")
     def test_opencode_effective_agent_is_restricted_subagent(self):
