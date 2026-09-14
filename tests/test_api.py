@@ -81,6 +81,34 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(finding["victory_message"], "I swapped the tenant-scoped invoice ID and recovered another account's PDF.")
         self.assertEqual(notify.call_args.args[0].id, finding["id"])
 
+    def test_finding_update_rejects_invalid_program_and_allows_reassignment(self):
+        original = self._post_json("/api/v1/programs", {"name": "Original Program"}).get_json()
+        replacement = self._post_json("/api/v1/programs", {"name": "Replacement Program"}).get_json()
+        finding = self._post_json("/api/v1/findings", {
+            "program_id": original["id"], "title": "Linked finding", "target": "app.test",
+        }).get_json()
+        path = f"/api/v1/findings/{finding['id']}"
+
+        self.assertEqual(self._patch_json(path, {"status": "debugging"}).get_json()["program_id"], original["id"])
+        for invalid in (None, 0, max(original["id"], replacement["id"]) + 1):
+            response = self._patch_json(path, {"program_id": invalid})
+            self.assertIn(response.status_code, (400, 404))
+            self.assertEqual(self._get(path).get_json()["program_id"], original["id"])
+
+        response = self._patch_json(path, {"program_id": replacement["id"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["program_id"], replacement["id"])
+        original_workspace = os.path.join(
+            self.app.config["PROGRAMS_ROOT"], original["workspace_slug"], "findings",
+            f"finding-{finding['id']}.generated.md",
+        )
+        replacement_workspace = os.path.join(
+            self.app.config["PROGRAMS_ROOT"], replacement["workspace_slug"], "findings",
+            f"finding-{finding['id']}.generated.md",
+        )
+        self.assertFalse(os.path.exists(original_workspace))
+        self.assertTrue(os.path.exists(replacement_workspace))
+
     @patch("mcp_servers.webhook.create_webhook")
     @patch("mcp_servers.webhook.get_requests")
     @patch("mcp_servers.webhook.delete_request")

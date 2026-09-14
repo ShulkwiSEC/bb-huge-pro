@@ -1,6 +1,6 @@
 ---
 title: update_finding silently orphans a finding when program_id is null
-status: proposed
+status: shipped
 provider: all
 reported: 2026-09-14
 inbox_id: a679aa74fbe741ee9ce46ffda6deea90
@@ -51,12 +51,16 @@ Optionally add `program_id` to the `bb_update_finding` MCP schema for deliberate
 moves once the server guards null.
 
 ## Acceptance checks
-- [ ] `PATCH /findings/<id> {program_id:null}` leaves `program_id` unchanged (or 400).
-- [ ] `PATCH /findings/<id> {program_id:<other valid id>}` still reassigns.
-- [ ] New `tests/test_api.py` case: partial update never orphans; null program_id rejected.
-- [ ] Claude, Codex, and OpenCode parity (server-side fix, provider-agnostic).
+- [x] `PATCH /findings/<id> {program_id:null}` returns 400 and leaves `program_id` unchanged.
+- [x] Zero and nonexistent program IDs are rejected without detaching the finding.
+- [x] `PATCH /findings/<id> {program_id:<other valid id>}` reassigns and refreshes both workspaces.
+- [x] `tests/test_api.py` covers omitted, invalid, and valid `program_id` updates.
+- [x] Claude, Codex, and OpenCode parity (server-side fix, provider-agnostic).
 
 ## Progress
 - 2026-09-14: Report created; superseded report-writer's misdiagnosis with a live
   repro. Two findings (10, 11) were already orphaned; finding 11 re-attached. Next:
   operator review → dispatch dev-lifecycle-architect for the server guard + test.
+- 2026-09-14: Shipped the API guard in `app/routes/api.py`. Invalid program IDs
+  return 400/404 without mutation; valid moves refresh the old and new workspace
+  mirrors. Added the regression test and verified all 30 `tests/test_api.py` tests pass.
