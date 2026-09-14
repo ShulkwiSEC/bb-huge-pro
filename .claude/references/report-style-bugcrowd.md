@@ -80,12 +80,13 @@ Root-cause fix + a validation step.
   `Authorization: Token {username}:{password}`, `Accept: application/vnd.bugcrowd+json`,
   version pinned via `Bugcrowd-Version`; **60 req/min per IP**. Tokens: profile → API
   Credentials. No official CLI.
-- **No official MCP exists.** Community MCPs wrap the REST API and need
-  `BUGCROWD_API_USERNAME`/`BUGCROWD_API_PASSWORD` (HTTP Basic): `mohdhaji87/Bugcrowd-MCP`
-  (uv run server.py — one external audit flags it "Risky", use with caution),
-  `0x1337c0d3/Bugcrowd-MCP` (FastMCP). These are **disabled by default** in our MCP
-  configs — enable only after operator review of the third-party code and set the token
-  in `.env`. See `.env.example`.
+- **No official MCP exists.** We vendor the community read-only `0x1337c0d3/Bugcrowd-MCP`
+  (auth `BUGCROWD_API_USERNAME`/`BUGCROWD_API_PASSWORD`). It is **wired into all three
+  harnesses, disabled by default**. To enable: run `scripts/setup_platform_mcps.sh`
+  (clones it under `mcp_servers/bugcrowd-mcp/`), set the two vars in `.env`, then flip
+  `enabled:true` in `.mcp.json` / `.opencode/opencode.json` and uncomment the
+  `[mcp_servers.bugcrowd]` block in `.codex/config.toml`. The launcher
+  (`scripts/run_platform_mcp.py bugcrowd`) pins the mcp-v1 SDK the repo actually imports.
 - Prior art to mine, not copy: `elementalsouls/Claude-BugHunter` →
   `skills/bugcrowd-reporting/SKILL.md` (VRT selection, severity override, OOS rebuttals)
   and the official `bugcrowd/templates` repo.

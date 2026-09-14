@@ -229,6 +229,14 @@ def _generate() -> dict[Path, bytes]:
         b'# [mcp_servers.hackerone]\n'
         b'# command = "docker"\n'
         b'# args = ["run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"]\n'
+        # Bugcrowd / YesWeHack community read-only MCPs. Run scripts/setup_platform_mcps.sh,
+        # set the token(s) in .env, then uncomment the matching block.
+        b'# [mcp_servers.bugcrowd]\n'
+        b'# command = "/usr/bin/python3"\n'
+        + f'# args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "bugcrowd"]\n'.encode()
+        + b'# [mcp_servers.yeswehack]\n'
+        b'# command = "/usr/bin/python3"\n'
+        + f'# args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "yeswehack"]\n'.encode()
     )
 
     agents = CLAUDE_DIR / "agents"
