@@ -20,7 +20,8 @@ app/static/uploads/*
 .DS_Store
 *.log
 .omo
-[0-9][0-9]-*
+# Community security skills bundle (numbered dirs), not the numbered system docs
+.claude/skills/[0-9][0-9]-*/
 .understand-anything/
 discord_server_init.py
 fine_tune_dataset.jsonl
