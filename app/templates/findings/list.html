@@ -129,6 +129,14 @@
           <option value="cvss"     {{ 'selected' if sort == 'cvss' }}>By CVSS</option>
         </select>
       </div>
+      <div class="filter-group">
+        <label>Evaluation</label>
+        <select name="decision" class="auto-submit" onchange="this.form.submit()"><option value="">All</option>{% for value in ['NEEDS_VALIDATION','NEEDS_IMPROVEMENT','NEEDS_MANUAL_REVIEW','POSSIBLE_CHAIN','READY_FOR_SUBMISSION','REJECT'] %}<option value="{{ value }}" {{ 'selected' if decision == value }}>{{ value }}</option>{% endfor %}</select>
+      </div>
+      <div class="filter-group">
+        <label>Evaluation state</label>
+        <select name="stale" class="auto-submit" onchange="this.form.submit()"><option value="">All</option><option value="false" {{ 'selected' if stale == 'false' }}>Current</option><option value="true" {{ 'selected' if stale == 'true' }}>Stale</option></select>
+      </div>
       <div class="filter-actions">
         <a href="{{ url_for('findings.list_findings') }}" class="btn btn-ghost btn-sm">Clear</a>
         <a href="{{ url_for('findings.list_findings', q=q, severity=severity, status=status, agent=agent, export='csv') }}"
@@ -173,6 +181,7 @@
               <th>Severity</th>
               <th>CVSS</th>
               <th>Status</th>
+              <th>Evaluation</th>
               <th>Agent</th>
               <th>Date</th>
             </tr>
@@ -227,6 +236,7 @@
                 <span class="tag-chip" style="font-size:9px;padding:1px 5px;background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }};margin-left:4px">{{ tag }}</span>
                 {% endfor %}
               </td>
+              <td>{% set evaluation = evaluations_by_finding.get(f.id) %}{% if evaluation %}<a href="{{ url_for('findings.detail', fid=f.id) }}#evaluation" class="badge" title="Evaluation #{{ evaluation.id }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</a>{% else %}<span class="text-muted">Not evaluated</span>{% endif %}</td>
               <td class="text-muted mono" style="font-size:11px">{{ f.agent }}</td>
               <td class="text-muted" style="font-size:12px">
                 {{ f.created_at.strftime('%Y-%m-%d') if f.created_at else '—' }}

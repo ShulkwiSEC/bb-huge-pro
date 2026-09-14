@@ -66,6 +66,8 @@ class HarnessBehaviorTests(unittest.TestCase):
         create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")
         agents=create["inputSchema"]["properties"]["agent"]["enum"]
         self.assertTrue({"claude", "codex", "opencode"}.issubset(agents))
+        names = {tool["name"] for tool in mcp_server.TOOLS}
+        self.assertTrue({"bb_run_evaluation", "bb_get_evaluation", "bb_list_evaluations", "bb_review_evaluation"}.issubset(names))
 
     def test_08_resume_without_repeat_mutation(self):
         text=(ROOT / ".claude/skills/bb-huge/references/interactive-session-resume.md").read_text().lower()

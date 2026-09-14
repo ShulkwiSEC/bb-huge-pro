@@ -18,6 +18,20 @@ STATUSES = [
     "n/a",
 ]
 
+# Statuses that mean the finding was rejected/closed unsuccessfully.
+NEGATIVE_STATUSES = ["denied", "duplicate", "n/a"]
+
+# Why a finding was rejected, recorded so future similar findings can be warned.
+RESOLUTION_CODES = [
+    "duplicate",
+    "no_impact",
+    "out_of_scope",
+    "informational",
+    "not_reproducible",
+    "known_issue",
+    "other",
+]
+
 AGENTS = [
     "gemini-cli",
     "claude-code",
@@ -84,6 +98,34 @@ ENDPOINT_PROTOCOLS = ["http", "https", "graphql", "ws", "wss", "other"]
 COVERAGE_STATUSES = ["planned", "testing", "passed", "failed", "blocked", "not_applicable"]
 
 CONFIDENCE_LEVELS = ["low", "medium", "high"]
+
+EVALUATION_PHASES = ["intake", "validation", "submission"]
+EVALUATION_DECISIONS = [
+    "APPROVE",
+    "REJECT",
+    "NEEDS_VALIDATION",
+    "NEEDS_IMPROVEMENT",
+    "NEEDS_MANUAL_REVIEW",
+    "POSSIBLE_CHAIN",
+    "READY_FOR_SUBMISSION",
+]
+EVALUATION_REJECTION_REASONS = [
+    "FALSE_POSITIVE",
+    "OUT_OF_SCOPE",
+    "POLICY_EXCLUDED",
+    "EXPECTED_BEHAVIOR",
+    "NOT_REPRODUCIBLE",
+    "NO_SECURITY_IMPACT",
+    "THEORETICAL_ONLY",
+    "SELF_ONLY",
+    "INSUFFICIENT_EVIDENCE",
+    "DUPLICATE_INTERNAL_FINDING",
+    "UNREALISTIC_ATTACK_PRECONDITIONS",
+    "MISSING_AUTHORIZATION_BOUNDARY",
+    "INFORMATIONAL_ONLY",
+    "VERSION_DISCLOSURE_ONLY",
+    "UNSUPPORTED_SEVERITY_CLAIM",
+]
 
 OBSERVATION_CATEGORIES = [
     "behavior",
@@ -351,8 +393,6 @@ class TargetContext(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
-
-
 class WebhookConfig(db.Model):
     __tablename__ = "webhook_configs"
 
@@ -549,7 +589,7 @@ class Observation(db.Model):
     )
 
     def to_dict(self):
-        return {
+        data = {
             "id": self.id,
             "program_id": self.program_id,
             "title": self.title,
@@ -566,6 +606,9 @@ class Observation(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        from .evaluation import current_evaluation_summary
+        data["current_evaluation"] = current_evaluation_summary(self)
+        return data
 
 
 class Hypothesis(db.Model):
@@ -576,6 +619,8 @@ class Hypothesis(db.Model):
     observation_id = db.Column(
         db.Integer, db.ForeignKey("observations.id"), nullable=True
     )
+    asset_id = db.Column(db.Integer, db.ForeignKey("assets.id"), nullable=True)
+    endpoint_id = db.Column(db.Integer, db.ForeignKey("endpoints.id"), nullable=True)
     title = db.Column(db.String(300), nullable=False)
     weakness_hint = db.Column(db.String(200), nullable=True)
     cwe = db.Column(db.String(50), nullable=True)
@@ -602,10 +647,12 @@ class Hypothesis(db.Model):
     )
 
     def to_dict(self):
-        return {
+        data = {
             "id": self.id,
             "program_id": self.program_id,
             "observation_id": self.observation_id,
+            "asset_id": self.asset_id,
+            "endpoint_id": self.endpoint_id,
             "title": self.title,
             "weakness_hint": self.weakness_hint,
             "cwe": self.cwe,
@@ -620,6 +667,9 @@ class Hypothesis(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        from .evaluation import current_evaluation_summary
+        data["current_evaluation"] = current_evaluation_summary(self)
+        return data
 
 
 class Finding(db.Model):
@@ -630,6 +680,8 @@ class Finding(db.Model):
     hypothesis_id = db.Column(
         db.Integer, db.ForeignKey("hypotheses.id"), nullable=True
     )
+    asset_id = db.Column(db.Integer, db.ForeignKey("assets.id"), nullable=True)
+    endpoint_id = db.Column(db.Integer, db.ForeignKey("endpoints.id"), nullable=True)
     title = db.Column(db.String(300), nullable=False)
     target = db.Column(db.String(300), nullable=False)
     platform = db.Column(db.String(100), nullable=False, default="private")
@@ -643,6 +695,8 @@ class Finding(db.Model):
     description = db.Column(db.Text, nullable=False, default="")
     poc = db.Column(db.Text, nullable=False, default="")
     victory_message = db.Column(db.Text, nullable=False, default="")
+    resolution_code = db.Column(db.String(40), nullable=True)
+    resolution_note = db.Column(db.Text, nullable=True)
     _tags = db.Column("tags", db.Text, nullable=False, default="[]")
     _related_finding_ids = db.Column("related_finding_ids", db.Text, nullable=False, default="[]")
     claimed_by = db.Column(db.String(50), nullable=True)
@@ -683,10 +737,12 @@ class Finding(db.Model):
         self._related_finding_ids = _dump_json(value if isinstance(value, list) else [], [])
 
     def to_dict(self):
-        return {
+        data = {
             "id": self.id,
             "program_id": self.program_id,
             "hypothesis_id": self.hypothesis_id,
+            "asset_id": self.asset_id,
+            "endpoint_id": self.endpoint_id,
             "title": self.title,
             "target": self.target,
             "platform": self.platform,
@@ -700,6 +756,8 @@ class Finding(db.Model):
             "description": self.description,
             "poc": self.poc,
             "victory_message": self.victory_message,
+            "resolution_code": self.resolution_code,
+            "resolution_note": self.resolution_note,
             "tags": self.tags,
             "related_finding_ids": self.related_finding_ids,
             "claimed_by": self.claimed_by,
@@ -709,6 +767,9 @@ class Finding(db.Model):
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "notes": [note.to_dict() for note in self.notes],
         }
+        from .evaluation import current_evaluation_summary
+        data["current_evaluation"] = current_evaluation_summary(self)
+        return data
 
 
 class Asset(db.Model):
@@ -841,7 +902,17 @@ class Artifact(db.Model):
     media_type = db.Column(db.String(255), nullable=True)
     description = db.Column(db.Text, nullable=False, default="")
     source_tool = db.Column(db.String(100), nullable=True)
+    sha256 = db.Column(db.String(64), nullable=True)
+    _metadata_json = db.Column("metadata_json", db.Text, nullable=False, default="{}")
     uploaded_at = db.Column(db.DateTime, default=_now)
+
+    @property
+    def structured_metadata(self):
+        return _load_json(self._metadata_json, {})
+
+    @structured_metadata.setter
+    def structured_metadata(self, value):
+        self._metadata_json = _dump_json(value, {})
 
     def to_dict(self):
         return {
@@ -856,6 +927,8 @@ class Artifact(db.Model):
             "media_type": self.media_type,
             "description": self.description,
             "source_tool": self.source_tool,
+            "sha256": self.sha256,
+            "metadata": self.structured_metadata,
             "uploaded_at": self.uploaded_at.isoformat() if self.uploaded_at else None,
         }
 
@@ -1078,6 +1151,106 @@ class ReportDraft(db.Model):
             "cvss": self.cvss,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class VulnerabilityEvaluation(db.Model):
+    __tablename__ = "vulnerability_evaluations"
+    __table_args__ = (
+        db.CheckConstraint(
+            "(observation_id IS NOT NULL) + (hypothesis_id IS NOT NULL) + "
+            "(finding_id IS NOT NULL) = 1",
+            name="ck_evaluation_one_subject",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    observation_id = db.Column(db.Integer, db.ForeignKey("observations.id"), nullable=True)
+    hypothesis_id = db.Column(db.Integer, db.ForeignKey("hypotheses.id"), nullable=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=True)
+    report_draft_id = db.Column(db.Integer, db.ForeignKey("report_drafts.id"), nullable=True)
+    supersedes_evaluation_id = db.Column(
+        db.Integer, db.ForeignKey("vulnerability_evaluations.id"), nullable=True
+    )
+    review_inbox_id = db.Column(db.String(32), db.ForeignKey("inbox_messages.id"), nullable=True)
+    phase = db.Column(db.String(20), nullable=False)
+    decision = db.Column(db.String(40), nullable=False)
+    rejection_reason = db.Column(db.String(80), nullable=True)
+    confidence_score = db.Column(db.Integer, nullable=False, default=0)
+    exploitability_score = db.Column(db.Integer, nullable=False, default=0)
+    business_impact_score = db.Column(db.Integer, nullable=False, default=0)
+    submission_readiness_score = db.Column(db.Integer, nullable=False, default=0)
+    report_quality_score = db.Column(db.Integer, nullable=False, default=0)
+    duplicate_risk_score = db.Column(db.Integer, nullable=False, default=0)
+    na_risk_score = db.Column(db.Integer, nullable=False, default=0)
+    subject_fingerprint = db.Column(db.String(71), nullable=False)
+    evidence_fingerprint = db.Column(db.String(71), nullable=False)
+    policy_fingerprint = db.Column(db.String(71), nullable=False)
+    draft_fingerprint = db.Column(db.String(71), nullable=True)
+    ruleset_version = db.Column(db.String(50), nullable=False, default="eval-rules/1")
+    evaluator_type = db.Column(db.String(20), nullable=False, default="deterministic")
+    actor = db.Column(db.String(50), nullable=False, default="manual")
+    _result = db.Column("result_json", db.Text, nullable=False, default="{}")
+    created_at = db.Column(db.DateTime, default=_now, nullable=False)
+
+    program = db.relationship(
+        "Program", backref=db.backref("vulnerability_evaluations", lazy=True, cascade="all, delete-orphan")
+    )
+    observation = db.relationship(
+        "Observation", backref=db.backref("vulnerability_evaluations", lazy=True, cascade="all, delete-orphan")
+    )
+    hypothesis = db.relationship(
+        "Hypothesis", backref=db.backref("vulnerability_evaluations", lazy=True, cascade="all, delete-orphan")
+    )
+    finding = db.relationship(
+        "Finding", backref=db.backref("vulnerability_evaluations", lazy=True, cascade="all, delete-orphan")
+    )
+    report_draft = db.relationship(
+        "ReportDraft", backref=db.backref("vulnerability_evaluations", lazy=True, cascade="all, delete-orphan")
+    )
+
+    @property
+    def result(self):
+        return _load_json(self._result, {})
+
+    @result.setter
+    def result(self, value):
+        self._result = _dump_json(value, {})
+
+    def to_summary(self, stale=False):
+        return {
+            "id": self.id,
+            "phase": self.phase,
+            "decision": self.decision,
+            "rejection_reason_code": self.rejection_reason,
+            "confidence_score": self.confidence_score,
+            "submission_readiness_score": self.submission_readiness_score,
+            "report_quality_score": self.report_quality_score,
+            "duplicate_risk_score": self.duplicate_risk_score,
+            "na_risk_score": self.na_risk_score,
+            "ruleset_version": self.ruleset_version,
+            "stale": stale,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+    def to_dict(self, stale=False):
+        data = self.result
+        data.update({
+            "evaluation_id": self.id,
+            "program_id": self.program_id,
+            "observation_id": self.observation_id,
+            "hypothesis_id": self.hypothesis_id,
+            "finding_id": self.finding_id,
+            "report_draft_id": self.report_draft_id,
+            "supersedes_evaluation_id": self.supersedes_evaluation_id,
+            "review_inbox_id": self.review_inbox_id,
+            "phase": self.phase,
+            "decision": self.decision,
+            "rejection_reason_code": self.rejection_reason,
+            "stale": stale,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        })
+        return data
 
 
 class AlertRule(db.Model):

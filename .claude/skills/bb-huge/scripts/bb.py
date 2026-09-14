@@ -52,6 +52,14 @@ def body_from(args, fields):
     return {field: getattr(args, field) for field in fields if getattr(args, field, None) is not None}
 
 
+def json_file(path):
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must contain a JSON object")
+    return data
+
+
 def mutate(args, method, path, body, message, next_steps=None):
     if args.dry_run:
         plan = {"method": method, "path": path, "body": body}
@@ -78,7 +86,7 @@ def cmd_get(args):
 
 
 def cmd_create(args):
-    fields = ("title", "target", "severity", "status", "agent", "platform", "program_id", "cwe", "cvss", "description", "poc")
+    fields = ("title", "target", "severity", "status", "agent", "platform", "program_id", "hypothesis_id", "cwe", "cvss", "description", "poc")
     mutate(args, "POST", "/findings", body_from(args, fields), "Created finding.")
 
 
@@ -161,6 +169,67 @@ def cmd_workspace(args):
            ["Open the workspace path returned above.", "Run: rg --files observations hypotheses findings surface"])
 
 
+def _emit_evaluation(data, args):
+    if args.json:
+        emit(data, args)
+        return
+    print(f"Decision:   {data.get('decision', 'UNKNOWN')}")
+    subject = next((f"{name} #{data.get(name + '_id')}" for name in ("finding", "hypothesis", "observation") if data.get(name + "_id")), "unknown")
+    print(f"Subject:    {subject}")
+    print(f"Scope:      {data.get('scope', {}).get('status', 'UNKNOWN')}    Policy: {data.get('policy', {}).get('status', 'UNKNOWN')}")
+    print(f"Confidence: {data.get('technical_validity', {}).get('confidence_score', 0)}/100    Readiness: {data.get('submission', {}).get('submission_readiness_score', 0)}/100")
+    blockers = data.get("missing_evidence", []) + data.get("improvement_hints", [])
+    if data.get("rejection_reason"):
+        blockers.insert(0, f"{data['rejection_reason']['code']}: {data['rejection_reason']['explanation']}")
+    if blockers:
+        print("\nBlocked by:")
+        for item in blockers:
+            print(f"  - {item}")
+    if data.get("final_recommendation"):
+        print(f"\nNext: {data['final_recommendation']}")
+
+
+def cmd_evaluation(args):
+    if args.action == "run":
+        body = {"phase": args.phase, "facts": json_file(args.facts_file), "actor": args.actor}
+        for name in ("observation", "hypothesis", "finding"):
+            value = getattr(args, name)
+            if value:
+                body[f"{name}_id"] = value
+        if args.draft:
+            body["report_draft_id"] = args.draft
+        if args.reasoning_file:
+            body["reasoning"] = json_file(args.reasoning_file)
+        if args.dry_run:
+            return emit({"method": "POST", "path": "/evaluations/run", "body": body}, args)
+        return _emit_evaluation(req("POST", "/evaluations/run", body), args)
+    if args.action == "show":
+        if args.id:
+            data = req("GET", f"/evaluations/{args.id}")
+        else:
+            key = "finding_id" if args.finding else "hypothesis_id" if args.hypothesis else "observation_id"
+            value = args.finding or args.hypothesis or args.observation
+            data = req("GET", f"/evaluations?{urllib.parse.urlencode({key: value, 'latest': 'true'})}").get("evaluations", [])
+            data = data[0] if data else {}
+        return _emit_evaluation(data, args)
+    if args.action in {"list", "history"}:
+        params = {key: value for key, value in {
+            "program_id": args.program, "finding_id": args.finding,
+            "hypothesis_id": args.hypothesis, "observation_id": args.observation,
+            "decision": getattr(args, "decision", None),
+        }.items() if value}
+        data = req("GET", f"/evaluations?{urllib.parse.urlencode(params)}")
+        return emit(data, args)
+    body = {"decision": args.decision, "reason": open(args.reason_file, encoding="utf-8").read(), "actor": args.actor}
+    if args.rejection_reason:
+        body["rejection_reason"] = args.rejection_reason
+    mutate(args, "POST", f"/evaluations/{args.id}/review", body, f"Reviewed evaluation {args.id}.")
+
+
+def cmd_submission(args):
+    mutate(args, "POST", f"/findings/{args.finding}/prepare-submission", {"report_draft_id": args.draft}, f"Prepared finding {args.finding} draft {args.draft}.")
+
+
 def output_flags(parser, dry_run=False):
     parser.add_argument("--json", action="store_true", help="emit stable structured JSON")
     parser.add_argument("--fields", help="comma-separated response fields to emit")
@@ -203,7 +272,7 @@ def build_parser():
         listing.add_argument(f"--{flag}")
     get = sub.add_parser("get"); get.add_argument("id", type=int); output_flags(get)
     create = sub.add_parser("create")
-    for field, kwargs in {"title": {"required": True}, "target": {"required": True}, "severity": {"default": "medium"}, "status": {"default": "discovered"}, "agent": {"default": "gemini-cli"}, "platform": {"default": "private"}, "program_id": {"type": int}, "cwe": {}, "cvss": {"type": float}, "description": {"default": ""}, "poc": {"default": ""}}.items():
+    for field, kwargs in {"title": {"required": True}, "target": {"required": True}, "severity": {"default": "medium"}, "status": {"default": "discovered"}, "agent": {"default": "gemini-cli"}, "platform": {"default": "private"}, "program_id": {"type": int}, "hypothesis_id": {"type": int}, "cwe": {}, "cvss": {"type": float}, "description": {"default": ""}, "poc": {"default": ""}}.items():
         create.add_argument("--" + field, **kwargs)
     output_flags(create, dry_run=True)
     status = sub.add_parser("status"); status.add_argument("id", type=int); status.add_argument("new_status"); output_flags(status, dry_run=True)
@@ -215,6 +284,25 @@ def build_parser():
     actions = workspace.add_subparsers(dest="action", required=True)
     sync = actions.add_parser("sync", help="regenerate DB-authoritative workspace files")
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
+    evaluation = sub.add_parser("evaluation", help="run and review pre-submission evaluations")
+    evaluation_actions = evaluation.add_subparsers(dest="action", required=True)
+    run = evaluation_actions.add_parser("run", help="evaluate stored evidence and policy facts")
+    subjects = run.add_mutually_exclusive_group(required=True)
+    for name in ("observation", "hypothesis", "finding"):
+        subjects.add_argument(f"--{name}", type=int)
+    run.add_argument("--phase", choices=("intake", "validation", "submission"), required=True)
+    run.add_argument("--draft", type=int); run.add_argument("--facts-file", required=True); run.add_argument("--reasoning-file"); run.add_argument("--actor", default="codex"); output_flags(run, dry_run=True)
+    show = evaluation_actions.add_parser("show", help="show one or the latest subject evaluation")
+    show_subject = show.add_mutually_exclusive_group(required=True); show_subject.add_argument("--id", type=int); show_subject.add_argument("--finding", type=int); show_subject.add_argument("--hypothesis", type=int); show_subject.add_argument("--observation", type=int); output_flags(show)
+    for action in ("list", "history"):
+        listing = evaluation_actions.add_parser(action, help=f"{action} evaluations")
+        listing.add_argument("--program", type=int); listing.add_argument("--finding", type=int); listing.add_argument("--hypothesis", type=int); listing.add_argument("--observation", type=int); listing.add_argument("--decision"); output_flags(listing)
+    review = evaluation_actions.add_parser("review", help="resolve a manual-review evaluation")
+    review.add_argument("id", type=int); review.add_argument("--decision", required=True); review.add_argument("--reason-file", required=True); review.add_argument("--rejection-reason"); review.add_argument("--actor", default="manual"); output_flags(review, dry_run=True)
+    submission = sub.add_parser("submission", help="prepare evaluated report drafts")
+    submission_actions = submission.add_subparsers(dest="action", required=True)
+    prepare = submission_actions.add_parser("prepare", help="prepare the exact ready draft without external submission")
+    prepare.add_argument("--finding", type=int, required=True); prepare.add_argument("--draft", type=int, required=True); output_flags(prepare, dry_run=True)
     return parser
 
 
@@ -231,7 +319,8 @@ def main():
     args = build_parser().parse_args()
     dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
-                "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace}
+                "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
+                "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:
         args.resource = args.cmd
     try:

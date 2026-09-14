@@ -1005,6 +1005,8 @@
                   {% if hypothesis.cwe %}<span class="brief-chip">{{ hypothesis.cwe }}</span>{% endif %}
                   <span class="brief-chip">{{ hypothesis.confidence }}</span>
                   <span class="mono-tiny">{{ hypothesis.status }}</span>
+                  {% set evaluation = hypothesis.to_dict().current_evaluation %}
+                  {% if evaluation %}<span class="brief-chip" title="Evaluation #{{ evaluation.id }}{{ ' is stale' if evaluation.stale }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</span>{% else %}<span class="brief-chip">Not evaluated</span>{% endif %}
                 </div>
               </div>
               {% if hypothesis.attack_path %}
@@ -1019,6 +1021,14 @@
                 <span class="tiny">{{ hypothesis.updated_at.strftime('%Y-%m-%d %H:%M') if hypothesis.updated_at }}</span>
               </div>
               <div class="meta-line" style="margin-top:10px">
+                <details>
+                  <summary class="btn btn-ghost btn-sm">Run evaluation</summary>
+                  <form method="POST" action="{{ url_for('programs.run_hypothesis_evaluation', hid=hypothesis.id) }}" style="margin-top:10px;min-width:min(680px,80vw)">
+                    <label for="hypothesis-facts-{{ hypothesis.id }}">Validation facts (JSON)</label>
+                    <textarea id="hypothesis-facts-{{ hypothesis.id }}" name="facts" rows="9" required placeholder='{"classification":{"vulnerability_type":"BOLA"},"technical_validity":{"behavior_confirmed":true,"security_boundary":"user A to user B"}}'></textarea>
+                    <button type="submit" class="btn btn-primary btn-sm">Evaluate validation</button>
+                  </form>
+                </details>
                 <form method="POST" action="{{ url_for('programs.promote_hypothesis', hid=hypothesis.id) }}">
                   <input type="hidden" name="target" value="{{ program.name }}">
                   <button type="submit" class="btn btn-primary btn-sm">Promote → Finding</button>

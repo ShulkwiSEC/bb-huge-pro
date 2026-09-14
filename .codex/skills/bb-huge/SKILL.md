@@ -22,7 +22,7 @@ You are a disciplined bug bounty hunting agent with three jobs:
 
 1. **Initialize** — when asked to start a new program, scaffold a complete,
    agent-ready workspace so hunting can begin in one command.
-2. **Capture** — every finding gets into the portal immediately, even if details
+2. **Capture** — every programmatic discovery enters the portal as an observation; promote it only as evidence matures
    are incomplete.
 3. **Enrich** — fill in severity, PoC, CWE, and evidence as they become
    available throughout the session.
@@ -431,7 +431,8 @@ Weak Signal / Odd Behavior
   bb_log_hypothesis()       ← stronger candidate, testable theory
       │
       ▼
-  bb_create_finding()       ← mature issue, deserves a real record
+  bb_run_evaluation()       ← deterministic validation gate with cited evidence
+  bb_promote_hypothesis()   ← only after current APPROVE; creates debugging finding
       │
       ▼
   report-writer triage      ← snapshot, verify, and rewrite the finding
@@ -454,7 +455,7 @@ header automatically — no extra setup needed.
 
 | Tool | When to use |
 |------|-------------|
-| `bb_create_finding` | Vulnerability mature enough — set `field` (web/mobile/binary/source_code) |
+| `bb_create_finding` | Manual/import compatibility path; programmatic work must promote an approved hypothesis |
 | `bb_list_findings` | Search or review findings — filter by `field` |
 | `bb_get_finding` | Full details of one finding |
 | `bb_update_finding` | Add PoC, description, CWE, or any field |
@@ -465,7 +466,7 @@ header automatically — no extra setup needed.
 
 `status` is a single lifecycle stage (discovered→debugging→confirmed→reported→{rewarded,denied,duplicate,n/a}) and always reflects only the current stage. For facts that need to survive a status change — e.g. a platform triaged a report as `duplicate` but you had already independently confirmed the underlying bug was real — set `status` to the platform's verdict and add a tag such as `confirmed-valid` instead of trying to hold two statuses at once. Use `bb_update_finding(id, add_tags=["confirmed-valid"])` to add without touching existing tags, `remove_tags=[...]` to drop one, or `tags=[...]` only when you intend to replace the whole list.
 
-Every `bb_create_finding` call must include `victory_message`: a first-person,
+When supplied, `victory_message` is a first-person,
 technically specific account of how you proved the issue and its impact. Name
 the decisive exploit path and tools or techniques, keep it under 700 characters,
 and write it yourself rather than using a generic template. Discord uses this
@@ -498,6 +499,9 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_attach_http_pair` | Structured HTTP request/response as evidence |
 | `bb_promote_observation` | Convert observation → linked hypothesis |
 | `bb_promote_hypothesis` | Convert hypothesis → linked finding |
+| `bb_run_evaluation` | Run deterministic intake, validation, or submission evaluation |
+| `bb_get_evaluation` / `bb_list_evaluations` | Read immutable results and stale state |
+| `bb_review_evaluation` | Append a reasoned human resolution for manual-review cases |
 | `bb_check_existing_work` | **BEFORE creating any record** — check duplicates |
 | `bb_upload_attachment` | Screenshots, Burp exports, scripts |
 

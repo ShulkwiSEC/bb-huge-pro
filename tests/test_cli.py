@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import tempfile
 import sys
 import unittest
 from contextlib import redirect_stdout
@@ -67,6 +68,19 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output)["data"]["method"], "POST")
         self.assertEqual(calls, [])
+
+    def test_evaluation_run_reads_facts_file_and_emits_stable_json(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as facts:
+            json.dump({"technical_validity": {"behavior_confirmed": True}}, facts)
+            facts.flush()
+            path = "/evaluations/run"
+            code, output, calls = self.run_cli(
+                ["evaluation", "run", "--hypothesis", "9", "--phase", "validation", "--facts-file", facts.name, "--json"],
+                {path: {"decision": "NEEDS_VALIDATION"}},
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["data"]["decision"], "NEEDS_VALIDATION")
+        self.assertEqual(calls[0][2]["hypothesis_id"], 9)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 import json
+import hashlib
 import mimetypes
 import os
 from pathlib import Path
@@ -30,8 +31,10 @@ from ..models import (
     OBSERVATION_CATEGORIES,
     OBSERVATION_STATUSES,
     OBSERVATION_PRIORITIES,
+    NEGATIVE_STATUSES,
     PLATFORMS,
     RECON_CATEGORIES,
+    RESOLUTION_CODES,
     SEVERITIES,
     STATUSES,
     WEBHOOK_EVENTS,
@@ -53,6 +56,7 @@ from ..models import (
     CoverageCheck,
     AlertRule,
     ReportDraft,
+    VulnerabilityEvaluation,
     WebhookCallback,
 )
 api_bp = Blueprint("api", __name__)
@@ -168,6 +172,24 @@ def _check_ownership(item, program_id, label):
     return None
 
 
+def _surface_link_problem(program_id, asset_id=None, endpoint_id=None):
+    asset = db.session.get(Asset, asset_id) if asset_id else None
+    endpoint = db.session.get(Endpoint, endpoint_id) if endpoint_id else None
+    if asset_id and (not asset or asset.program_id != program_id):
+        return jsonify({"error": "asset_id does not belong to this program"}), 400
+    if endpoint_id and (not endpoint or endpoint.asset.program_id != program_id):
+        return jsonify({"error": "endpoint_id does not belong to this program"}), 400
+    if endpoint and asset and endpoint.asset_id != asset.id:
+        return jsonify({"error": "endpoint_id does not belong to asset_id"}), 400
+    return None
+
+
+def _report_draft(finding, draft_id=None):
+    if draft_id:
+        return ReportDraft.query.filter_by(id=draft_id, finding_id=finding.id).first()
+    return ReportDraft.query.filter_by(finding_id=finding.id).order_by(ReportDraft.version.desc()).first()
+
+
 def _touch(obj):
     obj.updated_at = datetime.now(timezone.utc)
 
@@ -208,6 +230,7 @@ def _refresh_program_workspace(pid):
 
 
 def _finding_summary(finding):
+    from ..evaluation import current_evaluation_summary
     return {
         "id": finding.id,
         "title": finding.title,
@@ -219,10 +242,12 @@ def _finding_summary(finding):
         "confidence": finding.confidence,
         "created_at": finding.created_at.isoformat() if finding.created_at else None,
         "updated_at": finding.updated_at.isoformat() if finding.updated_at else None,
+        "current_evaluation": current_evaluation_summary(finding),
     }
 
 
 def _observation_summary(observation):
+    from ..evaluation import current_evaluation_summary
     return {
         "id": observation.id,
         "title": observation.title,
@@ -234,6 +259,7 @@ def _observation_summary(observation):
         "created_at": observation.created_at.isoformat()
         if observation.created_at
         else None,
+        "current_evaluation": current_evaluation_summary(observation),
         "updated_at": observation.updated_at.isoformat()
         if observation.updated_at
         else None,
@@ -241,6 +267,7 @@ def _observation_summary(observation):
 
 
 def _hypothesis_summary(hypothesis):
+    from ..evaluation import current_evaluation_summary
     return {
         "id": hypothesis.id,
         "title": hypothesis.title,
@@ -253,6 +280,7 @@ def _hypothesis_summary(hypothesis):
         "created_at": hypothesis.created_at.isoformat()
         if hypothesis.created_at
         else None,
+        "current_evaluation": current_evaluation_summary(hypothesis),
         "updated_at": hypothesis.updated_at.isoformat()
         if hypothesis.updated_at
         else None,
@@ -365,6 +393,7 @@ def get_config():
             "alert_rules": True,
             "scope_versioning": True,
             "report_drafts": True,
+            "vulnerability_evaluation": True,
         }
     })
 
@@ -504,6 +533,17 @@ def create_finding():
     err = _validate_from_data(status, "status", STATUSES)
     if err:
         return err
+    from ..evaluation import submission_gate_enforced
+    if status not in {"discovered", "debugging"} and submission_gate_enforced():
+        return jsonify({
+            "error": {
+                "code": "EVALUATION_REQUIRED",
+                "message": "New findings start discovered or debugging; mature states require evaluation.",
+                "fix": "Create the finding in debugging, create a report draft, and run submission evaluation.",
+                "transient": False,
+            },
+            "required_decision": "READY_FOR_SUBMISSION",
+        }), 409
 
     confidence = data.get("confidence", "high")
     err = _validate_from_data(confidence, "confidence", CONFIDENCE_LEVELS)
@@ -516,8 +556,20 @@ def create_finding():
         return err
 
     hypothesis_id = data.get("hypothesis_id")
+    agent = data.get("agent", "manual")
+    if agent not in {"manual", "other"} and not hypothesis_id:
+        return jsonify({
+            "error": {
+                "code": "SIGNAL_PIPELINE_REQUIRED",
+                "message": "Programmatic discoveries must be recorded as observations and promoted through an approved hypothesis.",
+                "fix": "Create an observation, promote it to a hypothesis, run validation evaluation, then promote the approved hypothesis.",
+                "transient": False,
+            }
+        }), 409
     if hypothesis_id:
-        Hypothesis.query.get_or_404(hypothesis_id)
+        hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
+        if data.get("program_id") and hypothesis.program_id != data["program_id"]:
+            return jsonify({"error": "hypothesis_id does not belong to program_id"}), 400
 
     finding = Finding(
         title=data["title"].strip(),
@@ -526,7 +578,7 @@ def create_finding():
         field=field,
         severity=severity,
         status=status,
-        agent=data.get("agent", "manual"),
+        agent=agent,
         cwe=data.get("cwe") or None,
         cvss=_parse_float(data.get("cvss")),
         confidence=confidence,
@@ -579,6 +631,11 @@ def update_finding(fid):
             err = _validate_from_data(data, field, allowed)
             if err:
                 return err
+            if field == "status":
+                from ..evaluation import finding_transition_problem
+                problem = finding_transition_problem(finding, data[field], _report_draft(finding, data.get("report_draft_id")))
+                if problem:
+                    return jsonify(problem), 409
             setattr(finding, field, data[field])
 
     if "cvss" in data:
@@ -610,15 +667,42 @@ def update_finding(fid):
     return jsonify(finding.to_dict())
 
 
+def _apply_resolution(finding, new_status, data):
+    """Record why a finding was rejected so future similar findings can be warned.
+    Only meaningful for negative statuses; a positive status clears any prior code."""
+    if "resolution_code" not in data and "resolution_note" not in data:
+        if new_status not in NEGATIVE_STATUSES:
+            finding.resolution_code = None
+            finding.resolution_note = None
+        return None
+    code = data.get("resolution_code")
+    if code is not None:
+        if new_status not in NEGATIVE_STATUSES:
+            return jsonify({"error": f"resolution_code only applies to {NEGATIVE_STATUSES}"}), 400
+        if code not in RESOLUTION_CODES:
+            return jsonify({"error": f"resolution_code must be one of {RESOLUTION_CODES}"}), 400
+    finding.resolution_code = code
+    finding.resolution_note = data.get("resolution_note") or None
+    return None
+
+
 @api_bp.patch("/findings/<int:fid>/status")
 @api_key_required
 def update_status(fid):
+    from ..evaluation import finding_transition_problem
+
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
     new_status = data.get("status")
     err = _validate_from_data(new_status, "status", STATUSES)
     if err:
         return err
+    problem = finding_transition_problem(finding, new_status, _report_draft(finding, data.get("report_draft_id")))
+    if problem:
+        return jsonify(problem), 409
+    resolution_err = _apply_resolution(finding, new_status, data)
+    if resolution_err:
+        return resolution_err
     finding.status = new_status
     _touch(finding)
     _save()
@@ -643,6 +727,10 @@ def delete_finding(fid):
 @api_key_required
 def upload_artifact():
     data = request.get_json(force=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "request body must be an object"}), 400
+    if not isinstance(data.get("metadata", {}), dict):
+        return jsonify({"error": "metadata must be an object"}), 400
     filename = data.get("filename")
     content_b64 = data.get("content")
     if not filename or not content_b64:
@@ -690,6 +778,8 @@ def upload_artifact():
         media_type=data.get("media_type") or mimetypes.guess_type(original)[0],
         description=data.get("description", ""),
         source_tool=data.get("source_tool"),
+        sha256=hashlib.sha256(content).hexdigest(),
+        structured_metadata=data.get("metadata", {}),
         **links,
     )
     _save(artifact)
@@ -699,10 +789,15 @@ def upload_artifact():
 @api_bp.get("/enums")
 @api_key_required
 def get_enums():
+    from ..models import EVALUATION_DECISIONS, EVALUATION_PHASES, EVALUATION_REJECTION_REASONS
+
     return jsonify(
         {
             "severities": SEVERITIES,
             "statuses": STATUSES,
+            "evaluation_phases": EVALUATION_PHASES,
+            "evaluation_decisions": EVALUATION_DECISIONS,
+            "evaluation_rejection_reasons": EVALUATION_REJECTION_REASONS,
             "agents": AGENTS,
             "platforms": PLATFORMS,
             "recon_categories": RECON_CATEGORIES,
@@ -1825,9 +1920,15 @@ def create_hypothesis(pid):
         if err:
             return err
 
+    err = _surface_link_problem(pid, data.get("asset_id"), data.get("endpoint_id"))
+    if err:
+        return err
+
     hypothesis = Hypothesis(
         program_id=pid,
         observation_id=observation_id or None,
+        asset_id=data.get("asset_id") or None,
+        endpoint_id=data.get("endpoint_id") or None,
         title=title,
         weakness_hint=data.get("weakness_hint"),
         cwe=data.get("cwe"),
@@ -1886,6 +1987,15 @@ def update_hypothesis(hid):
                 return err
         hypothesis.observation_id = observation_id or None
 
+    if "asset_id" in data or "endpoint_id" in data:
+        asset_id = data.get("asset_id", hypothesis.asset_id)
+        endpoint_id = data.get("endpoint_id", hypothesis.endpoint_id)
+        err = _surface_link_problem(hypothesis.program_id, asset_id, endpoint_id)
+        if err:
+            return err
+        hypothesis.asset_id = asset_id or None
+        hypothesis.endpoint_id = endpoint_id or None
+
     _touch(hypothesis)
     _save()
     _refresh_program_workspace(hypothesis.program_id)
@@ -1906,8 +2016,14 @@ def delete_hypothesis(hid):
 @api_bp.post("/hypotheses/<int:hid>/promote")
 @api_key_required
 def promote_hypothesis(hid):
+    from ..evaluation import hypothesis_promotion_problem
+
     hypothesis = Hypothesis.query.get_or_404(hid)
     data = request.get_json(force=True) or {}
+
+    problem = hypothesis_promotion_problem(hypothesis)
+    if problem:
+        return jsonify(problem), 409
 
     title = (data.get("title") or hypothesis.title).strip()
     if not title:
@@ -1918,10 +2034,7 @@ def promote_hypothesis(hid):
     if err:
         return err
 
-    status = data.get("status", "discovered")
-    err = _validate_from_data(status, "status", STATUSES)
-    if err:
-        return err
+    status = "debugging"
 
     confidence = data.get("confidence", "high")
     err = _validate_from_data(confidence, "confidence", CONFIDENCE_LEVELS)
@@ -1931,6 +2044,8 @@ def promote_hypothesis(hid):
     finding = Finding(
         program_id=hypothesis.program_id,
         hypothesis_id=hypothesis.id,
+        asset_id=hypothesis.asset_id,
+        endpoint_id=hypothesis.endpoint_id,
         title=title,
         target=(data.get("target") or _derive_target_from_hypothesis(hypothesis)).strip(),
         platform=data.get("platform", hypothesis.program.platform),
@@ -1953,6 +2068,73 @@ def promote_hypothesis(hid):
     notify_finding_created(finding)
     _refresh_program_workspace(finding.program_id)
     return jsonify({"hypothesis": hypothesis.to_dict(), "finding": finding.to_dict()}), 201
+
+
+# ── Vulnerability evaluations ───────────────────────────────────────────────
+
+
+@api_bp.post("/evaluations/run")
+@api_key_required
+def create_evaluation():
+    from ..evaluation import EvaluationError, evaluation_is_stale, run_evaluation
+
+    data = request.get_json(force=True) or {}
+    try:
+        evaluation = run_evaluation(data)
+    except EvaluationError as exc:
+        status = 404 if exc.code == "SUBJECT_NOT_FOUND" else 400
+        return jsonify({"error": {"code": exc.code, "message": str(exc), "transient": False}}), status
+    if evaluation.program_id:
+        _refresh_program_workspace(evaluation.program_id)
+    return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation))), 201
+
+
+@api_bp.get("/evaluations")
+@api_key_required
+def list_evaluations():
+    from ..evaluation import evaluation_is_stale
+
+    query = VulnerabilityEvaluation.query
+    filters = {
+        "program_id": request.args.get("program_id", type=int),
+        "observation_id": request.args.get("observation_id", type=int),
+        "hypothesis_id": request.args.get("hypothesis_id", type=int),
+        "finding_id": request.args.get("finding_id", type=int),
+        "report_draft_id": request.args.get("report_draft_id", type=int),
+        "phase": request.args.get("phase", "").strip(),
+        "decision": request.args.get("decision", "").strip(),
+    }
+    for field, value in filters.items():
+        if value not in (None, ""):
+            query = query.filter(getattr(VulnerabilityEvaluation, field) == value)
+    rows = query.order_by(VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()).limit(_limit_arg()).all()
+    if request.args.get("latest") in {"1", "true", "yes"}:
+        rows = rows[:1]
+    return jsonify({"count": len(rows), "evaluations": [row.to_dict(evaluation_is_stale(row)) for row in rows]})
+
+
+@api_bp.get("/evaluations/<int:evaluation_id>")
+@api_key_required
+def get_evaluation(evaluation_id):
+    from ..evaluation import evaluation_is_stale
+
+    evaluation = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
+    return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation)))
+
+
+@api_bp.post("/evaluations/<int:evaluation_id>/review")
+@api_key_required
+def review_evaluation(evaluation_id):
+    from ..evaluation import EvaluationError, evaluation_is_stale, review_evaluation as apply_review
+
+    source = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
+    try:
+        evaluation = apply_review(source, request.get_json(force=True) or {})
+    except EvaluationError as exc:
+        status = 409 if exc.code in {"REVIEW_NOT_REQUIRED", "STALE_EVALUATION", "HARD_GATE_FAILED"} else 400
+        return jsonify({"error": {"code": exc.code, "message": str(exc), "transient": False}}), status
+    _refresh_program_workspace(evaluation.program_id)
+    return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation))), 201
 
 
 # ── Work queue (multi-agent orchestration) ────────────────────────────────────
@@ -2756,6 +2938,9 @@ def bulk_update_status():
     for fid in ids:
         finding = db.session.get(Finding, fid)
         if finding:
+            resolution_err = _apply_resolution(finding, status, data)
+            if resolution_err:
+                return resolution_err
             finding.status = status
             _touch(finding)
             updated.append(fid)
@@ -2939,32 +3124,25 @@ def recover_stale_claims():
 @api_key_required
 def prepare_submission(fid):
     from ..submit_guard import decide_submission
+    from ..evaluation import finding_transition_problem, latest_evaluation
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(silent=True) or {}
 
-    # Duplicate check precedes any outward decision.
-    duplicates = Finding.query.filter(
-        Finding.id != fid,
-        Finding.program_id == finding.program_id,
-        db.or_(Finding.title.ilike(finding.title), Finding.target == finding.target),
-    ).all()
-
-    # Snapshot the current finding fields (never lose the pre-submission state).
-    prev = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
-    draft = ReportDraft(
-        finding_id=fid,
-        version=(prev.version + 1) if prev else 1,
-        title=getattr(finding, "title", ""),
-        description=getattr(finding, "description", "") or "",
-        poc=getattr(finding, "poc", "") or "",
-        summary=getattr(finding, "summary", "") or "",
-        impact=getattr(finding, "impact", "") or "",
-        cwe=getattr(finding, "cwe", None),
-        cvss=getattr(finding, "cvss", None),
-    )
-    db.session.add(draft)
-    _save()
+    draft = _report_draft(finding, data.get("report_draft_id"))
+    if not draft:
+        return jsonify({
+            "error": {
+                "code": "DRAFT_REQUIRED",
+                "message": "Submission preparation requires an existing report draft.",
+                "fix": f"Create a report draft for finding {fid}, evaluate it, then prepare it.",
+                "transient": False,
+            },
+            "required_decision": "READY_FOR_SUBMISSION",
+        }), 409
+    problem = finding_transition_problem(finding, "confirmed", draft)
+    if problem:
+        return jsonify(problem), 409
 
     # 2) platform: explicit override, else the program's platform.
     platform = data.get("platform")
@@ -2976,21 +3154,18 @@ def prepare_submission(fid):
     if platform_key in {"bugbounty.sa", "bugbountysa"}:
         from html import escape
         report = (
-            f"<h2>Summary</h2><p>{escape(finding.description or finding.title)}</p>"
-            f"<h2>Steps to reproduce</h2><pre>{escape(finding.poc or 'Add exact reproduction steps.')}</pre>"
-            f"<h2>Impact</h2><p>{escape(getattr(finding, 'impact', '') or 'Describe demonstrated impact.')}</p>"
+            f"<h2>Summary</h2><p>{escape(draft.summary or draft.description or draft.title or '')}</p>"
+            f"<h2>Steps to reproduce</h2><pre>{escape(draft.poc)}</pre>"
+            f"<h2>Impact</h2><p>{escape(draft.impact)}</p>"
         )
         extension, content_type = "html", "text/html"
     else:
         report = (
-            f"# {finding.title}\n\n## Summary\n\n{finding.description or finding.title}\n\n"
-            f"## Steps to reproduce\n\n{finding.poc or 'Add exact reproduction steps.'}\n\n"
-            f"## Impact\n\n{getattr(finding, 'impact', '') or 'Describe demonstrated impact.'}\n"
+            f"# {draft.title or finding.title}\n\n## Summary\n\n{draft.summary or draft.description}\n\n"
+            f"## Steps to reproduce\n\n{draft.poc}\n\n"
+            f"## Impact\n\n{draft.impact}\n"
         )
         extension, content_type = "md", "text/markdown"
-    draft.description = report
-    _save()
-
     local_path = None
     if finding.program_id:
         program = Program.query.get(finding.program_id)
@@ -3006,8 +3181,8 @@ def prepare_submission(fid):
         operator_approved=bool(data.get("operator_approved", False)),
         agree=bool(data.get("agree", False)),
     )
-    if duplicates and action == "submit":
-        action, reason = "blocked", "possible duplicate findings must be resolved before submission"
+    current_evaluation = latest_evaluation(finding, "submission", current_only=True, draft=draft)
+    duplicate_data = current_evaluation.result.get("submission", {}).get("duplicate_risk", {}) if current_evaluation else {}
     return jsonify({
         "finding_id": fid,
         "platform": platform,
@@ -3017,7 +3192,8 @@ def prepare_submission(fid):
         "content_type": content_type,
         "report": report,
         "local_path": local_path,
-        "duplicates": [{"id": item.id, "title": item.title, "status": item.status} for item in duplicates],
+        "evaluation_id": current_evaluation.id if current_evaluation else None,
+        "duplicates": duplicate_data.get("related_finding_ids", []),
     })
 
 

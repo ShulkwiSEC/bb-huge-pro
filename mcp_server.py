@@ -92,12 +92,12 @@ TOOLS = [
     {
         "name": "bb_create_finding",
         "description": (
-            "Create a new bug bounty finding in bb-huge. "
-            "Use this immediately when you discover a vulnerability."
+            "Create a finding from an approved hypothesis. Programmatic discoveries must first use "
+            "bb_log_observation, promotion, and evaluation; confirmed status requires exact-draft readiness."
         ),
         "inputSchema": {
             "type": "object",
-            "required": ["title", "target", "severity", "victory_message"],
+            "required": ["title", "target", "severity", "hypothesis_id"],
             "properties": {
                 "title": {
                     "type": "string",
@@ -157,6 +157,7 @@ TOOLS = [
                     "type": "string",
                     "description": "Markdown proof of concept and steps to reproduce",
                 },
+                "hypothesis_id": {"type": "integer", "description": "Approved source hypothesis ID"},
                 "victory_message": {
                     "type": "string",
                     "description": (
@@ -226,7 +227,7 @@ TOOLS = [
         "description": "Get full details of a finding by id.",
         "inputSchema": {
             "type": "object",
-            "required": ["id", "victory_message"],
+            "required": ["id"],
             "properties": {
                 "id": {"type": "integer", "description": "Finding id"},
             },
@@ -300,7 +301,7 @@ TOOLS = [
     },
     {
         "name": "bb_update_status",
-        "description": "Quickly update just the status of a finding.",
+        "description": "Quickly update just the status of a finding. When rejecting (denied/duplicate/n/a), record resolution_code so future similar findings are warned.",
         "inputSchema": {
             "type": "object",
             "required": ["id", "status"],
@@ -319,6 +320,21 @@ TOOLS = [
                         "n/a",
                     ],
                 },
+                "resolution_code": {
+                    "type": "string",
+                    "description": "Why it was rejected (denied/duplicate/n/a only).",
+                    "enum": [
+                        "duplicate",
+                        "no_impact",
+                        "out_of_scope",
+                        "informational",
+                        "not_reproducible",
+                        "known_issue",
+                        "other",
+                    ],
+                },
+                "resolution_note": {"type": "string", "description": "Optional free-text detail on the rejection."},
+                "report_draft_id": {"type": "integer", "description": "Exact draft to evaluate when confirming."},
             },
         },
     },
@@ -1508,6 +1524,55 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_run_evaluation",
+        "description": "Run the server-authoritative deterministic vulnerability evaluation. Decisions and N/A risk are internal evidence indicators, not platform outcome predictions.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["phase", "facts"],
+            "properties": {
+                "observation_id": {"type": "integer"},
+                "hypothesis_id": {"type": "integer"},
+                "finding_id": {"type": "integer"},
+                "report_draft_id": {"type": "integer"},
+                "phase": {"type": "string", "enum": ["intake", "validation", "submission"]},
+                "facts": {"type": "object", "description": "Explicit evidence, reproducibility, policy, impact, severity, and bounded-chain facts."},
+                "reasoning": {"type": "object", "description": "Optional advisory claims; every claim must cite evidence_refs."},
+                "actor": {"type": "string"},
+            },
+        },
+    },
+    {
+        "name": "bb_get_evaluation",
+        "description": "Get one immutable evaluation and its current/stale state.",
+        "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}},
+    },
+    {
+        "name": "bb_list_evaluations",
+        "description": "List evaluation history or filter the current triage queue.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "program_id": {"type": "integer"}, "observation_id": {"type": "integer"},
+                "hypothesis_id": {"type": "integer"}, "finding_id": {"type": "integer"},
+                "report_draft_id": {"type": "integer"}, "phase": {"type": "string"},
+                "decision": {"type": "string"}, "latest": {"type": "boolean"},
+            },
+        },
+    },
+    {
+        "name": "bb_review_evaluation",
+        "description": "Append a reasoned human resolution to a NEEDS_MANUAL_REVIEW evaluation. It cannot override failed deterministic hard gates.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["id", "decision", "reason"],
+            "properties": {
+                "id": {"type": "integer"}, "decision": {"type": "string"},
+                "reason": {"type": "string"}, "rejection_reason": {"type": "string"},
+                "actor": {"type": "string"},
+            },
+        },
+    },
+    {
         "name": "bb_session_resume",
         "description": "Get all new/updated work since a timestamp. Use at session start to pick up where you left off.",
         "inputSchema": {
@@ -1877,7 +1942,11 @@ def dispatch(name: str, args: dict) -> Any:
         return api_patch(f"/findings/{fid}", args)
 
     elif name == "bb_update_status":
-        return api_patch(f"/findings/{args['id']}/status", {"status": args["status"]})
+        payload = {"status": args["status"]}
+        for key in ("resolution_code", "resolution_note", "report_draft_id"):
+            if args.get(key) is not None:
+                payload[key] = args[key]
+        return api_patch(f"/findings/{args['id']}/status", payload)
 
     elif name == "bb_delete_finding":
         return api_delete(f"/findings/{args['id']}")
@@ -2074,6 +2143,19 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_promote_hypothesis":
         hid = args.pop("id")
         return api_post(f"/hypotheses/{hid}/promote", args)
+
+    elif name == "bb_run_evaluation":
+        return api_post("/evaluations/run", args)
+
+    elif name == "bb_get_evaluation":
+        return api_get(f"/evaluations/{args['id']}")
+
+    elif name == "bb_list_evaluations":
+        return api_get(f"/evaluations?{_qs(args)}")
+
+    elif name == "bb_review_evaluation":
+        evaluation_id = args.pop("id")
+        return api_post(f"/evaluations/{evaluation_id}/review", args)
 
     elif name == "bb_list_assets":
         pid = args.pop("program_id")

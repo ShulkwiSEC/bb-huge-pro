@@ -90,6 +90,14 @@ NARRATIVE: [step-by-step proof with HTTP requests for each hop]
 ACTION: [write report now / confirm B first / not worth chaining]
 ```
 
+## Consume evaluation chain hints
+
+When the primitive already has an evaluation, read its `next_chain_hints` first — each carries a
+`title`, `rationale`, `safe_action`, and `stop_condition`, and a `blocking: true` hint is one the
+gate itself flagged as likely to change impact. Treat those as your ranked B candidates before
+brainstorming new ones, and honor each hint's stop condition as the time box for that hop. Prove the
+hop; never report a hint as a chain on its own.
+
 
 # Shared specialist execution contract
 

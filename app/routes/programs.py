@@ -497,7 +497,13 @@ def delete_observation(oid):
 @programs_bp.route("/hypotheses/<int:hid>/promote", methods=["POST"])
 @login_required
 def promote_hypothesis(hid):
+    from ..evaluation import hypothesis_promotion_problem
+
     hypothesis = Hypothesis.query.get_or_404(hid)
+    problem = hypothesis_promotion_problem(hypothesis)
+    if problem:
+        flash(problem["error"]["message"], "error")
+        return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
     target = request.form.get("target", "").strip() or hypothesis.program.name
     severity = request.form.get("severity", "").strip() or hypothesis.severity_hint or "medium"
     finding = Finding(
@@ -507,7 +513,9 @@ def promote_hypothesis(hid):
         target=target,
         platform=request.form.get("platform", "").strip() or hypothesis.program.platform,
         severity=severity,
-        status=request.form.get("status", "discovered"),
+        status="debugging",
+        asset_id=hypothesis.asset_id,
+        endpoint_id=hypothesis.endpoint_id,
         agent=request.form.get("agent", "manual").strip() or hypothesis.agent,
         cwe=request.form.get("cwe", "").strip() or hypothesis.cwe,
         cvss=None,
@@ -524,6 +532,27 @@ def promote_hypothesis(hid):
     notify_finding_created(finding)
     flash("Hypothesis promoted to finding ✓", "success")
     return redirect(url_for("findings.detail", fid=finding.id))
+
+
+@programs_bp.post("/hypotheses/<int:hid>/evaluations/run")
+@login_required
+def run_hypothesis_evaluation(hid):
+    from ..evaluation import EvaluationError, run_evaluation
+
+    hypothesis = Hypothesis.query.get_or_404(hid)
+    try:
+        facts = json.loads(request.form.get("facts", "{}"))
+        evaluation = run_evaluation({
+            "hypothesis_id": hypothesis.id,
+            "phase": "validation",
+            "facts": facts,
+            "actor": "manual",
+        })
+    except (json.JSONDecodeError, EvaluationError) as exc:
+        flash(str(exc), "error")
+    else:
+        flash(f"Evaluation result: {evaluation.decision}", "success")
+    return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
 
 
 @programs_bp.route("/hypotheses/<int:hid>/delete", methods=["POST"])

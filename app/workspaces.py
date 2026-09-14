@@ -517,7 +517,8 @@ def _sync_generated_markdown(directory: Path, prefix: str, records, render) -> l
 
 def sync_program_workspace(program) -> dict:
     """Regenerate the DB-authoritative, agent-readable program workspace mirror."""
-    from .models import Asset, CoverageCheck, Endpoint, Finding, Hypothesis, Observation
+    from .evaluation import evaluation_is_stale
+    from .models import Asset, CoverageCheck, Endpoint, Finding, Hypothesis, Observation, VulnerabilityEvaluation
 
     workspace = ensure_program_workspace(program)
     observations = Observation.query.filter_by(program_id=program.id).order_by(Observation.id).all()
@@ -530,6 +531,9 @@ def sync_program_workspace(program) -> dict:
         CoverageCheck.query.filter(CoverageCheck.endpoint_id.in_(endpoint_ids)).order_by(CoverageCheck.id).all()
         if endpoint_ids else []
     )
+    evaluations = VulnerabilityEvaluation.query.filter_by(program_id=program.id).order_by(
+        VulnerabilityEvaluation.created_at, VulnerabilityEvaluation.id
+    ).all()
 
     written = []
     written += _sync_generated_markdown(
@@ -561,6 +565,10 @@ def sync_program_workspace(program) -> dict:
         "endpoints.json": [row.to_dict() for row in endpoints],
         "coverage.json": [row.to_dict() for row in coverage],
         "context.json": context,
+        "evaluations.json": [
+            {key: value for key, value in row.to_dict(evaluation_is_stale(row)).items() if key != "reasoning_claims"}
+            for row in evaluations
+        ],
     }
     for name, data in generated.items():
         path = surface / name
@@ -576,6 +584,7 @@ def sync_program_workspace(program) -> dict:
             "observations": len(observations), "hypotheses": len(hypotheses),
             "findings": len(findings), "assets": len(assets),
             "endpoints": len(endpoints), "coverage": len(coverage),
+            "evaluations": len(evaluations),
         },
         "files_written": len(written),
         "report_drift": report_drift,

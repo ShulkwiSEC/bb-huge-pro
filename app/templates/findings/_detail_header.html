@@ -47,6 +47,7 @@
     <div><span>Confidence</span><strong>{{ finding.confidence }}</strong></div>
     <div><span>CVSS</span><strong>{{ '%.1f'|format(finding.cvss) if finding.cvss is not none else '—' }}</strong></div>
     <div><span>Artifacts</span><strong>{{ artifacts|length }}</strong></div>
+    <div><span>Evaluation</span><strong>{{ evaluations[0].decision if evaluations else 'Not evaluated' }}</strong></div>
     <div><span>Updated</span><strong>{{ finding.updated_at.strftime('%Y-%m-%d %H:%M') if finding.updated_at else '—' }}</strong></div>
   </div>
 

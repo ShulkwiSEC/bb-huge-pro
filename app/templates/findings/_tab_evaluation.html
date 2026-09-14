@@ -1,0 +1,78 @@
+<section class="finding-panel" id="tab-evaluation" role="tabpanel" aria-labelledby="tab-button-evaluation" tabindex="0" hidden>
+  {% set current = evaluations[0] if evaluations else none %}
+  <div class="panel-intro">
+    <div>
+      <h2>Submission evaluation</h2>
+      <p>Evidence, policy, and report checks for this finding. Risk scores are internal indicators, not bounty predictions.</p>
+    </div>
+  </div>
+
+  {% if current %}
+  <div class="evaluation-verdict">
+    <div><span>Decision</span><strong>{{ current.decision }}</strong></div>
+    <div><span>Confidence</span><strong>{{ current.technical_validity.confidence_score|default(0) }}/100</strong></div>
+    <div><span>Readiness</span><strong>{{ current.submission.submission_readiness_score|default(0) }}/100</strong></div>
+    <div><span>State</span><strong>{{ 'Stale — rerun required' if current.stale else 'Current' }}</strong></div>
+  </div>
+  {% if current.final_recommendation %}<p class="evaluation-recommendation">{{ current.final_recommendation }}</p>{% endif %}
+
+  <div class="evaluation-columns">
+    <section>
+      <h3>Blocked by</h3>
+      {% set blockers = current.missing_evidence + current.improvement_hints %}
+      {% if current.rejection_reason %}<p><strong>{{ current.rejection_reason.code }}</strong> — {{ current.rejection_reason.explanation }}</p>{% endif %}
+      {% if blockers %}<ul>{% for item in blockers %}<li>{{ item }}</li>{% endfor %}</ul>{% elif not current.rejection_reason %}<p>No hard blocker is recorded.</p>{% endif %}
+    </section>
+    <section>
+      <h3>Scope and policy</h3>
+      <dl>
+        <div><dt>Scope</dt><dd>{{ current.scope.status }}</dd></div>
+        <div><dt>Policy</dt><dd>{{ current.policy.status }}</dd></div>
+        <div><dt>N/A risk</dt><dd>{{ current.submission.na_risk.level }} ({{ current.submission.na_risk.score }}/100)</dd></div>
+        <div><dt>Duplicate risk</dt><dd>{{ current.submission.duplicate_risk.level }} ({{ current.submission.duplicate_risk.score }}/100)</dd></div>
+      </dl>
+    </section>
+  </div>
+
+  {% if current.next_chain_hints %}
+  <section class="evaluation-section"><h3>Safe chain checks</h3><ul>{% for hint in current.next_chain_hints %}<li><strong>{{ hint.title }}</strong> — {{ hint.safe_action }} <small>Stop: {{ hint.stop_condition }}</small></li>{% endfor %}</ul></section>
+  {% endif %}
+
+  <details class="evaluation-section">
+    <summary>Deterministic rule results</summary>
+    <div class="rule-table" role="table" aria-label="Evaluation rules">
+      {% for rule in current.rule_results %}<div role="row"><code>{{ rule.rule_id }}</code><strong>{{ rule.outcome }}</strong><span>{{ rule.explanation }}</span></div>{% endfor %}
+    </div>
+  </details>
+
+  {% if current.decision == 'NEEDS_MANUAL_REVIEW' and not current.stale %}
+  <form class="evaluation-review" method="POST" action="{{ url_for('findings.review_finding_evaluation', evaluation_id=current.evaluation_id) }}">
+    <h3>Resolve manual review</h3>
+    <label for="review-decision">Decision</label>
+    <select id="review-decision" name="decision" required><option value="">Choose…</option><option>READY_FOR_SUBMISSION</option><option>NEEDS_VALIDATION</option><option>NEEDS_IMPROVEMENT</option><option>POSSIBLE_CHAIN</option><option>REJECT</option></select>
+    <label for="review-rejection">Rejection reason (required for REJECT)</label>
+    <input id="review-rejection" name="rejection_reason" placeholder="POLICY_EXCLUDED">
+    <label for="review-reason">Evidence-backed reason</label>
+    <textarea id="review-reason" name="reason" rows="4" required></textarea>
+    <button class="btn btn-primary btn-sm" type="submit">Record review</button>
+  </form>
+  {% endif %}
+  {% else %}
+  <div class="empty-state"><strong>Not evaluated</strong><span>Create a report draft, attach evidence, and run a submission evaluation.</span></div>
+  {% endif %}
+
+  <details class="evaluation-run" {% if not current %}open{% endif %}>
+    <summary>Run submission evaluation</summary>
+    <form method="POST" action="{{ url_for('findings.run_finding_evaluation', fid=finding.id) }}">
+      <label for="evaluation-draft">Report draft</label>
+      <select id="evaluation-draft" name="report_draft_id" required><option value="">Choose a draft…</option>{% for draft in report_drafts %}<option value="{{ draft.id }}">Version {{ draft.version }} — {{ draft.title or finding.title }}</option>{% endfor %}</select>
+      <label for="evaluation-facts">Evaluation facts (JSON)</label>
+      <textarea id="evaluation-facts" name="facts" rows="12" required placeholder='{"classification":{"vulnerability_type":"BOLA"},"technical_validity":{"behavior_confirmed":true,"security_boundary":"user A to user B"},"reproducibility":{"attempts":3,"successful_attempts":3}}'></textarea>
+      <button class="btn btn-primary btn-sm" type="submit">Run evaluation</button>
+    </form>
+  </details>
+
+  {% if evaluations %}
+  <section class="evaluation-history"><h3>Immutable history</h3>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</section>
+  {% endif %}
+</section>

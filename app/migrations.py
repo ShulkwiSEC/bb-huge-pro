@@ -29,6 +29,8 @@ MIGRATION_COVERAGE_CHECKS = "20260911_coverage_checks"
 MIGRATION_COVERAGE_DUPLICATES = "20260911_coverage_duplicate_attempts"
 MIGRATION_WEBHOOKS = "20260912_program_webhooks"
 MIGRATION_FINDING_VICTORY_MESSAGE = "20260913_finding_victory_message"
+MIGRATION_VULNERABILITY_EVALUATIONS = "20260914_vulnerability_evaluations"
+MIGRATION_FINDING_RESOLUTION = "20260914_finding_resolution"
 
 
 def run_migrations():
@@ -81,7 +83,77 @@ def _migrations():
         (MIGRATION_COVERAGE_DUPLICATES, _migration_coverage_duplicates),
         (MIGRATION_WEBHOOKS, _migration_program_webhooks),
         (MIGRATION_FINDING_VICTORY_MESSAGE, _migration_finding_victory_message),
+        (MIGRATION_VULNERABILITY_EVALUATIONS, _migration_vulnerability_evaluations),
+        (MIGRATION_FINDING_RESOLUTION, _migration_finding_resolution),
     ]
+
+
+def _migration_finding_resolution(conn):
+    inspector = inspect(conn)
+    if "findings" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("findings")}
+    _add_column_if_missing(conn, columns, "resolution_code", "ALTER TABLE findings ADD COLUMN resolution_code VARCHAR(40)")
+    _add_column_if_missing(conn, columns, "resolution_note", "ALTER TABLE findings ADD COLUMN resolution_note TEXT")
+
+
+def _migration_vulnerability_evaluations(conn):
+    inspector = inspect(conn)
+    for table in ("hypotheses", "findings"):
+        if table not in inspector.get_table_names():
+            continue
+        columns = {column["name"] for column in inspector.get_columns(table)}
+        _add_column_if_missing(conn, columns, "asset_id", f"ALTER TABLE {table} ADD COLUMN asset_id INTEGER REFERENCES assets(id)")
+        _add_column_if_missing(conn, columns, "endpoint_id", f"ALTER TABLE {table} ADD COLUMN endpoint_id INTEGER REFERENCES endpoints(id)")
+    if "artifacts" in inspector.get_table_names():
+        columns = {column["name"] for column in inspector.get_columns("artifacts")}
+        _add_column_if_missing(conn, columns, "sha256", "ALTER TABLE artifacts ADD COLUMN sha256 VARCHAR(64)")
+        _add_column_if_missing(conn, columns, "metadata_json", "ALTER TABLE artifacts ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'")
+
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS vulnerability_evaluations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            program_id INTEGER NOT NULL REFERENCES programs(id),
+            observation_id INTEGER REFERENCES observations(id),
+            hypothesis_id INTEGER REFERENCES hypotheses(id),
+            finding_id INTEGER REFERENCES findings(id),
+            report_draft_id INTEGER REFERENCES report_drafts(id),
+            supersedes_evaluation_id INTEGER REFERENCES vulnerability_evaluations(id),
+            review_inbox_id VARCHAR(32) REFERENCES inbox_messages(id),
+            phase VARCHAR(20) NOT NULL,
+            decision VARCHAR(40) NOT NULL,
+            rejection_reason VARCHAR(80),
+            confidence_score INTEGER NOT NULL DEFAULT 0,
+            exploitability_score INTEGER NOT NULL DEFAULT 0,
+            business_impact_score INTEGER NOT NULL DEFAULT 0,
+            submission_readiness_score INTEGER NOT NULL DEFAULT 0,
+            report_quality_score INTEGER NOT NULL DEFAULT 0,
+            duplicate_risk_score INTEGER NOT NULL DEFAULT 0,
+            na_risk_score INTEGER NOT NULL DEFAULT 0,
+            subject_fingerprint VARCHAR(71) NOT NULL,
+            evidence_fingerprint VARCHAR(71) NOT NULL,
+            policy_fingerprint VARCHAR(71) NOT NULL,
+            draft_fingerprint VARCHAR(71),
+            ruleset_version VARCHAR(50) NOT NULL DEFAULT 'eval-rules/1',
+            evaluator_type VARCHAR(20) NOT NULL DEFAULT 'deterministic',
+            actor VARCHAR(50) NOT NULL DEFAULT 'manual',
+            result_json TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT ck_evaluation_one_subject CHECK (
+                (observation_id IS NOT NULL) + (hypothesis_id IS NOT NULL) +
+                (finding_id IS NOT NULL) = 1
+            )
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_evaluations_program_decision "
+        "ON vulnerability_evaluations (program_id, decision, created_at)"
+    ))
+    for column in ("observation_id", "hypothesis_id", "finding_id", "report_draft_id"):
+        conn.execute(text(
+            f"CREATE INDEX IF NOT EXISTS ix_evaluations_{column} "
+            f"ON vulnerability_evaluations ({column}, created_at)"
+        ))
 
 
 def _migration_finding_victory_message(conn):

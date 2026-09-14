@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -23,6 +24,8 @@ from ..models import (
     Program,
     Hypothesis,
     Observation,
+    ReportDraft,
+    VulnerabilityEvaluation,
     SEVERITIES,
     STATUSES,
     AGENTS,
@@ -34,6 +37,19 @@ from .auth import login_required
 findings_bp = Blueprint("findings", __name__)
 findings_bp.add_app_template_filter(render_report, "report_md")
 findings_bp.add_app_template_filter(bugbounty_sa_fields, "bugbounty_sa_fields")
+
+
+def _current_finding_evaluations(findings):
+    from ..evaluation import evaluation_is_stale
+
+    wanted = {finding.id for finding in findings}
+    current = {}
+    rows = VulnerabilityEvaluation.query.filter(VulnerabilityEvaluation.finding_id.in_(wanted)).order_by(
+        VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()
+    ).all() if wanted else []
+    for row in rows:
+        current.setdefault(row.finding_id, row.to_summary(evaluation_is_stale(row)))
+    return current
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
@@ -59,6 +75,15 @@ def dashboard():
     agent_counts = {a: Finding.query.filter_by(agent=a).count() for a in AGENTS}
 
     recent = Finding.query.order_by(Finding.created_at.desc()).limit(10).all()
+    evaluation_rows = _current_finding_evaluations(Finding.query.all())
+    evaluation_counts = {decision: 0 for decision in (
+        "NEEDS_VALIDATION", "NEEDS_IMPROVEMENT", "NEEDS_MANUAL_REVIEW",
+        "POSSIBLE_CHAIN", "READY_FOR_SUBMISSION", "STALE",
+    )}
+    for row in evaluation_rows.values():
+        evaluation_counts["STALE" if row["stale"] else row["decision"]] = evaluation_counts.get(
+            "STALE" if row["stale"] else row["decision"], 0
+        ) + 1
 
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
 
@@ -75,6 +100,7 @@ def dashboard():
         agent_counts=agent_counts,
         recent=recent,
         programs=programs,
+        evaluation_counts=evaluation_counts,
     )
 
 
@@ -92,6 +118,8 @@ def list_findings():
     platform = request.args.get("platform", "")
     program_id = request.args.get("program_id", type=int) or ""
     sort = request.args.get("sort", "newest")
+    decision = request.args.get("decision", "")
+    stale = request.args.get("stale", "")
 
     query = Finding.query
 
@@ -131,6 +159,12 @@ def list_findings():
         query = query.order_by(Finding.cvss.desc().nullslast())
 
     findings = query.all()
+    evaluations_by_finding = _current_finding_evaluations(findings)
+    if decision:
+        findings = [row for row in findings if evaluations_by_finding.get(row.id, {}).get("decision") == decision]
+    if stale:
+        expected = stale.lower() in {"1", "true", "yes"}
+        findings = [row for row in findings if evaluations_by_finding.get(row.id, {}).get("stale") is expected]
 
     # CSV export
     if request.args.get("export") == "csv":
@@ -196,6 +230,9 @@ def list_findings():
         platform=platform,
         sort=sort,
         program_id=program_id,
+        decision=decision,
+        stale=stale,
+        evaluations_by_finding=evaluations_by_finding,
     )
 
 
@@ -203,6 +240,8 @@ def list_findings():
 @findings_bp.route("/findings/<int:fid>")
 @login_required
 def detail(fid):
+    from ..evaluation import evaluation_is_stale
+
     finding = Finding.query.get_or_404(fid)
     programs = Program.query.order_by(Program.name).all()
     artifacts = list(finding.artifacts)
@@ -212,6 +251,9 @@ def detail(fid):
             if artifact.finding_id is None
         )
     related_work = _related_work(finding)
+    evaluations = VulnerabilityEvaluation.query.filter_by(finding_id=fid).order_by(
+        VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()
+    ).all()
     return render_template(
         "findings/detail.html",
         finding=finding,
@@ -219,6 +261,8 @@ def detail(fid):
         programs=programs,
         artifacts=artifacts,
         related_work=related_work,
+        evaluations=[row.to_dict(evaluation_is_stale(row)) for row in evaluations],
+        report_drafts=finding.report_drafts,
     )
 
 
@@ -439,6 +483,14 @@ def edit_finding(fid):
     finding = Finding.query.get_or_404(fid)
 
     if request.method == "POST":
+        from ..evaluation import finding_transition_problem
+
+        new_status = request.form.get("status", finding.status)
+        draft = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
+        problem = finding_transition_problem(finding, new_status, draft)
+        if problem:
+            flash(problem["error"]["message"], "error")
+            return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
         finding.title = request.form["title"].strip()
         finding.target = request.form["target"].strip()
         finding.platform = request.form.get("platform", "private").strip()
@@ -494,9 +546,16 @@ def update_program(fid):
 @findings_bp.route("/findings/<int:fid>/status", methods=["POST"])
 @login_required
 def update_status(fid):
+    from ..evaluation import finding_transition_problem
+
     finding = Finding.query.get_or_404(fid)
     new_status = request.form.get("status")
     if new_status in STATUSES:
+        draft = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
+        problem = finding_transition_problem(finding, new_status, draft)
+        if problem:
+            flash(problem["error"]["message"], "error")
+            return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
         finding.status = new_status
         finding.updated_at = datetime.now(timezone.utc)
         db.session.commit()
@@ -560,6 +619,15 @@ def bulk_action():
     elif action.startswith("status_"):
         new_status = action.replace("status_", "")
         if new_status in STATUSES:
+            from ..evaluation import finding_transition_problem
+            blocked = []
+            for finding in findings:
+                draft = ReportDraft.query.filter_by(finding_id=finding.id).order_by(ReportDraft.version.desc()).first()
+                if finding_transition_problem(finding, new_status, draft):
+                    blocked.append(finding.id)
+            if blocked:
+                flash(f"No findings changed. Evaluation blocks finding IDs: {', '.join(map(str, blocked))}.", "error")
+                return redirect(request.referrer or url_for("findings.list_findings"))
             for finding in findings:
                 finding.status = new_status
                 finding.updated_at = datetime.now(timezone.utc)
@@ -582,6 +650,48 @@ def bulk_action():
 
     db.session.commit()
     return redirect(request.referrer or url_for("findings.list_findings"))
+
+
+@findings_bp.post("/findings/<int:fid>/evaluations/run")
+@login_required
+def run_finding_evaluation(fid):
+    from ..evaluation import EvaluationError, run_evaluation
+
+    finding = Finding.query.get_or_404(fid)
+    try:
+        facts = json.loads(request.form.get("facts", "{}"))
+        evaluation = run_evaluation({
+            "finding_id": finding.id,
+            "phase": "submission",
+            "report_draft_id": request.form.get("report_draft_id", type=int),
+            "facts": facts,
+            "actor": "manual",
+        })
+    except (json.JSONDecodeError, EvaluationError) as exc:
+        flash(str(exc), "error")
+    else:
+        flash(f"Evaluation result: {evaluation.decision}", "success")
+    return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
+
+
+@findings_bp.post("/evaluations/<int:evaluation_id>/review")
+@login_required
+def review_finding_evaluation(evaluation_id):
+    from ..evaluation import EvaluationError, review_evaluation
+
+    source = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
+    try:
+        evaluation = review_evaluation(source, {
+            "decision": request.form.get("decision"),
+            "rejection_reason": request.form.get("rejection_reason"),
+            "reason": request.form.get("reason"),
+            "actor": "manual",
+        })
+    except EvaluationError as exc:
+        flash(str(exc), "error")
+    else:
+        flash(f"Review recorded: {evaluation.decision}", "success")
+    return redirect(url_for("findings.detail", fid=source.finding_id) + "#evaluation")
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
