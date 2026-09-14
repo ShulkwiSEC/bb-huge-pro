@@ -254,25 +254,25 @@ bb_get_context(program_id)
 
 ##### Intigriti Autofill Protocol
 
+**Full step-by-step playbook: `references/intigriti-program-init.md`** (locate the
+GUID, pull scope+rules, create/assets/context/logo/workspace, report-import check).
+Read it before running an Intigriti init. Summary:
+
 ```
-1. intigriti_get_program_details(program_id="<guid>")
-   → program info, max bounty, status, scope version
+1. get_programs(limit=500) → output overflows + auto-saves to a file;
+   grep the saved file for '"handle": "<handle>"' to get the program GUID.
 
-2. intigriti_get_program_domains(program_id="<guid>", version_id="<version>")
-   → full domain list, in-scope URLs, endpoints
+2. get_program_details(program_id="<guid>")
+   → returns domains.content[] (type Wildcard/URL/iOS/Android + tier) AND
+     rulesOfEngagement.content (description, automatedTooling, safeHarbour)
+     INLINE — no separate get_program_domains/version_id call needed.
 
-3. Auto-save context:
-   bb_save_context({
-     program_id: <id>,
-     data: {
-       "target_domains": ["<from intigriti scope>"],
-       "business_context": "<from program description>",
-       "program_type": "private Intigriti",
-       "tech_stack": [],
-       "auth_mechanism": "",
-       "notes": "Autofilled from Intigriti API. Credentials needed from user."
-     }
-   })
+3. Classify scope: Wildcard/URL → web assets; iOS/Android → mobile_app assets.
+   field = web if any web scope, else mobile (note mobile apps if mixed).
+
+4. Capture behaviour-changing RoE rules into notes + bb_save_context:
+   safe harbour, automated-scanner rule (a restriction or "no scanners" wording
+   is a HARD manual-only constraint), disclosure policy, SLAs/bounty (VDP = 0).
 ```
 
 **Only escalate to user for**: credentials, API keys, focus areas.

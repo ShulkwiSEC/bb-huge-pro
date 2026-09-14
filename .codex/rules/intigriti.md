@@ -4,6 +4,9 @@ Applies when the active program's platform is **Intigriti**. Load the full guide
 `skills/bb-huge/references/intigriti-report-writing.md` (in your own harness) before writing, and
 follow the platform-agnostic triage/verdict contract in `rules/reporting.md`.
 
+Onboarding a new Intigriti program (not submitting)? Follow
+`skills/bb-huge/references/intigriti-program-init.md` — the reusable init playbook.
+
 ## Sign your work with YOUR OWN provider name (load-bearing)
 
 You run under exactly one provider harness — the one your system prompt pins with
