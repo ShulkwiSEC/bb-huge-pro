@@ -17,6 +17,11 @@ Before testing or writing, read:
     `.codex/references/report-example-bugbountysa.md` — the gold-standard worked
     report to read and write yours to match.
   - HackerOne: `.codex/references/report-style-hackerone.md`
+  - Bugcrowd: `.codex/references/report-style-bugcrowd.md`
+  - Intigriti: `.codex/rules/intigriti.md` +
+    `.codex/skills/bb-huge/references/intigriti-report-writing.md`
+  - YesWeHack: `.codex/references/report-style-yeswehack.md` (plus the official
+    `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the
     program policy before choosing a format. Never guess from a generic template.

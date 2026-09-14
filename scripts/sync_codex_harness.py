@@ -220,7 +220,15 @@ def _generate() -> dict[Path, bytes]:
         + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_bb_huge_mcp.py"))}]\n\n'.encode()
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
-        b'args = ["-y", "cloakbrowser-mcp@latest"]\n'
+        b'args = ["-y", "cloakbrowser-mcp@latest"]\n\n'
+        # Platform report MCPs ship DISABLED (commented) — third-party, read-only intel.
+        # To use the official HackerOne GraphQL MCP: set H1_MCP_TOKEN=base64("username:api_key")
+        # in .env, uncomment the block below (requires Docker; MUTATION_MODE=none = read-only).
+        # Bugcrowd / Intigriti / YesWeHack MCPs are documented in
+        # .claude/references/report-style-*.md — clone + wire them the same way if wanted.
+        b'# [mcp_servers.hackerone]\n'
+        b'# command = "docker"\n'
+        b'# args = ["run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"]\n'
     )
 
     agents = CLAUDE_DIR / "agents"
