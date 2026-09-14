@@ -551,10 +551,18 @@ def create_finding():
 def update_finding(fid):
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
+    previous_program_id = finding.program_id
     _apply_fields(finding, data, [
         "title", "target", "platform", "field", "agent", "cwe",
-        "description", "poc", "victory_message", "program_id",
+        "description", "poc", "victory_message",
     ])
+
+    if "program_id" in data:
+        program_id = data["program_id"]
+        if isinstance(program_id, bool) or not isinstance(program_id, int) or program_id <= 0:
+            return jsonify({"error": "program_id must be a positive integer"}), 400
+        _require_program(program_id)
+        finding.program_id = program_id
 
     if "hypothesis_id" in data:
         hypothesis_id = data["hypothesis_id"]
@@ -595,6 +603,8 @@ def update_finding(fid):
 
     _touch(finding)
     _save()
+    if previous_program_id and previous_program_id != finding.program_id:
+        _refresh_program_workspace(previous_program_id)
     if finding.program_id:
         _refresh_program_workspace(finding.program_id)
     return jsonify(finding.to_dict())
