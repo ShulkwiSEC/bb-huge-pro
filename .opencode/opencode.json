@@ -18,6 +18,12 @@
       "type": "local",
       "command": ["npx", "-y", "cloakbrowser-mcp@latest"],
       "enabled": true
+    },
+    "hackerone": {
+      "type": "local",
+      "comment": "Official read-only HackerOne GraphQL MCP (Docker). Set H1_MCP_TOKEN=base64(username:api_key) in .env, then enabled:true. MUTATION_MODE=none = read-only.",
+      "command": ["docker", "run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"],
+      "enabled": false
     }
   },
   "lsp": false,

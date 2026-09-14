@@ -149,3 +149,26 @@ Submitted → In Queue → Under Review → Triaged (Needs More Info / Validated
 - [ ] Report passes the "paper test" — can it be printed and still understood?
 - [ ] AI assistance disclosed (if applicable)
 - [ ] Source IP included
+
+## Attachments & mechanics (official)
+- Markdown is supported — headings, fenced code, inline images. Write natively.
+- Attachment limits: **10 MB for PNG/JPG/GIF, 1 GB for other files** — but the body
+  must stand alone ("can it be printed on paper and still be understood?").
+- No screenshots of technical requests — paste the request (redact cookies/authz).
+- Severity: CVSS 3.1/4.0; score demonstrated impact, not theoretical.
+- Triage dispositions to design against: Out of Scope, Duplicate (only reassessed if
+  it shows *additional* impact), Not Applicable / Informational (no immediate
+  exploitable threat). Same root cause across many endpoints = one issue.
+
+## Tooling (read-only intel; never auto-submit)
+- **Official Researcher API (BETA, read-only):** base
+  `https://api.intigriti.com/external/researcher/v1`, auth `Authorization: Bearer <PAT>`
+  (PAT from app.intigriti.com/researcher/personal-access-tokens). Endpoints:
+  `GET /programs`, `GET /programs/{id}` (scope + RoE), `GET /program-activities`.
+  **No submission endpoint** — reports are filed via the web form by the operator.
+- **No official MCP.** Community read-only MCP: `jdc94/mcp-intigriti-server`
+  (Python; auth `INTIGRITI_API_TOKEN`; tools: get_programs, get_program_details,
+  get_program_activities, get_program_domains, get_program_rules_of_engagement).
+  `alpernae/intigriti-mcp` adds create/comment tools that hit undocumented endpoints
+  (UNVERIFIED) — keep behind the operator gate. Wired **disabled by default** in our
+  MCP configs; set `INTIGRITI_API_TOKEN` in `.env` and enable to use. See `.env.example`.
