@@ -101,13 +101,12 @@ class HarnessParityTests(unittest.TestCase):
         bb_huge_skill = (REPO / ".codex/skills/bb-huge/SKILL.md").read_text()
         self.assertIn("Do not activate it for", bb_huge_skill)
         self.assertIn("mcp_servers", codex_config)
-        # d9030a1 emits an absolute launcher path so Codex resolves it from nested program
-        # workspaces; the interpreter is the stable /usr/bin/python3, not sys.executable.
+        # Absolute launcher paths keep Codex working from nested program workspaces.
         bb_huge = codex_config["mcp_servers"]["bb-huge"]
-        self.assertEqual(bb_huge["command"], "/usr/bin/python3")
-        self.assertEqual(len(bb_huge["args"]), 1)
-        self.assertTrue(Path(bb_huge["args"][0]).is_absolute())
-        self.assertTrue(bb_huge["args"][0].endswith("scripts/run_bb_huge_mcp.py"))
+        self.assertEqual(bb_huge["command"], "/usr/bin/zsh")
+        self.assertEqual(bb_huge["args"][0], "-fc")
+        self.assertIn("source ~/.zshrc", bb_huge["args"][1])
+        self.assertIn("scripts/run_bb_huge_mcp.py", bb_huge["args"][1])
         self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
         hackerone = codex_config["mcp_servers"]["hackerone"]
         self.assertEqual(hackerone["command"], "/usr/bin/python3")
@@ -115,7 +114,8 @@ class HarnessParityTests(unittest.TestCase):
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]
         self.assertEqual(server["type"], "local")
-        self.assertEqual(server["command"], ["python", ".opencode/run-bb-huge-mcp.py"])
+        self.assertEqual(server["command"][:2], ["/usr/bin/zsh", "-fc"])
+        self.assertIn("source ~/.zshrc", server["command"][2])
         self.assertTrue((REPO / ".opencode" / "run-bb-huge-mcp.py").is_file())
         self.assertEqual(config["mcp"]["hackerone"]["command"][-1], "hackerone")
 

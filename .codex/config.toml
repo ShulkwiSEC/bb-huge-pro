@@ -36,8 +36,8 @@ max_concurrent_threads_per_session = 3
 default_subagent_reasoning_effort = "high"
 
 [mcp_servers.bb-huge]
-command = "/usr/bin/python3"
-args = ["/data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
 
 [mcp_servers.cloakbrowser]
 command = "npx"
@@ -48,13 +48,13 @@ command = "/usr/bin/python3"
 args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "hackerone"]
 
 [mcp_servers.bugcrowd]
-command = "/usr/bin/python3"
-args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "bugcrowd"]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py bugcrowd"]
 
 [mcp_servers.yeswehack]
-command = "/usr/bin/python3"
-args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "yeswehack"]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py yeswehack"]
 
 [mcp_servers.intigriti]
-command = "/usr/bin/python3"
-args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "intigriti"]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"]

@@ -1,12 +1,8 @@
 {
   "mcpServers": {
     "bb-huge": {
-      "command": "python",
-      "args": ["/absolute/path/to/bb-huge/mcp_server.py"],
-      "env": {
-        "DEV_KEY": "set-your-local-dev-key",
-        "BB_HUGE_URL": "http://127.0.0.1:5500"
-      }
+      "command": "/usr/bin/zsh",
+      "args": ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /absolute/path/to/bb-huge/scripts/run_bb_huge_mcp.py"]
     },
     "hackerone": {
       "command": "python",
