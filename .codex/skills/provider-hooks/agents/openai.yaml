@@ -1,0 +1,4 @@
+interface:
+  display_name: "Provider Hooks"
+  short_description: "Build native hooks for Claude, Codex, and OpenCode"
+  default_prompt: "Create or update repository hooks across Claude, Codex, and OpenCode using each provider native lifecycle."
