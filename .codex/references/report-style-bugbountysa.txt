@@ -1,5 +1,9 @@
 BUGBOUNTY.SA — REPORT STYLE (RICH TEXT, NOT MARKDOWN)
 
+SEE ALSO: report-example-bugbountysa.md is a full worked model report. Read it
+and match its shape and quality bar; this file gives the format rules it obeys.
+
+
 HARD RULE: Bugbounty.sa does NOT render Markdown. Its report fields are a Quill
 rich-text editor that stores HTML. Markdown syntax pasted into them shows up as
 literal **asterisks**, ## and backticks. Never describe this platform as
