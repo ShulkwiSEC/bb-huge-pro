@@ -139,6 +139,11 @@ operator review (`bbsa reports show <id>`). Never push; the operator submits wit
 Pass the executed PoC and relevant sanitized evidence with repeatable
 `--attach <path>` flags; bbsa records them in the draft and uploads them only at push.
 
+Re-drafting is idempotent: a new draft with the same program and `# Title` as an
+existing pending draft overwrites it, so iterate on a finding by drafting it again
+under the same title instead of creating near-duplicate drafts. Change the title
+only to fork a genuinely different report.
+
 The report submission API does not accept severity. Include the calculated CVSS
 vector and severity in Summary; `Unspecified` on the platform is expected until
 its triage workflow assigns the badge.

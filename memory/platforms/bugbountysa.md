@@ -42,8 +42,11 @@ four rich-text body sections:
 - Three required legal agreement checkboxes.
 - Attachments (screenshots, files) upload separately, not as inline images.
   The bbsa draft records local files through repeatable `--attach` flags; the
-  operator-gated push uploads them as `bug_reports` and sends returned IDs in
-  the report's `attachments` list.
+  operator-gated push uploads them via `POST /uploads` with `type=reports` — the
+  bucket the SubmitReport form's dropzone uses — and sends the returned IDs in
+  the report's `attachments` list. (`bug_reports` is a different upload bucket in
+  the enum; the report create flow rejects it — using it 422s the submit. This
+  was the earlier "d3 push errors" bug, fixed in bbsa.)
 
 The submission API has no severity or CVSS field. Put the evidence-backed CVSS
 vector and severity in Summary. The platform may display `Unspecified` until

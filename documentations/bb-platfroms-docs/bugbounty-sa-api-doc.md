@@ -133,7 +133,9 @@ recaptchaToken
 - `recaptchaToken` is sent on every mutation; the `bbsa` CLI sends `null`
   (UNVERIFIED against a real submission — first suspect if a push 422s).
 - Attachments/images upload separately via `POST /uploads`
-  (multipart `file` + `type`), returning an id placed in `attachments`.
+  (multipart `file` + `type`), returning an id placed in `attachments`. Report
+  attachments use `type=reports` (the SubmitReport dropzone's `uploadType`);
+  `bug_reports` is a different bucket the report submit rejects.
 
 **Edit permission is role-gated.** `PUT /reports/{id}` and the `PATCH` status/
 title routes are for admins/triagers; a **researcher cannot edit, withdraw, or
