@@ -95,9 +95,9 @@ operator gate.
    - `.opencode/opencode.json` (`"type":"local"`, `"enabled":true`).
    - the Codex generator block in `scripts/sync_codex_harness.py` (TOML has no clean
      disable flag — an active `[mcp_servers.<name>]` block, or `#`-commented to ship off).
-4. **Add the token slot** to `.env.example` (and document it). Tokens live in `.env` or
+4. **Add any token slot** to `.env.example` (and document it). Tokens live in `.env` or
    the operator's shell rc (exported); the wrapper's `load_dotenv(override=False)` won't
-   clobber shell env.
+   clobber shell env. Public servers need no empty placeholder.
 
 If no runnable/safe MCP exists, document the API/CLI in the reference and stop — don't
 ship a guessed or broken server.
@@ -182,8 +182,9 @@ tooling leak and no `{...}` placeholders.
   via `uv run`; there is no clean `uvx --from git+...` one-liner.
 - **`.mcp.json` is gitignored** (secrets), so Claude's enable flags are per-machine. The
   shareable record is the OpenCode config + Codex generator + references + `.env.example`.
-- **HackerOne's official MCP is Docker** — needs the daemon running or it errors at
-  startup. Token = `base64("username:api_key")`, not the raw API token.
+- **HackerOne's former Docker image can disappear** — use the vendored public,
+  read-only stdlib server through `run_platform_mcp.py` so every provider gets the
+  same launch behavior without a daemon or token.
 - **Some servers exit without a token** (Intigriti raises on construct); others error
   only on tool use (Bugcrowd). Enabling by default = startup/connection noise until the
   token exists. Disable any unused server.

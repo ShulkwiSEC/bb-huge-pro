@@ -7,6 +7,10 @@
         "DEV_KEY": "set-your-local-dev-key",
         "BB_HUGE_URL": "http://127.0.0.1:5500"
       }
+    },
+    "hackerone": {
+      "command": "python",
+      "args": ["/absolute/path/to/bb-huge/scripts/run_platform_mcp.py", "hackerone"]
     }
   }
 }

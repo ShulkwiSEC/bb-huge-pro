@@ -3,7 +3,7 @@
 loaded, so all three harnesses (Claude/Codex/OpenCode) start it the same way and
 tokens never live in a tracked config file.
 
-Usage: run_platform_mcp.py <bugcrowd|yeswehack>
+Usage: run_platform_mcp.py <hackerone|bugcrowd|yeswehack|intigriti>
 
 Clone the servers first with scripts/setup_platform_mcps.sh. These are third-party,
 read-only intel servers — bb-huge never auto-submits externally.
@@ -22,6 +22,9 @@ load_dotenv(ROOT / ".env", override=False)
 # but imports the mcp-v1 bundled path, so we run it with `mcp<2` and no project deps;
 # YesWeHack ships a uv.lock, so we run it --locked.
 SERVERS = {
+    "hackerone": [
+        "python3", str(ROOT / "mcp_servers" / "hackerone-mcp" / "h1_mcp_server.py"),
+    ],
     "yeswehack": [
         "uv", "run", "--directory", str(ROOT / "mcp_servers" / "yeswehack-mcp"),
         "--locked", "server.py",

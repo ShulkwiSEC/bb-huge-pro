@@ -11,8 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../mcp_servers"
 
 clone() {  # url dir
-  if [ -d "$2/.git" ]; then
-    echo "== $2 already cloned (git -C $2 pull to update)"
+  if [ -d "$2" ]; then
+    echo "== $2 already present"
   else
     echo "== cloning $2"
     git clone --depth 1 "$1" "$2"
@@ -22,6 +22,7 @@ clone() {  # url dir
 clone https://github.com/sebastianolaru3008/yeswehack-mcp yeswehack-mcp
 clone https://github.com/0x1337c0d3/Bugcrowd-MCP       bugcrowd-mcp
 clone https://github.com/jdc94/mcp-intigriti-server    intigriti-mcp
+clone https://github.com/lordx64/hackerone-mcp         hackerone-mcp
 
 echo "== pre-warming YesWeHack deps (uv --locked)"
 uv run --directory yeswehack-mcp --locked python -c "print('yeswehack deps ok')" </dev/null || \
@@ -39,11 +40,10 @@ cat <<'NOTE'
 
 Done. Next:
   1. Add tokens to .env or your shell rc (exported):
-       H1_MCP_TOKEN=base64(user:api_key)   # HackerOne (Docker)
        BUGCROWD_API_USERNAME=...  BUGCROWD_API_PASSWORD=...
        INTIGRITI_API_TOKEN=...             # Intigriti (required even to start)
        YWH_PAT=...                         # YesWeHack
   2. The servers ship ENABLED by default in .mcp.json / .opencode/opencode.json /
      .codex/config.toml. Disable any you do not use to avoid startup errors.
-  3. Restart the harness. Verify with:  python scripts/run_platform_mcp.py yeswehack
+  3. Restart the harness. Verify with:  python scripts/run_platform_mcp.py hackerone
 NOTE
