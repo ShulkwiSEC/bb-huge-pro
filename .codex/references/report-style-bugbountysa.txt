@@ -5,12 +5,28 @@ rich-text editor that stores HTML. Markdown syntax pasted into them shows up as
 literal **asterisks**, ## and backticks. Never describe this platform as
 "basic Markdown".
 
+WHAT QUILL IS (so you reason about it correctly)
+- Quill (quilljs.com) is a WYSIWYG rich-text editor: the researcher sees
+  formatted text, never markup. Internally it keeps a "Delta" document model and
+  the platform stores/renders the editor's HTML. There is no Markdown parser
+  anywhere in that path.
+- Formatting happens only three ways: toolbar buttons, keyboard shortcuts
+  (Ctrl+B bold, Ctrl+U underline), or pasting already-rendered rich text. The
+  only Markdown-like autoformat is at the start of a line: "- " or "* " starts a
+  bullet list and "1. " starts a numbered list. "**x**", "## x" and ``` do nothing.
+- Pasted HTML (copied from a rendered page) is converted to Quill formats and
+  anything the editor does not support is dropped. Pasted plain text, including
+  Markdown source, stays literal.
+
 TWO CORRECT SUBMISSION PATHS
 1. bbsa CLI (preferred): write the report in Markdown, then draft it with the
    companion tool at /data/Work/bbsa, which converts Markdown to the exact HTML
    subset Quill stores and validates it locally. See "SUBMITTING VIA bbsa" below.
 2. Web editor by hand: format with the Quill TOOLBAR buttons. Do not paste
-   Markdown and expect it to render.
+   Markdown and expect it to render. To move a long body in, paste rendered
+   rich text (for example, a field's HTML from
+   `bbsa reports push <id> --dry-run --agree` saved as .html and opened in a
+   browser), then check each section in the editor before saving.
 
 WHAT THE EDITOR SUPPORTS (Quill toolbar)
 - Headings: h3 and h4 ONLY. No h1/h2. In Markdown source used with bbsa, "#" and
@@ -19,12 +35,29 @@ WHAT THE EDITOR SUPPORTS (Quill toolbar)
 - Emphasis: bold, underline, strikethrough. NO italic button — use bold.
   Emphasis may wrap an inline `code` span (e.g. **the `flag` field**) and bbsa
   renders it correctly; you do not need to break the bold around the code.
-- Code: inline `code` and fenced ``` blocks (both supported / converted).
+- Code: fenced ``` blocks map to the toolbar code-block. Inline `code` is
+  converted by bbsa and renders, but has no toolbar button, so keep secrets,
+  requests and payloads in fenced blocks rather than long inline spans.
 - Lists: ordered and bullet, ONE LEVEL. Nested lists flatten.
 - Blockquotes, links, text color, alignment.
 - AVOID entirely: tables, footnotes, task lists, embedded Markdown images,
   raw HTML. Attach screenshots as files.
-- Each body field is capped at 5000 characters of stored HTML.
+- Each body field is capped at 5000 characters of stored HTML, not visible
+  text. Tags and escaping count: every "<" in a request becomes "&lt;", so a
+  field full of code or HTML payloads fills up far faster than it looks. Trim the
+  response to the lines that prove the bug.
+
+STORED HTML MAP (what a correct dry-run body looks like)
+  ## Heading / ### Sub   -> <h3> / <h4>
+  **bold**  ~~strike~~   -> <strong> / <s>
+  `code`                 -> <code>
+  ``` block ```          -> <pre class="ql-syntax" spellcheck="false">
+  > quote                -> <blockquote>
+  - item / 1. item       -> <ul><li> / <ol><li>
+  [text](url)            -> <a href="url" target="_blank">
+  paragraph              -> <p> (single newlines become <br>)
+If a dry-run field still contains literal **, ##, ``` or a leading "- " inside
+a <p>, the conversion did not happen: fix the source, do not push.
 
 REPORT FIELDS (not one blob — the platform splits these)
 - title      : plain text
