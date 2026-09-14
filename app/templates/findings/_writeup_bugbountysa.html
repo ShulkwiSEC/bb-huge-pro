@@ -1,0 +1,21 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" integrity="sha384-ecIckRi4QlKYya/FQUbBUjS4qp65jF/J87Guw5uzTbO1C1Jfa/6kYmd6dXUF6D7i" crossorigin="anonymous">
+<style>
+  .bbsa-preview { display:grid; gap:.9rem; min-width:0; }
+  .bbsa-field-head { display:flex; justify-content:space-between; gap:.5rem; margin-bottom:.3rem; font-size:.78rem; color:var(--muted); }
+  .bbsa-field-head b { color:var(--text); font-weight:600; }
+  .bbsa-field-head .is-bad { color:var(--critical); }
+  .bbsa-preview .ql-snow { border:1px solid var(--border); border-radius:6px; background:#fff; color:#222; min-width:0; }
+  .bbsa-preview .ql-editor { height:auto; overflow-wrap:anywhere; }
+</style>
+<div class="bbsa-preview" aria-label="Bugbounty.sa submission preview">
+  {% for field in finding.description|bugbounty_sa_fields %}
+  <section>
+    <div class="bbsa-field-head">
+      <b>{{ field.label }}</b>
+      {% if not field.length %}<span class="is-bad">Missing: add a "## {{ field.label }}" section</span>
+      {% else %}<span class="{{ 'is-bad' if field.length > field.limit }}" title="Stored HTML length; the platform limit is {{ field.limit }}">{{ field.length }} / {{ field.limit }}</span>{% endif %}
+    </div>
+    {% if field.length %}<div class="ql-snow"><div class="ql-editor">{{ field.html|safe }}</div></div>{% endif %}
+  </section>
+  {% endfor %}
+</div>
