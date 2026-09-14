@@ -13,7 +13,9 @@ Before testing or writing, read:
 - The platform reference selected by the program documents:
   - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
     the `bbsa` CLI convert, or format by hand in the web editor):
-    `.claude/references/report-style-bugbountysa.txt`
+    `.claude/references/report-style-bugbountysa.txt` for the format rules, and
+    `.claude/references/report-example-bugbountysa.md` — the gold-standard worked
+    report to read and write yours to match.
   - HackerOne: `.claude/references/report-style-hackerone.md`
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the

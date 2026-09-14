@@ -18,7 +18,10 @@ or send an external follow-up; operator approval is mandatory for both.
 
 1. Read the program brief and every local scope, policy, reward, and platform file.
 2. Load the matching platform reference. The stored `platform` field is only a hint;
-   program policy decides the actual format.
+   program policy decides the actual format. For Bugbounty.sa, read
+   `.claude/references/report-example-bugbountysa.md` in full and write the finding
+   to that gold-standard's shape and quality bar (reuse its structure, not its
+   fake target/values).
 3. Read the full finding, linked hypothesis, notes, and artifacts.
 4. Reproduce the issue with the smallest safe request permitted by program policy.
 5. Apply the 7-Question Gate and four validation gates.
