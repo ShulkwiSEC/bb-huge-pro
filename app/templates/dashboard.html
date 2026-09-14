@@ -225,6 +225,18 @@
     </div>
   </div>
 
+  <div class="card" style="margin-bottom:24px;padding:16px 18px">
+    <div class="section-title">Evaluation queue</div>
+    <div class="program-mini-grid">
+      {% for decision, count in evaluation_counts.items() %}
+      <a class="program-mini" href="{{ url_for('findings.list_findings', stale='true') if decision == 'STALE' else url_for('findings.list_findings', decision=decision) }}">
+        <div class="program-mini-name">{{ decision.replace('_', ' ').title() }}</div>
+        <div class="program-mini-stats"><span>{{ count }} findings</span></div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
   <!-- Stats -->
   <div class="stats-grid">
     <div class="stat-card stat-total">

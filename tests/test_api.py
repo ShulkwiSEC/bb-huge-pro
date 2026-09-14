@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from app import create_app, db
-from app.models import ReconJob, WebhookConfig
+from app.models import Finding, Hypothesis, ReconJob, WebhookConfig
 from sqlalchemy.exc import LegacyAPIWarning
 
 warnings.filterwarnings("ignore", category=LegacyAPIWarning)
@@ -222,9 +222,14 @@ class V2ApiTests(unittest.TestCase):
         finding = self._post_json(
             "/api/v1/findings",
             {"program_id": pid, "title": "Original title", "target": "app.test",
-             "status": "confirmed"},
+             "status": "debugging"},
         ).get_json()
         fid = finding["id"]
+        # Drift detection is the subject here, not the promotion gate: put the finding
+        # into a reportable state directly.
+        with self.app.app_context():
+            db.session.get(Finding, fid).status = "confirmed"
+            db.session.commit()
         workspace = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"])
 
         # confirmed finding with no hand report -> missing drift
@@ -332,21 +337,21 @@ class V2ApiTests(unittest.TestCase):
         hypothesis = promoted_hypothesis.get_json()["hypothesis"]
         self.assertEqual(promoted_hypothesis.get_json()["observation"]["status"], "promoted")
 
+        # Hypothesis -> finding promotion is now gated on a current APPROVE validation
+        # evaluation. The approved happy path is covered in test_evaluations.py.
         promoted_finding = self._post_json(
             f"/api/v1/hypotheses/{hypothesis['id']}/promote",
             {
                 "target": "api.example.test",
                 "severity": "high",
-                "status": "confirmed",
                 "confidence": "high",
                 "description": "Confirmed across two accounts",
                 "poc": "1. Login as A\n2. Request B's profile",
             },
         )
-        self.assertEqual(promoted_finding.status_code, 201)
-        finding = promoted_finding.get_json()["finding"]
-        self.assertEqual(finding["hypothesis_id"], hypothesis["id"])
-        self.assertEqual(promoted_finding.get_json()["hypothesis"]["status"], "promoted")
+        self.assertEqual(promoted_finding.status_code, 409)
+        self.assertEqual(promoted_finding.get_json()["error"]["code"], "EVALUATION_REQUIRED")
+        self.assertEqual(promoted_finding.get_json()["required_decision"], "APPROVE")
 
     def test_similarity_check(self):
         program = self._post_json("/api/v1/programs", {"name": "Example Program"}).get_json()
@@ -358,7 +363,7 @@ class V2ApiTests(unittest.TestCase):
                 "title": "IDOR in profile endpoint",
                 "target": "api.example.test",
                 "severity": "high",
-                "status": "confirmed",
+                "status": "debugging",
                 "cwe": "CWE-639",
                 "description": "Changing profile id reveals another user's profile.",
                 "poc": "Swap ids",
@@ -390,7 +395,7 @@ class V2ApiTests(unittest.TestCase):
                 "title": "SQL Injection in Search",
                 "target": "api.example.test",
                 "severity": "critical",
-                "status": "confirmed",
+                "status": "debugging",
                 "description": "Exploit with sqlmap",
                 "poc": "sqlmap -u ...",
             },
@@ -439,7 +444,7 @@ class V2ApiTests(unittest.TestCase):
                 "title": "Componentized finding",
                 "target": "app.example.test",
                 "severity": "medium",
-                "status": "confirmed",
+                "status": "debugging",
                 "description": "## Summary\nVerified behavior.",
                 "poc": "```http\nGET / HTTP/1.1\n```",
             },
@@ -450,7 +455,7 @@ class V2ApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        for tab in ("writeup", "hypothesis", "artifacts", "related", "notes"):
+        for tab in ("writeup", "hypothesis", "artifacts", "evaluation", "related", "notes"):
             self.assertIn(f'id="tab-{tab}"', html)
         self.assertIn('class="finding-header severity-theme-medium"', html)
         self.assertNotIn("severity-signal", html)
@@ -522,12 +527,13 @@ class V2ApiTests(unittest.TestCase):
         res = self._get(f"/api/v1/work-queue/next?kind=validate&program_id={pid}")
         self.assertEqual(res.get_json()["item"]["id"], hyp["id"])
 
-        # Promoting moves status out of the ready-filter -> drops off the queue
-        promote = self._post_json(
-            f"/api/v1/hypotheses/{hyp['id']}/promote",
-            {"target": "webhook.example.test", "severity": "high", "status": "confirmed"},
-        )
-        self.assertEqual(promote.status_code, 201)
+        # Leaving the ready filter (here: promotion sets status "promoted") drops the
+        # item off the queue. Promotion is gated on APPROVE (covered in
+        # test_evaluations.py); this test owns the claim/release mechanics, so it moves
+        # the status directly.
+        with self.app.app_context():
+            db.session.get(Hypothesis, hyp["id"]).status = "promoted"
+            db.session.commit()
 
         res = self._get(f"/api/v1/work-queue/next?kind=validate&program_id={pid}")
         self.assertIsNone(res.get_json()["item"])

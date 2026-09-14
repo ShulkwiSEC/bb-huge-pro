@@ -250,6 +250,15 @@ Attack is [repeatable / one-time]. Fix cost: [simple one-line change].
 [Specific code change with before/after]
 ```
 
+## Submission evaluation gate
+
+Confirming a finding is gated on the deterministic engine, not your own judgement. Before setting
+`status=confirmed`: attach the executed PoC, create the versioned `bb_create_draft`, then run
+`bb_run_evaluation` (`phase=submission`) with the finding ID and that exact draft ID. Set
+`status=confirmed` only when that current draft returns `READY_FOR_SUBMISSION`. Consume the result's
+`missing_evidence` and `improvement_hints` as your revision checklist; any subject, artifact, policy,
+or draft change makes the evaluation stale and reopens the gate. See `.claude/rules/reporting.md`.
+
 ## Escalation Language
 
 If payout is being downgraded, include:

@@ -128,3 +128,17 @@ ACTION: [What researcher should do next]
 - DOWNGRADE: "Reproduce with two accounts and show victim PII in response, then re-triage"
 - CHAIN REQUIRED: "Build [specific chain]. Confirm it works end-to-end. Then report both together."
 ```
+
+## Evaluation facts handoff
+
+A PASS is not a promotion. Portal promotion requires a deterministic `APPROVE` from
+`bb_run_evaluation` (`phase=validation`), which the lead runs. So return your verdict as the
+evaluation facts the gate consumes, not just prose:
+
+- `affected_asset_id` / `affected_endpoint_id`, and the `security_boundary` crossed.
+- `baseline_artifact_id` and `modified_artifact_ids` (the control vs attacker-modified evidence).
+- `identity_labels` (two distinct labels for any cross-user / cross-tenant / authorization claim).
+- reproduction `attempts` / `successful_attempts` and the demonstrated impact `categories`.
+
+If any fact is missing, that is your DOWNGRADE/KILL reason — name the exact missing fact so the gate
+returns `NEEDS_VALIDATION` with a concrete `missing_evidence` action rather than a false APPROVE.

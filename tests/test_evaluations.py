@@ -1,0 +1,553 @@
+import os
+import base64
+import tempfile
+import unittest
+
+from app import create_app, db
+
+
+class VulnerabilityEvaluationApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.tmp.name
+        os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+        os.makedirs(os.path.join(root, "uploads"), exist_ok=True)
+
+        class Config:
+            TESTING = True
+            SECRET_KEY = "test"
+            DEV_KEY = "test"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
+            UPLOAD_FOLDER = f"{root}/uploads"
+            PROGRAMS_ROOT = f"{root}/programs"
+            HARNESS_ROOT = f"{root}/.claude"
+            MAX_CONTENT_LENGTH = 999999
+            ALLOWED_EXTENSIONS = {"txt", "py"}
+            SESSION_COOKIE_NAME = "session"
+            SESSION_COOKIE_HTTPONLY = True
+            SESSION_COOKIE_SAMESITE = "Lax"
+            SESSION_COOKIE_SECURE = False
+
+        self.app = create_app(Config)
+        self.client = self.app.test_client()
+        self.headers = {"X-Dev-Key": "test", "Content-Type": "application/json"}
+
+    def tearDown(self):
+        with self.app.app_context():
+            db.session.remove()
+            db.engine.dispose()
+        self.tmp.cleanup()
+
+    def create_program(self):
+        response = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Evaluation Program", "scope_in": "api.example.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201)
+        return response.get_json()
+
+    def create_hypothesis(self, program_id):
+        response = self.client.post(
+            f"/api/v1/programs/{program_id}/hypotheses",
+            json={
+                "title": "Cross-user invoice read",
+                "weakness_hint": "Broken Object Level Authorization",
+                "cwe": "CWE-639",
+                "attack_path": "Change the invoice identifier while authenticated.",
+                "impact_hypothesis": "Read another user's invoice.",
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 201)
+        return response.get_json()
+
+    def prepare_validation_inputs(self, program_id, hypothesis_id, with_policy=True):
+        if with_policy:
+            policy = self.client.put(
+                f"/api/v1/programs/{program_id}/context",
+                json={
+                    "policy": {
+                        "version": "test-policy-1",
+                        "default_eligible": True,
+                        "prohibited_testing_methods": [],
+                        "excluded_vulnerability_types": [],
+                        "clauses": [
+                            {"id": "testing-1", "effect": "allow", "text": "Manual HTTP testing is allowed."}
+                        ],
+                    }
+                },
+                headers=self.headers,
+            )
+            self.assertEqual(policy.status_code, 201)
+        asset = self.client.post(
+            f"/api/v1/programs/{program_id}/assets",
+            json={"kind": "api_host", "identifier": "api.example.test", "environment": "test"},
+            headers=self.headers,
+        ).get_json()
+        endpoint = self.client.post(
+            f"/api/v1/assets/{asset['id']}/endpoints",
+            json={"method": "GET", "path": "/v1/invoices/{id}", "auth_required": True},
+            headers=self.headers,
+        ).get_json()
+        linked = self.client.patch(
+            f"/api/v1/hypotheses/{hypothesis_id}",
+            json={"asset_id": asset["id"], "endpoint_id": endpoint["id"]},
+            headers=self.headers,
+        )
+        self.assertEqual(linked.status_code, 200)
+
+        artifact_ids = []
+        for role, body in (("baseline", b"HTTP/1.1 403 Forbidden"), ("modified", b"HTTP/1.1 200 OK\ninvoice")):
+            response = self.client.post(
+                "/api/v1/artifacts",
+                json={
+                    "program_id": program_id,
+                    "hypothesis_id": hypothesis_id,
+                    "filename": f"{role}.txt",
+                    "content": base64.b64encode(body).decode(),
+                    "metadata": {"role": role, "identity_label": "attacker"},
+                },
+                headers=self.headers,
+            )
+            self.assertEqual(response.status_code, 201)
+            artifact_ids.append(response.get_json()["id"])
+        return asset, endpoint, artifact_ids
+
+    def valid_facts(self, asset, endpoint, artifacts, attempts=2):
+        return {
+            "classification": {
+                "vulnerability_type": "Broken Object Level Authorization",
+                "affected_asset_id": asset["id"],
+                "affected_endpoint_id": endpoint["id"],
+                "authentication_context": "attacker account",
+                "required_privileges": "standard user",
+            },
+            "technical_validity": {
+                "behavior_confirmed": True,
+                "security_boundary": "cross-user object ownership",
+                "alternative_explanations_rejected": ["public invoice", "shared account"],
+            },
+            "reproducibility": {
+                "attempts": attempts,
+                "successful_attempts": attempts,
+                "baseline_artifact_id": artifacts[0],
+                "modified_artifact_ids": [artifacts[1]],
+                "identity_labels": ["attacker", "victim"],
+            },
+            "exploitability": {
+                "attacker_controlled_input": "invoice id",
+                "input_reaches_behavior": True,
+                "preconditions_realistic": True,
+                "safe_proof_available": True,
+            },
+            "impact": {
+                "confidentiality": "HIGH",
+                "integrity": "NONE",
+                "availability": "NONE",
+                "categories": ["authorization_bypass", "sensitive_data_access", "cross_user"],
+                "demonstrated": ["another user's invoice was returned"],
+                "business_impact": "Billing data exposure",
+            },
+            "policy": {"testing_method": "manual_http"},
+        }
+
+    def approve_and_promote(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        evaluation = self.client.post(
+            "/api/v1/evaluations/run",
+            json={
+                "hypothesis_id": hypothesis["id"],
+                "phase": "validation",
+                "actor": "codex",
+                "facts": self.valid_facts(asset, endpoint, artifacts),
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(evaluation.get_json()["decision"], "APPROVE")
+        promoted = self.client.post(
+            f"/api/v1/hypotheses/{hypothesis['id']}/promote",
+            json={"target": "api.example.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(promoted.status_code, 201)
+        return program, promoted.get_json()["finding"], asset, endpoint, artifacts
+
+    def test_hypothesis_promotion_requires_current_approval(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+
+        response = self.client.post(
+            f"/api/v1/hypotheses/{hypothesis['id']}/promote",
+            json={"target": "api.example.test"},
+            headers=self.headers,
+        )
+
+        self.assertEqual(response.status_code, 409)
+        body = response.get_json()
+        self.assertEqual(body["error"]["code"], "EVALUATION_REQUIRED")
+        self.assertEqual(body["required_decision"], "APPROVE")
+
+    def test_approved_validation_allows_promotion_to_debugging_finding(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+
+        response = self.client.post(
+            "/api/v1/evaluations/run",
+            json={
+                "hypothesis_id": hypothesis["id"],
+                "phase": "validation",
+                "actor": "codex",
+                "facts": self.valid_facts(asset, endpoint, artifacts),
+            },
+            headers=self.headers,
+        )
+
+        self.assertEqual(response.status_code, 201)
+        evaluation = response.get_json()
+        self.assertEqual(evaluation["decision"], "APPROVE")
+        self.assertGreaterEqual(evaluation["technical_validity"]["confidence_score"], 70)
+
+        promoted = self.client.post(
+            f"/api/v1/hypotheses/{hypothesis['id']}/promote",
+            json={"target": "api.example.test", "status": "confirmed"},
+            headers=self.headers,
+        )
+        self.assertEqual(promoted.status_code, 201)
+        self.assertEqual(promoted.get_json()["finding"]["status"], "debugging")
+
+    def test_submission_readiness_is_bound_to_the_exact_draft(self):
+        program, finding, asset, endpoint, artifacts = self.approve_and_promote()
+        script = self.client.post(
+            "/api/v1/artifacts",
+            json={
+                "program_id": program["id"],
+                "finding_id": finding["id"],
+                "filename": "poc_invoice.py",
+                "content": base64.b64encode(b"print('reproduced')").decode(),
+                "metadata": {"kind": "executable_poc", "executed": True},
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(script.status_code, 201)
+        draft = self.client.post(
+            f"/api/v1/findings/{finding['id']}/drafts",
+            json={
+                "title": "Cross-user invoice read",
+                "description": "A standard user can read an invoice owned by a different test account.",
+                "poc": "Run the attached script with attacker and victim test-account identifiers.",
+                "summary": "Missing object ownership check on invoice reads.",
+                "impact": "Exposure of another user's billing and transaction data.",
+                "cwe": "CWE-639",
+                "cvss": 6.5,
+            },
+            headers=self.headers,
+        ).get_json()
+
+        blocked = self.client.patch(
+            f"/api/v1/findings/{finding['id']}/status",
+            json={"status": "confirmed"},
+            headers=self.headers,
+        )
+        self.assertEqual(blocked.status_code, 409)
+
+        facts = self.valid_facts(asset, endpoint, artifacts, attempts=3)
+        facts["severity"] = {
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+            "suggested_bounty_severity": "medium",
+            "justification": "Cross-user confidential billing data is exposed without write impact.",
+        }
+        ready = self.client.post(
+            "/api/v1/evaluations/run",
+            json={
+                "finding_id": finding["id"],
+                "report_draft_id": draft["id"],
+                "phase": "submission",
+                "actor": "codex",
+                "facts": facts,
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(ready.status_code, 201)
+        self.assertEqual(ready.get_json()["decision"], "READY_FOR_SUBMISSION")
+
+        confirmed = self.client.patch(
+            f"/api/v1/findings/{finding['id']}/status",
+            json={"status": "confirmed", "report_draft_id": draft["id"]},
+            headers=self.headers,
+        )
+        self.assertEqual(confirmed.status_code, 200)
+
+        prepared = self.client.post(
+            f"/api/v1/findings/{finding['id']}/prepare-submission",
+            json={"report_draft_id": draft["id"]},
+            headers=self.headers,
+        )
+        self.assertEqual(prepared.status_code, 200)
+        self.assertEqual(prepared.get_json()["action"], "save_local")
+        self.assertEqual(prepared.get_json()["draft_version"], 1)
+
+        changed_draft = self.client.post(
+            f"/api/v1/findings/{finding['id']}/drafts",
+            json={**draft, "description": draft["description"] + " Changed."},
+            headers=self.headers,
+        ).get_json()
+        stale = self.client.post(
+            f"/api/v1/findings/{finding['id']}/prepare-submission",
+            json={"report_draft_id": changed_draft["id"]},
+            headers=self.headers,
+        )
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.get_json()["required_decision"], "READY_FOR_SUBMISSION")
+
+    def test_ambiguous_policy_routes_to_inbox_and_human_review_is_append_only(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(
+            program["id"], hypothesis["id"], with_policy=False
+        )
+        evaluated = self.client.post(
+            "/api/v1/evaluations/run",
+            json={
+                "hypothesis_id": hypothesis["id"],
+                "phase": "validation",
+                "actor": "codex",
+                "facts": self.valid_facts(asset, endpoint, artifacts),
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(evaluated.status_code, 201)
+        first = evaluated.get_json()
+        self.assertEqual(first["decision"], "NEEDS_MANUAL_REVIEW")
+        self.assertIsNotNone(first["review_inbox_id"])
+
+        reviewed = self.client.post(
+            f"/api/v1/evaluations/{first['evaluation_id']}/review",
+            json={
+                "decision": "APPROVE",
+                "reason": "The operator verified this vulnerability class and manual HTTP method are eligible.",
+                "actor": "manual",
+            },
+            headers=self.headers,
+        )
+        self.assertEqual(reviewed.status_code, 201)
+        second = reviewed.get_json()
+        self.assertEqual(second["decision"], "APPROVE")
+        self.assertEqual(second["supersedes_evaluation_id"], first["evaluation_id"])
+
+        history = self.client.get(
+            f"/api/v1/evaluations?hypothesis_id={hypothesis['id']}", headers=self.headers
+        ).get_json()
+        self.assertEqual(history["count"], 2)
+        self.assertEqual(history["evaluations"][0]["evaluation_id"], second["evaluation_id"])
+
+    def test_deterministic_rejections_validation_and_staleness(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+
+        incomplete = self.valid_facts(asset, endpoint, artifacts)
+        incomplete["reproducibility"].pop("baseline_artifact_id")
+        response = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation", "facts": incomplete,
+        }, headers=self.headers)
+        self.assertEqual(response.get_json()["decision"], "NEEDS_VALIDATION")
+
+        rejected = self.valid_facts(asset, endpoint, artifacts)
+        rejected["technical_validity"]["version_disclosure_only"] = True
+        response = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation", "facts": rejected,
+        }, headers=self.headers)
+        self.assertEqual(response.get_json()["rejection_reason"]["code"], "VERSION_DISCLOSURE_ONLY")
+
+        approved = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation",
+            "facts": self.valid_facts(asset, endpoint, artifacts),
+        }, headers=self.headers).get_json()
+        self.assertEqual(approved["decision"], "APPROVE")
+        self.client.put(f"/api/v1/programs/{program['id']}/context", json={
+            "policy": {"version": "changed", "default_eligible": True}
+        }, headers=self.headers)
+        blocked = self.client.post(f"/api/v1/hypotheses/{hypothesis['id']}/promote", json={}, headers=self.headers)
+        self.assertEqual(blocked.status_code, 409)
+
+    def test_uncited_reasoning_and_invalid_attempt_counts_are_rejected(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        body = {"hypothesis_id": hypothesis["id"], "phase": "validation", "facts": self.valid_facts(asset, endpoint, artifacts)}
+        body["reasoning"] = {"claims": [{"claim": "impact is high"}]}
+        response = self.client.post("/api/v1/evaluations/run", json=body, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["error"]["code"], "UNCITED_REASONING")
+        body.pop("reasoning")
+        body["facts"]["reproducibility"]["attempts"] = "many"
+        response = self.client.post("/api/v1/evaluations/run", json=body, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+
+    def test_model_reasoning_is_advisory_and_deterministic_gate_wins(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+
+        facts = self.valid_facts(asset, endpoint, artifacts)
+        facts["technical_validity"]["version_disclosure_only"] = True  # hard failure
+        body = {
+            "hypothesis_id": hypothesis["id"],
+            "phase": "validation",
+            "actor": "codex",
+            "facts": facts,
+            # A cited model claim arguing for approval must not override the deterministic gate.
+            "reasoning": {"claims": [
+                {"claim": "cross-user read is proven", "evidence_refs": [f"artifact:{artifacts[1]}"]}
+            ]},
+        }
+        response = self.client.post("/api/v1/evaluations/run", json=body, headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        result = response.get_json()
+        self.assertEqual(result["decision"], "REJECT")
+        self.assertEqual(result["rejection_reason"]["code"], "VERSION_DISCLOSURE_ONLY")
+        self.assertEqual(result["evaluator"]["type"], "hybrid")
+        self.assertEqual(len(result["reasoning_claims"]), 1)
+
+    def test_model_reasoning_cannot_cite_unrelated_artifact(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        body = {
+            "hypothesis_id": hypothesis["id"],
+            "phase": "validation",
+            "facts": self.valid_facts(asset, endpoint, artifacts),
+            "reasoning": {"claims": [{"claim": "hallucinated", "evidence_refs": ["artifact:999999"]}]},
+        }
+        response = self.client.post("/api/v1/evaluations/run", json=body, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["error"]["code"], "UNCITED_REASONING")
+
+    def test_missing_model_output_yields_deterministic_decision(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        response = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation",
+            "facts": self.valid_facts(asset, endpoint, artifacts),
+        }, headers=self.headers)
+        self.assertEqual(response.get_json()["decision"], "APPROVE")
+        self.assertEqual(response.get_json()["evaluator"]["type"], "deterministic")
+
+    def test_advisory_mode_records_without_blocking(self):
+        self.app.config["EVALUATION_ENFORCEMENT"] = "advisory"
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        # No APPROVE evaluation exists, yet advisory mode allows promotion and confirmation.
+        promoted = self.client.post(
+            f"/api/v1/hypotheses/{hypothesis['id']}/promote",
+            json={"target": "api.example.test"}, headers=self.headers)
+        self.assertEqual(promoted.status_code, 201)
+        finding_id = promoted.get_json()["finding"]["id"]
+        confirmed = self.client.patch(
+            f"/api/v1/findings/{finding_id}/status",
+            json={"status": "confirmed"}, headers=self.headers)
+        self.assertEqual(confirmed.status_code, 200)
+
+    def test_demonstrated_behavior_without_consequence_needs_validation(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        facts = self.valid_facts(asset, endpoint, artifacts)
+        # A behavior is demonstrated, but no CIA impact and no category -> "so what?"
+        facts["impact"] = {"confidentiality": "NONE", "integrity": "NONE", "availability": "NONE",
+                           "categories": [], "demonstrated": ["the endpoint returned a 200"]}
+        result = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation", "facts": facts,
+        }, headers=self.headers).get_json()
+        self.assertEqual(result["decision"], "NEEDS_VALIDATION")
+        self.assertTrue(any("concrete security consequence" in m for m in result["missing_evidence"]))
+
+    def test_unexecuted_poc_blocks_submission_readiness(self):
+        program, finding, asset, endpoint, artifacts = self.approve_and_promote()
+        self.client.post("/api/v1/artifacts", json={
+            "program_id": program["id"], "finding_id": finding["id"],
+            "filename": "poc_invoice.py",
+            "content": base64.b64encode(b"print('reproduced')").decode(),
+            "metadata": {"kind": "executable_poc"},  # executed flag intentionally absent
+        }, headers=self.headers)
+        draft = self.client.post(f"/api/v1/findings/{finding['id']}/drafts", json={
+            "title": "Cross-user invoice read", "description": "A user reads another's invoice.",
+            "poc": "Run the attached script.", "summary": "Missing ownership check.",
+            "impact": "Billing data exposure.", "cwe": "CWE-639", "cvss": 6.5,
+        }, headers=self.headers).get_json()
+        facts = self.valid_facts(asset, endpoint, artifacts, attempts=3)
+        facts["severity"] = {
+            "cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+            "suggested_bounty_severity": "medium", "justification": "Cross-user read.",
+        }
+        result = self.client.post("/api/v1/evaluations/run", json={
+            "finding_id": finding["id"], "report_draft_id": draft["id"],
+            "phase": "submission", "facts": facts,
+        }, headers=self.headers).get_json()
+        self.assertEqual(result["decision"], "NEEDS_IMPROVEMENT")
+        self.assertTrue(any("executed=true" in hint for hint in result["improvement_hints"]))
+
+    def test_prior_rejection_history_warns_similar_findings(self):
+        program, finding, asset, endpoint, artifacts = self.approve_and_promote()
+        resolved = self.client.patch(
+            f"/api/v1/findings/{finding['id']}/status",
+            json={"status": "duplicate", "resolution_code": "duplicate",
+                  "resolution_note": "already reported by another researcher"},
+            headers=self.headers,
+        )
+        self.assertEqual(resolved.status_code, 200)
+
+        # A new, similar hypothesis is evaluated: the rejection history surfaces as a triage
+        # risk (advisory) without blocking the decision.
+        hyp2 = self.create_hypothesis(program["id"])
+        a2, e2, art2 = self.prepare_validation_inputs(program["id"], hyp2["id"])
+        result = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hyp2["id"], "phase": "validation",
+            "facts": self.valid_facts(a2, e2, art2),
+        }, headers=self.headers).get_json()
+        risks = result["submission"]["triage_risks"]
+        self.assertTrue(any(str(finding["id"]) in risk for risk in risks))
+        self.assertEqual(result["decision"], "APPROVE")
+        self.assertGreater(result["submission"]["na_risk"]["score"], 0)
+
+    def test_resolution_code_rejected_for_positive_status(self):
+        program, finding, *_ = self.approve_and_promote()
+        bad = self.client.patch(
+            f"/api/v1/findings/{finding['id']}/status",
+            json={"status": "debugging", "resolution_code": "duplicate"},
+            headers=self.headers,
+        )
+        self.assertEqual(bad.status_code, 400)
+
+    def test_gates_enable_separately(self):
+        program = self.create_program()
+
+        # submission-only: promotion is open, confirmation is gated.
+        self.app.config["EVALUATION_ENFORCEMENT"] = "submission"
+        hyp = self.create_hypothesis(program["id"])
+        promoted = self.client.post(
+            f"/api/v1/hypotheses/{hyp['id']}/promote",
+            json={"target": "api.example.test"}, headers=self.headers)
+        self.assertEqual(promoted.status_code, 201)
+        blocked = self.client.patch(
+            f"/api/v1/findings/{promoted.get_json()['finding']['id']}/status",
+            json={"status": "confirmed"}, headers=self.headers)
+        self.assertEqual(blocked.status_code, 409)
+
+        # validation-only: promotion is gated.
+        self.app.config["EVALUATION_ENFORCEMENT"] = "validation"
+        hyp2 = self.create_hypothesis(program["id"])
+        gated = self.client.post(
+            f"/api/v1/hypotheses/{hyp2['id']}/promote",
+            json={"target": "api.example.test"}, headers=self.headers)
+        self.assertEqual(gated.status_code, 409)
+
+
+if __name__ == "__main__":
+    unittest.main()

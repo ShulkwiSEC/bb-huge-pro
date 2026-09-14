@@ -56,7 +56,7 @@ class OpsSafetyTests(unittest.TestCase):
         invalid = self.c.post("/api/v1/work-queue/recover?older_than_minutes=0", headers=self.h)
         self.assertEqual(invalid.status_code, 400)
 
-    def test_prepare_submission_snapshots_draft_and_gates(self):
+    def test_prepare_submission_fails_closed_without_evaluated_draft(self):
         prog = self._prog(name="Submit Co")
         pid = prog["id"]
         f = self.c.post("/api/v1/findings", json={
@@ -65,26 +65,9 @@ class OpsSafetyTests(unittest.TestCase):
             "description": "d", "poc": "p",
         }, headers=self.h).get_json()
         fid = f["id"]
-        r1 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission", json={}, headers=self.h).get_json()
-        self.assertEqual(r1["action"], "save_local")
-        self.assertEqual(r1["draft_version"], 1)
-        self.assertEqual(r1["content_type"], "text/markdown")
-        self.assertTrue(os.path.exists(os.path.join(self.app.config["PROGRAMS_ROOT"], r1["local_path"])))
-        self.assertIn("## Steps to reproduce", r1["report"])
-        drafts = self.c.get(f"/api/v1/findings/{fid}/drafts", headers=self.h).get_json()
-        self.assertEqual(len(drafts), 1)
-        r2 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
-                         json={"operator_approved": True, "platform": "HackerOne"}, headers=self.h).get_json()
-        self.assertEqual(r2["action"], "submit")
-        self.assertEqual(r2["draft_version"], 2)
-        r3 = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
-                         json={"operator_approved": True, "platform": "Bugbounty.sa", "agree": True}, headers=self.h).get_json()
-        self.assertEqual(r3["action"], "blocked")
-
-        quill = self.c.post(f"/api/v1/findings/{fid}/prepare-submission",
-                            json={"platform": "Bugbounty.sa"}, headers=self.h).get_json()
-        self.assertEqual(quill["content_type"], "text/html")
-        self.assertIn("<h2>Steps to reproduce</h2>", quill["report"])
+        response = self.c.post(f"/api/v1/findings/{fid}/prepare-submission", json={}, headers=self.h)
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["error"]["code"], "DRAFT_REQUIRED")
 
 
 if __name__ == "__main__":

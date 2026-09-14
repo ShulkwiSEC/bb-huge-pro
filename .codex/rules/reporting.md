@@ -43,8 +43,12 @@ value does not override explicit evidence that the program is hosted elsewhere.
 
 ## Portal outcome
 
-- Confirmed: snapshot the previous fields with `bb_create_draft`, rewrite the finding
-  itself as a platform-specific submission, and set `status=confirmed`.
+- Programmatic discoveries always enter as observations. Promote only after the linked
+  hypothesis has a current `APPROVE` validation evaluation.
+- Confirmed: create a versioned `bb_create_draft`, attach the executed PoC, run the
+  submission evaluation, and set `status=confirmed` only when that exact current draft
+  returns `READY_FOR_SUBMISSION`. A changed subject, artifact, policy, or draft makes
+  the evaluation stale and closes the gate.
 - Valid but incomplete: keep `status=debugging` and add the missing-evidence action.
 - Invalid or excluded: set `status=denied` or `status=n/a` with a concrete reason.
 - Duplicate: set `status=duplicate`; hard-delete only exact duplicate, conclusively
