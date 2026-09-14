@@ -28,11 +28,12 @@ from ..models import (
     AGENTS,
     FIELDS,
 )
-from ..reports import render_report
+from ..reports import bugbounty_sa_fields, render_report
 from .auth import login_required
 
 findings_bp = Blueprint("findings", __name__)
 findings_bp.add_app_template_filter(render_report, "report_md")
+findings_bp.add_app_template_filter(bugbounty_sa_fields, "bugbounty_sa_fields")
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────

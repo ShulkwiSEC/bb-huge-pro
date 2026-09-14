@@ -1,7 +1,8 @@
 <section class="finding-panel is-active" id="tab-writeup" role="tabpanel" aria-labelledby="tab-button-writeup" tabindex="0">
   <article class="writeup-section">
     <div class="section-content">
-      {% if finding.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ finding.description }}</textarea><div class="md-body writeup-content">{{ finding.description|report_md|safe }}</div>{% else %}<div class="empty-state"><strong>No description yet</strong><span>Add the impact and root cause before submission.</span></div>{% endif %}
+      {% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
+      {% if finding.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ finding.description }}</textarea>{% if platform in ('bugbounty.sa', 'bugbountysa') %}{% include "findings/_writeup_bugbountysa.html" %}{% else %}<div class="md-body writeup-content">{{ finding.description|report_md|safe }}</div>{% endif %}{% else %}<div class="empty-state"><strong>No description yet</strong><span>Add the impact and root cause before submission.</span></div>{% endif %}
     </div>
   </article>
   <article class="writeup-section">

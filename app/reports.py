@@ -8,6 +8,8 @@ from html import escape
 
 import markdown
 import nh3
+from bbsa.richtext import MAX_LEN, to_html
+from bbsa.submit import parse_report_markdown
 
 
 def _mermaid_fence(source, language, class_name, options, md, **kwargs):
@@ -68,6 +70,38 @@ _ATTRIBUTES = {
     "td": {"colspan", "rowspan", "style"},
     "th": {"colspan", "rowspan", "style"},
 }
+
+
+_BBSA_FIELDS = (
+    ("summary", "Summary"),
+    ("poc", "Proof of Concept"),
+    ("impact", "Impact"),
+    ("remediation", "Remediation"),
+)
+
+
+def bugbounty_sa_fields(source: str) -> list[dict]:
+    """Split and convert a report exactly as `bbsa reports push` would send it.
+
+    Length is measured on bbsa's HTML (what the platform caps); the markup shown
+    is sanitized again because bbsa does not filter link schemes.
+    """
+    _, sections = parse_report_markdown(source or "")
+    fields = []
+    for key, label in _BBSA_FIELDS:
+        html = to_html(sections.get(key, ""))
+        fields.append({
+            "label": label,
+            "length": len(html),
+            "limit": MAX_LEN,
+            "html": nh3.clean(
+                html,
+                tags={"a", "blockquote", "br", "code", "em", "h3", "h4", "li", "ol", "p", "pre", "s", "strong", "u", "ul"},
+                attributes={"a": {"href", "target"}, "pre": {"spellcheck"}},
+                allowed_classes={"pre": {"ql-syntax"}},
+            ),
+        })
+    return fields
 
 
 def render_report(source: str) -> str:
