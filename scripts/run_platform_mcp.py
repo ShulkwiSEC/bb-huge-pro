@@ -31,6 +31,11 @@ SERVERS = {
         "--with", "mcp<2", "--with", "httpx", "--with", "python-dotenv",
         "python", str(ROOT / "mcp_servers" / "bugcrowd-mcp" / "server.py"),
     ],
+    "intigriti": [
+        "uv", "run", "--no-project",
+        "--with", "mcp<2", "--with", "httpx", "--with", "pydantic",
+        "python", str(ROOT / "mcp_servers" / "intigriti-mcp" / "server.py"),
+    ],
 }
 
 

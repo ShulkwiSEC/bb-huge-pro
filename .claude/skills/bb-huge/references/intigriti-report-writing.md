@@ -166,9 +166,12 @@ Submitted → In Queue → Under Review → Triaged (Needs More Info / Validated
   (PAT from app.intigriti.com/researcher/personal-access-tokens). Endpoints:
   `GET /programs`, `GET /programs/{id}` (scope + RoE), `GET /program-activities`.
   **No submission endpoint** — reports are filed via the web form by the operator.
-- **No official MCP.** Community read-only MCP: `jdc94/mcp-intigriti-server`
-  (Python; auth `INTIGRITI_API_TOKEN`; tools: get_programs, get_program_details,
-  get_program_activities, get_program_domains, get_program_rules_of_engagement).
-  `alpernae/intigriti-mcp` adds create/comment tools that hit undocumented endpoints
-  (UNVERIFIED) — keep behind the operator gate. Wired **disabled by default** in our
-  MCP configs; set `INTIGRITI_API_TOKEN` in `.env` and enable to use. See `.env.example`.
+- **No official MCP.** We vendor the community read-only `jdc94/mcp-intigriti-server`
+  (auth `INTIGRITI_API_TOKEN`, required even to start; tools: get_programs,
+  get_program_details, get_program_activities, get_program_domains,
+  get_program_rules_of_engagement). It is **wired into all three harnesses, enabled by
+  default**. Run `scripts/setup_platform_mcps.sh` (clones under
+  `mcp_servers/intigriti-mcp/`) and set `INTIGRITI_API_TOKEN` in `.env` or your shell rc.
+  Launcher: `scripts/run_platform_mcp.py intigriti` (pins the mcp-v1 SDK the repo uses).
+  `alpernae/intigriti-mcp` adds create/comment tools hitting undocumented endpoints
+  (UNVERIFIED) — not wired; keep any write behind the operator gate.

@@ -221,22 +221,22 @@ def _generate() -> dict[Path, bytes]:
         + b"[mcp_servers.cloakbrowser]\n"
         b'command = "npx"\n'
         b'args = ["-y", "cloakbrowser-mcp@latest"]\n\n'
-        # Platform report MCPs ship DISABLED (commented) — third-party, read-only intel.
-        # To use the official HackerOne GraphQL MCP: set H1_MCP_TOKEN=base64("username:api_key")
-        # in .env, uncomment the block below (requires Docker; MUTATION_MODE=none = read-only).
-        # Bugcrowd / Intigriti / YesWeHack MCPs are documented in
-        # .claude/references/report-style-*.md — clone + wire them the same way if wanted.
-        b'# [mcp_servers.hackerone]\n'
-        b'# command = "docker"\n'
-        b'# args = ["run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"]\n'
-        # Bugcrowd / YesWeHack community read-only MCPs. Run scripts/setup_platform_mcps.sh,
-        # set the token(s) in .env, then uncomment the matching block.
-        b'# [mcp_servers.bugcrowd]\n'
-        b'# command = "/usr/bin/python3"\n'
-        + f'# args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "bugcrowd"]\n'.encode()
-        + b'# [mcp_servers.yeswehack]\n'
-        b'# command = "/usr/bin/python3"\n'
-        + f'# args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "yeswehack"]\n'.encode()
+        # Platform report MCPs — third-party, READ-ONLY intel; enabled by default.
+        # Run scripts/setup_platform_mcps.sh once, then set the token(s) in .env or your
+        # shell rc. Comment out any server you do not use to avoid startup errors.
+        # HackerOne is official (Docker), needs H1_MCP_TOKEN=base64("username:api_key").
+        b"[mcp_servers.hackerone]\n"
+        b'command = "docker"\n'
+        b'args = ["run", "-i", "--rm", "-e", "ENDPOINT=https://hackerone.com/graphql", "-e", "TOKEN=${H1_MCP_TOKEN}", "-e", "MUTATION_MODE=none", "hackertwo/hackerone-graphql-mcp-server:1.0.7"]\n\n'
+        b"[mcp_servers.bugcrowd]\n"
+        b'command = "/usr/bin/python3"\n'
+        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "bugcrowd"]\n\n'.encode()
+        + b"[mcp_servers.yeswehack]\n"
+        b'command = "/usr/bin/python3"\n'
+        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "yeswehack"]\n\n'.encode()
+        + b"[mcp_servers.intigriti]\n"
+        b'command = "/usr/bin/python3"\n'
+        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "intigriti"]\n'.encode()
     )
 
     agents = CLAUDE_DIR / "agents"
