@@ -159,8 +159,11 @@ Submission is IRREVERSIBLE — a researcher cannot edit/withdraw/delete a filed
 report. Deliver the report as a local draft (`bbsa reports draft ...`) for
 operator review (`bbsa reports show <id>`). Never push; the operator submits with
 `BBSA_ALLOW_PUSH=1 bbsa reports push <id> --agree` after explicit approval.
-Pass the executed PoC and relevant sanitized evidence with repeatable
-`--attach <path>` flags; bbsa records them in the draft and uploads them only at push.
+Attachments are PNG/JPEG/PDF only (max 5) — the platform rejects .py/.txt/.json,
+and bbsa refuses a bad type at draft/push time. Put the executed PoC script and
+text/JSON evidence INLINE in the body as fenced code blocks; `--attach` only
+screenshots (.png) or PDFs. bbsa records attached paths in the draft and uploads
+them only at push.
 
 Re-drafting is idempotent: a new draft with the same program and `# Title` as an
 existing pending draft overwrites it, so iterate on a finding by drafting it again

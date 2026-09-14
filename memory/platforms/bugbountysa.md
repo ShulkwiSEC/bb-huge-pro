@@ -40,13 +40,17 @@ four rich-text body sections:
   `parameter` (`[A-Za-z0-9_-]` only).
 - Body: `summary`, `poc`, `impact`, `remediation`.
 - Three required legal agreement checkboxes.
-- Attachments (screenshots, files) upload separately, not as inline images.
-  The bbsa draft records local files through repeatable `--attach` flags; the
-  operator-gated push uploads them via `POST /uploads` with `type=reports` — the
-  bucket the SubmitReport form's dropzone uses — and sends the returned IDs in
-  the report's `attachments` list. (`bug_reports` is a different upload bucket in
-  the enum; the report create flow rejects it — using it 422s the submit. This
-  was the earlier "d3 push errors" bug, fixed in bbsa.)
+- Attachments are PNG/JPEG/PDF ONLY, max 5 per report. The /uploads endpoint
+  rejects any other type ("must be a file of type: image/jpeg,image/png,
+  application/pdf") — a .py/.txt/.json attachment 422s the submit. So the PoC
+  script and text/JSON evidence go INLINE in the report body as fenced code
+  blocks; only screenshots (.png) or PDFs are attached. The bbsa draft records
+  local files through repeatable `--attach` flags and now refuses a bad type at
+  draft/push time; the operator-gated push uploads them via `POST /uploads` with
+  `type=reports` — the bucket the SubmitReport dropzone uses — and sends the
+  returned IDs in the report's `attachments` list. (`bug_reports` is a different
+  upload bucket the report create flow rejects; using it 422s the submit — the
+  earlier "d3 push errors" bug, fixed in bbsa.)
 
 The submission API has no severity or CVSS field. Put the evidence-backed CVSS
 vector and severity in Summary. The platform may display `Unspecified` until

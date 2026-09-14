@@ -80,9 +80,12 @@ SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
 - Draft (writes a local file, sends NOTHING):
     bbsa reports draft --program <PID> --domain https://nour.net.sa \
       --endpoint /path --type '<exact type>' --parameter <p> report.md
-- Add the executed PoC and minimum sanitized verification evidence with repeatable
-  `--attach <path>` flags. Drafting stores paths only; the operator-gated push
-  uploads the files and sends their IDs with the report.
+- ATTACHMENTS ARE PNG/JPEG/PDF ONLY, max 5. The platform's /uploads rejects any
+  other type (a .py / .txt / .json 422s the submit). Put the executed PoC script
+  and text/JSON evidence INLINE in the body as fenced code blocks; `--attach`
+  only screenshots (.png) or PDFs. bbsa refuses a bad type at draft/push time.
+  Drafting stores paths only; the operator-gated push uploads the files and sends
+  their IDs with the report.
 - Review: `bbsa reports show d1` (renders it, reports what still blocks a push).
 - Iterate freely — re-drafting is idempotent. Drafting a report whose "# Title"
   and program match an existing pending draft OVERWRITES that draft instead of
