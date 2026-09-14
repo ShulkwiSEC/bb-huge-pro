@@ -35,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 CODEX_DIR = REPO_ROOT / ".codex"
 
-SYNCED_DIRS = ["rules", "skills", "hooks"]
+SYNCED_DIRS = ["rules", "skills", "hooks", "references"]
 SYNCED_FILES = ["coordinators.json", "mcp-catalog.json"]
 GENERATED_DIRS = ["agents"]
 GENERATED_FILES = ["config.toml"]

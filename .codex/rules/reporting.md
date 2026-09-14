@@ -55,7 +55,11 @@ value does not override explicit evidence that the program is hosted elsewhere.
   copy. Create the draft with repeatable `--attach` flags for the executed PoC
   script and every sanitized evidence file needed to verify the claim, and confirm
   those paths appear in the dry-run. Do not attach credentials, unredacted PII,
-  raw bulk scanner output, or unrelated artifacts. The submission API has no
+  raw bulk scanner output, or unrelated artifacts. Re-drafting is idempotent:
+  a new draft sharing an existing pending draft's program and `# Title` overwrites
+  it, so revise a finding by drafting it again under the same title rather than
+  creating d4/d5-style duplicates; change the title only to fork a different
+  report. The submission API has no
   severity field, so the platform may display `Unspecified` until triage. Put the
   evidence-backed CVSS vector and severity in Summary; never claim the agent or
   bbsa can set the platform severity badge.

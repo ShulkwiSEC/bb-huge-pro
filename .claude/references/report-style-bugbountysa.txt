@@ -17,6 +17,8 @@ WHAT THE EDITOR SUPPORTS (Quill toolbar)
   "##" both fold into the top available heading, so do not depend on more than
   two heading levels.
 - Emphasis: bold, underline, strikethrough. NO italic button — use bold.
+  Emphasis may wrap an inline `code` span (e.g. **the `flag` field**) and bbsa
+  renders it correctly; you do not need to break the bold around the code.
 - Code: inline `code` and fenced ``` blocks (both supported / converted).
 - Lists: ordered and bullet, ONE LEVEL. Nested lists flatten.
 - Blockquotes, links, text color, alignment.
@@ -82,6 +84,12 @@ SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
   `--attach <path>` flags. Drafting stores paths only; the operator-gated push
   uploads the files and sends their IDs with the report.
 - Review: `bbsa reports show d1` (renders it, reports what still blocks a push).
+- Iterate freely — re-drafting is idempotent. Drafting a report whose "# Title"
+  and program match an existing pending draft OVERWRITES that draft instead of
+  creating a second one, so revise a finding (tighten wording, add the PoC, fix
+  the impact) by drafting it again. Keep the title stable across revisions of the
+  same finding; change the title only to fork a genuinely different report. This
+  is how you avoid piling up near-duplicate drafts (d4/d5 of one finding).
 - Push is DISABLED by default and unretractable. Only the operator submits, with
   explicit approval, both switches set:
     BBSA_ALLOW_PUSH=1 bbsa reports push d1 --agree
