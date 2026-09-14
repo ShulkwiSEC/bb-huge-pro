@@ -52,9 +52,11 @@ value does not override explicit evidence that the program is hosted elsewhere.
   A Bugbounty.sa report is not complete until the handoff records the bbsa draft ID
   and path and `bbsa reports push <id> --dry-run --agree` shows HTML in `summary`,
   `poc`, `impact`, and `remediation`; never give raw Markdown as the platform-ready
-  copy. Create the draft with repeatable `--attach` flags for the executed PoC
-  script and every sanitized evidence file needed to verify the claim, and confirm
-  those paths appear in the dry-run. Do not attach credentials, unredacted PII,
+  copy. Attachments are PNG/JPEG/PDF only, max 5 — the platform rejects any other
+  type, so put the executed PoC script and text/JSON evidence INLINE in the body
+  as fenced code blocks and `--attach` only screenshots (.png) or PDFs (bbsa
+  refuses a bad type at draft/push time); confirm the attached paths appear in the
+  dry-run. Do not attach credentials, unredacted PII,
   raw bulk scanner output, or unrelated artifacts. Re-drafting is idempotent:
   a new draft sharing an existing pending draft's program and `# Title` overwrites
   it, so revise a finding by drafting it again under the same title rather than

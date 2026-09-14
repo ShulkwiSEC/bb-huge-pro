@@ -135,7 +135,11 @@ recaptchaToken
 - Attachments/images upload separately via `POST /uploads`
   (multipart `file` + `type`), returning an id placed in `attachments`. Report
   attachments use `type=reports` (the SubmitReport dropzone's `uploadType`);
-  `bug_reports` is a different bucket the report submit rejects.
+  `bug_reports` is a different bucket the report submit rejects. The dropzone's
+  accept map is `{image/png:[.png], image/jpeg:[.jpeg,.jpg], application/pdf:[.pdf]}`
+  with `maxFiles=5`; any other type 422s after upload
+  ("must be a file of type: image/jpeg,image/png,application/pdf"). PoC scripts
+  and text/JSON evidence therefore go inline in the body, not as attachments.
 
 **Edit permission is role-gated.** `PUT /reports/{id}` and the `PATCH` status/
 title routes are for admins/triagers; a **researcher cannot edit, withdraw, or
