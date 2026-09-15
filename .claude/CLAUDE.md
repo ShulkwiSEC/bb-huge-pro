@@ -70,6 +70,14 @@ programs for repetitive breadth, and manually verify every candidate and impact.
 Recall and grow sanitized usage knowledge through `memory/tools/`; scanners never
 replace reasoning, evidence, or scope controls.
 
+## Pattern Intelligence
+
+At program load and after meaningful new target evidence, use `bb_match_patterns` for compact,
+explainable testing suggestions. Verify the stored trace before relying on a match; treat matches as
+leads, not findings or authorization. Load
+`.claude/skills/bb-huge/references/pattern-intelligence.md` for the full trust, composition, and
+proposal workflow.
+
 ## Harness feedback
 Follow `.claude/rules/harness-feedback.md`. Persist reproducible harness issues,
 recurring friction, and concrete improvement features as deduplicated reports with

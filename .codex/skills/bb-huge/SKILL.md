@@ -505,6 +505,26 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_check_existing_work` | **BEFORE creating any record** — check duplicates |
 | `bb_upload_attachment` | Screenshots, Burp exports, scripts |
 
+### Pattern Intelligence
+
+Use Pattern Intelligence at program load and after meaningful new target evidence. Matches are
+explainable investigation leads, not vulnerability proof, authorization, or executable actions.
+
+| Tool | When to use |
+|------|-------------|
+| `bb_list_patterns` | Discover reusable Patterns by status, maturity, facet, tag, or view |
+| `bb_get_pattern` | Read one Pattern's recognition, planning, or execution projection |
+| `bb_match_patterns` | Match trusted program facts and persist candidate instances |
+| `bb_compose_patterns` | Build a dependency-ordered, policy-gated plan without executing it |
+| `bb_list_pattern_instances` | Review durable matches and their current state |
+| `bb_get_pattern_trace` | Verify exact signals, sources, predicates, and graph bindings |
+| `bb_propose_pattern_change` | Submit evidence-linked learning for operator review |
+
+Observed or confirmed supplied signals require a typed portal-owned `source_ref`; bare strings are
+untrusted inferred signals. Inspect the trace before relying on a match, preserve normal scope and
+approval gates, and identify proposals with your real provider identity. Full workflow:
+`references/pattern-intelligence.md`.
+
 ### Assets & Endpoints
 
 | Tool | When to use |
