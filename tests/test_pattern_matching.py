@@ -27,6 +27,12 @@ class PatternMatchingTests(unittest.TestCase):
             evaluate_predicate({"all": [{"signal": "sink.persistent"}, {"field": "endpoint.count", "gte": 2}]}, self.target),
             TRUE,
         )
+        self.assertEqual(
+            evaluate_predicate({"field": {"path": "endpoint.path", "prefix": "/admin"}}, self.target), TRUE,
+        )
+        self.assertEqual(
+            evaluate_predicate({"count": {"path": "items", "gte": 2}}, TargetView(fields={"items": [1, 2]})), TRUE,
+        )
         self.assertEqual(evaluate_predicate({"not": {"exists": "endpoint.path"}}, self.target), FALSE)
 
     def test_inferred_signal_does_not_satisfy_required_predicate(self):
@@ -57,6 +63,9 @@ class PatternMatchingTests(unittest.TestCase):
         result = bind_graph(graph, self.target)
         self.assertEqual(result["status"], "matched")
         self.assertEqual(result["bindings"], {"actor": "user", "object": "post", "ui": "admin"})
+        self.assertEqual(
+            evaluate_predicate({"edge": ["object", "rendered_by", "interface"]}, self.target), TRUE,
+        )
 
     def test_graph_binding_returns_partial_without_required_structure(self):
         graph = {"nodes": [{"key": "actor", "kind": "actor", "required": True}], "edges": []}

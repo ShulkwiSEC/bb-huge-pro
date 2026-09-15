@@ -102,6 +102,13 @@ def _compare(value: Any, expression: dict[str, Any]) -> str:
     return TRUE if bool(value) else FALSE
 
 
+def _path_expression(expression: dict[str, Any], operator: str) -> tuple[str | None, dict[str, Any]]:
+    raw = expression.get(operator)
+    if isinstance(raw, dict):
+        return raw.get("path"), raw
+    return raw if isinstance(raw, str) else None, expression
+
+
 def evaluate_predicate(
     expression: dict[str, Any] | None,
     target: TargetView,
@@ -126,26 +133,35 @@ def evaluate_predicate(
         exists, value = _field_value(target.fields, expression["exists"])
         return TRUE if exists and value is not None else FALSE
     if "field" in expression:
-        exists, value = _field_value(target.fields, expression["field"])
-        return _compare(value, expression) if exists else UNKNOWN
+        path, comparison = _path_expression(expression, "field")
+        exists, value = _field_value(target.fields, path) if path else (False, None)
+        return _compare(value, comparison) if exists else UNKNOWN
     if "count" in expression:
-        exists, value = _field_value(target.fields, expression["count"])
+        path, comparison = _path_expression(expression, "count")
+        exists, value = _field_value(target.fields, path) if path else (False, None)
         if not exists:
             return UNKNOWN
         try:
-            return _compare(len(value), expression)
+            return _compare(len(value), comparison)
         except TypeError:
             return UNKNOWN
     if "edge" in expression:
         source, relation, destination = expression["edge"]
-        if bindings:
+        if bindings and source in bindings and destination in bindings:
             source, destination = bindings.get(source), bindings.get(destination)
-        if not source or not destination:
-            return UNKNOWN
-        matching = [
-            edge for edge in target.edges
-            if edge.source == source and edge.relation == relation and edge.target == destination
-        ]
+            matching = [
+                edge for edge in target.edges
+                if edge.source == source and edge.relation == relation and edge.target == destination
+            ]
+        else:
+            matching = [
+                edge for edge in target.edges
+                if edge.relation == relation
+                and target.nodes.get(edge.source)
+                and target.nodes[edge.source].kind == source
+                and target.nodes.get(edge.target)
+                and target.nodes[edge.target].kind == destination
+            ]
         if any(edge.assertion in TRUSTED_ASSERTIONS for edge in matching):
             return TRUE
         return UNKNOWN if not matching else FALSE
