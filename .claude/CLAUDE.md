@@ -29,14 +29,15 @@ see `.claude/rules/memory.md`.
 
 @.claude/provider-contexts/specialist.md
 
-Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act →
-Verify/checkpoint. Run `./bb-continuity status` and read `.bb-continuity/HEAD`
-before program work; use `./bb-continuity add --state <state.json>` and
-`./bb-continuity commit --actor <provider> --message <reason>` to persist immutable state. The workspace `.git/`
-versions artifacts separately and Git commits require operator authorization.
-`.bb-hunt-progress*` is the compatibility view. Claim each task
-before parallel dispatch, renew long claims with the same owner, and yield only
-with an explicit terminal/checkpoint state and resumable next action.
+Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act → Verify.
+Run `./bb-continuity status` / read `.bb-continuity/HEAD` before program work to
+resume. The lifecycle hooks checkpoint immutable continuity state for you on turn
+end and compaction — do NOT hand-run `bb-continuity add`/`commit` or hand-write the
+cursor each cycle; at most leave one line in `.bb-hunt-progress` naming the next
+action, and spend the rest on hunting (see `memory.md` §Persistent execution cursor).
+The workspace `.git/` versions artifacts separately and Git commits require operator
+authorization. Claim each task before parallel dispatch, renew long claims with the
+same owner, and yield only with an explicit terminal state and resumable next action.
 
 ## Operator Inbox
 Use `bb_list_inbox` at session start to recover answered requests. Use

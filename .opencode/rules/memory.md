@@ -90,40 +90,26 @@ Prefer specific note-title phrasing over vague questions.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
    that should retrieve it. Record the rebuild and retrieval result in progress.
 
-## Persistent execution cursor
+## Persistent execution cursor (hook-owned — do not hand-maintain)
 
-`.bb-hunt-progress` is the compact, human-readable latest state;
-`.bb-hunt-progress.jsonl` is the append-only audit trail. At session start,
-reconcile both with newer portal records instead of trusting either blindly.
+The harness persists lifecycle state for you. Lifecycle hooks
+(`.claude/hooks/provider_checkpoint_hook.py` on Stop/PreCompact, backed by
+`app/continuity.py`) snapshot `.bb-continuity/` automatically and derive the
+checkpoint from the portal and the current `.bb-hunt-progress`. Do **not** spend
+hunting context re-writing a multi-field cursor, appending the `.jsonl` ledger, or
+running `bb-continuity add`/`commit` after every action — the hooks do that. The
+immutable continuity checkpoints are the audit trail; `.bb-hunt-progress` and its
+`.jsonl` are a compatibility view the hooks maintain.
 
-The concurrency-protected cursor is `.bb-continuity/HEAD`. Read it first and create a complete
-immutable checkpoint using the exact `expected_head` before compact, handoff, or yield. A stale-head
-rejection means another provider advanced the mission: reload and merge, never overwrite it.
-`.bb-hunt-progress` remains a compatibility view during migration. Root development sessions use
-the same store with `mission.kind=development`; see `documentations/agent-continuity/README.md`.
-In a program workspace use `./bb-continuity status`, `./bb-continuity add --state <state.json>`,
-and `./bb-continuity commit --actor <provider> --message <reason>`. Its independent `.git/`
-versions durable workspace artifacts; this is separate from continuity state and Git commits still
-require explicit operator authorization.
+Your only cursor duty: at session start read `.bb-continuity/HEAD` (or
+`./bb-continuity status`) to resume; and when you finish a turn, hand off, or yield,
+leave **one line** in `.bb-hunt-progress` — the single next action (owner + expected
+evidence) plus any new record/claim IDs. That one line is enough for the hook to
+checkpoint a complete state. Everything else is hunting.
 
-Parallel workers run in Git worktrees created by `bb-continuity swarm create`. Their shared object
-store uses private staging and `refs/workers/<id>` selected from `.bb-worktree.json`. The lead alone
-advances aggregate `HEAD`; portal claims remain authoritative for portal records.
-
-After every meaningful action or specialist handoff, atomically rewrite the
-latest-state file and append one sanitized event. The cursor must contain:
-
-- mission state and success criteria;
-- provider/session identity and checkpoint time;
-- current program, record ID, branch, and confidence;
-- active claim task key, owner, and `claimed_at`, or `none`;
-- completed task keys and evidence/artifact references;
-- attempted approaches and durable dead ends;
-- pending Inbox IDs and applied answers; and
-- exactly one next action, with owner and expected evidence.
-
-Checkpoint before a risky mutation, before/after delegation, after any tool
-result that changes the plan, before compaction, and before yielding. Store
-identifiers and evidence references rather than transcripts or secrets. Replay
-is read-before-write and idempotent: if the task key or mutation already exists,
-reuse it and advance the cursor.
+Portal records stay the source of truth for findings, claims, and evidence; a
+PostToolUse hook mirrors them to the workspace, so you never hand-copy portal state.
+Parallel workers use `bb-continuity swarm` worktrees (`refs/workers/<id>` from
+`.bb-worktree.json`); only the lead advances aggregate `HEAD`. A stale-head rejection
+means another provider advanced the mission — reload and merge, never overwrite.
+Git commits of workspace artifacts still require explicit operator authorization.
