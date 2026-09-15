@@ -44,3 +44,7 @@ graphify-out
 .bb-worktree.json
 .serena/
 .playwright-mcp/
+
+# Stray provider session dumps — sensitive hunt transcripts, never commit
+codex-session-*.md
+*-session-*.transcript.md
