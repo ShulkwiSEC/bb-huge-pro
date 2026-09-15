@@ -259,6 +259,8 @@ def propose_pattern_change(program_id, source_refs, proposal, created_by="manual
         raise PatternServiceError("source_refs must be a non-empty list")
     if not isinstance(proposal, dict) or not proposal:
         raise PatternServiceError("proposal must be a non-empty object")
+    if created_by not in {"claude", "codex", "opencode", "manual"}:
+        raise PatternServiceError("created_by must identify the calling provider")
     for ref in source_refs:
         _target_ref(program_id, ref)
     canonical = json.dumps({"source_refs": sorted(source_refs), "proposal": proposal}, sort_keys=True, separators=(",", ":"))
@@ -274,15 +276,20 @@ def propose_pattern_change(program_id, source_refs, proposal, created_by="manual
 
 
 def add_target_entity(program_id, data):
+    if db.session.get(Program, program_id) is None:
+        raise PatternServiceError(f"unknown program: {program_id}")
     if data.get("kind") not in NODE_KINDS:
         raise PatternServiceError(f"kind must be one of {NODE_KINDS}")
     if data.get("assertion", "observed") not in {"observed", "confirmed", "inferred", "predicted"}:
         raise PatternServiceError("invalid assertion")
     if data.get("source_ref"):
         _target_ref(program_id, data["source_ref"])
-    item = TargetEntity(program_id=program_id, kind=data["kind"], canonical_key=data["canonical_key"],
-                        label=data.get("label") or data["canonical_key"], assertion=data.get("assertion", "observed"),
-                        source_ref=data.get("source_ref"))
+    item = TargetEntity.query.filter_by(
+        program_id=program_id, kind=data["kind"], canonical_key=data["canonical_key"]
+    ).first() or TargetEntity(program_id=program_id, kind=data["kind"], canonical_key=data["canonical_key"])
+    item.label = data.get("label") or data["canonical_key"]
+    item.assertion = data.get("assertion", "observed")
+    item.source_ref = data.get("source_ref")
     item.details = data.get("metadata") or {}
     db.session.add(item)
     db.session.commit()
@@ -292,13 +299,19 @@ def add_target_entity(program_id, data):
 def add_target_relationship(program_id, data):
     if data.get("relation") not in EDGE_RELATIONS:
         raise PatternServiceError(f"relation must be one of {EDGE_RELATIONS}")
+    if data.get("assertion", "observed") not in {"observed", "confirmed", "inferred", "predicted"}:
+        raise PatternServiceError("invalid assertion")
     for ref in (data.get("source_ref"), data.get("target_ref")):
         _target_ref(program_id, ref)
     if data.get("evidence_ref"):
         _target_ref(program_id, data["evidence_ref"])
-    item = TargetRelationship(program_id=program_id, source_ref=data["source_ref"], relation=data["relation"],
-                              target_ref=data["target_ref"], assertion=data.get("assertion", "observed"),
-                              evidence_ref=data.get("evidence_ref"))
+    item = TargetRelationship.query.filter_by(
+        program_id=program_id, source_ref=data["source_ref"], relation=data["relation"],
+        target_ref=data["target_ref"],
+    ).first() or TargetRelationship(program_id=program_id, source_ref=data["source_ref"],
+                                    relation=data["relation"], target_ref=data["target_ref"])
+    item.assertion = data.get("assertion", "observed")
+    item.evidence_ref = data.get("evidence_ref")
     db.session.add(item)
     db.session.commit()
     return item.to_dict()
