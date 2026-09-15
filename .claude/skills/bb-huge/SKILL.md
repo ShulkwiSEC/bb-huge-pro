@@ -501,7 +501,6 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_promote_hypothesis` | Convert hypothesis → linked finding |
 | `bb_run_evaluation` | Run deterministic intake, validation, or submission evaluation |
 | `bb_get_evaluation` / `bb_list_evaluations` | Read immutable results and stale state |
-| `bb_review_evaluation` | Append a reasoned human resolution for manual-review cases |
 | `bb_check_existing_work` | **BEFORE creating any record** — check duplicates |
 | `bb_upload_attachment` | Screenshots, Burp exports, scripts |
 

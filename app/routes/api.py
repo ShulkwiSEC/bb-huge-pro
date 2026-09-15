@@ -2122,21 +2122,6 @@ def get_evaluation(evaluation_id):
     return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation)))
 
 
-@api_bp.post("/evaluations/<int:evaluation_id>/review")
-@api_key_required
-def review_evaluation(evaluation_id):
-    from ..evaluation import EvaluationError, evaluation_is_stale, review_evaluation as apply_review
-
-    source = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
-    try:
-        evaluation = apply_review(source, request.get_json(force=True) or {})
-    except EvaluationError as exc:
-        status = 409 if exc.code in {"REVIEW_NOT_REQUIRED", "STALE_EVALUATION", "HARD_GATE_FAILED"} else 400
-        return jsonify({"error": {"code": exc.code, "message": str(exc), "transient": False}}), status
-    _refresh_program_workspace(evaluation.program_id)
-    return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation))), 201
-
-
 # ── Work queue (multi-agent orchestration) ────────────────────────────────────
 #
 # Generic claim mechanism over the three pipeline stages so a coordinator

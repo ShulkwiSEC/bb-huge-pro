@@ -1560,19 +1560,6 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_review_evaluation",
-        "description": "Append a reasoned human resolution to a NEEDS_MANUAL_REVIEW evaluation. It cannot override failed deterministic hard gates.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["id", "decision", "reason"],
-            "properties": {
-                "id": {"type": "integer"}, "decision": {"type": "string"},
-                "reason": {"type": "string"}, "rejection_reason": {"type": "string"},
-                "actor": {"type": "string"},
-            },
-        },
-    },
-    {
         "name": "bb_session_resume",
         "description": "Get all new/updated work since a timestamp. Use at session start to pick up where you left off.",
         "inputSchema": {
@@ -2220,10 +2207,6 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_list_evaluations":
         return api_get(f"/evaluations?{_qs(args)}")
-
-    elif name == "bb_review_evaluation":
-        evaluation_id = args.pop("id")
-        return api_post(f"/evaluations/{evaluation_id}/review", args)
 
     elif name == "bb_list_assets":
         pid = args.pop("program_id")

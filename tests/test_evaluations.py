@@ -304,7 +304,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(stale.get_json()["required_decision"], "READY_FOR_SUBMISSION")
 
-    def test_ambiguous_policy_routes_to_inbox_and_human_review_is_append_only(self):
+    def test_ambiguous_policy_stays_in_the_autonomous_validation_loop(self):
         program = self.create_program()
         hypothesis = self.create_hypothesis(program["id"])
         asset, endpoint, artifacts = self.prepare_validation_inputs(
@@ -322,28 +322,23 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         )
         self.assertEqual(evaluated.status_code, 201)
         first = evaluated.get_json()
-        self.assertEqual(first["decision"], "NEEDS_MANUAL_REVIEW")
-        self.assertIsNotNone(first["review_inbox_id"])
+        self.assertEqual(first["decision"], "NEEDS_VALIDATION")
+        self.assertIsNone(first["review_inbox_id"])
+        self.assertTrue(any("normalize" in item for item in first["missing_evidence"]))
 
-        reviewed = self.client.post(
-            f"/api/v1/evaluations/{first['evaluation_id']}/review",
-            json={
-                "decision": "APPROVE",
-                "reason": "The operator verified this vulnerability class and manual HTTP method are eligible.",
-                "actor": "manual",
-            },
-            headers=self.headers,
-        )
-        self.assertEqual(reviewed.status_code, 201)
-        second = reviewed.get_json()
-        self.assertEqual(second["decision"], "APPROVE")
-        self.assertEqual(second["supersedes_evaluation_id"], first["evaluation_id"])
+    def test_high_risk_impact_is_scored_without_manual_review(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        facts = self.valid_facts(asset, endpoint, artifacts)
+        facts["impact"]["categories"].append("cross_tenant")
 
-        history = self.client.get(
-            f"/api/v1/evaluations?hypothesis_id={hypothesis['id']}", headers=self.headers
-        ).get_json()
-        self.assertEqual(history["count"], 2)
-        self.assertEqual(history["evaluations"][0]["evaluation_id"], second["evaluation_id"])
+        result = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation", "facts": facts,
+        }, headers=self.headers).get_json()
+
+        self.assertEqual(result["decision"], "APPROVE")
+        self.assertTrue(any("extra scrutiny" in risk for risk in result["submission"]["triage_risks"]))
 
     def test_deterministic_rejections_validation_and_staleness(self):
         program = self.create_program()

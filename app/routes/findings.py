@@ -1,5 +1,4 @@
 import base64
-import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -77,7 +76,7 @@ def dashboard():
     recent = Finding.query.order_by(Finding.created_at.desc()).limit(10).all()
     evaluation_rows = _current_finding_evaluations(Finding.query.all())
     evaluation_counts = {decision: 0 for decision in (
-        "NEEDS_VALIDATION", "NEEDS_IMPROVEMENT", "NEEDS_MANUAL_REVIEW",
+        "NEEDS_VALIDATION", "NEEDS_IMPROVEMENT",
         "POSSIBLE_CHAIN", "READY_FOR_SUBMISSION", "STALE",
     )}
     for row in evaluation_rows.values():
@@ -650,48 +649,6 @@ def bulk_action():
 
     db.session.commit()
     return redirect(request.referrer or url_for("findings.list_findings"))
-
-
-@findings_bp.post("/findings/<int:fid>/evaluations/run")
-@login_required
-def run_finding_evaluation(fid):
-    from ..evaluation import EvaluationError, run_evaluation
-
-    finding = Finding.query.get_or_404(fid)
-    try:
-        facts = json.loads(request.form.get("facts", "{}"))
-        evaluation = run_evaluation({
-            "finding_id": finding.id,
-            "phase": "submission",
-            "report_draft_id": request.form.get("report_draft_id", type=int),
-            "facts": facts,
-            "actor": "manual",
-        })
-    except (json.JSONDecodeError, EvaluationError) as exc:
-        flash(str(exc), "error")
-    else:
-        flash(f"Evaluation result: {evaluation.decision}", "success")
-    return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
-
-
-@findings_bp.post("/evaluations/<int:evaluation_id>/review")
-@login_required
-def review_finding_evaluation(evaluation_id):
-    from ..evaluation import EvaluationError, review_evaluation
-
-    source = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
-    try:
-        evaluation = review_evaluation(source, {
-            "decision": request.form.get("decision"),
-            "rejection_reason": request.form.get("rejection_reason"),
-            "reason": request.form.get("reason"),
-            "actor": "manual",
-        })
-    except EvaluationError as exc:
-        flash(str(exc), "error")
-    else:
-        flash(f"Review recorded: {evaluation.decision}", "success")
-    return redirect(url_for("findings.detail", fid=source.finding_id) + "#evaluation")
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
