@@ -70,13 +70,13 @@ programs for repetitive breadth, and manually verify every candidate and impact.
 Recall and grow sanitized usage knowledge through `memory/tools/`; scanners never
 replace reasoning, evidence, or scope controls.
 
-## Pattern Intelligence
+## Memory-first lookup
 
-At program load and after meaningful new target evidence, use `bb_match_patterns` for compact,
-explainable testing suggestions. Verify the stored trace before relying on a match; treat matches as
-leads, not findings or authorization. Load
-`.claude/skills/bb-huge/references/pattern-intelligence.md` for the full trust, composition, and
-proposal workflow.
+At program load and after meaningful new target evidence, read memory technology-first (see
+`.claude/rules/memory.md`): the program's own `memory/programs/<slug>/` notes, then
+`memory/technologies/<tech>/` (dead-ends, effective-techniques, fingerprints, defensive-behaviors,
+false-positives), then accumulated heuristics. Skip recorded dead ends instead of retesting them,
+and capture new knowledge at session end.
 
 ## Harness feedback
 Follow `.claude/rules/harness-feedback.md`. Persist reproducible harness issues,

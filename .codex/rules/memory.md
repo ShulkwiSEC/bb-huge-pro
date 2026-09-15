@@ -21,6 +21,7 @@ memory/
   operations/            source-of-truth and memory discipline
   platforms/             shared platform behavior
   tools/                 reusable installed-tool playbooks and caveats
+  technologies/<tech>/   shared per-stack dead-ends, techniques, fingerprints, defensive behaviors, false-positives
   techniques/ patterns/  reusable methods and recognition notes
   research/               sourced durable conclusions
   decisions/ lessons/    rationale and validated feedback
@@ -58,22 +59,30 @@ Prefer specific note-title phrasing over vague questions.
    specific `graphify query` for the program and task. Open only the cited Tier-B
    notes; do not dump the vault. Record the query and notes used in
    `.bb-hunt-progress`.
-   At program load and after meaningful new target evidence, call
-   `bb_match_patterns` for compact, explainable Pattern suggestions. Treat raw
-   string signals as untrusted; observed/confirmed signals require a portal-owned
-   `source_ref`. Inspect `bb_get_pattern_trace` before relying on a match, and use
-   `bb_propose_pattern_change` for learned generalizations—never edit trusted
-   Pattern definitions from a hunting session.
+   At program load and after meaningful new target evidence, read memory
+   technology-first: (1) `memory/programs/<slug>/` for what was already tried on
+   this exact target, (2) `memory/technologies/<tech>/` for what works and what to
+   skip on this stack (`dead-ends.md`, `effective-techniques.md`, `fingerprints.md`,
+   `defensive-behaviors.md`, `false-positives.md`), then (3) accumulated heuristics.
+   Skip recorded dead ends instead of retesting them.
 2. Structured facts (findings, recon, assets, context) live in the bb-huge
    portal; durable knowledge lives in the Tier-B vault; nothing important lives
    only in chat.
 3. Load `.codex/references/*` and skill references on demand only.
 4. Before re-running recon, check `bb_get_recon_summary` (counts) first.
-5. Before ending a hunt, triage, or report task, decide whether it produced a
-   reusable technique, tool invocation/caveat/fallback, confirmed program/platform
-   rule, durable dead end, or corrected assumption. If yes, write the smallest
-   useful note. If no, record `Notes added: none` so the checkpoint is observable
-   without manufacturing noise.
+5. Session end (mandatory extraction): before ending a hunt, triage, or report
+   task, capture what the session learned so the next one starts ahead. Write the
+   smallest useful note for each that applies — to `memory/technologies/<tech>/`
+   (shared, committed) or `memory/programs/<slug>/` (private, git-ignored):
+   - dead ends (what failed and why, so it is not retried),
+   - false positives (what looked like a bug but was not, and the tell),
+   - techniques that worked (how, with the discriminating evidence),
+   - defensive behaviors (how the target responded to probing),
+   - technology fingerprints (version formats, default paths, port maps),
+   - program notes (what is unique about this target).
+   Key by technology, not just program name, so knowledge accumulates across
+   programs. Never write credentials, tokens, raw responses, or PII. If nothing
+   was learned, record `Notes added: none` so the checkpoint stays observable.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
    that should retrieve it. Record the rebuild and retrieval result in progress.
 

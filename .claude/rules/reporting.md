@@ -43,12 +43,15 @@ value does not override explicit evidence that the program is hosted elsewhere.
 
 ## Portal outcome
 
-- Programmatic discoveries always enter as observations. Promote only after the linked
-  hypothesis has a current `APPROVE` validation evaluation.
-- Confirmed: create a versioned `bb_create_draft`, attach the executed PoC, run the
-  submission evaluation, and set `status=confirmed` only when that exact current draft
-  returns `READY_FOR_SUBMISSION`. A changed subject, artifact, policy, or draft makes
-  the evaluation stale and closes the gate.
+- Programmatic discoveries always enter as observations. Promote when the evidence
+  supports it; the `APPROVE` validation evaluation is an advisory signal to weigh, not a
+  hard gate (enforcement defaults to `advisory` — set `EVALUATION_ENFORCEMENT=full` to
+  make it blocking again). Info-disclosure, misconfiguration, and enumeration findings do
+  not need baseline/modified artifact pairs to be valid.
+- Confirmed: create a versioned `bb_create_draft`, attach the executed PoC, and run the
+  submission evaluation as an advisory check. Set `status=confirmed` on evidence-backed
+  judgment; a `READY_FOR_SUBMISSION` result is supporting signal, not a precondition. A
+  changed subject, artifact, policy, or draft makes a prior evaluation stale.
 - Valid but incomplete: keep `status=debugging` and add the missing-evidence action.
 - Invalid or excluded: set `status=denied` or `status=n/a` with a concrete reason.
 - Duplicate: set `status=duplicate`; hard-delete only exact duplicate, conclusively

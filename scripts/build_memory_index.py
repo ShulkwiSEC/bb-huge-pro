@@ -32,6 +32,7 @@ SECTIONS = [
     ("Challenges Index", "challenges", True, (".md",)),
     ("Pattern Index", "patterns", True, (".md",)),
     ("Technique Index", "techniques", True, (".md",)),
+    ("Technologies Index", "technologies", True, (".md",)),
     ("Wiki Index", "wiki", True, (".md",)),
     ("Writeups Index", "writeups", True, (".md",)),
     ("Playbook Index", "playbooks", False, (".md",)),

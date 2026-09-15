@@ -100,8 +100,7 @@ class HarnessParityTests(unittest.TestCase):
                         f"agent-referenced skills missing from .codex catalog: {sorted(referenced - codex_skills)}")
         bb_huge_skill = (REPO / ".codex/skills/bb-huge/SKILL.md").read_text()
         self.assertIn("Do not activate it for", bb_huge_skill)
-        self.assertIn("### Pattern Intelligence", bb_huge_skill)
-        self.assertTrue((REPO / ".codex/skills/bb-huge/references/pattern-intelligence.md").is_file())
+        self.assertIn("### Memory-first lookup", bb_huge_skill)
         self.assertIn("mcp_servers", codex_config)
         # Absolute launcher paths keep Codex working from nested program workspaces.
         bb_huge = codex_config["mcp_servers"]["bb-huge"]
@@ -122,7 +121,6 @@ class HarnessParityTests(unittest.TestCase):
         self.assertEqual(config["mcp"]["hackerone"]["command"][-1], "hackerone")
         opencode_context = (REPO / ".opencode/context.md").read_text()
         self.assertIn(".claude/skills/bb-huge/SKILL.md", opencode_context)
-        self.assertIn("references/pattern-intelligence.md", opencode_context)
 
     @unittest.skipUnless(shutil.which("opencode"), "OpenCode is not installed")
     def test_opencode_effective_agent_is_restricted_subagent(self):

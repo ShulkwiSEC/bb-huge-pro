@@ -44,7 +44,9 @@ graphify query "<question>" --graph graphify-out/graph.json
 
 ## (uncategorized)
 
+- [[patterns/packed-generic-multitenant-mobile-client|Packed generic multi-tenant mobile client with a per-tenant backend]]
 - [[patterns/patterns|Patterns]]
+- [[patterns/persistent-content-privileged-renderer|Persistent user content reaches a privileged renderer]]
 - [[patterns/verint-cloud-wfo-mobile-client|Verint Cloud WFO mobile clients are packed, tenant-config generic apps]]
 
 ---
@@ -54,7 +56,24 @@ graphify query "<question>" --graph graphify-out/graph.json
 ## (uncategorized)
 
 - [[techniques/bopla-privacy-flag-echo|BOPLA recognition: the response echoes the privacy flag it should enforce]]
+- [[techniques/detection-evasion|WAF/IDS Evasion Techniques for Bug Bounty]]
+- [[techniques/evidence-collection|Evidence Collection for Bug Bounty Reports]]
+- [[techniques/opsec-for-bug-bounty|OPSEC for Bug Bounty Hunters]]
+- [[techniques/program-selection|Bug Bounty Program Selection Guide]]
+- [[techniques/spa-masked-api-prefix-via-sdk-builder|Resolving SPA-masked API prefixes via SDK URL builder]]
 - [[techniques/techniques|Techniques]]
+
+---
+
+# Technologies Index
+
+## zimbra
+
+- [[technologies/zimbra/dead-ends|Zimbra Dead Ends]]
+- [[technologies/zimbra/defensive-behaviors|Zimbra Defensive Behaviors]]
+- [[technologies/zimbra/effective-techniques|Zimbra Effective Techniques]]
+- [[technologies/zimbra/false-positives|Zimbra False Positives]]
+- [[technologies/zimbra/fingerprints|Zimbra Fingerprints]]
 
 ---
 
@@ -75,7 +94,9 @@ graphify query "<question>" --graph graphify-out/graph.json
 # Playbook Index
 
 - [[playbooks/README|Playbook memory]]
-- [[playbooks/adding-a-platform|Adding a bug bounty platform]] — report style + MCP wiring + workspace generator + migration runbook
+- [[playbooks/adding-a-platform|Playbook — adding a bug bounty platform to bb-huge]]
+- [[playbooks/vuln-case-template|Vulnerability Case Template]]
+- [[playbooks/web-testing-checklist|Web Application Testing Checklist]]
 
 ---
 
