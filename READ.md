@@ -90,3 +90,62 @@ every hunt.
 - Evaluation strict again: `EVALUATION_ENFORCEMENT=full`.
 - Pattern Intelligence back: it's one commit; `git revert` it. (The DB tables and
   `memory/patterns/` markdown were intentionally left in place, so a revert is clean.)
+
+---
+
+# Round 2 — Scalable knowledge-base memory (commit `d1367cb`)
+
+You said the memory architecture was too weak and wanted something far bigger,
+scalable, programmatic, and hook-driven — with AllAboutBugBounty ingested as a
+proof. Done. The point isn't 52 files; it's an **engine that absorbs any Markdown
+knowledge base with one command** and an index that doesn't fall over as corpora
+grow.
+
+## What's new
+
+- **`python3 scripts/ingest_corpus.py <git-url>`** — clones any Markdown KB repo,
+  vendors it under `memory/kb/<slug>/` with provenance frontmatter
+  (source/url/license/`vuln_class`) over the verbatim original, writes a
+  wikilinked hub `INDEX.md` so the graph stays fully connected, and records
+  url/commit/license/count in `memory/kb/manifest.json`. Re-running just pulls +
+  regenerates (idempotent). Has a network-free `--demo` self-check.
+- **Sharded index** — `MEMORY.md` now has a *Knowledge Bases* section with **one
+  line per corpus** (its hub INDEX), never one per file. A corpus with 10,000
+  notes still adds one line; the depth stays queryable via `graphify` and each
+  corpus's own INDEX. This is what makes it scale.
+- **AllAboutBugBounty ingested** — 52 vuln-class notes at
+  `memory/kb/allaboutbugbounty/` (pinned to upstream commit `0a16c9d`). Proven
+  live: `graphify query "SQL injection payloads"` returns the ingested notes
+  directly (`kb/allaboutbugbounty/SQL Injection.md`, the hub, NoSQL, CSRF, …).
+- **Read-path wiring** — hunters now consult, in order: program memory → tech
+  memory → heuristics → **the matching `memory/kb/<source>` vuln-class note**
+  (`rules/memory.md` + `SKILL.md`, synced to all 3 harnesses).
+- **Hooks** — a fail-open `SessionStart` hook (`.claude/hooks/kb_surface.py`)
+  surfaces available corpora + staleness at session start; ingestion
+  auto-rebuilds the index+graph. (Cross-harness surfacing is also in the memory
+  rule, so Codex/OpenCode get it too.)
+- **7 new tests** (`tests/test_memory_ingest.py`), all green. Full suite: 142 ran,
+  same 1 pre-existing notifications failure.
+
+## Design decisions you approved
+- **Vendor + commit** the normalized corpus (offline, portable, graph-queryable).
+- **Rebuild + surface** hooks (no network on session start).
+
+## Growing it (the "1000×" part is now one command each)
+The framework holds arbitrarily many corpora. I ingested only the repo you named;
+I did **not** unilaterally vendor other large repos (that bloats your git history
+and you didn't name them). When you want more, just run e.g.:
+
+```
+python3 scripts/ingest_corpus.py https://github.com/KathanP19/HowToHunt
+python3 scripts/ingest_corpus.py https://github.com/swisskyrepo/PayloadsAllTheThings
+python3 scripts/ingest_corpus.py https://github.com/HackTricks-wiki/hacktricks
+```
+
+Heads-up: PayloadsAllTheThings / HackTricks are large (hundreds of MB, many
+images) — vendoring them commits that bulk to the repo. Tell me which you want and
+I'll ingest them (or we can switch those to submodules to keep git lean).
+
+## To remove a corpus
+Delete `memory/kb/<slug>/`, drop its entry from `memory/kb/manifest.json`, rerun
+`python3 scripts/build_memory_index.py`.
