@@ -1,0 +1,24 @@
+---
+source: payloadsallthethings
+source_url: https://github.com/swisskyrepo/PayloadsAllTheThings
+source_path: File Inclusion/Intruders/Web-files.txt
+license: MIT License
+ingested_at: 2026-09-15
+vuln_class: file-inclusion
+node_type: kb
+---
+
+/robots.txt
+/humans.txt
+/style.css
+/configuration.php
+wp-login.php
+wp-admin.php
+/wp-content/plugins
+/include/config.php
+/inc/config.php
+/include/mysql.php
+/inc/mysql.php
+/sites/defaults/settings.php
+/phpmyadmin/changelog.php
+web.config

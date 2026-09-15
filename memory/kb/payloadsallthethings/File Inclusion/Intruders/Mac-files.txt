@@ -1,0 +1,18 @@
+---
+source: payloadsallthethings
+source_url: https://github.com/swisskyrepo/PayloadsAllTheThings
+source_path: File Inclusion/Intruders/Mac-files.txt
+license: MIT License
+ingested_at: 2026-09-15
+vuln_class: file-inclusion
+node_type: kb
+---
+
+/etc/apache2/httpd.conf
+/Library/WebServer/Documents/index.html
+/private/var/log/appstore.log
+/var/log/apache2/error_log
+/var/log/apache2/access_log
+/usr/local/nginx/conf/nginx.conf
+/var/log/nginx/error_log
+/var/log/nginx/access_log

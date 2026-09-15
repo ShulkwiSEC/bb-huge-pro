@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 KB_ROOT = ROOT / "memory" / "kb"
 MANIFEST = KB_ROOT / "manifest.json"
 TEXT_EXTS = {".md", ".markdown", ".txt"}
+MAX_FILE_BYTES = 512 * 1024  # skip bulk wordlists/dumps — the vault holds knowledge notes, not payload data
 FRONTMATTER_RE = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 
 
@@ -44,8 +45,13 @@ def today() -> str:
 
 
 def infer_vuln_class(rel_path: Path) -> str:
-    """Vuln-class / topic tag from the note's own name (e.g. 'SQL Injection.md'
-    -> 'sql-injection'); falls back to the top-level directory."""
+    """Vuln-class / topic tag. For dir-per-vuln layouts (PayloadsAllTheThings,
+    HowToHunt: 'XSS Injection/README.md', 'XSS Injection/CSP Bypass.md') the
+    top-level directory is the class; for flat files (AllAboutBugBounty:
+    'SQL Injection.md') the filename stem is."""
+    parts = rel_path.parts
+    if len(parts) > 1:
+        return slugify(parts[0])
     return slugify(rel_path.stem)
 
 
@@ -105,6 +111,8 @@ def ingest_from_dir(src_dir: Path, slug: str, source_url: str, commit: str,
         if not src.is_file() or src.suffix.lower() not in TEXT_EXTS:
             continue
         if ".git" in src.parts:
+            continue
+        if src.stat().st_size > MAX_FILE_BYTES:   # bulk wordlist/dump, not a knowledge note
             continue
         rel = src.relative_to(src_dir)
         body = strip_frontmatter(src.read_text(errors="replace"))
