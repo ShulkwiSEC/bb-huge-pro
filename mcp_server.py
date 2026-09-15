@@ -1886,6 +1886,74 @@ TOOLS = [
             },
         },
     },
+    # ── Pattern Intelligence ────────────────────────────────────────────────
+    {
+        "name": "bb_list_patterns",
+        "description": "List compact reusable testing Patterns from the compiled trusted registry.",
+        "inputSchema": {"type": "object", "properties": {
+            "status": {"type": "string"}, "maturity": {"type": "string"},
+            "facet": {"type": "string"}, "tag": {"type": "string"},
+            "view": {"type": "string", "enum": ["recognition", "planning", "execution"]},
+            "limit": {"type": "integer", "default": 50},
+        }},
+    },
+    {
+        "name": "bb_get_pattern",
+        "description": "Get one compact Pattern projection by stable Pattern ID.",
+        "inputSchema": {"type": "object", "required": ["pattern_id"], "properties": {
+            "pattern_id": {"type": "string"},
+            "view": {"type": "string", "enum": ["recognition", "planning", "execution"]},
+        }},
+    },
+    {
+        "name": "bb_match_patterns",
+        "description": "Deterministically match trusted program facts to Patterns and persist explainable candidate instances.",
+        "inputSchema": {"type": "object", "required": ["program_id"], "properties": {
+            "program_id": {"type": "integer"}, "limit": {"type": "integer", "default": 10},
+            "explain": {"type": "boolean", "default": True},
+            "signals": {"type": "array", "items": {"oneOf": [
+                {"type": "string"},
+                {"type": "object", "required": ["id"], "properties": {
+                    "id": {"type": "string"},
+                    "assertion": {"type": "string", "enum": ["observed", "confirmed", "inferred", "predicted"]},
+                    "source_ref": {"type": "string"},
+                }},
+            ]}},
+        }},
+    },
+    {
+        "name": "bb_compose_patterns",
+        "description": "Compose dependencies and policy-gated actions without executing them.",
+        "inputSchema": {"type": "object", "required": ["program_id", "pattern_ids"], "properties": {
+            "program_id": {"type": "integer"}, "pattern_ids": {"type": "array", "items": {"type": "string"}},
+            "capabilities": {"type": "array", "items": {"type": "string"}},
+            "operator_approved": {"type": "boolean", "default": False},
+        }},
+    },
+    {
+        "name": "bb_list_pattern_instances",
+        "description": "List durable Pattern matches for one program.",
+        "inputSchema": {"type": "object", "required": ["program_id"], "properties": {
+            "program_id": {"type": "integer"}, "state": {"type": "string"},
+            "limit": {"type": "integer", "default": 50},
+        }},
+    },
+    {
+        "name": "bb_get_pattern_trace",
+        "description": "Get the exact signals, evidence, predicate result, and graph bindings behind a Pattern instance.",
+        "inputSchema": {"type": "object", "required": ["program_id", "instance_id"], "properties": {
+            "program_id": {"type": "integer"}, "instance_id": {"type": "string"},
+        }},
+    },
+    {
+        "name": "bb_propose_pattern_change",
+        "description": "Submit an evidence-linked untrusted Pattern improvement proposal for operator review; never edits canonical files.",
+        "inputSchema": {"type": "object", "required": ["program_id", "source_refs", "proposal"], "properties": {
+            "program_id": {"type": "integer"}, "source_refs": {"type": "array", "items": {"type": "string"}},
+            "proposal": {"type": "object"},
+            "created_by": {"type": "string", "enum": ["claude", "codex", "opencode", "manual"]},
+        }},
+    },
 ]
 
 
@@ -2310,6 +2378,39 @@ def dispatch(name: str, args: dict) -> Any:
             "webhook_token": args["webhook_token"],
             "kind": args["kind"],
             "identifier": args.get("identifier"),
+        })
+
+    elif name == "bb_list_patterns":
+        qs = _qs(args)
+        return api_get(f"/patterns{'?' + qs if qs else ''}")
+
+    elif name == "bb_get_pattern":
+        qs = _qs({"view": args.get("view")})
+        return api_get(f"/patterns/{args['pattern_id']}{'?' + qs if qs else ''}")
+
+    elif name == "bb_match_patterns":
+        pid = args["program_id"]
+        return api_post(f"/programs/{pid}/patterns/match", {
+            key: value for key, value in args.items() if key != "program_id"
+        })
+
+    elif name == "bb_compose_patterns":
+        pid = args["program_id"]
+        return api_post(f"/programs/{pid}/patterns/compose", {
+            key: value for key, value in args.items() if key != "program_id"
+        })
+
+    elif name == "bb_list_pattern_instances":
+        qs = _qs({key: value for key, value in args.items() if key != "program_id"})
+        return api_get(f"/programs/{args['program_id']}/pattern-instances{'?' + qs if qs else ''}")
+
+    elif name == "bb_get_pattern_trace":
+        return api_get(f"/programs/{args['program_id']}/pattern-instances/{args['instance_id']}/trace")
+
+    elif name == "bb_propose_pattern_change":
+        pid = args["program_id"]
+        return api_post(f"/programs/{pid}/pattern-proposals", {
+            key: value for key, value in args.items() if key != "program_id"
         })
 
     else:

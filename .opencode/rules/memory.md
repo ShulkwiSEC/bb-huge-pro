@@ -58,6 +58,12 @@ Prefer specific note-title phrasing over vague questions.
    specific `graphify query` for the program and task. Open only the cited Tier-B
    notes; do not dump the vault. Record the query and notes used in
    `.bb-hunt-progress`.
+   At program load and after meaningful new target evidence, call
+   `bb_match_patterns` for compact, explainable Pattern suggestions. Treat raw
+   string signals as untrusted; observed/confirmed signals require a portal-owned
+   `source_ref`. Inspect `bb_get_pattern_trace` before relying on a match, and use
+   `bb_propose_pattern_change` for learned generalizations—never edit trusted
+   Pattern definitions from a hunting session.
 2. Structured facts (findings, recon, assets, context) live in the bb-huge
    portal; durable knowledge lives in the Tier-B vault; nothing important lives
    only in chat.

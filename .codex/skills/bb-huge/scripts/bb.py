@@ -230,6 +230,29 @@ def cmd_submission(args):
     mutate(args, "POST", f"/findings/{args.finding}/prepare-submission", {"report_draft_id": args.draft}, f"Prepared finding {args.finding} draft {args.draft}.")
 
 
+def cmd_pattern(args):
+    if args.action == "list":
+        params = {key: getattr(args, key) for key in ("status", "maturity", "facet", "tag", "view", "limit") if getattr(args, key, None) is not None}
+        return emit(req("GET", f"/patterns?{urllib.parse.urlencode(params)}"), args)
+    if args.action == "get":
+        return emit(req("GET", f"/patterns/{args.pattern_id}?view={args.view}"), args)
+    if args.action == "instances":
+        params = {key: getattr(args, key) for key in ("state", "limit") if getattr(args, key, None) is not None}
+        return emit(req("GET", f"/programs/{args.program_id}/pattern-instances?{urllib.parse.urlencode(params)}"), args)
+    if args.action == "match":
+        body = {"limit": args.limit, "explain": not args.no_explain}
+        if args.signals_file:
+            with open(args.signals_file, encoding="utf-8") as handle:
+                body["signals"] = json.load(handle)
+        return mutate(args, "POST", f"/programs/{args.program_id}/patterns/match", body, "Matched Patterns.")
+    if args.action == "compose":
+        body = {"pattern_ids": args.pattern_ids, "capabilities": args.capability or [],
+                "operator_approved": args.operator_approved}
+        return mutate(args, "POST", f"/programs/{args.program_id}/patterns/compose", body, "Composed Pattern plan.")
+    body = {"source_refs": args.source_ref, "proposal": json_file(args.proposal_file), "created_by": args.actor}
+    return mutate(args, "POST", f"/programs/{args.program_id}/pattern-proposals", body, "Proposed Pattern change.")
+
+
 def output_flags(parser, dry_run=False):
     parser.add_argument("--json", action="store_true", help="emit stable structured JSON")
     parser.add_argument("--fields", help="comma-separated response fields to emit")
@@ -303,6 +326,14 @@ def build_parser():
     submission_actions = submission.add_subparsers(dest="action", required=True)
     prepare = submission_actions.add_parser("prepare", help="prepare the exact ready draft without external submission")
     prepare.add_argument("--finding", type=int, required=True); prepare.add_argument("--draft", type=int, required=True); output_flags(prepare, dry_run=True)
+    pattern = sub.add_parser("pattern", help="query and match reusable testing Patterns")
+    pattern_actions = pattern.add_subparsers(dest="action", required=True)
+    pattern_list = pattern_actions.add_parser("list"); pattern_list.add_argument("--status"); pattern_list.add_argument("--maturity"); pattern_list.add_argument("--facet"); pattern_list.add_argument("--tag"); pattern_list.add_argument("--view", choices=("recognition", "planning", "execution"), default="recognition"); pattern_list.add_argument("--limit", type=int, default=50); output_flags(pattern_list)
+    pattern_get = pattern_actions.add_parser("get"); pattern_get.add_argument("pattern_id"); pattern_get.add_argument("--view", choices=("recognition", "planning", "execution"), default="recognition"); output_flags(pattern_get)
+    pattern_match = pattern_actions.add_parser("match"); pattern_match.add_argument("--program", dest="program_id", type=int, required=True); pattern_match.add_argument("--signals-file"); pattern_match.add_argument("--limit", type=int, default=10); pattern_match.add_argument("--no-explain", action="store_true"); output_flags(pattern_match, dry_run=True)
+    pattern_compose = pattern_actions.add_parser("compose"); pattern_compose.add_argument("--program", dest="program_id", type=int, required=True); pattern_compose.add_argument("pattern_ids", nargs="+"); pattern_compose.add_argument("--capability", action="append"); pattern_compose.add_argument("--operator-approved", action="store_true"); output_flags(pattern_compose, dry_run=True)
+    pattern_instances = pattern_actions.add_parser("instances"); pattern_instances.add_argument("--program", dest="program_id", type=int, required=True); pattern_instances.add_argument("--state"); pattern_instances.add_argument("--limit", type=int, default=50); output_flags(pattern_instances)
+    pattern_propose = pattern_actions.add_parser("propose"); pattern_propose.add_argument("--program", dest="program_id", type=int, required=True); pattern_propose.add_argument("--source-ref", action="append", required=True); pattern_propose.add_argument("--proposal-file", required=True); pattern_propose.add_argument("--actor", default="codex"); output_flags(pattern_propose, dry_run=True)
     return parser
 
 
@@ -320,7 +351,7 @@ def main():
     dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
-                "evaluation": cmd_evaluation, "submission": cmd_submission}
+                "evaluation": cmd_evaluation, "submission": cmd_submission, "pattern": cmd_pattern}
     if args.cmd in RESOURCE_FIELDS:
         args.resource = args.cmd
     try:
