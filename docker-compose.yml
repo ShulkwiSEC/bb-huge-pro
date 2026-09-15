@@ -25,6 +25,10 @@ services:
       - ./app:/app/app
       - ./.claude:/app/.claude:ro
       - ./programs:/app/programs
+      # Canonical Pattern notes: read-only so the in-container `bb-patterns`
+      # CLI compiles the LIVE notes into the portal DB volume, never a stale
+      # image snapshot. The portal never writes here.
+      - ./memory:/app/memory:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5500/login')"]
       interval: 30s
