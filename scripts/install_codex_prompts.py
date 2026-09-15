@@ -38,8 +38,11 @@ def main() -> None:
     linked = []
     for src in files:
         dest = GLOBAL_PROMPTS / src.name
+        if dest.is_symlink() and dest.resolve(strict=False) == src.resolve():
+            linked.append(f"/prompts:{src.stem}")
+            continue
         if dest.is_symlink() or dest.exists():
-            dest.unlink()
+            raise FileExistsError(f"Refusing to replace existing prompt: {dest}")
         dest.symlink_to(src)
         linked.append(f"/prompts:{src.stem}")
     print(f"Linked {len(linked)} Codex prompt(s) into {GLOBAL_PROMPTS}: " + ", ".join(linked))

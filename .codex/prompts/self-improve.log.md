@@ -1,0 +1,1 @@
+2026-09-15 | gap: prompt activation deleted same-name user files | change: preserve managed links and refuse all other collisions, with regression coverage | evidence: focused test, 38 harness tests, sync check, and live idempotent install passed | next: restore a current gym scorecard so competency gaps can drive later cycles
