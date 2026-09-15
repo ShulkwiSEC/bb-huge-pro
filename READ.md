@@ -206,6 +206,10 @@ python3 scripts/bb_gym.py run-all                 # all 3 providers, all scenari
 python3 scripts/bb_gym.py run --provider codex --scenario hunt
 python3 scripts/bb_gym.py --demo                  # scorer self-check, no tokens
 ```
+**Full operator guide:** `gym/README.md` — quickstart, the scoring model, a
+step-by-step recipe for **drilling exploitation depth** (both training the skill and
+making the scorer demand proof), how to add scenarios/bugs, a "with-harness" eval
+mode, adding an LLM-judge, and cost/safety notes.
 Transcripts + scorecard land in `gym/results/<ts>/` (git-ignored). Scores are
 **signal/rubric based** — a fast, cheap readiness *probe*, not a human grader; tune
 `gym/range/seeded.json` detect-signals or add an LLM-judge pass to sharpen it.
