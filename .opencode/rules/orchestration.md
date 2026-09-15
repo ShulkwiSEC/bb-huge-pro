@@ -3,7 +3,7 @@
 The top-level session is the **lead orchestrator**. It owns routing, work claims,
 program continuity, cross-specialist review, operator questions, and the final
 summary. It does not perform specialist hunting or write reports inline when a
-matching primary specialist exists in `.claude/coordinators.json`.
+matching primary specialist exists in `.opencode/coordinators.json`.
 
 ## Mandatory delegation (no inline specialist work)
 
@@ -183,7 +183,7 @@ reasoning is rejected.
      - `js-recon-hunter`: JS-bundle endpoint/param/secret extraction (surface expansion).
      - `exposure-hunter`: subdomain takeover, exposed panels/files, verified secret leaks.
      All hunters are tool-first per `.opencode/rules/scriptkid.md` — dispatch them to RUN the
-     arsenal (`.claude/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
+     arsenal (`.opencode/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
    - `web3-auditor`: in-scope smart-contract analysis.

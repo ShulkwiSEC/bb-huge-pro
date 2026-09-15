@@ -28,12 +28,12 @@ function reason(path) {
 export const BbHugeWriteGuard = async ({ $ }) => ({
   event: async ({ event }) => {
     if (event.type === "session.compacted" || event.type === "session.idle") {
-      await $`python3 .claude/hooks/provider_checkpoint_hook.py --provider opencode --event ${event.type}`;
+      await $`python3 .opencode/hooks/provider_checkpoint_hook.py --provider opencode --event ${event.type}`;
     }
   },
   "experimental.session.compacting": async (_input, output) => {
-    output.context.push("Load .bb-continuity/HEAD and preserve its checkpoint ID, mission state, active claim, completed task keys, evidence references, blockers, and next action.");
-    await $`python3 .claude/hooks/provider_checkpoint_hook.py --provider opencode --event pre-compact`;
+    output.context.push("Your continuity is checkpointed automatically by the harness — resume from .bb-continuity/HEAD and keep hunting; do not hand-write state files.");
+    await $`python3 .opencode/hooks/provider_checkpoint_hook.py --provider opencode --event pre-compact`;
   },
   "tool.execute.before": async (_input, output) => {
     const path = pathOf(output?.args);
@@ -43,6 +43,6 @@ export const BbHugeWriteGuard = async ({ $ }) => ({
   "tool.execute.after": async (input, output) => {
     const tool = String(input?.tool || input?.name || output?.tool || "");
     if (!tool.includes("bb_") || !/(create|log|update|patch|delete|promote|save|add|import|generate|answer|claim|release)/i.test(tool)) return;
-    await $`python3 .claude/hooks/provider_workspace_sync.py --provider opencode --tool ${tool}`;
+    await $`python3 .opencode/hooks/provider_workspace_sync.py --provider opencode --tool ${tool}`;
   },
 });

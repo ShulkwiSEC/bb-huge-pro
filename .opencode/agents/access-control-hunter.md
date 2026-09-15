@@ -53,10 +53,10 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/idor`, `.claude/skills/idor-broken-object-authorization`,
-`.claude/skills/access-control`, `.claude/skills/authorization-bypass`. Reuse them — do not restate methodology here.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` (exact commands) and skim
-`.claude/skills/bb-huge/references/community-agents/pentest-ai-agents/web-hunter.md` for tooling patterns.
+Load on demand only: `.opencode/skills/idor`, `.opencode/skills/idor-broken-object-authorization`,
+`.opencode/skills/access-control`, `.opencode/skills/authorization-bypass`. Reuse them — do not restate methodology here.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` (exact commands) and skim
+`.opencode/skills/bb-huge/references/community-agents/pentest-ai-agents/web-hunter.md` for tooling patterns.
 
 ## Tools — run these first, then verify by hand
 

@@ -55,8 +55,8 @@ test accounts only. Return concise evidence to the lead; log signal with
 
 ## Skills to load
 
-Load `.claude/skills/xss` and `.claude/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load `.opencode/skills/xss` and `.opencode/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

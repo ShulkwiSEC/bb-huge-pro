@@ -4,7 +4,7 @@ Lifecycle hooks enforce rules at specific points — before and after actions.
 These are not suggestions; they are enforcement gates that fire automatically.
 
 When creating, changing, or reviewing hooks, load
-`.claude/skills/provider-hooks/SKILL.md` (Codex uses its generated
+`.opencode/skills/provider-hooks/SKILL.md` (Codex uses its generated
 `.codex/skills/provider-hooks/SKILL.md`). It defines the native Claude, Codex,
 and OpenCode implementations, canonical-source boundary, and validation gate.
 
@@ -98,7 +98,7 @@ Every hook that passes is silent — no output, no delay.
 
 The canonical write boundary is implemented in each provider's native hook system:
 
-- Claude uses `.opencode/opencode.json` `PreToolUse` and executable scripts under `.claude/hooks/`.
+- Claude uses `.claude/settings.json` `PreToolUse` and executable scripts under `.claude/hooks/`.
 - Claude also registers `PostToolUse` for `bb-huge_*` mutations.
 - Codex enables `[features].hooks`, registers `PreToolUse` and `PostToolUse` in generated `.codex/config.toml`, and
   runs generated `.codex/hooks/` scripts resolved from the Git root.

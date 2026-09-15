@@ -167,6 +167,11 @@ def _generate() -> dict[Path, bytes]:
             # materialize kept skills. rel is skills/<skill>/... for skill files.
             if rel.parts[0] == "skills" and len(rel.parts) > 1 and rel.parts[1] not in keep_skills:
                 continue
+            # harness-integrity.md names every provider dir by design — copy it
+            # byte-for-byte; a .claude/->.codex/ rewrite would corrupt its comparison.
+            if source.name == "harness-integrity.md":
+                desired[rel] = source.read_bytes()
+                continue
             if source.suffix in _TEXT_SUFFIXES:
                 text = source.read_text(errors="replace")
                 if source.name == "SKILL.md":

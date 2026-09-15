@@ -52,8 +52,8 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/race-condition`, `.claude/skills/race-condition`.
-Reuse them — do not restate methodology here. Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.opencode/skills/race-condition`, `.opencode/skills/race-condition`.
+Reuse them — do not restate methodology here. Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 

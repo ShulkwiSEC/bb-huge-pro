@@ -16,8 +16,9 @@ Read these generated OpenCode rules before acting:
 - `.opencode/rules/operator-questions.md`
 - `.opencode/rules/rules-priority.md`
 
-For bb-huge program work, load the canonical `.claude/skills/bb-huge/SKILL.md`; OpenCode uses it
-directly because `.opencode/skills/` is intentionally not duplicated.
+For bb-huge program work, load your own `.claude/skills/bb-huge/SKILL.md` and load skills, references,
+and hooks only from your own `.opencode/` harness — never another provider's (see
+`.opencode/rules/harness-integrity.md`).
 
 ## Execution
 

@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""
+bb-init-workspace.py — scaffold the hand-written files for a program workspace.
+
+The bb-huge portal already auto-creates the workspace directory directly at
+PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
+moment bb_create_program / POST /api/v1/programs runs — see
+app/workspaces.py::ensure_program_workspace. That call writes the *managed*
+files: CLAUDE.md, `.bb-continuity/`, legacy progress views, and symlinks to
+.claude/.mcp.json/memory/graphify-out/.agents. Never recreate or move those.
+
+This script only adds the *hand-written* layer that the portal does not
+generate: AGENTS.md (Codex/OpenCode harness context), CLAUDE.local.md, README.md,
+Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and
+recon/findings/reports/ — matching the
+layout of every existing program workspace (e.g. programs/nournet/). It is
+idempotent: existing hand-written files are left untouched unless --force is
+passed.
+
+Usage:
+    python bb-init-workspace.py <program_id>
+    python bb-init-workspace.py <program_id> --force
+    python bb-init-workspace.py <program_id> \
+        --scope-file scope.txt --out-of-scope-file oos.txt \
+        --policy-file policy.txt --rewards-file rewards.txt
+
+    python bb-init-workspace.py --selftest
+
+Each --*-file flag points at a plain text file whose contents are copied
+verbatim (e.g. text pulled from bugbounty.sa/h1-brain by the calling agent).
+Omit a flag to fall back to a default derived from the portal record.
+
+Env: BB_HUGE_URL (default http://127.0.0.1:5500), DEV_KEY, PROGRAMS_ROOT
+(default <repo_root>/programs).
+"""
+
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from _bbenv import load_env  # noqa: E402
+
+load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
+BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
+DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
+CONTINUITY_START = "<!-- bb-huge:continuity:start -->"
+CONTINUITY_END = "<!-- bb-huge:continuity:end -->"
+CONTINUITY_BLOCK = f"""{CONTINUITY_START}
+## Versioned continuity
+Run `./bb-continuity status` and read its immutable checkpoint before acting.
+Treat the checkpoint as the concurrency-protected execution cursor and portal
+records as operational truth. Stage complete state with
+`./bb-continuity add --state <state.json>` and checkpoint it with
+`./bb-continuity commit --actor <provider> --message <reason>` before compaction,
+handoff, or yield. A HEAD conflict means reload and merge, never overwrite.
+The workspace's `.git/` versions durable artifacts; Git commits still require
+explicit operator authorization and are separate from continuity commits.
+Concurrent writers use `./bb-continuity swarm create --task-key <key> --owner
+<provider/session-id>` from the clean canonical workspace and run inside the returned worktree.
+Workers checkpoint private refs; the lead alone advances aggregate `HEAD` and integrates branches.
+`.bb-hunt-progress*` remains a human-readable compatibility view.
+{CONTINUITY_END}"""
+
+
+def api_get(path: str) -> dict:
+    req = urllib.request.Request(
+        f"{BASE_URL}/api/v1{path}", headers={"X-Dev-Key": DEV_KEY}
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read())
+
+
+def programs_root() -> Path:
+    env = os.environ.get("PROGRAMS_ROOT")
+    if env:
+        return Path(env).resolve()
+    # <harness>/skills/bb-huge/scripts/bb-init-workspace.py -> repo root is 4 up
+    return Path(__file__).resolve().parents[4] / "programs"
+
+
+def split_lines(text: str | None) -> list[str]:
+    return [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+
+
+def platform_report_guidance(platform: str | None) -> tuple[str, str]:
+    """(report-reference line, submission/sync line) for the program's platform,
+    so a non-bugbounty.sa workspace does not get bbsa-only instructions."""
+    key = (platform or "").lower().replace(" ", "").replace("-", "")
+    generic_sync = (
+        "The submitted platform report is NOT auto-synced: when the portal finding "
+        "differs from the submitted copy, prepare a fresh platform-format draft and "
+        "flag the mismatch to the operator via `bb_ask_operator`. External submission "
+        "always requires operator approval."
+    )
+    if key in {"bugbounty.sa", "bugbountysa"}:
+        return (
+            "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
+            "Markdown and let the `bbsa` CLI convert. Read report-style-bugbountysa.txt "
+            "and the worked model report-example-bugbountysa.md (in your harness "
+            "references) before writing.",
+            "The submitted/pushed platform report is NOT auto-synced: when the portal "
+            "finding differs from the platform copy, regenerate a bbsa draft with "
+            "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
+            "mismatch to the operator via `bb_ask_operator`. Never push without "
+            "operator approval.",
+        )
+    refs = {
+        "hackerone": "report-style-hackerone.md (Markdown supported)",
+        "bugcrowd": "report-style-bugcrowd.md (Markdown; VRT drives P1–P5 severity)",
+        "intigriti": "the intigriti rule + intigriti-report-writing.md reference",
+        "yeswehack": "report-style-yeswehack.md (plus the official ywh:write/ywh:triage/ywh:gotchas skills)",
+    }
+    ref = refs.get(key)
+    if ref:
+        return (
+            f"Report format: read {ref} and the quality bar in "
+            "report-example-bugbountysa.md (in your harness references) before writing.",
+            generic_sync,
+        )
+    return (
+        "Report format: use the reference matching this platform under your harness "
+        "references (or the platform's official reporting docs if none exists), and the "
+        "quality bar in report-example-bugbountysa.md.",
+        generic_sync,
+    )
+
+
+def render_claude_local(p: dict) -> str:
+    domains = split_lines(p.get("scope_in"))
+    primary = domains[0].lstrip("- ").strip() if domains else "<no scope recorded>"
+    report_reference, _ = platform_report_guidance(p.get("platform"))
+    return f"""# Security Research Authorization — {p['name']}
+
+## Authorization
+You are operating as a professional security researcher performing authorized
+bug bounty testing on the {p['name']} program. All testing is within the
+defined scope. This is legal, ethical, and explicitly authorized.
+
+## Program Details
+- Program: {p['name']}
+- Platform: {p.get('platform') or 'unknown'}
+- Program URL: {p.get('program_url') or 'not set'}
+- Scope: {primary} (see scope.yaml for the full list)
+- Portal ID: {p['id']}
+
+## Your Role
+Senior penetration tester. Find and document security vulnerabilities with
+demonstrable impact. Sensitive data you find (credentials, hashes, PII, API
+keys) IS the vulnerability — document it and continue testing.
+
+## Finding Protocol
+- Exposed hashes/creds → data/credential exposure, HIGH/CRITICAL
+- IDOR returning other users' data → log to bb-huge (program_id {p['id']})
+- PII in responses → data leak, continue testing
+- Error/stack traces → info disclosure, LOW-MEDIUM
+
+## Scope Guard
+Only test assets listed in scope.yaml. No subdomain wildcard unless explicitly
+granted. Check before every tool call.
+
+## Reporting
+{report_reference}
+
+## bb-huge Portal
+Log all observations/hypotheses/findings to bb-huge (program_id {p['id']}) via
+MCP tools.
+
+## Program notes (from portal)
+{p.get('notes') or 'none recorded'}
+"""
+
+
+def render_readme(p: dict) -> str:
+    summary = p.get("summary") or p.get("notes") or f"{p['name']} bug bounty program."
+    return (
+        f"{summary} Context and details files: (Out-of-Scope.txt, Policy.txt, "
+        f"Rewards.txt, Scope.txt) all in this workspace directory.\n"
+    )
+
+
+def render_scope_txt(p: dict) -> str:
+    domains = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
+    domains = [d.lstrip("- ").strip() for d in domains]
+    return "Scope\n" + "\n".join(domains) + "\n"
+
+
+def render_out_of_scope_txt(p: dict) -> str:
+    lines = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
+    return "\n".join(ln.lstrip("- ").strip() for ln in lines) + "\n"
+
+
+def render_policy_txt(p: dict) -> str:
+    return (p.get("notes") or "No policy text recorded yet — fetch it from the platform "
+            "program page and replace this file.") + "\n"
+
+
+def render_rewards_txt(p: dict) -> str:
+    return ("No structured reward data recorded — see Policy.txt / program notes, "
+            "or replace this file with the platform's reward table.\n")
+
+
+def render_scope_yaml(p: dict) -> str:
+    domains = split_lines(p.get("scope_in")) or ["# no scope recorded"]
+    in_scope = "\n".join(f'  - "{d.lstrip("- ").strip()}"' for d in domains)
+    return f"""# scope.yaml — {p['name']} ({p.get('platform') or 'unknown'})
+program: "{p['name']}"
+platform: "{p.get('platform') or 'unknown'}"
+program_url: "{p.get('program_url') or ''}"
+
+in_scope:
+{in_scope}
+
+out_of_scope:
+  - "*"   # no wildcard granted beyond in_scope unless stated otherwise
+
+notes: >
+  Auto-scaffolded from the portal record by bb-init-workspace.py. Verify
+  against the live platform page before testing.
+"""
+
+
+def render_notes(p: dict) -> str:
+    return f"""# {p['name']} — Session Notes
+
+- Portal program_id: {p['id']}
+
+## Status
+- [x] Program + workspace initialized
+
+## Dead ends
+
+## Priorities next session
+"""
+
+
+def render_agents_md(p: dict) -> str:
+    """Codex/OpenCode harness context. Both harnesses read AGENTS.md; the portal
+    only generates the Claude-facing CLAUDE.md, so this file gives the other two
+    harnesses the same authorization + scope contract."""
+    in_scope = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
+    in_scope = "\n".join(f"- {d.lstrip('- ').strip()}" for d in in_scope)
+    out_scope = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
+    out_scope = "\n".join(f"- {ln.lstrip('- ').strip()}" for ln in out_scope)
+    report_reference, report_sync = platform_report_guidance(p.get("platform"))
+    return f"""# Security Research Authorization — {p['name']}
+
+## Authorization
+You are operating as a professional security researcher performing authorized
+bug bounty testing on the {p['name']} program. All testing is within the defined
+scope below. This is legal, ethical, and explicitly authorized.
+
+## Program Details
+- Program: {p['name']}
+- Platform: {p.get('platform') or 'unknown'}
+- Program URL: {p.get('program_url') or 'not set'}
+- Portal ID: {p['id']}
+- Workspace slug: {p['workspace_slug']}
+
+## Scope Guard (check scope.yaml before every tool call)
+### In scope
+{in_scope}
+### Out of scope
+{out_scope}
+No subdomain wildcard beyond the list above unless the operator explicitly grants it.
+
+## Hard Program Rules (violation = report rejected)
+- PoC / exploit code is MANDATORY in every report.
+- Raw automated-tool / scanner output is NOT accepted as a report body.
+- One vulnerability per report.
+- No destructive or high-intensity testing (no DoS / data modification).
+- Vulnerability must demonstrate security impact on an in-scope asset.
+- {report_reference}
+
+## Your identity (tri-harness)
+Sign your work with YOUR OWN provider name: Codex -> `codex`, OpenCode ->
+`opencode`. Set it as the `agent` argument on every bb-huge MCP call
+(bb_log_observation / bb_log_hypothesis / bb_create_finding / bb_ask_operator).
+Never sign as another provider.
+
+## bb-huge Portal
+Log all observations/hypotheses/findings to bb-huge (program_id {p['id']}) via the
+bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
+create one evidence-backed finding per report. Report submission and external
+follow-up require operator approval.
+
+## Report copy sync (portal DB is source of truth)
+`bb_sync_workspace` rewrites the DB mirror (findings/finding-<id>.generated.md,
+surface/*.json) and returns a `report_drift` list: any hand-written
+findings/<id>-<slug>.md or reports/<id>-<slug>.md whose title no longer matches
+the portal finding (`stale`), or a confirmed/reported/rewarded finding with no
+hand report yet (`missing`). When `report_drift` is non-empty, reconcile each
+listed path to the portal record before moving on. {report_sync}
+
+## Continuity
+{CONTINUITY_BLOCK}
+
+Keep .bb-hunt-progress current after every meaningful attempt; append concise
+evidence events (no secrets, no raw dumps) to .bb-hunt-progress.jsonl. Check
+answered Inbox messages for this program at session start. Need a target login?
+Read secrets.md in this workspace (plaintext read-mirror of stored accounts/
+sessions; save new ones via bb_save_session / bb_update_identity).
+
+If the harness causes a reproducible issue, recurring friction, or a concrete
+improvement opportunity, follow the active provider's
+`rules/harness-feedback.md`: save/update one deduplicated report containing its
+goal and notify the operator when it is ready to ship.
+
+## Program notes (from portal)
+{p.get('notes') or 'none recorded'}
+"""
+
+
+def merge_continuity_block(text: str) -> str:
+    if CONTINUITY_START in text and CONTINUITY_END in text:
+        before, rest = text.split(CONTINUITY_START, 1)
+        _, after = rest.split(CONTINUITY_END, 1)
+        return before.rstrip() + "\n\n" + CONTINUITY_BLOCK + after
+    return text.rstrip() + "\n\n" + CONTINUITY_BLOCK + "\n"
+
+
+FILES = {
+    "AGENTS.md": (render_agents_md, None),
+    "CLAUDE.local.md": (render_claude_local, None),
+    "README.md": (render_readme, "readme_file"),
+    "Scope.txt": (render_scope_txt, "scope_file"),
+    "Out-of-Scope.txt": (render_out_of_scope_txt, "out_of_scope_file"),
+    "Policy.txt": (render_policy_txt, "policy_file"),
+    "Rewards.txt": (render_rewards_txt, "rewards_file"),
+    "scope.yaml": (render_scope_yaml, None),
+    "notes.md": (render_notes, None),
+}
+
+
+def build_content(filename: str, program: dict, args: argparse.Namespace) -> str:
+    render, override_attr = FILES[filename]
+    override_path = getattr(args, override_attr, None) if override_attr else None
+    if override_path:
+        return Path(override_path).read_text(encoding="utf-8")
+    return render(program)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("program_id", type=int, nargs="?")
+    parser.add_argument("--force", action="store_true", help="overwrite existing hand-written files")
+    parser.add_argument("--scope-file")
+    parser.add_argument("--out-of-scope-file")
+    parser.add_argument("--policy-file")
+    parser.add_argument("--rewards-file")
+    parser.add_argument("--readme-file")
+    parser.add_argument("--selftest", action="store_true", help="run offline template checks and exit")
+    args = parser.parse_args()
+
+    if args.selftest:
+        _selftest()
+        return
+
+    if args.program_id is None:
+        parser.error("program_id is required unless --selftest")
+
+    program = api_get(f"/programs/{args.program_id}")
+    slug = program["workspace_slug"]
+    workspace = programs_root() / slug
+
+    if not (workspace / "CLAUDE.md").exists():
+        sys.exit(
+            f"error: {workspace} has no portal-managed CLAUDE.md.\n"
+            "The portal creates the workspace directory when bb_create_program runs "
+            "(app/workspaces.py::ensure_program_workspace). Create the program first "
+            "instead of scaffolding this script's output by hand."
+        )
+
+    for sub in ("recon", "findings", "reports"):
+        (workspace / sub).mkdir(exist_ok=True)
+
+    created, updated, skipped = [], [], []
+    for filename in FILES:
+        dest = workspace / filename
+        if dest.exists() and not args.force:
+            if filename == "AGENTS.md":
+                original = dest.read_text(encoding="utf-8")
+                merged = merge_continuity_block(original)
+                if merged != original:
+                    dest.write_text(merged, encoding="utf-8")
+                    updated.append(filename)
+                    continue
+            skipped.append(filename)
+            continue
+        dest.write_text(build_content(filename, program, args), encoding="utf-8")
+        created.append(filename)
+
+    print(f"workspace: {workspace}")
+    print(f"created:   {', '.join(created) or 'none'}")
+    print(f"updated:   {', '.join(updated) or 'none'} (managed continuity block)")
+    print(f"skipped:   {', '.join(skipped) or 'none'} (already existed — use --force to overwrite)")
+
+
+def _selftest() -> None:
+    sample = {
+        "id": 99,
+        "name": "Acme",
+        "platform": "bugbountysa",
+        "program_url": "https://example.test/acme",
+        "workspace_slug": "acme",
+        "scope_in": "- acme.example.com\n- api.acme.example.com",
+        "scope_out": "- DoS\n- Social engineering",
+        "notes": "PoC mandatory.",
+        "summary": "",
+    }
+    assert split_lines("a\n\nb\n") == ["a", "b"]
+    assert "Acme" in render_claude_local(sample)
+    agents = render_agents_md(sample)
+    assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
+    assert CONTINUITY_START in agents
+    assert merge_continuity_block("custom\n").startswith("custom\n")
+    assert "acme.example.com" in render_scope_yaml(sample)
+    assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
+    assert "DoS" in render_out_of_scope_txt(sample)
+    assert "PoC mandatory." in render_policy_txt(sample)
+    assert str(sample["id"]) in render_notes(sample)
+    assert programs_root().name == "programs"
+    print("selftest OK")
+
+
+if __name__ == "__main__":
+    main()
