@@ -513,6 +513,9 @@ technology-first instead of matching a static registry:
 2. `memory/technologies/<tech>/` — `dead-ends.md`, `effective-techniques.md`, `fingerprints.md`,
    `defensive-behaviors.md`, `false-positives.md` for this stack.
 3. Accumulated heuristics.
+4. `memory/kb/<source>/` — ingested external reference corpora, keyed by vuln class
+   (`memory/kb/manifest.json` lists what's available; add one with
+   `python3 scripts/ingest_corpus.py <git-url>`).
 
 Skip recorded dead ends rather than retesting them, and at session end write back what this session
 learned (see `.codex/rules/memory.md` §Discipline). These are leads, not proof or authorization —

@@ -15,6 +15,7 @@ Usage: python3 scripts/build_memory_index.py
        python3 scripts/build_memory_index.py --check   # exit 1 if anything's stale
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -26,6 +27,7 @@ MARKER = "<!-- AUTO-GENERATED INDEX"
 
 CHALLENGES_ROOT = MEMORY_ROOT / "challenges"
 OWN_WRITEUPS_ROOT = MEMORY_ROOT / "writeups" / "own"
+KB_ROOT = MEMORY_ROOT / "kb"
 
 # (section title, directory name, group by first-level subfolder, extensions to index)
 SECTIONS = [
@@ -92,6 +94,32 @@ def collect(dir_name: str, grouped: bool, extensions: tuple[str, ...]) -> str:
     return "\n\n".join(blocks)
 
 
+def collect_kb() -> str:
+    """One line per ingested corpus (its hub INDEX), never per file — this is
+    what lets the vault hold arbitrarily large corpora without bloating the
+    top-level index. Deep contents stay queryable via graphify + each INDEX."""
+    manifest = KB_ROOT / "manifest.json"
+    if not manifest.is_file():
+        return "(none)"
+    try:
+        data = json.loads(manifest.read_text())
+    except json.JSONDecodeError:
+        return "(none)"
+    if not data:
+        return "(none)"
+    lines = []
+    for slug in sorted(data):
+        e = data[slug]
+        index = KB_ROOT / slug / "INDEX.md"
+        title = title_for(index) if index.is_file() else slug
+        lines.append(
+            f"- [[kb/{slug}/INDEX|{title}]] — {e.get('file_count', '?')} notes; "
+            f"{e.get('url', '')} @ {str(e.get('commit', ''))[:12]} "
+            f"(license: {e.get('license', '?')}; ingested {e.get('ingested_at', '?')})"
+        )
+    return "\n".join(lines)
+
+
 def build_index() -> str:
     lines = [
         f"{MARKER} — do not hand-edit below this line.",
@@ -99,6 +127,7 @@ def build_index() -> str:
     ]
     for title, dir_name, grouped, extensions in SECTIONS:
         lines.append(f"\n# {title}\n\n{collect(dir_name, grouped, extensions)}\n\n---")
+    lines.append(f"\n# Knowledge Bases\n\n{collect_kb()}\n\n---")
     return "\n".join(lines).rstrip() + "\n"
 
 

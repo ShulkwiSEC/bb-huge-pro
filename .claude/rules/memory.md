@@ -22,6 +22,7 @@ memory/
   platforms/             shared platform behavior
   tools/                 reusable installed-tool playbooks and caveats
   technologies/<tech>/   shared per-stack dead-ends, techniques, fingerprints, defensive behaviors, false-positives
+  kb/<source>/           ingested external knowledge bases (vuln-class corpora); see kb/manifest.json
   techniques/ patterns/  reusable methods and recognition notes
   research/               sourced durable conclusions
   decisions/ lessons/    rationale and validated feedback
@@ -63,8 +64,11 @@ Prefer specific note-title phrasing over vague questions.
    technology-first: (1) `memory/programs/<slug>/` for what was already tried on
    this exact target, (2) `memory/technologies/<tech>/` for what works and what to
    skip on this stack (`dead-ends.md`, `effective-techniques.md`, `fingerprints.md`,
-   `defensive-behaviors.md`, `false-positives.md`), then (3) accumulated heuristics.
-   Skip recorded dead ends instead of retesting them.
+   `defensive-behaviors.md`, `false-positives.md`), then (3) accumulated heuristics,
+   then (4) the matching vuln-class note in an ingested corpus under `memory/kb/`
+   (`memory/kb/manifest.json` lists what is available). Skip recorded dead ends
+   instead of retesting them. Ingest a new reference corpus with
+   `python3 scripts/ingest_corpus.py <git-url>` (vendors + indexes it under `memory/kb/`).
 2. Structured facts (findings, recon, assets, context) live in the bb-huge
    portal; durable knowledge lives in the Tier-B vault; nothing important lives
    only in chat.
