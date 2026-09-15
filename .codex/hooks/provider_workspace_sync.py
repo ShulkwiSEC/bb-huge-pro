@@ -70,9 +70,13 @@ def main() -> int:
     pid = program_id(payload, root)
     if pid is None:
         return 0
-    cli = root / ".claude/skills/bb-huge/scripts/bb.py"
+    # Use THIS harness's own bb.py (the hook lives at <namespace>/hooks/…, so
+    # parents[1] is .claude/.codex/.opencode as appropriate — never borrow another
+    # provider's copy). See harness-integrity.md. If the own copy is missing, skip
+    # (best-effort) rather than reach into another provider's harness.
+    cli = Path(__file__).resolve().parents[1] / "skills" / "bb-huge" / "scripts" / "bb.py"
     if not cli.exists():
-        cli = Path(__file__).resolve().parents[1] / ".claude/skills/bb-huge/scripts/bb.py"
+        return 0
     try:
         subprocess.run(
             [sys.executable, str(cli), "workspace", "sync", "--program", str(pid), "--json"],

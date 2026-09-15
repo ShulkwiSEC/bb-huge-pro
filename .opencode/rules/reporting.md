@@ -13,14 +13,14 @@ Before testing or writing, read:
 - The platform reference selected by the program documents:
   - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
     the `bbsa` CLI convert, or format by hand in the web editor):
-    `.claude/references/report-style-bugbountysa.txt` for the format rules, and
-    `.claude/references/report-example-bugbountysa.md` — the gold-standard worked
+    `.opencode/references/report-style-bugbountysa.txt` for the format rules, and
+    `.opencode/references/report-example-bugbountysa.md` — the gold-standard worked
     report to read and write yours to match.
-  - HackerOne: `.claude/references/report-style-hackerone.md`
-  - Bugcrowd: `.claude/references/report-style-bugcrowd.md`
+  - HackerOne: `.opencode/references/report-style-hackerone.md`
+  - Bugcrowd: `.opencode/references/report-style-bugcrowd.md`
   - Intigriti: `.opencode/rules/intigriti.md` +
-    `.claude/skills/bb-huge/references/intigriti-report-writing.md`
-  - YesWeHack: `.claude/references/report-style-yeswehack.md` (plus the official
+    `.opencode/skills/bb-huge/references/intigriti-report-writing.md`
+  - YesWeHack: `.opencode/references/report-style-yeswehack.md` (plus the official
     `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the

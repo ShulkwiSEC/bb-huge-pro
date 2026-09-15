@@ -42,7 +42,7 @@ or send an external follow-up; operator approval is mandatory for both.
 1. Read the program brief and every local scope, policy, reward, and platform file.
 2. Load the matching platform reference. The stored `platform` field is only a hint;
    program policy decides the actual format. For Bugbounty.sa, read
-   `.claude/references/report-example-bugbountysa.md` in full and write the finding
+   `.opencode/references/report-example-bugbountysa.md` in full and write the finding
    to that gold-standard's shape and quality bar (reuse its structure, not its
    fake target/values).
 3. Read the full finding, linked hypothesis, notes, and artifacts.
@@ -138,7 +138,7 @@ into metadata + four rich-text sections. Write each section in Markdown and
 submit through the `bbsa` CLI (`/data/Work/bbsa`), which converts to the correct
 HTML and validates locally — do not hand the operator a single Markdown blob.
 
-Read `.claude/references/report-style-bugbountysa.txt` for the full rules. Fill:
+Read `.opencode/references/report-style-bugbountysa.txt` for the full rules. Fill:
 
 ```
 Metadata:

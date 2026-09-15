@@ -71,7 +71,10 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue((REPO / "AGENTS.md").is_file())
         self.assertTrue((REPO / ".agents" / "skills").is_dir())
         self.assertTrue((REPO / ".claude" / "skills" / "academic-paper-reviewer").is_symlink())
-        self.assertFalse((REPO / ".opencode" / "skills").exists())
+        # OpenCode is a fully independent harness: it owns its skills/hooks (never
+        # borrows Claude's at runtime — harness-integrity).
+        self.assertTrue((REPO / ".opencode" / "skills" / "bb-huge" / "SKILL.md").is_file())
+        self.assertTrue((REPO / ".opencode" / "hooks" / "provider_checkpoint_hook.py").is_file())
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
@@ -120,7 +123,10 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue((REPO / ".opencode" / "run-bb-huge-mcp.py").is_file())
         self.assertEqual(config["mcp"]["hackerone"]["command"][-1], "hackerone")
         opencode_context = (REPO / ".opencode/context.md").read_text()
-        self.assertIn(".claude/skills/bb-huge/SKILL.md", opencode_context)
+        # OpenCode loads its OWN skill, never Claude's (harness-integrity).
+        self.assertIn(".opencode/skills/bb-huge/SKILL.md", opencode_context)
+        self.assertNotIn(".claude/skills/bb-huge/SKILL.md", opencode_context)
+        self.assertTrue((REPO / ".opencode/skills/bb-huge/SKILL.md").is_file())
 
     @unittest.skipUnless(shutil.which("opencode"), "OpenCode is not installed")
     def test_opencode_effective_agent_is_restricted_subagent(self):

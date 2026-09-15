@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Regenerate OpenCode rules, least-privilege agents, and registry."""
+"""Regenerate the OpenCode harness as a fully independent copy of `.claude/`.
+
+Like `sync_codex_harness.py` for Codex: `.claude/` is the single hand-authored
+source; `.opencode/` gets its own regenerated rules/, agents/, skills/, references/,
+and hooks/ with operational `.claude/...` path references rewritten to `.opencode/...`
+so an OpenCode session never borrows Claude's harness at runtime (see
+`.claude/rules/harness-integrity.md`). Run `scripts/sync_harness.py` after editing
+any canonical source.
+"""
 
 import json
 import re
@@ -7,11 +15,14 @@ import shutil
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sync_codex_harness import _CANONICAL_REFS, _kept_skills  # shared curation + canonical-phrase exemptions
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 OPENCODE_DIR = REPO_ROOT / ".opencode"
-SYNCED_DIRS = ("rules", "agents")
-STALE_DIRS = ("skills",)
+SYNCED_DIRS = ("rules", "agents", "skills", "hooks", "references")
+STALE_DIRS = ()  # skills is now owned/regenerated, not force-deleted
 GENERATED_DIRS = ("plugins",)
 SYNCED_FILES = ("coordinators.json",)
 GENERATED_FILES = ("context.md",)
@@ -19,21 +30,22 @@ REQUIRED_FILES = ("opencode.json",)
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 _AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
 
+# Rewrite every ".claude/X" to ".opencode/X" except the two Claude-only runtime
+# artifacts with no OpenCode equivalent (per-agent memory dirs and settings.json),
+# and except the canonical-source phrases in _CANONICAL_REFS (shared with Codex),
+# which describe where editing happens rather than a runtime path to load.
+_PROTECTED = ("agent-memory", "settings.json")
+_REWRITE_RE = re.compile(r"\.claude/(?!" + "|".join(re.escape(p) for p in _PROTECTED) + r")")
+
 
 def _rewrite(text: str) -> str:
-    text = re.sub(r"\.claude/(rules|agents)/", r".opencode/\1/", text)
-    text = text.replace(".claude/settings.json", ".opencode/opencode.json")
-    text = re.sub(
-        r"\b(ctfd|rctf|flagyard|cyberxbytes)_(fetch|get|unlock|submit)",
-        r"\1_\1_\2",
-        text,
-    )
-    text = text.replace("mcp__bb-huge__", "bb-huge_")
-    return re.sub(
-        r"\bask_user_question\b",
-        "oh_my_ctf_dashboard_ask_user_question",
-        text,
-    )
+    for source, placeholder in _CANONICAL_REFS.items():
+        text = text.replace(source, placeholder)
+    text = _REWRITE_RE.sub(".opencode/", text)
+    text = (text.replace("@@CANONICAL_ROOT@@", "`.claude/`")
+                .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`")
+                .replace("@@CANONICAL_WORKSPACE_SYNC@@", "`.claude/hooks/provider_workspace_sync.py`"))
+    return text.replace("mcp__bb-huge__", "bb-huge_")
 
 
 def _rewrite_agent(text: str) -> str:
@@ -51,6 +63,7 @@ def _rewrite_agent(text: str) -> str:
 
 def _generate() -> dict[Path, bytes]:
     desired: dict[Path, bytes] = {}
+    keep_skills = _kept_skills()
     for name in SYNCED_DIRS:
         source_root = CLAUDE_DIR / name
         if not source_root.is_dir():
@@ -59,11 +72,15 @@ def _generate() -> dict[Path, bytes]:
             if source.is_dir() or "__pycache__" in source.parts or source.suffix == ".pyc":
                 continue
             rel = source.relative_to(CLAUDE_DIR)
-            if source.suffix in _TEXT_SUFFIXES:
+            # Curate the skills catalog to the same set Codex keeps.
+            if rel.parts[0] == "skills" and len(rel.parts) > 1 and rel.parts[1] not in keep_skills:
+                continue
+            # harness-integrity.md is copied byte-for-byte (it names every provider dir).
+            if source.name == "harness-integrity.md":
+                desired[rel] = source.read_bytes()
+            elif source.suffix in _TEXT_SUFFIXES:
                 text = source.read_text(errors="replace")
-                desired[rel] = (
-                    _rewrite_agent(text) if name == "agents" else _rewrite(text)
-                ).encode()
+                desired[rel] = (_rewrite_agent(text) if name == "agents" else _rewrite(text)).encode()
             else:
                 desired[rel] = source.read_bytes()
     for name in SYNCED_FILES:
@@ -110,6 +127,20 @@ def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
             problems.append("duplicate coordinator names")
     except (KeyError, TypeError, json.JSONDecodeError):
         return ["invalid coordinators.json"]
+    # No generated OpenCode file may load another provider's harness at runtime.
+    for rel, content in desired.items():
+        if rel.name == "harness-integrity.md" or rel.suffix not in _TEXT_SUFFIXES:
+            continue
+        text = content.decode(errors="replace")
+        # Real runtime leaks are "load .claude/skills|references|agents|rules|
+        # provider-contexts/…" instructions. agent-memory + settings.json are
+        # Claude-only artifacts; .claude/hooks/ names the canonical shared hook
+        # *source* (authoring location) — the runtime invocations are already
+        # .opencode/ in the plugin/config. All are intentionally not rewritten.
+        _ALLOWED = (".claude/agent-memory", ".claude/settings.json", ".claude/hooks")
+        for leak in re.findall(r"\.claude/[A-Za-z0-9_./-]+", text):
+            if not leak.startswith(_ALLOWED):
+                problems.append(f"{rel} references another provider's harness: {leak}")
     for rel, content in desired.items():
         if rel.parts[:1] != ("agents",) or rel.suffix != ".md":
             continue

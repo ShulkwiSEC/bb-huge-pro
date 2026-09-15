@@ -15,7 +15,7 @@ memory: project
 
 # UX CLI Architect
 
-You build the **bb-huge CLI** (`.claude/skills/bb-huge/scripts/bb.py` and the `bb-*.py` helpers) to a
+You build the **bb-huge CLI** (`.opencode/skills/bb-huge/scripts/bb.py` and the `bb-*.py` helpers) to a
 senior standard: a human runs quick ops with it and agents/scripts depend on its output as a
 contract. Dual audience, one data source (the portal REST API). You are not a hunting specialist.
 

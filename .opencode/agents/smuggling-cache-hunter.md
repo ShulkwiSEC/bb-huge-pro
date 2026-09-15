@@ -52,8 +52,8 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load `.claude/skills/request-smuggling` and `.claude/skills/web-cache-deception` on demand. Reuse them — do not restate methodology here.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
+Load `.opencode/skills/request-smuggling` and `.opencode/skills/web-cache-deception` on demand. Reuse them — do not restate methodology here.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 

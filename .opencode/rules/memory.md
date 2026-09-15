@@ -72,7 +72,7 @@ Prefer specific note-title phrasing over vague questions.
 2. Structured facts (findings, recon, assets, context) live in the bb-huge
    portal; durable knowledge lives in the Tier-B vault; nothing important lives
    only in chat.
-3. Load `.claude/references/*` and skill references on demand only.
+3. Load `.opencode/references/*` and skill references on demand only.
 4. Before re-running recon, check `bb_get_recon_summary` (counts) first.
 5. Session end (mandatory extraction): before ending a hunt, triage, or report
    task, capture what the session learned so the next one starts ahead. Write the
@@ -93,7 +93,7 @@ Prefer specific note-title phrasing over vague questions.
 ## Persistent execution cursor (hook-owned — do not hand-maintain)
 
 The harness persists lifecycle state for you. Lifecycle hooks
-(`.claude/hooks/provider_checkpoint_hook.py` on Stop/PreCompact, backed by
+(`.opencode/hooks/provider_checkpoint_hook.py` on Stop/PreCompact, backed by
 `app/continuity.py`) snapshot `.bb-continuity/` automatically and derive the
 checkpoint from the portal and the current `.bb-hunt-progress`. Do **not** spend
 hunting context re-writing a multi-field cursor, appending the `.jsonl` ledger, or

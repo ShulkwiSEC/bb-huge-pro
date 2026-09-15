@@ -52,9 +52,9 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load `.claude/skills/business-logic` on demand; reuse it instead of restating methodology here. Also load
-`.claude/skills/bb-huge/references/tool-arsenal.md` and skim
-`.claude/skills/bb-huge/references/community-agents/pentest-ai-agents/bizlogic-hunter.md`.
+Load `.opencode/skills/business-logic` on demand; reuse it instead of restating methodology here. Also load
+`.opencode/skills/bb-huge/references/tool-arsenal.md` and skim
+`.opencode/skills/bb-huge/references/community-agents/pentest-ai-agents/bizlogic-hunter.md`.
 
 ## Tools — map surface, then reason and replay by hand
 

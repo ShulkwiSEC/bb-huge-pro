@@ -1,0 +1,146 @@
+BUGBOUNTY.SA — REPORT STYLE (RICH TEXT, NOT MARKDOWN)
+
+SEE ALSO: report-example-bugbountysa.md is a full worked model report. Read it
+and match its shape and quality bar; this file gives the format rules it obeys.
+
+
+HARD RULE: Bugbounty.sa does NOT render Markdown. Its report fields are a Quill
+rich-text editor that stores HTML. Markdown syntax pasted into them shows up as
+literal **asterisks**, ## and backticks. Never describe this platform as
+"basic Markdown".
+
+WHAT QUILL IS (so you reason about it correctly)
+- Quill (quilljs.com) is a WYSIWYG rich-text editor: the researcher sees
+  formatted text, never markup. Internally it keeps a "Delta" document model and
+  the platform stores/renders the editor's HTML. There is no Markdown parser
+  anywhere in that path.
+- Formatting happens only three ways: toolbar buttons, keyboard shortcuts
+  (Ctrl+B bold, Ctrl+U underline), or pasting already-rendered rich text. The
+  only Markdown-like autoformat is at the start of a line: "- " or "* " starts a
+  bullet list and "1. " starts a numbered list. "**x**", "## x" and ``` do nothing.
+- Pasted HTML (copied from a rendered page) is converted to Quill formats and
+  anything the editor does not support is dropped. Pasted plain text, including
+  Markdown source, stays literal.
+
+TWO CORRECT SUBMISSION PATHS
+1. bbsa CLI (preferred): write the report in Markdown, then draft it with the
+   companion tool at /data/Work/bbsa, which converts Markdown to the exact HTML
+   subset Quill stores and validates it locally. See "SUBMITTING VIA bbsa" below.
+2. Web editor by hand: format with the Quill TOOLBAR buttons. Do not paste
+   Markdown and expect it to render. To move a long body in, paste rendered
+   rich text (for example, a field's HTML from
+   `bbsa reports push <id> --dry-run --agree` saved as .html and opened in a
+   browser), then check each section in the editor before saving.
+
+WHAT THE EDITOR SUPPORTS (Quill toolbar)
+- Headings: h3 and h4 ONLY. No h1/h2. In Markdown source used with bbsa, "#" and
+  "##" both fold into the top available heading, so do not depend on more than
+  two heading levels.
+- Emphasis: bold, underline, strikethrough. NO italic button — use bold.
+  Emphasis may wrap an inline `code` span (e.g. **the `flag` field**) and bbsa
+  renders it correctly; you do not need to break the bold around the code.
+- Code: fenced ``` blocks map to the toolbar code-block. Inline `code` is
+  converted by bbsa and renders, but has no toolbar button, so keep secrets,
+  requests and payloads in fenced blocks rather than long inline spans.
+- Lists: ordered and bullet, ONE LEVEL. Nested lists flatten.
+- Blockquotes, links, text color, alignment.
+- AVOID entirely: tables, footnotes, task lists, embedded Markdown images,
+  raw HTML. Attach screenshots as files.
+- Each body field is capped at 5000 characters of stored HTML, not visible
+  text. Tags and escaping count: every "<" in a request becomes "&lt;", so a
+  field full of code or HTML payloads fills up far faster than it looks. Trim the
+  response to the lines that prove the bug.
+
+STORED HTML MAP (what a correct dry-run body looks like)
+  ## Heading / ### Sub   -> <h3> / <h4>
+  **bold**  ~~strike~~   -> <strong> / <s>
+  `code`                 -> <code>
+  ``` block ```          -> <pre class="ql-syntax" spellcheck="false">
+  > quote                -> <blockquote>
+  - item / 1. item       -> <ul><li> / <ol><li>
+  [text](url)            -> <a href="url" target="_blank">
+  paragraph              -> <p> (single newlines become <br>)
+If a dry-run field still contains literal **, ##, ``` or a leading "- " inside
+a <p>, the conversion did not happen: fix the source, do not push.
+
+REPORT FIELDS (not one blob — the platform splits these)
+- title      : plain text
+- domain     : scheme + host (https://nour.net.sa) or a bare IPv4
+- endpoint   : a path (/path/to/thing)
+- type       : EXACT value from the platform taxonomy (run: bbsa reports types)
+- parameter  : [A-Za-z0-9_-] only, optional
+- summary, poc, impact, remediation : rich-text body sections
+
+TEMPLATE (write in Markdown; bbsa converts. "# Title" + "## Section" map to fields)
+====================================================================
+# [Vulnerability type] in [endpoint/feature] allows [impact]
+
+## Summary
+One or two direct sentences explaining the flaw and demonstrated impact.
+
+## Proof of Concept
+1. State the required account, role, and starting state.
+2. Send the exact request or perform the exact action.
+3. Observe the unauthorized result. PoC / exploit code is mandatory when the
+   program policy requires it.
+
+```http
+GET /path?param=payload HTTP/1.1
+Host: nour.net.sa
+Cookie: session=REDACTED
+```
+
+Relevant response:
+
+```http
+HTTP/1.1 200 OK
+...
+```
+
+## Impact
+State the concrete attacker capability and the demonstrated real-world
+consequence. Do not inflate beyond the reproduced evidence.
+
+## Remediation
+Give a short, root-cause fix and a practical validation step.
+====================================================================
+
+NOTE ON FIELDS NOT IN THE MARKDOWN BODY
+The submission API has no Severity, CVSS, or References field. Keep an
+evidence-backed CVSS vector and severity in Summary; the platform badge may show
+"Unspecified" until triage assigns it. bbsa cannot set that badge. Affected asset
+and vulnerability type use the domain/endpoint/type metadata fields.
+
+SUBMITTING VIA bbsa (companion tool at /data/Work/bbsa)
+- Read-side is always safe: `bbsa reports list`, `bbsa reports show <id>`,
+  `bbsa programs show <id>`, `bbsa reports types --search <kw>`.
+- Draft (writes a local file, sends NOTHING):
+    bbsa reports draft --program <PID> --domain https://nour.net.sa \
+      --endpoint /path --type '<exact type>' --parameter <p> report.md
+- ATTACHMENTS ARE PNG/JPEG/PDF ONLY, max 5. The platform's /uploads rejects any
+  other type (a .py / .txt / .json 422s the submit). Put the executed PoC script
+  and text/JSON evidence INLINE in the body as fenced code blocks; `--attach`
+  only screenshots (.png) or PDFs. bbsa refuses a bad type at draft/push time.
+  Drafting stores paths only; the operator-gated push uploads the files and sends
+  their IDs with the report.
+- Review: `bbsa reports show d1` (renders it, reports what still blocks a push).
+- Iterate freely — re-drafting is idempotent. Drafting a report whose "# Title"
+  and program match an existing pending draft OVERWRITES that draft instead of
+  creating a second one, so revise a finding (tighten wording, add the PoC, fix
+  the impact) by drafting it again. Keep the title stable across revisions of the
+  same finding; change the title only to fork a genuinely different report. This
+  is how you avoid piling up near-duplicate drafts (d4/d5 of one finding).
+- Push is DISABLED by default and unretractable. Only the operator submits, with
+  explicit approval, both switches set:
+    BBSA_ALLOW_PUSH=1 bbsa reports push d1 --agree
+  Never set BBSA_ALLOW_PUSH in a profile/.env/allowlist; pass it inline once.
+
+IRREVERSIBLE: a researcher cannot edit, withdraw, or delete a submitted report.
+Preview as a draft, get operator approval, then push. Never file a test report.
+
+PROGRAM POLICY REMINDERS (NourNet on Bugbounty.sa)
+- PoC / exploit code is MANDATORY or the report is rejected.
+- One vulnerability per report.
+- Do not use automated-tool or scanner output as the report body.
+- Show security impact on the in-scope asset (nour.net.sa).
+- Attach screenshots as files rather than embedded images.

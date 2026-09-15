@@ -51,9 +51,9 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 "Strategic reasoning" for the full gate.
 ## Skills to load
 
-Load on demand only: `.claude/skills/graphql-injection-introspection`, `.claude/skills/graphql-idor-via-introspection-leak`,
-`.claude/skills/graphql-introspection-abuse`, `.claude/skills/graphql`. Reuse them — don't restate.
-Also load `.claude/skills/bb-huge/references/tool-arsenal.md`.
+Load on demand only: `.opencode/skills/graphql-injection-introspection`, `.opencode/skills/graphql-idor-via-introspection-leak`,
+`.opencode/skills/graphql-introspection-abuse`, `.opencode/skills/graphql`. Reuse them — don't restate.
+Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
 
 ## Tools — run these first, then verify by hand
 

@@ -78,7 +78,7 @@ def programs_root() -> Path:
     env = os.environ.get("PROGRAMS_ROOT")
     if env:
         return Path(env).resolve()
-    # .claude/skills/bb-huge/scripts/bb-init-workspace.py -> repo root is 4 up
+    # <harness>/skills/bb-huge/scripts/bb-init-workspace.py -> repo root is 4 up
     return Path(__file__).resolve().parents[4] / "programs"
 
 
