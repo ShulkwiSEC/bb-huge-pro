@@ -1,0 +1,37 @@
+---
+source: payloadsallthethings
+source_url: https://github.com/swisskyrepo/PayloadsAllTheThings
+source_path: LDAP Injection/Intruder/LDAP_attributes.txt
+license: MIT License
+ingested_at: 2026-09-15
+vuln_class: ldap-injection
+node_type: kb
+---
+
+c
+cn
+co
+commonName
+dc
+facsimileTelephoneNumber
+givenName
+gn
+homePhone
+id
+jpegPhoto
+l
+mail
+mobile
+name
+o
+objectClass
+ou
+owner
+pager
+password
+sn
+st
+surname
+uid
+username
+userPassword

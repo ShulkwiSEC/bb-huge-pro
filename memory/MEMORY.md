@@ -152,5 +152,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 # Knowledge Bases
 
 - [[kb/allaboutbugbounty/INDEX|allaboutbugbounty (knowledge base)]] — 52 notes; https://github.com/daffainfo/AllAboutBugBounty @ 0a16c9d981a2 (license: unknown (see source repo); ingested 2026-09-15)
+- [[kb/howtohunt/INDEX|howtohunt (knowledge base)]] — 92 notes; https://github.com/KathanP19/HowToHunt @ 4c8c23fce6c7 (license: GNU GENERAL PUBLIC LICENSE; ingested 2026-09-15)
+- [[kb/payloadsallthethings/INDEX|payloadsallthethings (knowledge base)]] — 207 notes; https://github.com/swisskyrepo/PayloadsAllTheThings @ 3ac27901c711 (license: MIT License; ingested 2026-09-15)
 
 ---

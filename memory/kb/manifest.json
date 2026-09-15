@@ -7,5 +7,23 @@
     "name": "allaboutbugbounty",
     "ref": "",
     "url": "https://github.com/daffainfo/AllAboutBugBounty"
+  },
+  "howtohunt": {
+    "commit": "4c8c23fce6c754e9495101d3894cc7228ee7c709",
+    "file_count": 92,
+    "ingested_at": "2026-09-15",
+    "license": "GNU GENERAL PUBLIC LICENSE",
+    "name": "howtohunt",
+    "ref": "",
+    "url": "https://github.com/KathanP19/HowToHunt"
+  },
+  "payloadsallthethings": {
+    "commit": "3ac27901c711bdf3f5b65a7b1d1820a1f65bd09a",
+    "file_count": 207,
+    "ingested_at": "2026-09-15",
+    "license": "MIT License",
+    "name": "payloadsallthethings",
+    "ref": "",
+    "url": "https://github.com/swisskyrepo/PayloadsAllTheThings"
   }
 }
