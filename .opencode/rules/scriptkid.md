@@ -20,6 +20,30 @@ After scope and policy checks, fingerprint the target before choosing a method.
 - Do not run a broad scanner without a concrete objective, and never exceed the
   program's scope, rate limits, or prohibited-action rules.
 
+## Scoped host resolution (split-DNS / VPN)
+
+On a VPN or split-DNS engagement the system resolver and the VPN resolver can
+return different addresses for the same in-scope hostname. A tool that resolves
+the name itself may probe a public or unrelated host — out of scope, and its
+result is invalid evidence.
+
+Before running any network tool (nmap, curl, httpx, nuclei, masscan, ...) against
+an in-scope hostname:
+
+1. Resolve the host once through the approved interface (for example
+   `getent hosts <host>` or `dig @<vpn-resolver> <host>`) and verify the address
+   maps to the program's asset scope and routes through the approved interface.
+2. Pass that pinned address to the tool, and keep the hostname for TLS SNI / HTTP
+   `Host` so the request still reaches the right vhost:
+   - `curl --resolve <host>:443:<ip> https://<host>/path`
+   - `nmap -Pn <ip>` (record the hostname alongside)
+   - `httpx -H "Host: <host>" ...` against the pinned address
+3. If the approved resolver and the system resolver disagree, treat the system
+   answer as untrusted: pin the approved address or stop, never probe the
+   unverified one.
+4. Record both the hostname and the pinned address in program continuity so the
+   evidence is unambiguous.
+
 ## Tool-selection loop
 
 1. Query `graphify` for `<technology> <task> tool playbook` and open only the
