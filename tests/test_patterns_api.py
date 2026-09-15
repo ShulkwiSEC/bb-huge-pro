@@ -120,6 +120,19 @@ class PatternApiTests(unittest.TestCase):
         })
         self.assertEqual(invalid.status_code, 400)
 
+        with self.app.app_context():
+            other = Program(name="Other Pattern Target", workspace_slug="other-pattern-target")
+            db.session.add(other)
+            db.session.flush()
+            foreign = Observation(program_id=other.id, title="Foreign evidence")
+            db.session.add(foreign)
+            db.session.commit()
+            foreign_ref = f"observation:{foreign.id}"
+        cross_program = self._post(f"/api/v1/programs/{self.program_id}/patterns/match", {
+            "signals": [{"id": "content.user_controlled", "assertion": "observed", "source_ref": foreign_ref}]
+        })
+        self.assertEqual(cross_program.status_code, 400)
+
     def test_registry_reads_and_composition(self):
         listed = self.client.get("/api/v1/patterns?status=active", headers=self.headers)
         self.assertEqual(len(listed.get_json()["patterns"]), 2)

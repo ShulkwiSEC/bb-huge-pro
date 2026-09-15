@@ -1,0 +1,30 @@
+Provider process: codex-cli 0.154.0, model gpt-5.6-sol, ephemeral.
+
+Observed MCP calls completed: bb_list_programs, bb_create_program,
+bb_log_observation, bb_list_patterns, bb_get_pattern, bb_match_patterns,
+bb_list_pattern_instances, bb_get_pattern_trace, bb_compose_patterns,
+bb_propose_pattern_change.
+
+{
+  "provider": "codex",
+  "correlation": "20260915T103014-codex",
+  "program_id": 22,
+  "observation_id": 181,
+  "pattern_id": "pat_5b78ef9cc6f144799e3a4a24fac2f612",
+  "instance_id": "pinst_7f09b76a12dc47edb6532f4088c17ee8",
+  "proposal_id": "pprop_2380355fb6174e99acc0e23ca624334b",
+  "checks": {
+    "step_1": true,
+    "step_2": true,
+    "step_3": true,
+    "step_4": true,
+    "step_5": true,
+    "step_6": true,
+    "step_7": true,
+    "step_8": true
+  }
+}
+
+The repository stop hook resumed the unrelated durable parent mission after the
+bounded JSON result. The verifier interrupted that continuation; no extra portal
+mutations occurred after the listed acceptance calls.
