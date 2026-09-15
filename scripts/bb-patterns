@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Local management CLI for the Pattern Intelligence registry.
+
+Compiles canonical `memory/patterns/*.md` notes into the portal database and
+answers read queries against the compiled registry. This is a management command,
+not an agent tool: it talks to the database directly (the compiler needs the file
+lock and a write transaction) and resolves the same Flask `DATABASE_URL` as the
+portal via `create_app`.
+
+    bb-patterns validate            # parse + validate the whole corpus, no write
+    bb-patterns build [--full|--paths a.md b.md]
+    bb-patterns get <pattern_id>
+    bb-patterns list [--status S] [--maturity M] [--facet F] [--tag T]
+    bb-patterns query --signal a --signal b [--limit N]
+    bb-patterns doctor
+
+Add --json to any command for a machine-readable envelope. Exit codes:
+0 ok, 1 validation/compile error or doctor issues, 3 compiler busy, 2 usage.
+"""
+
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+
+from app import create_app  # noqa: E402
+from app import pattern_compiler as compiler  # noqa: E402
+from app.pattern_schema import PatternValidationError  # noqa: E402
+
+
+def _emit(args, data, ok=True):
+    if getattr(args, "json", False):
+        print(json.dumps({"status": "ok" if ok else "error", "data": data}, indent=2, default=str))
+    else:
+        print(json.dumps(data, indent=2, default=str))
+
+
+def _fail(args, errors, code=1):
+    errors = errors if isinstance(errors, list) else [str(errors)]
+    if getattr(args, "json", False):
+        print(json.dumps({"status": "error", "errors": errors}, indent=2))
+    else:
+        for error in errors:
+            print(f"error: {error}", file=sys.stderr)
+    sys.exit(code)
+
+
+def cmd_validate(app, args):
+    with app.app_context():
+        try:
+            result = compiler.validate(args.patterns_dir)
+        except compiler.PatternCompileError as exc:
+            _fail(args, exc.errors)
+        for warning in result.get("warnings", []):
+            print(f"warning: {warning}", file=sys.stderr)
+        _emit(args, {"valid": True, **result})
+
+
+def cmd_build(app, args):
+    with app.app_context():
+        try:
+            if args.paths:
+                result = compiler.build(paths=args.paths, patterns_dir=args.patterns_dir)
+            else:
+                result = compiler.build(patterns_dir=args.patterns_dir, full=True)
+        except compiler.PatternCompilerBusy as exc:
+            _fail(args, str(exc), code=3)
+        except (compiler.PatternCompileError, PatternValidationError) as exc:
+            _fail(args, getattr(exc, "errors", [str(exc)]))
+        _emit(args, result)
+
+
+def cmd_get(app, args):
+    with app.app_context():
+        data = compiler.get_definition(args.pattern_id)
+    if data is None:
+        _fail(args, f"pattern not found: {args.pattern_id}")
+    _emit(args, data)
+
+
+def cmd_list(app, args):
+    with app.app_context():
+        data = compiler.list_definitions(
+            status=args.status, maturity=args.maturity, facet=args.facet, tag=args.tag, limit=args.limit
+        )
+    _emit(args, data)
+
+
+def cmd_query(app, args):
+    with app.app_context():
+        data = compiler.candidates_by_signals(args.signal or [], limit=args.limit)
+    _emit(args, data)
+
+
+def cmd_doctor(app, args):
+    with app.app_context():
+        report = compiler.doctor(args.patterns_dir)
+    _emit(args, report, ok=report["ok"])
+    sys.exit(0 if report["ok"] else 1)
+
+
+def main(argv=None):
+    # Shared options accepted before OR after the subcommand.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="machine-readable output")
+    common.add_argument("--patterns-dir", default=None, help="override the canonical notes directory")
+
+    parser = argparse.ArgumentParser(prog="bb-patterns", parents=[common],
+                                     description=__doc__.split("\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("validate", parents=[common], help="validate the corpus without writing")
+    build = sub.add_parser("build", parents=[common], help="compile the corpus into the registry")
+    build.add_argument("--paths", nargs="+", help="incremental: only these files")
+    build.add_argument("--full", action="store_true", help="force a full rebuild (default)")
+
+    get = sub.add_parser("get", parents=[common], help="show one compiled definition")
+    get.add_argument("pattern_id")
+
+    listing = sub.add_parser("list", parents=[common], help="list compiled definitions")
+    listing.add_argument("--status")
+    listing.add_argument("--maturity")
+    listing.add_argument("--facet")
+    listing.add_argument("--tag")
+    listing.add_argument("--limit", type=int, default=50)
+
+    query = sub.add_parser("query", parents=[common], help="candidate retrieval by signal overlap")
+    query.add_argument("--signal", action="append", help="repeatable normalized signal id")
+    query.add_argument("--limit", type=int, default=50)
+
+    sub.add_parser("doctor", parents=[common], help="registry health, staleness, and drift")
+
+    args = parser.parse_args(argv)
+    app = create_app()
+    {
+        "validate": cmd_validate,
+        "build": cmd_build,
+        "get": cmd_get,
+        "list": cmd_list,
+        "query": cmd_query,
+        "doctor": cmd_doctor,
+    }[args.command](app, args)
+
+
+if __name__ == "__main__":
+    main()
