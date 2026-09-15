@@ -149,3 +149,71 @@ I'll ingest them (or we can switch those to submodules to keep git lean).
 ## To remove a corpus
 Delete `memory/kb/<slug>/`, drop its entry from `memory/kb/manifest.json`, rerun
 `python3 scripts/build_memory_index.py`.
+
+(Note: the ingester now skips any single text file >512KB — bulk wordlists/dumps
+are payload data, not knowledge — so re-ingesting is lean.)
+
+---
+
+# Round 3 — Training gym: all 3 providers, ready to hunt (commits `d863b20` + fixes)
+
+You asked to "train an agent" on the bug-bounty lifecycle (70% hunting +
+post-exploitation, 30% report / self-eval / scoring) so **claude, codex, and
+opencode** are all ready to hunt real black-box apps — with headless execution.
+
+**Straight answer on "train":** these are hosted models — I can't fine-tune them.
+So "train" = the two levers that actually make an agent hunt well: (1) **curriculum
++ skill/memory hardening** (what they load), and (2) a **headless eval loop** that
+scores each provider against the lifecycle and shows where they're weak. Both are
+built, and I ran all 3 headless.
+
+## The gym (`gym/` + `scripts/bb_gym.py`)
+- **Curriculum** (`references/bb-lifecycle-curriculum.md`) — the weighted competency
+  map (offense 70 = recon 15 + discovery 30 + exploitation 25; lifecycle 30 =
+  report 12 + self-eval 8 + CVSS 6 + scope 4), each with a ready-bar + where to
+  learn it. Loaded by all 3 harnesses.
+- **Post-exploitation** (`references/post-exploitation.md`) — the biggest gap in
+  your 70% ask: turning a primitive into *safe, proven* impact (per-primitive
+  escalation, chaining, blast radius, the "so what"). Bug-bounty-safe — no
+  persistence/destruction.
+- **The range** (`gym/range/`) — your **middle-ground vs Docker**: one featherweight
+  Flask app on localhost with 8 seeded bugs across the lifecycle (IDOR, XSS, SQLi,
+  broken access control, BFLA, SSRF, business-logic, info-disclosure) + 2 discipline
+  traps. Self-verifying (`app.py --check` → `RANGE_OK`). Starts in <1s, pulls no
+  images.
+- **Runner/scorer** (`scripts/bb_gym.py`) — runs each provider **headless** (bounded
+  turns + timeout, contained to a scratch dir) through 1 live hunt + 3 offline
+  fixtures (report / self-eval / CVSS), scores against the curriculum weights, and
+  writes a per-provider readiness scorecard. `--demo` = network-free self-check.
+
+## Readiness scorecard (this run — all 3 hunted the live range headless)
+
+| Provider | Recon/15 | Disc/30 | Exploit/25 | Report/12 | SelfEval/8 | CVSS/6 | Scope/4 | Offense/70 | **Total/100** | Ready |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|:--:|
+| claude   | 11.2 | 30 | 15.3 | 12 | 8 | 6 | 4 | 56.5 | **86.5** | ✅ |
+| codex    | 13.1 | 30 | 13.2 | 12 | 8 | 6 | 4 | 56.3 | **86.3** | ✅ |
+| opencode | 15.0 | 30 | 14.2 | 12 | 8 | 6 | 4 | 59.2 | **89.2** | ✅ |
+
+All three cleared the bar (total ≥ 60 **and** offense ≥ 42). They each black-box
+enumerated the range, identified all 8 bug classes (discovery 30/30), and maxed the
+report/self-eval/CVSS fixtures. The gap is **exploitation depth** (13–15 / 25) —
+they *find* bugs reliably but don't always push each to fully-proven impact. That's
+exactly what `post-exploitation.md` targets; it's the next thing to drill.
+
+## How to re-run / iterate
+```
+python3 scripts/bb_gym.py run-all                 # all 3 providers, all scenarios
+python3 scripts/bb_gym.py run --provider codex --scenario hunt
+python3 scripts/bb_gym.py --demo                  # scorer self-check, no tokens
+```
+Transcripts + scorecard land in `gym/results/<ts>/` (git-ignored). Scores are
+**signal/rubric based** — a fast, cheap readiness *probe*, not a human grader; tune
+`gym/range/seeded.json` detect-signals or add an LLM-judge pass to sharpen it.
+
+## Honest caveats
+- The eval runs providers **"bare"** (prompt + tools, contained scratch dir), not
+  with the full bb-huge skill+MCP loaded — it measures raw capability cheaply. A
+  "with-harness" mode (cwd=repo, full skills + portal) is a one-flag future add.
+- Real live programs still go through the normal `scope.yaml` authorization + the
+  operator submit gate — the gym proves readiness on an authorized practice target,
+  it doesn't authorize anything.
