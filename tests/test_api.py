@@ -6,6 +6,7 @@ import warnings
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import mcp_server
 from app import create_app, db
 from app.models import Finding, Hypothesis, ReconJob, WebhookConfig
 from sqlalchemy.exc import LegacyAPIWarning
@@ -178,6 +179,25 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(data["counts"]["open_observations"], 1)
         self.assertEqual(data["counts"]["open_hypotheses"], 1)
         self.assertEqual(data["target_context"]["data"]["auth"], "cookie")
+
+    def test_mcp_save_context_round_trip_preserves_one_data_layer(self):
+        program = self._post_json("/api/v1/programs", {"name": "Context Target"}).get_json()
+        pid = program["id"]
+        context = {"engagement_type": "private"}
+
+        with patch.object(
+            mcp_server,
+            "api_put",
+            side_effect=lambda path, data: self._put_json(f"/api/v1{path}", data).get_json(),
+        ), patch.object(
+            mcp_server,
+            "api_get",
+            side_effect=lambda path: self._get(f"/api/v1{path}").get_json(),
+        ):
+            mcp_server.dispatch("bb_save_context", {"program_id": pid, "data": context})
+            saved = mcp_server.dispatch("bb_get_context", {"program_id": pid})
+
+        self.assertEqual(saved["data"], context)
 
     def test_workspace_sync_writes_db_authoritative_mirror(self):
         program = self._post_json("/api/v1/programs", {"name": "Mirror Target"}).get_json()
