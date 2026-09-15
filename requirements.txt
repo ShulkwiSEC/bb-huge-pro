@@ -3,6 +3,7 @@ flask-sqlalchemy>=3.1.0
 python-dotenv>=1.0.0
 werkzeug>=3.0.0
 markdown>=3.10.3
+PyYAML>=6.0
 pymdown-extensions>=10.20
 nh3>=0.2.18
 waitress>=2.0.0
