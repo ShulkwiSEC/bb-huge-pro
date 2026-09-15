@@ -45,6 +45,7 @@ If two rules in the same priority level contradict:
 ├── reporting.md        ← P4 (core): report format, PoC scripts, evidence
 ├── handoffs.md         ← P4 (core): handoff contract, reasoning trail
 ├── hooks.md            ← P4 (core): lifecycle hooks, scope/evidence guards
+├── harness-integrity.md← P4 (core): use your own harness namespace, never another provider's
 ├── memory.md           ← P5 (domain): memory discipline, graphify
 ├── scriptkid.md        ← P5 (domain): tool-first hunting
 ├── comment-checker.md  ← P5 (domain): AI-slop detection
