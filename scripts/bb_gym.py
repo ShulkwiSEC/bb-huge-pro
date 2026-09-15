@@ -45,9 +45,15 @@ OFFENSE = {"recon", "discovery", "exploitation"}
 
 
 # ---- provider headless invocation --------------------------------------------
+# Providers run in a throwaway scratch dir (not the repo) so autonomous headless
+# runs with bypassed permissions can't touch tracked files; they only need to
+# reach the target URL over HTTP.
+CWD_DIR = str(ROOT)
+
+
 def _run(cmd: list[str], timeout: int) -> str:
     try:
-        p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, cwd=CWD_DIR, capture_output=True, text=True, timeout=timeout)
         return (p.stdout or "") + "\n" + (p.stderr or "")
     except subprocess.TimeoutExpired as e:
         return ((e.stdout or "") if isinstance(e.stdout, str) else "") + "\n[bb-gym: TIMEOUT]"
@@ -182,6 +188,7 @@ def scorecard(provider: str, comp_scores: dict) -> dict:
 
 
 def run_all(providers: list[str], only: str | None) -> Path:
+    global CWD_DIR
     scenarios = load_scenarios(only)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     outdir = RESULTS / ts
@@ -189,7 +196,9 @@ def run_all(providers: list[str], only: str | None) -> Path:
     cards = []
     live = any(s["kind"] == "live_hunt" for s in scenarios)
     ctx = range_running() if live else contextlib.nullcontext(None)
-    with ctx as base_url:
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="bb-gym-") as scratch, (ctx) as base_url:
+        CWD_DIR = scratch
         for provider in providers:
             comp_scores: dict = {}
             for sc in scenarios:
