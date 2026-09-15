@@ -32,6 +32,7 @@ MIGRATION_FINDING_VICTORY_MESSAGE = "20260913_finding_victory_message"
 MIGRATION_VULNERABILITY_EVALUATIONS = "20260914_vulnerability_evaluations"
 MIGRATION_FINDING_RESOLUTION = "20260914_finding_resolution"
 MIGRATION_EVALUATION_COLUMNS_BACKFILL = "20260914_evaluation_columns_backfill"
+MIGRATION_PATTERN_REGISTRY = "20260915_pattern_registry"
 
 
 def run_migrations():
@@ -87,7 +88,133 @@ def _migrations():
         (MIGRATION_VULNERABILITY_EVALUATIONS, _migration_vulnerability_evaluations),
         (MIGRATION_FINDING_RESOLUTION, _migration_finding_resolution),
         (MIGRATION_EVALUATION_COLUMNS_BACKFILL, _migration_evaluation_columns_backfill),
+        (MIGRATION_PATTERN_REGISTRY, _migration_pattern_registry),
     ]
+
+
+def _migration_pattern_registry(conn):
+    """Pattern Intelligence compiled-registry tables (Phase 2 core). All derived
+    from canonical `memory/patterns/*.md`; additive and rebuildable."""
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_registry_state (
+            id INTEGER PRIMARY KEY,
+            registry_generation INTEGER NOT NULL DEFAULT 0,
+            corpus_digest VARCHAR(64) NOT NULL DEFAULT '',
+            compiler_version INTEGER NOT NULL DEFAULT 0,
+            schema_version INTEGER NOT NULL DEFAULT 0,
+            definition_count INTEGER NOT NULL DEFAULT 0,
+            last_error TEXT,
+            committed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_definitions (
+            pattern_id VARCHAR(40) PRIMARY KEY,
+            source_path VARCHAR(500) NOT NULL UNIQUE,
+            name VARCHAR(300) NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            status VARCHAR(20) NOT NULL DEFAULT 'draft',
+            maturity VARCHAR(20) NOT NULL DEFAULT 'candidate',
+            automation VARCHAR(30) NOT NULL DEFAULT 'agent_reasoning',
+            summary TEXT NOT NULL DEFAULT '',
+            body TEXT NOT NULL DEFAULT '',
+            facets TEXT NOT NULL DEFAULT '[]',
+            aliases TEXT NOT NULL DEFAULT '[]',
+            tags TEXT NOT NULL DEFAULT '[]',
+            predicate_json TEXT,
+            provenance_json TEXT NOT NULL DEFAULT '[]',
+            spec_hash VARCHAR(64) NOT NULL,
+            content_hash VARCHAR(64) NOT NULL,
+            schema_version INTEGER NOT NULL DEFAULT 1,
+            generation INTEGER NOT NULL DEFAULT 0,
+            review_after DATE,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_definitions_status_maturity "
+        "ON pattern_definitions (status, maturity)"
+    ))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_definitions_spec_hash "
+        "ON pattern_definitions (spec_hash)"
+    ))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_terms (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pattern_id VARCHAR(40) NOT NULL REFERENCES pattern_definitions(pattern_id),
+            term_type VARCHAR(20) NOT NULL,
+            value VARCHAR(160) NOT NULL,
+            weight INTEGER NOT NULL DEFAULT 1,
+            CONSTRAINT uq_pattern_term UNIQUE (pattern_id, term_type, value)
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_terms_lookup "
+        "ON pattern_terms (term_type, value, pattern_id)"
+    ))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_nodes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pattern_id VARCHAR(40) NOT NULL REFERENCES pattern_definitions(pattern_id),
+            node_key VARCHAR(64) NOT NULL,
+            kind VARCHAR(40) NOT NULL,
+            required BOOLEAN NOT NULL DEFAULT 0,
+            CONSTRAINT uq_pattern_node UNIQUE (pattern_id, node_key)
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_nodes_kind ON pattern_nodes (kind, pattern_id)"
+    ))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_edges (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pattern_id VARCHAR(40) NOT NULL REFERENCES pattern_definitions(pattern_id),
+            from_key VARCHAR(64) NOT NULL,
+            relation VARCHAR(40) NOT NULL,
+            to_key VARCHAR(64) NOT NULL,
+            from_kind VARCHAR(40) NOT NULL,
+            to_kind VARCHAR(40) NOT NULL,
+            required BOOLEAN NOT NULL DEFAULT 0
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_edges_relation ON pattern_edges (relation, pattern_id)"
+    ))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_edges_signature "
+        "ON pattern_edges (from_kind, relation, to_kind, pattern_id)"
+    ))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_relations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pattern_id VARCHAR(40) NOT NULL REFERENCES pattern_definitions(pattern_id),
+            relation VARCHAR(30) NOT NULL,
+            related_id VARCHAR(40) NOT NULL,
+            CONSTRAINT uq_pattern_relation UNIQUE (pattern_id, relation, related_id)
+        )
+    """))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_relations_forward "
+        "ON pattern_relations (pattern_id, relation)"
+    ))
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS ix_pattern_relations_reverse "
+        "ON pattern_relations (related_id, relation)"
+    ))
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS pattern_sources (
+            source_path VARCHAR(500) PRIMARY KEY,
+            pattern_id VARCHAR(40) NOT NULL UNIQUE,
+            content_hash VARCHAR(64) NOT NULL,
+            spec_hash VARCHAR(64) NOT NULL,
+            schema_version INTEGER NOT NULL DEFAULT 1,
+            compiler_version INTEGER NOT NULL DEFAULT 1,
+            generation INTEGER NOT NULL DEFAULT 0,
+            compiled_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
 
 
 def _migration_evaluation_columns_backfill(conn):

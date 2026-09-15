@@ -1255,6 +1255,257 @@ class VulnerabilityEvaluation(db.Model):
         return data
 
 
+class PatternRegistryState(db.Model):
+    """Singleton (id=1) pointer to the current compiled generation and the digest
+    of the canonical corpus it was built from. The mechanical last-good marker:
+    readers stamp the generation they observed; `bb-patterns doctor` compares the
+    stored digest against the live `memory/patterns/` tree to detect staleness."""
+
+    __tablename__ = "pattern_registry_state"
+
+    id = db.Column(db.Integer, primary_key=True)
+    registry_generation = db.Column(db.Integer, nullable=False, default=0)
+    corpus_digest = db.Column(db.String(64), nullable=False, default="")
+    compiler_version = db.Column(db.Integer, nullable=False, default=0)
+    schema_version = db.Column(db.Integer, nullable=False, default=0)
+    definition_count = db.Column(db.Integer, nullable=False, default=0)
+    last_error = db.Column(db.Text, nullable=True)
+    committed_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            "registry_generation": self.registry_generation,
+            "corpus_digest": self.corpus_digest,
+            "compiler_version": self.compiler_version,
+            "schema_version": self.schema_version,
+            "definition_count": self.definition_count,
+            "last_error": self.last_error,
+            "committed_at": self.committed_at.isoformat() if self.committed_at else None,
+        }
+
+
+class PatternDefinition(db.Model):
+    """One compiled, current Pattern definition. Derived from a canonical note and
+    fully rebuildable; the Markdown under `memory/patterns/` remains the source of
+    truth. Only the current row per `pattern_id` is kept (no generation copies)."""
+
+    __tablename__ = "pattern_definitions"
+
+    pattern_id = db.Column(db.String(40), primary_key=True)
+    source_path = db.Column(db.String(500), nullable=False, unique=True)
+    name = db.Column(db.String(300), nullable=False)
+    version = db.Column(db.Integer, nullable=False, default=1)
+    status = db.Column(db.String(20), nullable=False, default="draft")
+    maturity = db.Column(db.String(20), nullable=False, default="candidate")
+    automation = db.Column(db.String(30), nullable=False, default="agent_reasoning")
+    summary = db.Column(db.Text, nullable=False, default="")
+    body = db.Column(db.Text, nullable=False, default="")
+    _facets = db.Column("facets", db.Text, nullable=False, default="[]")
+    _aliases = db.Column("aliases", db.Text, nullable=False, default="[]")
+    _tags = db.Column("tags", db.Text, nullable=False, default="[]")
+    _predicate = db.Column("predicate_json", db.Text, nullable=True)
+    _provenance = db.Column("provenance_json", db.Text, nullable=False, default="[]")
+    spec_hash = db.Column(db.String(64), nullable=False)
+    content_hash = db.Column(db.String(64), nullable=False)
+    schema_version = db.Column(db.Integer, nullable=False, default=1)
+    generation = db.Column(db.Integer, nullable=False, default=0)
+    review_after = db.Column(db.Date, nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    __table_args__ = (
+        db.Index("ix_pattern_definitions_status_maturity", "status", "maturity"),
+        db.Index("ix_pattern_definitions_spec_hash", "spec_hash"),
+    )
+
+    terms = db.relationship("PatternTerm", backref="definition", lazy=True, cascade="all, delete-orphan")
+    nodes = db.relationship("PatternNode", backref="definition", lazy=True, cascade="all, delete-orphan")
+    edges = db.relationship("PatternEdge", backref="definition", lazy=True, cascade="all, delete-orphan")
+
+    @property
+    def facets(self):
+        return _load_json(self._facets, [])
+
+    @facets.setter
+    def facets(self, value):
+        self._facets = _dump_json(value or [], [])
+
+    @property
+    def aliases(self):
+        return _load_json(self._aliases, [])
+
+    @aliases.setter
+    def aliases(self, value):
+        self._aliases = _dump_json(value or [], [])
+
+    @property
+    def tags(self):
+        return _load_json(self._tags, [])
+
+    @tags.setter
+    def tags(self, value):
+        self._tags = _dump_json(value or [], [])
+
+    @property
+    def predicate(self):
+        return _load_json(self._predicate, None) if self._predicate else None
+
+    @predicate.setter
+    def predicate(self, value):
+        self._predicate = _dump_json(value, None) if value is not None else None
+
+    @property
+    def provenance(self):
+        return _load_json(self._provenance, [])
+
+    @provenance.setter
+    def provenance(self, value):
+        self._provenance = _dump_json(value or [], [])
+
+    def to_dict(self, include_body=False):
+        data = {
+            "pattern_id": self.pattern_id,
+            "source_path": self.source_path,
+            "name": self.name,
+            "version": self.version,
+            "status": self.status,
+            "maturity": self.maturity,
+            "automation": self.automation,
+            "summary": self.summary,
+            "facets": self.facets,
+            "aliases": self.aliases,
+            "tags": self.tags,
+            "predicate": self.predicate,
+            "provenance": self.provenance,
+            "spec_hash": self.spec_hash,
+            "content_hash": self.content_hash,
+            "schema_version": self.schema_version,
+            "generation": self.generation,
+            "review_after": self.review_after.isoformat() if self.review_after else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_body:
+            data["body"] = self.body
+        return data
+
+
+class PatternTerm(db.Model):
+    """Posting-list row for one definition: a signal, tag, facet, or capability.
+    Signal candidate retrieval unions `(term_type, value)` lookups."""
+
+    __tablename__ = "pattern_terms"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pattern_id = db.Column(db.String(40), db.ForeignKey("pattern_definitions.pattern_id"), nullable=False)
+    term_type = db.Column(db.String(20), nullable=False)
+    value = db.Column(db.String(160), nullable=False)
+    weight = db.Column(db.Integer, nullable=False, default=1)
+
+    __table_args__ = (
+        db.UniqueConstraint("pattern_id", "term_type", "value", name="uq_pattern_term"),
+        db.Index("ix_pattern_terms_lookup", "term_type", "value", "pattern_id"),
+    )
+
+    def to_dict(self):
+        return {"term_type": self.term_type, "value": self.value, "weight": self.weight}
+
+
+class PatternNode(db.Model):
+    """Typed graph node of a definition's structural fragment."""
+
+    __tablename__ = "pattern_nodes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pattern_id = db.Column(db.String(40), db.ForeignKey("pattern_definitions.pattern_id"), nullable=False)
+    node_key = db.Column(db.String(64), nullable=False)
+    kind = db.Column(db.String(40), nullable=False)
+    required = db.Column(db.Boolean, nullable=False, default=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("pattern_id", "node_key", name="uq_pattern_node"),
+        db.Index("ix_pattern_nodes_kind", "kind", "pattern_id"),
+    )
+
+    def to_dict(self):
+        return {"key": self.node_key, "kind": self.kind, "required": self.required}
+
+
+class PatternEdge(db.Model):
+    """Typed graph edge with denormalized endpoint kinds for signature prefiltering."""
+
+    __tablename__ = "pattern_edges"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pattern_id = db.Column(db.String(40), db.ForeignKey("pattern_definitions.pattern_id"), nullable=False)
+    from_key = db.Column(db.String(64), nullable=False)
+    relation = db.Column(db.String(40), nullable=False)
+    to_key = db.Column(db.String(64), nullable=False)
+    from_kind = db.Column(db.String(40), nullable=False)
+    to_kind = db.Column(db.String(40), nullable=False)
+    required = db.Column(db.Boolean, nullable=False, default=False)
+
+    __table_args__ = (
+        db.Index("ix_pattern_edges_relation", "relation", "pattern_id"),
+        db.Index("ix_pattern_edges_signature", "from_kind", "relation", "to_kind", "pattern_id"),
+    )
+
+    def to_dict(self):
+        return {
+            "from": self.from_key, "relation": self.relation, "to": self.to_key,
+            "from_kind": self.from_kind, "to_kind": self.to_kind, "required": self.required,
+        }
+
+
+class PatternRelation(db.Model):
+    """One directed pattern-to-pattern relationship (depends_on, specializes, …)."""
+
+    __tablename__ = "pattern_relations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pattern_id = db.Column(db.String(40), db.ForeignKey("pattern_definitions.pattern_id"), nullable=False)
+    relation = db.Column(db.String(30), nullable=False)
+    related_id = db.Column(db.String(40), nullable=False)
+
+    __table_args__ = (
+        db.UniqueConstraint("pattern_id", "relation", "related_id", name="uq_pattern_relation"),
+        db.Index("ix_pattern_relations_forward", "pattern_id", "relation"),
+        db.Index("ix_pattern_relations_reverse", "related_id", "relation"),
+    )
+
+    def to_dict(self):
+        return {"pattern_id": self.pattern_id, "relation": self.relation, "related_id": self.related_id}
+
+
+class PatternSource(db.Model):
+    """Compiler manifest: one row per successfully compiled source file. Lets
+    incremental builds compare the on-disk content hash against what was compiled,
+    and lets doctor detect a source file added to or removed from `memory/patterns/`."""
+
+    __tablename__ = "pattern_sources"
+
+    source_path = db.Column(db.String(500), primary_key=True)
+    pattern_id = db.Column(db.String(40), nullable=False, unique=True)
+    content_hash = db.Column(db.String(64), nullable=False)
+    spec_hash = db.Column(db.String(64), nullable=False)
+    schema_version = db.Column(db.Integer, nullable=False, default=1)
+    compiler_version = db.Column(db.Integer, nullable=False, default=1)
+    generation = db.Column(db.Integer, nullable=False, default=0)
+    compiled_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    def to_dict(self):
+        return {
+            "source_path": self.source_path,
+            "pattern_id": self.pattern_id,
+            "content_hash": self.content_hash,
+            "spec_hash": self.spec_hash,
+            "schema_version": self.schema_version,
+            "compiler_version": self.compiler_version,
+            "generation": self.generation,
+            "compiled_at": self.compiled_at.isoformat() if self.compiled_at else None,
+        }
+
+
 class AlertRule(db.Model):
     __tablename__ = "alert_rules"
 
