@@ -2141,7 +2141,7 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_save_context":
         pid = args.pop("program_id")
-        return api_put(f"/programs/{pid}/context", {"data": args})
+        return api_put(f"/programs/{pid}/context", {"data": args["data"]})
 
     elif name == "bb_get_program_brief":
         return api_get(f"/programs/{args['program_id']}/brief")
