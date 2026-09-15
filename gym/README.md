@@ -182,7 +182,11 @@ cheap iteration. Offline scenarios are short; the live hunt is the expensive one
 
 - The range binds localhost only and is an authorized, intentional target — safe to
   hunt aggressively. Providers run with bypassed permissions **inside a throwaway
-  scratch dir** so autonomous runs can't touch the repo.
+  scratch dir**, which sets their default working dir away from the repo — but a
+  determined agent can still reach absolute paths. (Observed once: a run moved a
+  repo file.) For stronger isolation run the gym in a container/VM, or drop the
+  `--dangerously-bypass-*` / `bypassPermissions` flags and pre-allow only the tools
+  the hunt needs.
 - The gym proves readiness on a practice target. It does **not** authorize hunting
   real apps — real programs still go through `scope.yaml` authorization and the
   operator submit gate.
