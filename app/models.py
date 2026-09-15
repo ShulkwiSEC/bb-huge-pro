@@ -287,6 +287,15 @@ class Program(db.Model):
     artifacts = db.relationship(
         "Artifact", backref="program", lazy=True, cascade="all, delete-orphan"
     )
+    pattern_proposals = db.relationship(
+        "PatternProposal", backref="program", lazy=True, cascade="all, delete-orphan"
+    )
+    target_entities = db.relationship(
+        "TargetEntity", backref="program", lazy=True, cascade="all, delete-orphan"
+    )
+    target_relationships = db.relationship(
+        "TargetRelationship", backref="program", lazy=True, cascade="all, delete-orphan"
+    )
 
     def stats(self):
         sev = {s: 0 for s in SEVERITIES}

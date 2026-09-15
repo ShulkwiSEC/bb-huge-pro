@@ -1,0 +1,21 @@
+All 8 steps complete. Final result:
+
+{
+  "provider": "claude",
+  "correlation": "20260915T103014-claude",
+  "program_id": 21,
+  "observation_id": 180,
+  "pattern_id": "pat_5b78ef9cc6f144799e3a4a24fac2f612",
+  "instance_id": "pinst_08e5e86a8827488393c79ea75c242e56",
+  "proposal_id": "pprop_3adb3600f0234c338057af6fd91a50fb",
+  "checks": {
+    "program_created": true,
+    "observation_logged": true,
+    "patterns_listed_and_recognition_fetched": true,
+    "patterns_matched": true,
+    "instance_listed_and_traced": true,
+    "compose_not_executable": true,
+    "proposal_submitted": true,
+    "program_preserved": true
+  }
+}
