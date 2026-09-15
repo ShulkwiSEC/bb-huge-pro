@@ -20,6 +20,9 @@ operator guide lives next to the code.
 | `gym/scenarios/*.json` | 1 live black-box hunt + 3 offline fixtures (report / self-eval / CVSS) |
 | `gym/results/<ts>/` | Per-run transcripts + scorecard (git-ignored) |
 | `gym/README.md` | **Full operator guide** — quickstart, scoring model, drilling exploitation depth, extending, cost/safety |
+| `scripts/bb_train.py` | Continuous-learning driver: pick weak spot → download a new non-duplicate challenge → run headless → score delta → ledger + dated report (`--status`, `--run`) |
+| `TRAIN.md` | Copy-paste agentic runbook — paste into any provider to run one full training cycle (download → run → distill → re-measure → report) |
+| `gym/reports/`, `gym/training-log.jsonl` | Durable training history (tracked) |
 | `.claude/skills/bb-huge/references/bb-lifecycle-curriculum.md` | The weighted competency map (offense 70 / lifecycle 30) |
 | `.claude/skills/bb-huge/references/post-exploitation.md` | Impact-proof methodology (the 70% offense focus) |
 
@@ -40,6 +43,17 @@ measure (run-all) → read scorecard/transcripts → find weakest competency
   → harden the skill/curriculum (train) and/or sharpen the scorer (measure)
   → sync_harness.py → measure again
 ```
+
+## Continuous training (hands-off daily cycle)
+
+`scripts/bb_train.py --run` automates one cycle: find the weakest competency from
+the last scorecard, download a **new, non-duplicate** challenge that targets it
+(deduped against `memory/kb/manifest.json` + the ledger), run the gym headless,
+score the delta, append `gym/training-log.jsonl`, and write
+`gym/reports/training-<date>.md`. `--status` previews the weak spot + next challenge
+without running. To drive the full cycle *including* the distillation step (turning
+the downloaded knowledge into stronger skills), paste `TRAIN.md` into any provider
+session.
 
 See `gym/README.md` §3 for the step-by-step recipe to drill exploitation depth
 (the known weak spot), §5 to add scenarios/bugs, a with-harness eval mode, or an
