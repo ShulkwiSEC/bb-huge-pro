@@ -16,6 +16,10 @@ Read these generated OpenCode rules before acting:
 - `.opencode/rules/operator-questions.md`
 - `.opencode/rules/rules-priority.md`
 
+For bb-huge program work, load the canonical `.claude/skills/bb-huge/SKILL.md`; OpenCode uses it
+directly because `.opencode/skills/` is intentionally not duplicated. Load
+`.claude/skills/bb-huge/references/pattern-intelligence.md` before using Pattern tools.
+
 ## Execution
 
 Use the shared ReAct/OODA Observe → Orient → Decide → Act → Verify/checkpoint cycle. For
