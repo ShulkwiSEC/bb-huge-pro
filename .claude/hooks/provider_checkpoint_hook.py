@@ -44,11 +44,11 @@ def _codex_stop_output(state: dict, payload: dict) -> dict:
         return {
             "decision": "block",
             "reason": (
-                "The durable mission is still active. Continue now with its next action: "
-                f"{next_action} Before answering, load the current continuity checkpoint, write and "
-                "commit a complete state document whose phase is completed, awaiting_input, stopped, "
-                "or safety_stop as the evidence warrants. Use the native goal for an explicit terminal "
-                "objective when available. Do not claim completion while durable state remains active."
+                "The mission is still active. Continue now with its next action: "
+                f"{next_action} Your progress is checkpointed automatically by the harness — do NOT "
+                "stop to write or commit state files; just do the next hunting step. Only when the "
+                "mission actually reaches completed / awaiting_input / stopped / safety_stop, say so in "
+                "one line. Do not claim completion while work remains."
             ),
         }
     return {}

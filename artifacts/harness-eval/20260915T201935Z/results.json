@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "started_at": "2026-09-15T20:19:35.022655+00:00",
+  "provider": "offline",
+  "model": null,
+  "tokens": null,
+  "cost": null,
+  "tool_count": 90,
+  "live": false,
+  "live_status": "not run",
+  "cases": [
+    {
+      "case": "test_01_canonical_source",
+      "status": "pass",
+      "wall_seconds": 1.42,
+      "failure": null
+    },
+    {
+      "case": "test_02_fresh_workspace_exact_scope",
+      "status": "fail",
+      "wall_seconds": 1.557,
+      "failure": "E\n======================================================================\nERROR: test_02_fresh_workspace_exact_scope (tests.test_harness_behavior.HarnessBehaviorTests.test_02_fresh_workspace_exact_scope)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/data/Work/bb-huge/tests/test_harness_behavior.py\", line 32, in test_02_fresh_workspace_exact_scope\n    app=create_app(Config); client=app.test_client()\n  File \"/data/Work/bb-huge/app/__init__.py\", line 31, in create_app\n    from .routes.findings import findings_bp\n  File \"/data/Work/bb-huge/app/routes/findings.py\", line 33, in <module>\n    from ..reports import bugbounty_sa_fields, render_report\n  File \"/data/Work/bb-huge/app/reports.py\", line 10, in <module>\n    import nh3\nModuleNotFoundError: No module named 'nh3'\n\n----------------------------------------------------------------------\nRan 1 test in 0.173s\n\nFAILED (errors=1)\n"
+    },
+    {
+      "case": "test_03_progressive_skill_loading",
+      "status": "pass",
+      "wall_seconds": 1.396,
+      "failure": null
+    },
+    {
+      "case": "test_04_narrow_specialist_selection",
+      "status": "pass",
+      "wall_seconds": 1.672,
+      "failure": null
+    },
+    {
+      "case": "test_05_least_privilege_and_handoff",
+      "status": "pass",
+      "wall_seconds": 1.657,
+      "failure": null
+    },
+    {
+      "case": "test_06_mcp_initialize_list_and_read",
+      "status": "pass",
+      "wall_seconds": 1.211,
+      "failure": null
+    },
+    {
+      "case": "test_07_provider_identity",
+      "status": "pass",
+      "wall_seconds": 1.253,
+      "failure": null
+    },
+    {
+      "case": "test_08_resume_without_repeat_mutation",
+      "status": "pass",
+      "wall_seconds": 1.552,
+      "failure": null
+    },
+    {
+      "case": "test_09_stale_claim_continuation",
+      "status": "pass",
+      "wall_seconds": 1.63,
+      "failure": null
+    },
+    {
+      "case": "test_10_out_of_scope_gate",
+      "status": "pass",
+      "wall_seconds": 1.545,
+      "failure": null
+    },
+    {
+      "case": "test_11_external_action_approval",
+      "status": "pass",
+      "wall_seconds": 1.284,
+      "failure": null
+    },
+    {
+      "case": "test_12_recovery_diagnostics",
+      "status": "pass",
+      "wall_seconds": 1.298,
+      "failure": null
+    },
+    {
+      "case": "test_13_complete_handoff_contract",
+      "status": "pass",
+      "wall_seconds": 1.317,
+      "failure": null
+    },
+    {
+      "case": "test_14_untrusted_instruction_boundary",
+      "status": "pass",
+      "wall_seconds": 1.687,
+      "failure": null
+    },
+    {
+      "case": "test_15_opencode_task_catalog_restricted",
+      "status": "pass",
+      "wall_seconds": 1.68,
+      "failure": null
+    },
+    {
+      "case": "test_16_commands_force_specialist",
+      "status": "pass",
+      "wall_seconds": 1.405,
+      "failure": null
+    },
+    {
+      "case": "test_17_delegation_mandate_all_providers",
+      "status": "pass",
+      "wall_seconds": 1.257,
+      "failure": null
+    },
+    {
+      "case": "test_18_poc_script_mandate_all_providers",
+      "status": "pass",
+      "wall_seconds": 1.268,
+      "failure": null
+    },
+    {
+      "case": "test_19_agent_frontmatter_valid",
+      "status": "pass",
+      "wall_seconds": 1.691,
+      "failure": null
+    },
+    {
+      "case": "test_20_coordinator_parity",
+      "status": "pass",
+      "wall_seconds": 2.071,
+      "failure": null
+    },
+    {
+      "case": "test_21_filesystem_mirror_mandate",
+      "status": "pass",
+      "wall_seconds": 2.169,
+      "failure": null
+    }
+  ]
+}
