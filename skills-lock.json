@@ -247,6 +247,24 @@
       "skillPath": "skills/nextjs-developer/SKILL.md",
       "computedHash": "7906eef8f39a1ce1cfaca2b4b840609e3c7940e85582b67608a43d31bcdd79a7"
     },
+    "parallel-task": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/parallel-task/SKILL.md",
+      "computedHash": "b88aec02a24a1c8f13d15d53b497c227cd76a3dafc500710192f243addff41f3"
+    },
+    "parallel-task-spark": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/parallel-task-spark/SKILL.md",
+      "computedHash": "365591e1ae1a7dff21b5881193f02645acc0fe79b75c2597da783da0ab97bd66"
+    },
+    "parallel-task-tmux": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/parallel-task-tmux/SKILL.md",
+      "computedHash": "531ada0060173ca14ed70da3658e234bfbbcb66213843d054b6639ebb045331a"
+    },
     "pdf": {
       "source": "zebbern/claude-code-guide",
       "sourceType": "github",
@@ -396,6 +414,24 @@
       "sourceType": "github",
       "skillPath": "skills/ssh-penetration-testing/SKILL.md",
       "computedHash": "64ff898953297b6685bb0d7f8197f0f30a59d5d297fe60b596f465f6f9d6c1e3"
+    },
+    "super-swarm": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/super-swarm/SKILL.md",
+      "computedHash": "1c83f5df627eac37bc24db5d7f4018a3b6828f882c36e9456c556d038fd54388"
+    },
+    "super-swarm-spark": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/super-swarm-spark/SKILL.md",
+      "computedHash": "23ee432abb842069cf3db0c9f6ee35fb90284776dcb3d2deb0664c73c106b9ab"
+    },
+    "swarm-planner": {
+      "source": "am-will/swarms",
+      "sourceType": "github",
+      "skillPath": "skills/swarm-planner/SKILL.md",
+      "computedHash": "658463c13dca659440335b3aea5077ab7844135198025797b161cbbbdba529a0"
     },
     "team-agent-orchestration": {
       "source": "affaan-m/ecc",
