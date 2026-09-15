@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -111,14 +112,22 @@ def run_git(root: Path, *arguments: str) -> str:
 
 
 def link_runtime(source_root: Path, worktree: Path) -> None:
-    for name in (".claude", ".codex", ".opencode", ".mcp.json", "memory", "graphify-out", "bb-continuity"):
+    for name in (".claude", ".codex", ".opencode", ".mcp.json", "memory", "graphify-out",
+                 "bb-continuity", ".bb-continuity"):
         source = source_root / name
         target = worktree / name
         if source.exists() or source.is_symlink():
+            tracked = subprocess.run(
+                ["git", "-C", str(worktree), "ls-files", "-z", "--", name],
+                capture_output=True, check=True,
+            ).stdout
+            if tracked:
+                continue
+            if target.is_symlink() or target.is_file():
+                target.unlink()
+            elif target.is_dir():
+                shutil.rmtree(target)
             target.symlink_to(Path(os.path.relpath(source.resolve(), worktree)), target_is_directory=source.is_dir())
-    (worktree / ".bb-continuity").symlink_to(
-        Path(os.path.relpath((source_root / ".bb-continuity").resolve(), worktree)), target_is_directory=True
-    )
 
 
 def parser() -> argparse.ArgumentParser:

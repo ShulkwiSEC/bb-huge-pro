@@ -173,8 +173,10 @@ class ContinuityTests(unittest.TestCase):
         cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-continuity"
         subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
         (self.root / ".gitignore").write_text(".bb-continuity\n.bb-worktree.json\n")
+        (self.root / ".claude").mkdir()
+        (self.root / ".claude" / "settings.json").write_text("{}\n")
         (self.root / "README.md").write_text("baseline\n")
-        subprocess.run(["git", "-C", str(self.root), "add", ".gitignore", "README.md"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", ".gitignore", ".claude", "README.md"], check=True)
         subprocess.run(["git", "-C", str(self.root), "-c", "user.name=test", "-c",
                         "user.email=test@example.invalid", "commit", "--quiet", "-m", "baseline"], check=True)
         aggregate = initialize(self.root, self.state, actor="codex")
@@ -184,6 +186,9 @@ class ContinuityTests(unittest.TestCase):
         )
         data = json.loads(created.stdout)["data"]
         worker = Path(data["worktree"])
+        self.assertFalse((worker / ".claude").is_symlink())
+        self.assertEqual((worker / ".claude" / "settings.json").read_text(), "{}\n")
+        self.assertTrue((worker / ".bb-continuity").is_symlink())
         aggregate_before_hook = read_head(self.root)
         hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
         subprocess.run(["python", str(hook), "--provider", "codex", "--event", "stop"], cwd=worker,
@@ -199,6 +204,10 @@ class ContinuityTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(worker), "add", "README.md"], check=True)
         subprocess.run(["git", "-C", str(worker), "-c", "user.name=test", "-c",
                         "user.email=test@example.invalid", "commit", "--quiet", "-m", "worker"], check=True)
+        worker_status = subprocess.run(
+            ["git", "-C", str(worker), "status", "--porcelain"], text=True, capture_output=True, check=True,
+        ).stdout
+        self.assertEqual(worker_status, "")
         finished = subprocess.run(
             [str(cli), "--root", str(worker), "swarm", "finish", "--owner", "codex/session-1", "--json"],
             text=True, capture_output=True, check=False,
