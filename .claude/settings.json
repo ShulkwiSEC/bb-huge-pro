@@ -8,6 +8,18 @@
     "ywh@yeswehack": true
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/kb_surface.py\"",
+            "timeout": 10,
+            "statusMessage": "surfacing ingested knowledge bases"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "^(Write|Edit|MultiEdit|ApplyPatch)$",
