@@ -200,3 +200,15 @@ measure (run-all)  →  read scorecard + transcripts  →  find weakest competen
    →  harden the skill/curriculum (train) and/or sharpen the scorer (measure)
    →  sync harnesses  →  measure again
 ```
+
+### Automated continuous training
+`scripts/bb_train.py` runs that loop's deterministic half for you:
+```bash
+python3 scripts/bb_train.py --status   # weak spot + the next non-duplicate challenge
+python3 scripts/bb_train.py --run      # download challenge → headless run → ledger + dated report
+```
+It reads the last scorecard, finds the weakest competency, downloads a new challenge
+(from `POOL`, deduped) that targets it, re-runs the gym, and writes
+`gym/reports/training-<date>.md` + appends `gym/training-log.jsonl`. For the full
+hands-off cycle *with* the distillation step (turning the download into stronger
+skills), paste **`TRAIN.md`** into any Claude/Codex/OpenCode session.
