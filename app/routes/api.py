@@ -3347,111 +3347,6 @@ def _parse_ts(ts_str):
         return None
 
 
-# ── Pattern Intelligence ─────────────────────────────────────────────────────
-
-def _pattern_error(exc):
-    return jsonify({"error": str(exc)}), 400
-
-
-@api_bp.get("/patterns")
-@api_key_required
-def list_patterns():
-    from ..patterns import find_patterns
-    try:
-        return jsonify({"patterns": find_patterns(
-            status=request.args.get("status"), maturity=request.args.get("maturity"),
-            facet=request.args.get("facet"), tag=request.args.get("tag"),
-            limit=_limit_arg(), view=request.args.get("view", "recognition"),
-        )})
-    except ValueError as exc:
-        return _pattern_error(exc)
-
-
-@api_bp.get("/patterns/health")
-@api_key_required
-def pattern_health():
-    from ..pattern_compiler import doctor
-    return jsonify(doctor())
-
-
-@api_bp.get("/patterns/<string:pattern_id>")
-@api_key_required
-def get_pattern(pattern_id):
-    from ..patterns import PatternServiceError, get_pattern as load_pattern
-    try:
-        return jsonify(load_pattern(pattern_id, request.args.get("view", "recognition")))
-    except PatternServiceError as exc:
-        return jsonify({"error": str(exc)}), 404
-    except ValueError as exc:
-        return _pattern_error(exc)
-
-
-@api_bp.post("/programs/<int:pid>/patterns/match")
-@api_key_required
-def match_patterns(pid):
-    from ..patterns import PatternServiceError, match_patterns as run_match
-    data = request.get_json(silent=True) or {}
-    try:
-        return jsonify(run_match(pid, data.get("signals"), data.get("limit", 10), data.get("explain", True)))
-    except PatternServiceError as exc:
-        return _pattern_error(exc)
-
-
-@api_bp.post("/programs/<int:pid>/patterns/compose")
-@api_key_required
-def compose_patterns(pid):
-    from ..patterns import PatternServiceError, compose_patterns as compose
-    data = request.get_json(silent=True) or {}
-    if not isinstance(data.get("pattern_ids"), list) or not data["pattern_ids"]:
-        return jsonify({"error": "pattern_ids must be a non-empty list"}), 400
-    try:
-        return jsonify(compose(pid, data["pattern_ids"], capabilities=data.get("capabilities"),
-                               operator_approved=data.get("operator_approved", False)))
-    except (PatternServiceError, ValueError) as exc:
-        return _pattern_error(exc)
-
-
-@api_bp.get("/programs/<int:pid>/pattern-instances")
-@api_key_required
-def list_pattern_instances(pid):
-    from ..patterns import list_pattern_instances as load_instances
-    _require_program(pid)
-    return jsonify({"instances": load_instances(pid, state=request.args.get("state"), limit=_limit_arg())})
-
-
-@api_bp.get("/programs/<int:pid>/pattern-instances/<string:instance_id>/trace")
-@api_key_required
-def get_pattern_trace(pid, instance_id):
-    from ..patterns import PatternServiceError, get_match_trace
-    try:
-        return jsonify(get_match_trace(pid, instance_id))
-    except PatternServiceError as exc:
-        return jsonify({"error": str(exc)}), 404
-
-
-@api_bp.patch("/programs/<int:pid>/pattern-instances/<string:instance_id>")
-@api_key_required
-def update_pattern_instance(pid, instance_id):
-    from ..patterns import PatternServiceError, set_instance_state
-    data = request.get_json(silent=True) or {}
-    try:
-        return jsonify(set_instance_state(pid, instance_id, data.get("state")))
-    except PatternServiceError as exc:
-        return _pattern_error(exc)
-
-
-@api_bp.post("/programs/<int:pid>/pattern-proposals")
-@api_key_required
-def create_pattern_proposal(pid):
-    from ..patterns import PatternServiceError, propose_pattern_change
-    data = request.get_json(silent=True) or {}
-    try:
-        return jsonify(propose_pattern_change(pid, data.get("source_refs"), data.get("proposal"),
-                                              data.get("created_by", "manual"))), 201
-    except PatternServiceError as exc:
-        return _pattern_error(exc)
-
-
 @api_bp.get("/programs/<int:pid>/target-entities")
 @api_key_required
 def list_target_entities(pid):
@@ -3460,33 +3355,9 @@ def list_target_entities(pid):
     return jsonify({"entities": [item.to_dict() for item in TargetEntity.query.filter_by(program_id=pid).all()]})
 
 
-@api_bp.post("/programs/<int:pid>/target-entities")
-@api_key_required
-def create_target_entity(pid):
-    from ..patterns import PatternServiceError, add_target_entity
-    data = request.get_json(silent=True) or {}
-    if not data.get("kind") or not data.get("canonical_key"):
-        return jsonify({"error": "kind and canonical_key are required"}), 400
-    try:
-        return jsonify(add_target_entity(pid, data)), 201
-    except PatternServiceError as exc:
-        return _pattern_error(exc)
-
-
 @api_bp.get("/programs/<int:pid>/target-relationships")
 @api_key_required
 def list_target_relationships(pid):
     from ..models import TargetRelationship
     _require_program(pid)
     return jsonify({"relationships": [item.to_dict() for item in TargetRelationship.query.filter_by(program_id=pid).all()]})
-
-
-@api_bp.post("/programs/<int:pid>/target-relationships")
-@api_key_required
-def create_target_relationship(pid):
-    from ..patterns import PatternServiceError, add_target_relationship
-    data = request.get_json(silent=True) or {}
-    try:
-        return jsonify(add_target_relationship(pid, data)), 201
-    except (PatternServiceError, KeyError) as exc:
-        return _pattern_error(exc)

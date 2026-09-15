@@ -667,14 +667,15 @@ ENFORCEMENT_MODES = {"off", "advisory", "validation", "submission", "full"}
 
 
 def enforcement_mode():
-    """Rollout control (slice 7). `full` (default) blocks both gates; `validation` /
-    `submission` enable one gate at a time; `advisory` / `off` block neither so
-    enforcement can be rolled back without deleting evaluation history."""
+    """Rollout control (slice 7). `advisory` (default) records advice but blocks
+    neither gate; `validation` / `submission` enable one gate at a time; `full`
+    blocks both; `off` disables evaluation. Advisory default keeps enforcement
+    opt-in without deleting evaluation history."""
     from flask import current_app, has_app_context
     if not has_app_context():
-        return "full"
-    mode = (current_app.config.get("EVALUATION_ENFORCEMENT") or "full").lower()
-    return mode if mode in ENFORCEMENT_MODES else "full"
+        return "advisory"
+    mode = (current_app.config.get("EVALUATION_ENFORCEMENT") or "advisory").lower()
+    return mode if mode in ENFORCEMENT_MODES else "advisory"
 
 
 def validation_gate_enforced():

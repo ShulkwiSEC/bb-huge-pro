@@ -25,6 +25,7 @@ class TestConfig:
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = False
     SESSION_COOKIE_NAME = "bb_huge_test"
+    EVALUATION_ENFORCEMENT = "full"  # exercise the blocking gate; default is advisory
 
 
 class V2ApiTests(unittest.TestCase):

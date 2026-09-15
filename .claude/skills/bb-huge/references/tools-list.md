@@ -92,19 +92,6 @@ Self-register instead of stopping to ask the operator for a login. See
 
 See `vulnerability-evaluation.md`. Internal N/A and duplicate risk indicators are not platform-outcome predictions. No tool submits externally.
 
-### Pattern Intelligence
-
-* `bb_list_patterns` — Discover compiled trusted Patterns by status, maturity, facet, tag, or projection view
-* `bb_get_pattern` — Read a Pattern's recognition, planning, or execution projection
-* `bb_match_patterns` — Deterministically match program facts and persist explainable candidate instances
-* `bb_compose_patterns` — Resolve dependencies, ordering, conflicts, capability requirements, and approval gates without execution
-* `bb_list_pattern_instances` — List durable Pattern matches for a program
-* `bb_get_pattern_trace` — Inspect the signals, evidence, predicates, and graph bindings behind a match
-* `bb_propose_pattern_change` — Submit an evidence-linked, untrusted improvement proposal for review
-
-See `pattern-intelligence.md`. A match is a lead, not proof. Observed and confirmed supplied signals
-require typed portal-owned source references; proposals never modify canonical definitions directly.
-
 ## Workflow Philosophy
 
 The MCP server supports a staged investigation pipeline:

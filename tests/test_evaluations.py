@@ -28,6 +28,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             SESSION_COOKIE_HTTPONLY = True
             SESSION_COOKIE_SAMESITE = "Lax"
             SESSION_COOKIE_SECURE = False
+            EVALUATION_ENFORCEMENT = "full"  # exercise the blocking gate; default is advisory
 
         self.app = create_app(Config)
         self.client = self.app.test_client()

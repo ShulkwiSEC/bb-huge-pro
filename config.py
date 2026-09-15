@@ -60,6 +60,11 @@ class Config:
     SESSION_COOKIE_NAME        = os.environ.get("SESSION_COOKIE_NAME", "bb_huge_session")
     PREFERRED_URL_SCHEME       = "https" if SESSION_COOKIE_SECURE else "http"
 
+    # ── Evaluation gate ───────────────────────────────────────────────────────
+    # off | advisory | validation | submission | full. Advisory records advice
+    # but never blocks promotion/submission.
+    EVALUATION_ENFORCEMENT = os.environ.get("EVALUATION_ENFORCEMENT", "advisory")
+
     # ── MCP / Flask ports ─────────────────────────────────────────────────────
     MCP_HOST   = os.environ.get("MCP_HOST",   "127.0.0.1")
     MCP_PORT   = int(os.environ.get("MCP_PORT",   "5001"))
