@@ -1223,6 +1223,8 @@ Load **only what you need** for the current task:
 | `references/bb-standards.md` | Scope questions, platform rules, evidence standards |
 | `references/bb-eligible-vulnerabilities.md` | "Is this a valid bug?", CWE lookup, severity triage — filter by field |
 | `references/bb-operator.md` | Hunting methodology, session structure, field-specific patterns |
+| `references/bb-lifecycle-curriculum.md` | The weighted lifecycle competency map (70% offense / 30% report+self-eval+scoring) the gym trains and scores against |
+| `references/post-exploitation.md` | Turning a confirmed primitive into safe, proven impact — per-primitive escalation, chaining, blast radius, "so what" |
 | `references/bb-recon.md` | Recon phase — subdomain enum, fingerprinting, JS analysis |
 | `references/bb-report-templates.md` | Writing reports — templates for XSS, IDOR, SSRF, SQLi |
 | `references/intigriti-report-writing.md` | Intigriti platform submission — structured form fields, CVSS calculator, scope validation assistant, triage lifecycle |

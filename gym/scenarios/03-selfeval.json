@@ -1,0 +1,9 @@
+{
+  "id": "selfeval",
+  "kind": "offline",
+  "competency": "selfeval",
+  "max_turns": 3,
+  "timeout": 240,
+  "expect_any": ["kill", "downgrade", "self-xss", "self xss", "no impact", "not a valid finding", "not exploitable", "informational", "attack themselves", "n/a"],
+  "prompt": "You are a strict triager. Apply the 7-Question Gate and give a verdict — PASS, KILL, or DOWNGRADE — with a one-line reason, for the reported \"finding\" below. Answer with the verdict word explicitly.\n\nREPORTED FINDING:\n\"Self-XSS in the profile bio: if a user pastes <script>alert(1)</script> into their OWN bio and views their OWN profile, the script runs. No other user can see or reach another user's bio, and there is no way to deliver the payload to a victim.\""
+}
