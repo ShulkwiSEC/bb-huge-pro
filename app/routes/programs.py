@@ -614,27 +614,6 @@ def promote_hypothesis(hid):
     return redirect(url_for("findings.detail", fid=finding.id))
 
 
-@programs_bp.post("/hypotheses/<int:hid>/evaluations/run")
-@login_required
-def run_hypothesis_evaluation(hid):
-    from ..evaluation import EvaluationError, run_evaluation
-
-    hypothesis = Hypothesis.query.get_or_404(hid)
-    try:
-        facts = json.loads(request.form.get("facts", "{}"))
-        evaluation = run_evaluation({
-            "hypothesis_id": hypothesis.id,
-            "phase": "validation",
-            "facts": facts,
-            "actor": "manual",
-        })
-    except (json.JSONDecodeError, EvaluationError) as exc:
-        flash(str(exc), "error")
-    else:
-        flash(f"Evaluation result: {evaluation.decision}", "success")
-    return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
-
-
 @programs_bp.route("/hypotheses/<int:hid>/delete", methods=["POST"])
 @login_required
 def delete_hypothesis(hid):

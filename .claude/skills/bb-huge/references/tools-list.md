@@ -89,7 +89,6 @@ Self-register instead of stopping to ask the operator for a login. See
 * `bb_run_evaluation` — Evaluate one observation, hypothesis, or finding/draft from explicit facts; the server owns decisions and scores
 * `bb_get_evaluation` — Read one immutable result and whether it is stale
 * `bb_list_evaluations` — Filter evaluation history by program, subject, phase, draft, or decision
-* `bb_review_evaluation` — Append a reasoned human resolution to a manual-review result
 
 See `vulnerability-evaluation.md`. Internal N/A and duplicate risk indicators are not platform-outcome predictions. No tool submits externally.
 

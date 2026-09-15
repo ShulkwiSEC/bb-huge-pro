@@ -220,10 +220,6 @@ def cmd_evaluation(args):
         }.items() if value}
         data = req("GET", f"/evaluations?{urllib.parse.urlencode(params)}")
         return emit(data, args)
-    body = {"decision": args.decision, "reason": open(args.reason_file, encoding="utf-8").read(), "actor": args.actor}
-    if args.rejection_reason:
-        body["rejection_reason"] = args.rejection_reason
-    mutate(args, "POST", f"/evaluations/{args.id}/review", body, f"Reviewed evaluation {args.id}.")
 
 
 def cmd_submission(args):
@@ -307,7 +303,7 @@ def build_parser():
     actions = workspace.add_subparsers(dest="action", required=True)
     sync = actions.add_parser("sync", help="regenerate DB-authoritative workspace files")
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
-    evaluation = sub.add_parser("evaluation", help="run and review pre-submission evaluations")
+    evaluation = sub.add_parser("evaluation", help="run and read pre-submission evaluations")
     evaluation_actions = evaluation.add_subparsers(dest="action", required=True)
     run = evaluation_actions.add_parser("run", help="evaluate stored evidence and policy facts")
     subjects = run.add_mutually_exclusive_group(required=True)
@@ -320,8 +316,6 @@ def build_parser():
     for action in ("list", "history"):
         listing = evaluation_actions.add_parser(action, help=f"{action} evaluations")
         listing.add_argument("--program", type=int); listing.add_argument("--finding", type=int); listing.add_argument("--hypothesis", type=int); listing.add_argument("--observation", type=int); listing.add_argument("--decision"); output_flags(listing)
-    review = evaluation_actions.add_parser("review", help="resolve a manual-review evaluation")
-    review.add_argument("id", type=int); review.add_argument("--decision", required=True); review.add_argument("--reason-file", required=True); review.add_argument("--rejection-reason"); review.add_argument("--actor", default="manual"); output_flags(review, dry_run=True)
     submission = sub.add_parser("submission", help="prepare evaluated report drafts")
     submission_actions = submission.add_subparsers(dest="action", required=True)
     prepare = submission_actions.add_parser("prepare", help="prepare the exact ready draft without external submission")

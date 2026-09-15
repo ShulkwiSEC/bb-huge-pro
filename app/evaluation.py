@@ -9,7 +9,6 @@ import json
 import math
 import os
 import re
-import uuid
 
 from . import db
 from .models import (
@@ -17,18 +16,15 @@ from .models import (
     Asset,
     Finding,
     Hypothesis,
-    InboxMessage,
     Observation,
     ReportDraft,
     TargetContext,
     VulnerabilityEvaluation,
-    EVALUATION_DECISIONS,
-    EVALUATION_REJECTION_REASONS,
     NEGATIVE_STATUSES,
 )
 
 
-RULESET_VERSION = "eval-rules/1"
+RULESET_VERSION = "eval-rules/2"
 SUBJECT_COLUMN = {
     Observation: VulnerabilityEvaluation.observation_id,
     Hypothesis: VulnerabilityEvaluation.hypothesis_id,
@@ -330,7 +326,7 @@ def run_evaluation(data):
     root_cause_fingerprint = _text(facts.get("root_cause_fingerprint")) or None
     artifacts = _artifact_rows(subject)
     reasoning_claims = _validate_reasoning(data.get("reasoning"), artifacts)
-    rules, missing, improvements, manual_reasons, hard_rejections = [], [], [], [], []
+    rules, missing, improvements, triage_risks, hard_rejections = [], [], [], [], []
 
     program = subject.program
     asset_id = getattr(subject, "asset_id", None) or classification.get("affected_asset_id")
@@ -338,9 +334,9 @@ def run_evaluation(data):
     asset = db.session.get(Asset, asset_id) if asset_id else None
     affected_asset = asset.identifier if asset else classification.get("affected_asset") or getattr(subject, "target", "")
     if not program:
-        manual_reasons.append("The subject is not linked to a program.")
+        missing.append("Link the subject to a program before evaluation.")
         scope_status = "UNKNOWN"
-        _rule(rules, "scope.program.linked", "REVIEW", manual_reasons[-1])
+        _rule(rules, "scope.program.linked", "FAIL", missing[-1])
     elif asset_id and (not asset or asset.program_id != program.id or not asset.active):
         scope_status = "OUT_OF_SCOPE"
         hard_rejections.append(("OUT_OF_SCOPE", "The selected asset is inactive or belongs to another program."))
@@ -354,8 +350,8 @@ def run_evaluation(data):
         _rule(rules, "scope.asset.included", "PASS", "The affected asset is active in the program inventory or scope list.", refs=[f"asset:{asset.id}"] if asset else [])
     else:
         scope_status = "UNKNOWN"
-        manual_reasons.append("The affected asset is not explicitly mapped to current scope.")
-        _rule(rules, "scope.asset.included", "REVIEW", manual_reasons[-1])
+        missing.append("Map the affected asset to the current program scope.")
+        _rule(rules, "scope.asset.included", "FAIL", missing[-1])
 
     context = TargetContext.query.filter_by(program_id=subject.program_id).first()
     policy = context.data.get("policy", {}) if context else {}
@@ -368,8 +364,8 @@ def run_evaluation(data):
     policy_clause_ids = [clause.get("id") for clause in policy.get("clauses", []) if isinstance(clause, dict) and clause.get("id")]
     if not policy:
         policy_status = "UNKNOWN"
-        manual_reasons.append("No normalized program policy is stored.")
-        _rule(rules, "policy.normalized", "REVIEW", manual_reasons[-1])
+        missing.append("Fetch and normalize the current program policy.")
+        _rule(rules, "policy.normalized", "FAIL", missing[-1])
     elif vulnerability_key and vulnerability_key in excluded:
         policy_status = "EXCLUDED"
         hard_rejections.append(("POLICY_EXCLUDED", "The normalized policy excludes this vulnerability class."))
@@ -383,8 +379,8 @@ def run_evaluation(data):
         _rule(rules, "policy.vulnerability.eligible", "PASS", "The normalized policy allows this vulnerability class and testing method.", refs=[f"policy:{value}" for value in policy_clause_ids])
     else:
         policy_status = "UNKNOWN"
-        manual_reasons.append("The normalized policy does not decide eligibility for this class.")
-        _rule(rules, "policy.vulnerability.eligible", "REVIEW", manual_reasons[-1])
+        missing.append("Resolve this vulnerability class against the authoritative program policy.")
+        _rule(rules, "policy.vulnerability.eligible", "FAIL", missing[-1])
 
     flag_rejections = (
         ("false_positive", "FALSE_POSITIVE", "The recorded behavior is a false positive."),
@@ -542,15 +538,13 @@ def run_evaluation(data):
     if blocking_chains and len(valid_blocking_chains) != len(blocking_chains):
         improvements.append("Complete every blocking chain hint with a safe action and stop condition.")
     high_risk = severity_name == "critical" or bool({"cross_tenant", "administrative", "financial"} & set(categories))
-    if high_risk and facts.get("manual_review_resolved") is not True:
-        manual_reasons.append("Critical, administrative, cross-tenant, or financial impact requires human review.")
+    if high_risk:
+        triage_risks.append("Critical, administrative, cross-tenant, or financial impact requires extra scrutiny before external submission.")
 
     rejection_reason = rejection_explanation = None
     if hard_rejections:
         decision = "REJECT"
         rejection_reason, rejection_explanation = hard_rejections[0]
-    elif manual_reasons:
-        decision = "NEEDS_MANUAL_REVIEW"
     elif missing:
         decision = "NEEDS_VALIDATION"
     elif phase == "submission" and improvements:
@@ -624,7 +618,7 @@ def run_evaluation(data):
             "report_quality_score": report_quality,
             "missing_evidence": missing,
             "improvement_hints": improvements,
-            "triage_risks": manual_reasons + prior_rejection_warnings,
+            "triage_risks": triage_risks + prior_rejection_warnings,
             "duplicate_risk": {"score": duplicate_risk, "level": risk_level(duplicate_risk), "related_finding_ids": sorted(set(related_ids))},
             "na_risk": {"score": na_risk, "level": risk_level(na_risk), "reasons": na_reasons},
         },
@@ -636,7 +630,7 @@ def run_evaluation(data):
         "rule_results": rules,
         "root_cause_fingerprint": root_cause_fingerprint,
         "fingerprints": fingerprints,
-        "final_recommendation": "Promotion is approved." if decision == "APPROVE" else "The current draft is ready for operator-controlled submission preparation." if decision == "READY_FOR_SUBMISSION" else rejection_explanation or (manual_reasons + missing + improvements or ["Continue validation."])[0],
+        "final_recommendation": "Promotion is approved." if decision == "APPROVE" else "The current draft is ready for operator-controlled submission preparation." if decision == "READY_FOR_SUBMISSION" else rejection_explanation or (missing + improvements or ["Continue validation."])[0],
     }
     evaluation = VulnerabilityEvaluation(
         program_id=subject.program_id,
@@ -665,100 +659,6 @@ def run_evaluation(data):
     )
     db.session.add(evaluation)
     db.session.flush()
-    if decision == "NEEDS_MANUAL_REVIEW":
-        inbox = InboxMessage(
-            id=uuid.uuid4().hex,
-            program_id=subject.program_id,
-            finding_id=subject.id if isinstance(subject, Finding) else None,
-            agent=evaluation.actor,
-            kind="review",
-            priority="urgent" if high_risk else "high",
-            subject=f"Evaluation review: {subject.title}",
-            message=" ".join(manual_reasons),
-            recommended="Resolve the cited scope or policy ambiguity, then record the decision with a reason.",
-        )
-        inbox.options = [
-            {"label": "Approve", "description": "Accept the evidence-backed evaluation."},
-            {"label": "Needs work", "description": "Return it with a concrete missing requirement."},
-            {"label": "Reject", "description": "Reject the claim with a durable reason."},
-        ]
-        db.session.add(inbox)
-        evaluation.review_inbox_id = inbox.id
-    db.session.commit()
-    return evaluation
-
-
-def review_evaluation(source, data):
-    if source.decision != "NEEDS_MANUAL_REVIEW":
-        raise EvaluationError("only NEEDS_MANUAL_REVIEW evaluations can be reviewed", "REVIEW_NOT_REQUIRED")
-    if evaluation_is_stale(source):
-        raise EvaluationError("the evaluation is stale; rerun it before review", "STALE_EVALUATION")
-    decision = _text(data.get("decision")).upper()
-    reason = _text(data.get("reason"))
-    actor = _text(data.get("actor")) or "manual"
-    if decision not in EVALUATION_DECISIONS or decision == "NEEDS_MANUAL_REVIEW":
-        raise EvaluationError("decision must resolve the manual review")
-    expected_success = "APPROVE" if source.phase == "validation" else "READY_FOR_SUBMISSION" if source.phase == "submission" else None
-    if decision in {"APPROVE", "READY_FOR_SUBMISSION"} and decision != expected_success:
-        raise EvaluationError(f"{decision} is not valid for the {source.phase} phase")
-    if not reason:
-        raise EvaluationError("reason is required for manual review")
-    failed_rules = [
-        row for row in source.result.get("rule_results", [])
-        if row.get("hard_gate") is True and row.get("outcome") == "FAIL"
-    ]
-    if decision == expected_success and failed_rules:
-        raise EvaluationError("human review cannot override failed deterministic hard gates", "HARD_GATE_FAILED")
-    rejection_reason = None
-    if decision == "REJECT":
-        rejection_reason = _text(data.get("rejection_reason")).upper()
-        if rejection_reason not in EVALUATION_REJECTION_REASONS:
-            raise EvaluationError("a valid rejection_reason is required when decision is REJECT")
-
-    result = json.loads(json.dumps(source.result))
-    result["decision"] = decision
-    result["evaluated_at"] = datetime.now(timezone.utc).isoformat()
-    result["evaluator"] = {"type": "human", "actor": actor, "ruleset_version": source.ruleset_version}
-    result["manual_review"] = {"source_evaluation_id": source.id, "reason": reason}
-    result["final_recommendation"] = reason
-    result["rejection_reason"] = (
-        {"code": rejection_reason, "explanation": reason, "what_must_change": "Record new evidence and rerun evaluation."}
-        if rejection_reason else None
-    )
-    evaluation = VulnerabilityEvaluation(
-        program_id=source.program_id,
-        observation_id=source.observation_id,
-        hypothesis_id=source.hypothesis_id,
-        finding_id=source.finding_id,
-        report_draft_id=source.report_draft_id,
-        supersedes_evaluation_id=source.id,
-        review_inbox_id=source.review_inbox_id,
-        phase=source.phase,
-        decision=decision,
-        rejection_reason=rejection_reason,
-        confidence_score=source.confidence_score,
-        exploitability_score=source.exploitability_score,
-        business_impact_score=source.business_impact_score,
-        submission_readiness_score=source.submission_readiness_score,
-        report_quality_score=source.report_quality_score,
-        duplicate_risk_score=source.duplicate_risk_score,
-        na_risk_score=source.na_risk_score,
-        subject_fingerprint=source.subject_fingerprint,
-        evidence_fingerprint=source.evidence_fingerprint,
-        policy_fingerprint=source.policy_fingerprint,
-        draft_fingerprint=source.draft_fingerprint,
-        ruleset_version=source.ruleset_version,
-        evaluator_type="human",
-        actor=actor,
-        result=result,
-    )
-    db.session.add(evaluation)
-    if source.review_inbox_id:
-        inbox = db.session.get(InboxMessage, source.review_inbox_id)
-        if inbox and inbox.status == "pending":
-            inbox.status = "answered"
-            inbox.answer = reason
-            inbox.answered_at = datetime.now(timezone.utc)
     db.session.commit()
     return evaluation
 

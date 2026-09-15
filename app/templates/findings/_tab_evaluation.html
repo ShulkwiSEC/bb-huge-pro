@@ -45,32 +45,11 @@
     </div>
   </details>
 
-  {% if current.decision == 'NEEDS_MANUAL_REVIEW' and not current.stale %}
-  <form class="evaluation-review" method="POST" action="{{ url_for('findings.review_finding_evaluation', evaluation_id=current.evaluation_id) }}">
-    <h3>Resolve manual review</h3>
-    <label for="review-decision">Decision</label>
-    <select id="review-decision" name="decision" required><option value="">Choose…</option><option>READY_FOR_SUBMISSION</option><option>NEEDS_VALIDATION</option><option>NEEDS_IMPROVEMENT</option><option>POSSIBLE_CHAIN</option><option>REJECT</option></select>
-    <label for="review-rejection">Rejection reason (required for REJECT)</label>
-    <input id="review-rejection" name="rejection_reason" placeholder="POLICY_EXCLUDED">
-    <label for="review-reason">Evidence-backed reason</label>
-    <textarea id="review-reason" name="reason" rows="4" required></textarea>
-    <button class="btn btn-primary btn-sm" type="submit">Record review</button>
-  </form>
-  {% endif %}
   {% else %}
-  <div class="empty-state"><strong>Not evaluated</strong><span>Create a report draft, attach evidence, and run a submission evaluation.</span></div>
+  <div class="empty-state"><strong>Not evaluated</strong><span>The assigned report agent will evaluate the draft from stored evidence and policy.</span></div>
   {% endif %}
 
-  <details class="evaluation-run" {% if not current %}open{% endif %}>
-    <summary>Run submission evaluation</summary>
-    <form method="POST" action="{{ url_for('findings.run_finding_evaluation', fid=finding.id) }}">
-      <label for="evaluation-draft">Report draft</label>
-      <select id="evaluation-draft" name="report_draft_id" required><option value="">Choose a draft…</option>{% for draft in report_drafts %}<option value="{{ draft.id }}">Version {{ draft.version }} — {{ draft.title or finding.title }}</option>{% endfor %}</select>
-      <label for="evaluation-facts">Evaluation facts (JSON)</label>
-      <textarea id="evaluation-facts" name="facts" rows="12" required placeholder='{"classification":{"vulnerability_type":"BOLA"},"technical_validity":{"behavior_confirmed":true,"security_boundary":"user A to user B"},"reproducibility":{"attempts":3,"successful_attempts":3}}'></textarea>
-      <button class="btn btn-primary btn-sm" type="submit">Run evaluation</button>
-    </form>
-  </details>
+  <p class="tiny">Evaluation is agent-owned and reruns after evidence, policy, subject, or draft changes. No operator-authored JSON is required.</p>
 
   {% if evaluations %}
   <section class="evaluation-history"><h3>Immutable history</h3>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</section>
