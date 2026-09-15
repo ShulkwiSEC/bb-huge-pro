@@ -33,6 +33,7 @@ MIGRATION_VULNERABILITY_EVALUATIONS = "20260914_vulnerability_evaluations"
 MIGRATION_FINDING_RESOLUTION = "20260914_finding_resolution"
 MIGRATION_EVALUATION_COLUMNS_BACKFILL = "20260914_evaluation_columns_backfill"
 MIGRATION_PATTERN_REGISTRY = "20260915_pattern_registry"
+MIGRATION_PATTERN_OPERATIONS = "20260915_pattern_operations"
 
 
 def run_migrations():
@@ -89,7 +90,56 @@ def _migrations():
         (MIGRATION_FINDING_RESOLUTION, _migration_finding_resolution),
         (MIGRATION_EVALUATION_COLUMNS_BACKFILL, _migration_evaluation_columns_backfill),
         (MIGRATION_PATTERN_REGISTRY, _migration_pattern_registry),
+        (MIGRATION_PATTERN_OPERATIONS, _migration_pattern_operations),
     ]
+
+
+def _migration_pattern_operations(conn):
+    """Durable per-program Pattern matches, evidence, proposals, and target graph."""
+    statements = [
+        """CREATE TABLE IF NOT EXISTS pattern_instances (
+            id VARCHAR(42) PRIMARY KEY, program_id INTEGER NOT NULL REFERENCES programs(id),
+            pattern_id VARCHAR(40) NOT NULL, pattern_version INTEGER NOT NULL,
+            pattern_spec_hash VARCHAR(64) NOT NULL, registry_generation INTEGER NOT NULL DEFAULT 0,
+            state VARCHAR(20) NOT NULL DEFAULT 'candidate', match_score FLOAT NOT NULL DEFAULT 0,
+            confidence VARCHAR(20) NOT NULL DEFAULT 'low', matcher_version INTEGER NOT NULL DEFAULT 1,
+            trace_json TEXT NOT NULL DEFAULT '{}', matched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            evaluated_at DATETIME DEFAULT CURRENT_TIMESTAMP, confirmed_at DATETIME,
+            CONSTRAINT uq_pattern_instance_spec UNIQUE (program_id, pattern_id, pattern_spec_hash))""",
+        "CREATE INDEX IF NOT EXISTS ix_pattern_instances_program_state ON pattern_instances (program_id, state, evaluated_at)",
+        """CREATE TABLE IF NOT EXISTS pattern_instance_bindings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, instance_id VARCHAR(42) NOT NULL REFERENCES pattern_instances(id) ON DELETE CASCADE,
+            pattern_node_key VARCHAR(64) NOT NULL, target_ref VARCHAR(200) NOT NULL,
+            CONSTRAINT uq_pattern_instance_binding UNIQUE (instance_id, pattern_node_key))""",
+        """CREATE TABLE IF NOT EXISTS pattern_instance_evidence (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, instance_id VARCHAR(42) NOT NULL REFERENCES pattern_instances(id) ON DELETE CASCADE,
+            source_ref VARCHAR(200) NOT NULL, effect VARCHAR(20) NOT NULL DEFAULT 'supports',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT uq_pattern_instance_evidence UNIQUE (instance_id, source_ref, effect))""",
+        "CREATE INDEX IF NOT EXISTS ix_pattern_evidence_source ON pattern_instance_evidence (source_ref)",
+        """CREATE TABLE IF NOT EXISTS pattern_proposals (
+            id VARCHAR(42) PRIMARY KEY, program_id INTEGER NOT NULL REFERENCES programs(id),
+            source_refs_json TEXT NOT NULL DEFAULT '[]', proposal_json TEXT NOT NULL DEFAULT '{}',
+            dedup_hash VARCHAR(64) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending',
+            created_by VARCHAR(50) NOT NULL DEFAULT 'manual', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            reviewed_at DATETIME, CONSTRAINT uq_pattern_proposal_dedup UNIQUE (program_id, dedup_hash))""",
+        "CREATE INDEX IF NOT EXISTS ix_pattern_proposals_status_created ON pattern_proposals (status, created_at)",
+        """CREATE TABLE IF NOT EXISTS target_entities (
+            id VARCHAR(40) PRIMARY KEY, program_id INTEGER NOT NULL REFERENCES programs(id),
+            kind VARCHAR(40) NOT NULL, canonical_key VARCHAR(200) NOT NULL, label VARCHAR(300) NOT NULL,
+            assertion VARCHAR(20) NOT NULL DEFAULT 'observed', source_ref VARCHAR(200),
+            metadata_json TEXT NOT NULL DEFAULT '{}', created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT uq_target_entity UNIQUE (program_id, kind, canonical_key))""",
+        """CREATE TABLE IF NOT EXISTS target_relationships (
+            id VARCHAR(40) PRIMARY KEY, program_id INTEGER NOT NULL REFERENCES programs(id),
+            source_ref VARCHAR(200) NOT NULL, relation VARCHAR(40) NOT NULL, target_ref VARCHAR(200) NOT NULL,
+            assertion VARCHAR(20) NOT NULL DEFAULT 'observed', evidence_ref VARCHAR(200),
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            CONSTRAINT uq_target_relationship UNIQUE (program_id, source_ref, relation, target_ref))""",
+        "CREATE INDEX IF NOT EXISTS ix_target_relationship_signature ON target_relationships (program_id, relation)",
+    ]
+    for statement in statements:
+        conn.execute(text(statement))
 
 
 def _migration_pattern_registry(conn):

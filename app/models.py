@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import uuid
 import zlib
 
 from . import db
@@ -1504,6 +1505,177 @@ class PatternSource(db.Model):
             "generation": self.generation,
             "compiled_at": self.compiled_at.isoformat() if self.compiled_at else None,
         }
+
+
+PATTERN_INSTANCE_STATES = ["candidate", "confirmed", "rejected", "stale"]
+PATTERN_ASSERTIONS = ["observed", "confirmed", "inferred", "predicted"]
+PATTERN_EVIDENCE_EFFECTS = ["supports", "contradicts"]
+PATTERN_PROPOSAL_STATUSES = ["pending", "accepted", "rejected"]
+
+
+class PatternInstance(db.Model):
+    """Durable, version-pinned result of matching one Pattern to one program."""
+
+    __tablename__ = "pattern_instances"
+    __table_args__ = (
+        db.UniqueConstraint("program_id", "pattern_id", "pattern_spec_hash", name="uq_pattern_instance_spec"),
+        db.Index("ix_pattern_instances_program_state", "program_id", "state", "evaluated_at"),
+    )
+
+    id = db.Column(db.String(42), primary_key=True, default=lambda: f"pinst_{uuid.uuid4().hex}")
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    pattern_id = db.Column(db.String(40), nullable=False)
+    pattern_version = db.Column(db.Integer, nullable=False)
+    pattern_spec_hash = db.Column(db.String(64), nullable=False)
+    registry_generation = db.Column(db.Integer, nullable=False, default=0)
+    state = db.Column(db.String(20), nullable=False, default="candidate")
+    match_score = db.Column(db.Float, nullable=False, default=0)
+    confidence = db.Column(db.String(20), nullable=False, default="low")
+    matcher_version = db.Column(db.Integer, nullable=False, default=1)
+    _trace = db.Column("trace_json", db.Text, nullable=False, default="{}")
+    matched_at = db.Column(db.DateTime, default=_now)
+    evaluated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+    confirmed_at = db.Column(db.DateTime, nullable=True)
+
+    program = db.relationship("Program", backref=db.backref("pattern_instances", lazy=True, cascade="all, delete-orphan"))
+    bindings = db.relationship("PatternInstanceBinding", backref="instance", lazy=True, cascade="all, delete-orphan")
+    evidence = db.relationship("PatternInstanceEvidence", backref="instance", lazy=True, cascade="all, delete-orphan")
+
+    @property
+    def trace(self):
+        return _load_json(self._trace, {})
+
+    @trace.setter
+    def trace(self, value):
+        self._trace = _dump_json(value, {})
+
+    def to_dict(self, include_trace=False):
+        data = {
+            "id": self.id, "program_id": self.program_id, "pattern_id": self.pattern_id,
+            "pattern_version": self.pattern_version, "pattern_spec_hash": self.pattern_spec_hash,
+            "registry_generation": self.registry_generation, "state": self.state,
+            "match_score": self.match_score, "confidence": self.confidence,
+            "matcher_version": self.matcher_version,
+            "matched_at": self.matched_at.isoformat() if self.matched_at else None,
+            "evaluated_at": self.evaluated_at.isoformat() if self.evaluated_at else None,
+            "confirmed_at": self.confirmed_at.isoformat() if self.confirmed_at else None,
+            "bindings": [item.to_dict() for item in self.bindings],
+            "evidence": [item.to_dict() for item in self.evidence],
+        }
+        if include_trace:
+            data["trace"] = self.trace
+        return data
+
+
+class PatternInstanceBinding(db.Model):
+    __tablename__ = "pattern_instance_bindings"
+    __table_args__ = (db.UniqueConstraint("instance_id", "pattern_node_key", name="uq_pattern_instance_binding"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    instance_id = db.Column(db.String(42), db.ForeignKey("pattern_instances.id", ondelete="CASCADE"), nullable=False)
+    pattern_node_key = db.Column(db.String(64), nullable=False)
+    target_ref = db.Column(db.String(200), nullable=False)
+
+    def to_dict(self):
+        return {"pattern_node_key": self.pattern_node_key, "target_ref": self.target_ref}
+
+
+class PatternInstanceEvidence(db.Model):
+    __tablename__ = "pattern_instance_evidence"
+    __table_args__ = (
+        db.UniqueConstraint("instance_id", "source_ref", "effect", name="uq_pattern_instance_evidence"),
+        db.Index("ix_pattern_evidence_source", "source_ref"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    instance_id = db.Column(db.String(42), db.ForeignKey("pattern_instances.id", ondelete="CASCADE"), nullable=False)
+    source_ref = db.Column(db.String(200), nullable=False)
+    effect = db.Column(db.String(20), nullable=False, default="supports")
+    created_at = db.Column(db.DateTime, default=_now)
+
+    def to_dict(self):
+        return {"source_ref": self.source_ref, "effect": self.effect,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
+
+
+class PatternProposal(db.Model):
+    """Untrusted learning suggestion; never mutates canonical Pattern files."""
+
+    __tablename__ = "pattern_proposals"
+    __table_args__ = (
+        db.UniqueConstraint("program_id", "dedup_hash", name="uq_pattern_proposal_dedup"),
+        db.Index("ix_pattern_proposals_status_created", "status", "created_at"),
+    )
+
+    id = db.Column(db.String(42), primary_key=True, default=lambda: f"pprop_{uuid.uuid4().hex}")
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    _source_refs = db.Column("source_refs_json", db.Text, nullable=False, default="[]")
+    _proposal = db.Column("proposal_json", db.Text, nullable=False, default="{}")
+    dedup_hash = db.Column(db.String(64), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="pending")
+    created_by = db.Column(db.String(50), nullable=False, default="manual")
+    created_at = db.Column(db.DateTime, default=_now)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+
+    source_refs = property(lambda self: _load_json(self._source_refs, []),
+                           lambda self, value: setattr(self, "_source_refs", _dump_json(value, [])))
+    proposal = property(lambda self: _load_json(self._proposal, {}),
+                        lambda self, value: setattr(self, "_proposal", _dump_json(value, {})))
+
+    def to_dict(self):
+        return {"id": self.id, "program_id": self.program_id, "source_refs": self.source_refs,
+                "proposal": self.proposal, "dedup_hash": self.dedup_hash, "status": self.status,
+                "created_by": self.created_by,
+                "created_at": self.created_at.isoformat() if self.created_at else None,
+                "reviewed_at": self.reviewed_at.isoformat() if self.reviewed_at else None}
+
+
+class TargetEntity(db.Model):
+    __tablename__ = "target_entities"
+    __table_args__ = (db.UniqueConstraint("program_id", "kind", "canonical_key", name="uq_target_entity"),)
+
+    id = db.Column(db.String(40), primary_key=True, default=lambda: f"ent_{uuid.uuid4().hex}")
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    kind = db.Column(db.String(40), nullable=False)
+    canonical_key = db.Column(db.String(200), nullable=False)
+    label = db.Column(db.String(300), nullable=False)
+    assertion = db.Column(db.String(20), nullable=False, default="observed")
+    source_ref = db.Column(db.String(200), nullable=True)
+    _details = db.Column("metadata_json", db.Text, nullable=False, default="{}")
+    created_at = db.Column(db.DateTime, default=_now)
+
+    details = property(lambda self: _load_json(self._details, {}),
+                       lambda self, value: setattr(self, "_details", _dump_json(value, {})))
+
+    def to_dict(self):
+        return {"id": self.id, "program_id": self.program_id, "kind": self.kind,
+                "canonical_key": self.canonical_key, "label": self.label,
+                "assertion": self.assertion, "source_ref": self.source_ref,
+                "metadata": self.details,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
+
+
+class TargetRelationship(db.Model):
+    __tablename__ = "target_relationships"
+    __table_args__ = (
+        db.UniqueConstraint("program_id", "source_ref", "relation", "target_ref", name="uq_target_relationship"),
+        db.Index("ix_target_relationship_signature", "program_id", "relation"),
+    )
+
+    id = db.Column(db.String(40), primary_key=True, default=lambda: f"rel_{uuid.uuid4().hex}")
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    source_ref = db.Column(db.String(200), nullable=False)
+    relation = db.Column(db.String(40), nullable=False)
+    target_ref = db.Column(db.String(200), nullable=False)
+    assertion = db.Column(db.String(20), nullable=False, default="observed")
+    evidence_ref = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+
+    def to_dict(self):
+        return {"id": self.id, "program_id": self.program_id, "source_ref": self.source_ref,
+                "relation": self.relation, "target_ref": self.target_ref,
+                "assertion": self.assertion, "evidence_ref": self.evidence_ref,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
 
 
 class AlertRule(db.Model):

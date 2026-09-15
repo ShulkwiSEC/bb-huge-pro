@@ -82,5 +82,15 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(json.loads(output)["data"]["decision"], "NEEDS_VALIDATION")
         self.assertEqual(calls[0][2]["hypothesis_id"], 9)
 
+    def test_pattern_match_routes_to_compact_program_api(self):
+        path = "/programs/7/patterns/match"
+        code, output, calls = self.run_cli(
+            ["pattern", "match", "--program", "7", "--limit", "3", "--json"],
+            {path: {"matches": [], "registry_generation": 1}},
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output)["data"]["registry_generation"], 1)
+        self.assertEqual(calls, [("POST", path, {"limit": 3, "explain": True})])
+
 if __name__ == "__main__":
     unittest.main()
