@@ -34,12 +34,13 @@ programs/*
 memory/programs/
 memory/graphify-out/
 memory/platforms/flagyard/
-graphify-out/
+graphify-out
 .obsidian/workspace*.json
 .obsidian/cache/
 .obsidian/plugins/
 .bb-hunt-progress
 .bb-hunt-progress.jsonl
-.bb-continuity/
+.bb-continuity
+.bb-worktree.json
 .serena/
 .playwright-mcp/
