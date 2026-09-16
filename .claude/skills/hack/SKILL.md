@@ -93,34 +93,34 @@ If you have the full repository, prioritize using these topic documents together
 
 - [Recon and Methodology](../recon-and-methodology/SKILL.md)
 - [XSS Cross Site Scripting](../xss-cross-site-scripting/SKILL.md)
-- [SQLi SQL Injection](../sqli-sql-injection/SKILL.md)
+- SQLi SQL Injection
 - [SSRF Server Side Request Forgery](../ssrf-server-side-request-forgery/SKILL.md)
 - [XXE XML External Entity](../xxe-xml-external-entity/SKILL.md)
-- [SSTI Server Side Template Injection](../ssti-server-side-template-injection/SKILL.md)
+- SSTI Server Side Template Injection
 - [IDOR Broken Object Authorization](../idor-broken-object-authorization/SKILL.md)
 - [CMDi Command Injection](../cmdi-command-injection/SKILL.md)
-- [Path Traversal LFI](../path-traversal-lfi/SKILL.md)
+- Path Traversal LFI
 - [CSRF Cross Site Request Forgery](../csrf-cross-site-request-forgery/SKILL.md)
-- [API Security Router](../api-sec/SKILL.md)
-- [JWT OAuth Token Attacks](../jwt-oauth-token-attacks/SKILL.md)
+- API Security Router
+- JWT OAuth Token Attacks
 - [OAuth OIDC Misconfiguration](../oauth-oidc-misconfiguration/SKILL.md)
-- [CORS Cross Origin Misconfiguration](../cors-cross-origin-misconfiguration/SKILL.md)
-- [SAML SSO Assertion Attacks](../saml-sso-assertion-attacks/SKILL.md)
+- CORS Cross Origin Misconfiguration
+- SAML SSO Assertion Attacks
 - [Authentication Bypass](../authbypass-authentication-flaws/SKILL.md)
-- [Business Logic Vulnerabilities](../business-logic-vulnerabilities/SKILL.md)
-- [Upload Insecure Files](../upload-insecure-files/SKILL.md)
-- [NoSQL Injection](../nosql-injection/SKILL.md)
+- Business Logic Vulnerabilities
+- Upload Insecure Files
+- NoSQL Injection
 - [Request Smuggling](../request-smuggling/SKILL.md)
 - [Prototype Pollution](../prototype-pollution/SKILL.md)
-- [Type Juggling (PHP)](../type-juggling/SKILL.md)
-- [HTTP Parameter Pollution](../http-parameter-pollution/SKILL.md)
+- Type Juggling (PHP)
+- HTTP Parameter Pollution
 - [Race Condition](../race-condition/SKILL.md)
 - [XSLT Injection](../xslt-injection/SKILL.md)
 - [Insecure Source Code Management](../insecure-source-code-management/SKILL.md)
-- [CSV Formula Injection](../csv-formula-injection/SKILL.md)
+- CSV Formula Injection
 - [WebSocket Security](../websocket-security/SKILL.md)
-- [Dependency Confusion](../dependency-confusion/SKILL.md)
-- [Ghost Bits Cast Attack](../ghost-bits-cast-attack/SKILL.md)
+- Dependency Confusion
+- Ghost Bits Cast Attack
 
 Previously separate mini skills such as payload-selection and brute-selection were merged back into their main skills to avoid router overload and selection noise.
 

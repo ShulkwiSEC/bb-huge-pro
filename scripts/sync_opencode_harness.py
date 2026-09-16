@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sync_codex_harness import _CANONICAL_REFS, _kept_skills  # shared curation + canonical-phrase exemptions
+from sync_codex_harness import _CANONICAL_REFS, _kept_skills, _source_files  # shared generation helpers
+from repair_skill_links import linked_skill_closure
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
@@ -63,18 +64,9 @@ def _rewrite_agent(text: str) -> str:
 
 def _generate() -> dict[Path, bytes]:
     desired: dict[Path, bytes] = {}
-    keep_skills = _kept_skills()
+    keep_skills = linked_skill_closure(CLAUDE_DIR / "skills", _kept_skills())
     for name in SYNCED_DIRS:
-        source_root = CLAUDE_DIR / name
-        if not source_root.is_dir():
-            continue
-        for source in source_root.rglob("*"):
-            if source.is_dir() or "__pycache__" in source.parts or source.suffix == ".pyc":
-                continue
-            rel = source.relative_to(CLAUDE_DIR)
-            # Curate the skills catalog to the same set Codex keeps.
-            if rel.parts[0] == "skills" and len(rel.parts) > 1 and rel.parts[1] not in keep_skills:
-                continue
+        for source, rel in _source_files(name, keep_skills):
             # harness-integrity.md is copied byte-for-byte (it names every provider dir).
             if source.name == "harness-integrity.md":
                 desired[rel] = source.read_bytes()
