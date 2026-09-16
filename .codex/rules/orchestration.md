@@ -36,9 +36,8 @@ decisions and evidence, not private token-by-token reasoning.
 4. **Act:** execute the smallest safe tool call or delegated task. Treat the
    returned observation as input to a new cycle, not as proof by itself.
 5. **Verify:** decide what the result proves and persist evidence + record
-   mutations to the portal. The harness checkpoints lifecycle state for you via
-   hooks (see `memory.md` §Persistent execution cursor) — you do not hand-write the
-   cursor; at most leave one line naming the next action. Spend the rest on hunting.
+   mutations to the portal. At a meaningful milestone, checkpoint the complete
+   observed cursor through `bb-continuity`; do not checkpoint after every request.
 
 Do the full cycle before a new branch, dispatch, mutation, or verdict. Closely
 related read-only calls may share one cycle. Never repeat an unchanged action
@@ -73,13 +72,13 @@ The native goal owns turn continuation; the continuity store owns recovery
 across compaction, interruption, and later sessions.
 
 At loop entry, run `./bb-continuity status` (or `scripts/bb-continuity status`
-at repository root) and load its checkpoint to resume. You do NOT run
-`bb-continuity add`/`commit` each cycle — the Stop/PreCompact hooks checkpoint
-complete state automatically from the portal and your one-line `.bb-hunt-progress`
-next action. If another provider moved `HEAD`, reload and merge independent results
-before continuing. Inside a swarm worktree the hooks select the worker ref from
-`.bb-worktree.json` and never advance aggregate `HEAD`; only the lead works from the
-canonical program directory and integrates reviewed worker branches.
+at repository root) and load its checkpoint to resume. At meaningful state
+transitions and before compaction, handoff, or yield, stage the complete observed
+state with `bb-continuity add` and commit it with `bb-continuity commit`. Do not
+checkpoint after every request. If another provider moved `HEAD`, reload and merge
+independent results before continuing. Inside a swarm worktree the CLI selects the
+worker ref from `.bb-worktree.json` and never advances aggregate `HEAD`; only the
+lead works from the canonical program directory and integrates reviewed branches.
 
 For an active terminal objective, repeat this bounded loop without waiting for
 another prompt while safe, independent work remains:
@@ -259,10 +258,9 @@ For each independent item:
 Never place credentials, unrestricted session material, unrelated PII, or raw vault
 secrets in an agent prompt. Give specialists the minimum task-scoped access they need.
 Persist durable findings/claims/evidence to the portal (the source of truth — chat
-history is not); the lifecycle hooks checkpoint continuity for you on turn end and
-compaction, so you needn't hand-write continuity files. Apply the end-of-task memory
-step in `.codex/rules/memory.md` (write a durable note only when a session produced
-reusable knowledge, then rebuild + retrieval-query).
+history is not). Checkpoint the complete execution cursor before handoff or yield.
+Apply the end-of-task memory step in `.codex/rules/memory.md` (write a durable note
+only when a session produced reusable knowledge, then rebuild + retrieval-query).
 
 ## Report queue
 

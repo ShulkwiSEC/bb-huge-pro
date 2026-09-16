@@ -44,8 +44,7 @@ def _rewrite(text: str) -> str:
         text = text.replace(source, placeholder)
     text = _REWRITE_RE.sub(".opencode/", text)
     text = (text.replace("@@CANONICAL_ROOT@@", "`.claude/`")
-                .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`")
-                .replace("@@CANONICAL_WORKSPACE_SYNC@@", "`.claude/hooks/provider_workspace_sync.py`"))
+                .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`"))
     return text.replace("mcp__bb-huge__", "bb-huge_")
 
 

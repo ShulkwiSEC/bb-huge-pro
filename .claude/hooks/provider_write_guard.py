@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject provider writes that bypass the canonical harness source."""
+"""Reject structured writes to generated harnesses and secret files."""
 
 import argparse
 import json
@@ -33,10 +33,8 @@ def protected_path(path: str, provider: str) -> str | None:
     name = PurePosixPath(normalized).name
     if name == ".env" or name.startswith(".env.") or name == "secrets.md":
         return "secrets and environment files are never agent-editable"
-    generated = ((".codex/agents", ".codex/rules", ".opencode/agents", ".opencode/rules")
-                 if provider == "claude" else (".codex/agents", ".codex/rules"))
-    if normalized.startswith(generated):
-        return "generated provider files are read-only; edit .claude/ and run both sync generators"
+    if normalized.startswith((".codex/", ".opencode/")):
+        return "generated provider harnesses are read-only; edit .claude/ and run both sync generators"
     return None
 
 

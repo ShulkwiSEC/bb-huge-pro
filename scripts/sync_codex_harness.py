@@ -132,9 +132,6 @@ _CANONICAL_REFS = {
     "canonical `.claude/hooks/`": "canonical @@CANONICAL_HOOKS@@",
     "executable scripts under `.claude/hooks/`": "executable scripts under @@CANONICAL_HOOKS@@",
     "Canonical scripts live in `.claude/hooks/`": "Canonical scripts live in @@CANONICAL_HOOKS@@",
-    "implementation is `.claude/hooks/provider_workspace_sync.py`": (
-        "implementation is @@CANONICAL_WORKSPACE_SYNC@@"
-    ),
     "shared deterministic Python behavior in `.claude/hooks/`": (
         "shared deterministic Python behavior in @@CANONICAL_HOOKS@@"
     ),
@@ -147,7 +144,7 @@ def _rewrite(text: str) -> str:
     text = _REWRITE_RE.sub(".codex/", text)
     return text.replace("@@CANONICAL_ROOT@@", "`.claude/`").replace(
         "@@CANONICAL_HOOKS@@", "`.claude/hooks/`"
-    ).replace("@@CANONICAL_WORKSPACE_SYNC@@", "`.claude/hooks/provider_workspace_sync.py`")
+    )
 
 
 def _normalize_skill(text: str) -> str:
@@ -214,29 +211,26 @@ def _generate() -> dict[Path, bytes]:
     desired[Path("config.toml")] = (
         b'model_reasoning_effort = "high"\n\n'
         b"[features]\n"
-        b"hooks = true\n\n"
+        b"browser_use = true\n"
+        b"browser_use_external = true\n"
+        b"browser_use_full_cdp_access = true\n"
+        b"enable_request_compression = true\n"
+        b"goals = true\n"
+        b"hooks = true\n"
+        b"memories = false\n"
+        b"multi_agent = true\n"
+        b"prevent_idle_sleep = true\n"
+        b"remote_compaction_v2 = true\n"
+        b"shell_snapshot = true\n"
+        b"skill_search = true\n"
+        b"unified_exec = true\n"
+        b"unified_exec_tty = true\n\n"
         b"[hooks]\n"
         b"[[hooks.PreToolUse]]\n"
         b'matcher = "^(Write|Edit|MultiEdit|ApplyPatch|apply_patch)$"\n'
         b"[[hooks.PreToolUse.hooks]]\n"
         b'type = "command"\n'
         b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_write_guard.py\" --provider codex'\n"
-        b"timeout = 10\n\n"
-        b"[[hooks.PreCompact]]\n"
-        b"[[hooks.PreCompact.hooks]]\n"
-        b'type = "command"\n'
-        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event pre-compact'\n"
-        b"timeout = 10\n\n"
-        b"[[hooks.PostToolUse]]\n"
-        b'matcher = "^mcp__bb-huge__"\n'
-        b"[[hooks.PostToolUse.hooks]]\n"
-        b'type = "command"\n'
-        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_workspace_sync.py\" --provider codex'\n"
-        b"timeout = 20\n\n"
-        b"[[hooks.Stop]]\n"
-        b"[[hooks.Stop.hooks]]\n"
-        b'type = "command"\n'
-        b"command = '/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py\" --provider codex --event stop'\n"
         b"timeout = 10\n\n"
         b"[agents]\n"
         b"enabled = true\n"

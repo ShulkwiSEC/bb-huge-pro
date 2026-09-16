@@ -74,3 +74,4 @@ project reasoning for lead and specialists, and repair canonical skill IDs.
 - 2026-09-14: Curated the Codex catalog by MATERIALIZATION instead — generator writes only ~60 skills (routing base ∪ agent/rule-referenced) into `.codex/skills`. Budget message downgraded to the soft "every skill still visible" state; 41/41 focused tests pass; doctor green.
 - 2026-09-13: Native acceptance passed; transcript and summary stored under `artifacts/harness-eval/20260913T223500Z-codex-stop-live/`.
 - 2026-09-13: Final regression passed 51/51 focused checks and 108/109 repository-wide checks; the sole unrelated failure is a pre-existing Discord notification copy mismatch.
+- 2026-09-16: Stop-hook continuation was removed after a saved hunt proved it could replay stale state indefinitely. Native Goal mode remains the continuation owner; see `2026-09-16-stop-hook-stale-continuation-loop.md`.

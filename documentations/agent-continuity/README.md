@@ -9,9 +9,9 @@ as storage. It borrows four Git concepts: immutable content-addressed objects, a
 reflog, and compare-and-swap updates. Every program workspace also has a real, independent Git
 repository for artifact history. The two histories have different jobs.
 
-| History | Versions | Automatic commits |
+| History | Versions | Commit owner |
 |---|---|---|
-| `bb-continuity` | Complete resumable agent/mission state | Yes, at lifecycle checkpoints |
+| `bb-continuity` | Complete resumable agent/mission state | Provider session, at semantic checkpoints |
 | native Git | Reports, evidence, policy, notes, and code | No; explicit operator authorization required |
 
 The portal remains authoritative for programs, findings, observations, evidence, identities, and
@@ -158,17 +158,12 @@ from inside a program workspace, not only from the repository root.
 
 ## Recovery
 
-### Provider post-tool synchronization
+### Workspace synchronization
 
-Claude `PostToolUse`, Codex `PostToolUse`, and OpenCode `tool.execute.after` invoke the shared
-`.claude/hooks/provider_workspace_sync.py` adapter after successful mutating bb-huge MCP calls.
-The adapter resolves the program ID from the tool payload/result or the active workspace and runs
-`bb workspace sync --program <id> --json`. This keeps observations, hypotheses, findings, and
-surface files available to agents without asking the model to remember a second persistence step.
-The hook is silent and best-effort: the portal database remains authoritative, and a filesystem
-failure cannot turn a successful portal mutation into an error. Regenerate provider harnesses with
-`python scripts/sync_codex_harness.py` and `python scripts/sync_opencode_harness.py` after changing
-the canonical hook or settings.
+Flask's `refresh_workspace_after_api_mutation` refreshes the DB-authoritative mirror after a
+successful API mutation. The write and mirror refresh share one application boundary, so providers
+do not launch a second CLI process or repeat the API request from a post-tool hook. The portal
+database remains authoritative; a mirror failure is logged and does not change the API result.
 
 - Corrupt/missing `HEAD`: walk `logs/HEAD.jsonl` newest-to-oldest and select the last object whose
   hash verifies.
@@ -180,18 +175,19 @@ the canonical hook or settings.
 - Orphan object: retain it; garbage collection is intentionally deferred.
 
 All providers read the same `HEAD`, use their own actor identity, pass the observed head on writes,
-and checkpoint before compaction, handoff, or yield. Hooks can enforce boundaries, but cannot invent
-mission state or replace portal transactions.
+and checkpoint before compaction, handoff, or yield. Provider hooks enforce only deterministic
+structured-write boundaries; they do not invent mission state, repeat portal transactions, or steer
+continuation.
 
 Repository hooks execute only after the provider trusts the workspace: Claude uses its workspace
 trust decision, and Codex requires hook trust unless explicitly launched with its dangerous bypass.
 OpenCode auto-discovers project plugins under `.opencode/plugins/`. Review hook source before
 granting trust; never use a trust bypass for routine interactive work.
 
-Lifecycle automation is provider-native: Claude and Codex invoke `provider_checkpoint_hook.py` on
-pre-compaction and stop; OpenCode invokes it on `session.compacted` and `session.idle`. The hook
-walks upward from the provider working directory to the nearest store, snapshots structured legacy
-progress for program workspaces or preserves root development state, and performs a CAS checkpoint.
+Continuation is provider-native: Codex Goal mode (and provider equivalents) owns long-running work.
+Continuity is explicit: the provider stages the complete state it actually observed and commits it
+through the CAS CLI at meaningful milestones. `.bb-hunt-progress*` remains migration input only and
+cannot inject a next action into a live session.
 
 ## Deliberate limits and implementation
 
@@ -202,7 +198,7 @@ lock for ref CAS updates; move to per-ref locks only if measured contention warr
 
 - `app/continuity.py`: objects, integrity, CAS checkpoints, reflog, task refs, legacy parser.
 - `app/workspaces.py`: program initialization/migration.
-- `.claude/hooks/`: executable Claude hooks and canonical source for generated `.codex/hooks/`.
+- `.claude/hooks/provider_write_guard.py`: canonical structured-write guard for generated harnesses.
 - `.claude/provider-contexts/opencode-plugin.js`: canonical OpenCode plugin source, generated as
   `.opencode/plugins/bb-huge-write-guard.js` with native flat hook exports.
 - `scripts/bb-continuity`: executable provider-neutral CLI, symlinked into each workspace.
