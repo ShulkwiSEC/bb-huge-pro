@@ -593,6 +593,13 @@ def create_finding():
     _save(finding)
     from ..utils import notify_finding_created
     notify_finding_created(finding)
+    _check_alert_rules("finding.created", {
+        "title": finding.title,
+        "severity": finding.severity,
+        "status": finding.status,
+        "target": finding.target,
+        "finding_id": finding.id,
+    }, finding.program_id)
     if finding.program_id:
         _refresh_program_workspace(finding.program_id)
     return jsonify(finding.to_dict()), 201
@@ -604,6 +611,11 @@ def update_finding(fid):
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
     previous_program_id = finding.program_id
+
+    # Track which report fields changed for notification
+    report_fields = {"title", "description", "poc", "victory_message", "cwe", "cvss", "severity"}
+    changed_fields = [f for f in report_fields if f in data and data[f] != getattr(finding, f, None)]
+
     _apply_fields(finding, data, [
         "title", "target", "platform", "field", "agent", "cwe",
         "description", "poc", "victory_message",
@@ -664,6 +676,20 @@ def update_finding(fid):
         _refresh_program_workspace(previous_program_id)
     if finding.program_id:
         _refresh_program_workspace(finding.program_id)
+
+    # Notify on report rewrite (field changes to title, description, poc, etc.)
+    if changed_fields:
+        from ..utils import notify_finding_updated
+        notify_finding_updated(finding, changed_fields)
+        _check_alert_rules("finding.updated", {
+            "title": finding.title,
+            "severity": finding.severity,
+            "status": finding.status,
+            "target": finding.target,
+            "finding_id": finding.id,
+            "updated_fields": ", ".join(changed_fields),
+        }, finding.program_id)
+
     return jsonify(finding.to_dict())
 
 
@@ -703,11 +729,31 @@ def update_status(fid):
     resolution_err = _apply_resolution(finding, new_status, data)
     if resolution_err:
         return resolution_err
+    old_status = finding.status
     finding.status = new_status
     _touch(finding)
     _save()
     if finding.program_id:
         _refresh_program_workspace(finding.program_id)
+
+    # Notify on status transitions
+    from ..utils import notify_finding_status_changed, notify_finding_confirmed
+    payload = {
+        "title": finding.title,
+        "severity": finding.severity,
+        "status": finding.status,
+        "target": finding.target,
+        "finding_id": finding.id,
+        "old_status": old_status,
+    }
+    _check_alert_rules("finding.status_changed", payload, finding.program_id)
+    notify_finding_status_changed(finding, old_status)
+    if new_status == "confirmed":
+        _check_alert_rules("finding.confirmed", payload, finding.program_id)
+        notify_finding_confirmed(finding)
+    elif new_status == "reported":
+        _check_alert_rules("finding.reported", payload, finding.program_id)
+
     return jsonify({"id": finding.id, "status": finding.status})
 
 
@@ -2066,6 +2112,13 @@ def promote_hypothesis(hid):
     _save(finding)
     from ..utils import notify_finding_created
     notify_finding_created(finding)
+    _check_alert_rules("finding.created", {
+        "title": finding.title,
+        "severity": finding.severity,
+        "status": finding.status,
+        "target": finding.target,
+        "finding_id": finding.id,
+    }, finding.program_id)
     _refresh_program_workspace(finding.program_id)
     return jsonify({"hypothesis": hypothesis.to_dict(), "finding": finding.to_dict()}), 201
 
