@@ -323,6 +323,9 @@ def run_evaluation(data):
             raise EvaluationError(f"facts.{name} must be an object")
     if not isinstance(chain_hints, list):
         raise EvaluationError("facts.next_chain_hints must be an array")
+    demonstrated = impact.get("demonstrated", [])
+    if not isinstance(demonstrated, list):
+        raise EvaluationError("facts.impact.demonstrated must be an array")
     root_cause_fingerprint = _text(facts.get("root_cause_fingerprint")) or None
     artifacts = _artifact_rows(subject)
     reasoning_claims = _validate_reasoning(data.get("reasoning"), artifacts)
@@ -438,7 +441,7 @@ def run_evaluation(data):
         _rule(rules, "validity.boundary.demonstrated", "FAIL", missing[-1])
     else:
         _rule(rules, "validity.boundary.demonstrated", "PASS", f"Boundary: {boundary}.")
-    demonstrated = [str(value).strip() for value in impact.get("demonstrated", []) if str(value).strip()]
+    demonstrated = [str(value).strip() for value in demonstrated if str(value).strip()]
     if not demonstrated:
         missing.append("Demonstrate a concrete security consequence.")
         _rule(rules, "impact.demonstrated", "FAIL", missing[-1])
