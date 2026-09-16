@@ -46,9 +46,15 @@ or send an external follow-up; operator approval is mandatory for both.
    to that gold-standard's shape and quality bar (reuse its structure, not its
    fake target/values).
 3. Read the full finding, linked hypothesis, notes, and artifacts.
-4. Reproduce the issue with the smallest safe request permitted by program policy.
-5. Apply the 7-Question Gate and four validation gates.
-6. Choose one verdict:
+4. **Feature Context gathering (mandatory):** Before writing, determine:
+   - What the vulnerable feature/endpoint DOES (user-facing purpose)
+   - Who uses it (role: admin, customer, API consumer, public)
+   - What data it handles (PII, financial, internal, public)
+   - Authentication state (public, authenticated, role-gated)
+   This becomes the first paragraph of every report. No exceptions.
+5. Reproduce the issue with the smallest safe request permitted by program policy.
+6. Apply the 7-Question Gate and four validation gates.
+7. Choose one verdict:
    - **CONFIRM**: snapshot the old text with `bb_create_draft`, then rewrite the
      finding title, description, PoC, CWE, CVSS, severity, confidence, and status.
    - **NEEDS WORK**: keep it in `debugging` and add a note with the exact missing proof.
@@ -78,9 +84,11 @@ snippet alone is never sufficient.
 1. **Never use:** "could potentially", "may allow", "might be possible", "could lead to"
 2. **Always prove:** show actual data in the response, not just "200 OK"
 3. **Impact first:** sentence 1 = what attacker gets, not what the bug is
-4. **Quantify:** how many users affected, what data type, estimated $ value if applicable
-5. **Short:** under 600 words. Triagers skim.
-6. **Human:** write to a person, not a system
+4. **Feature Context mandatory:** every report opens with what the feature does, who uses it, and what data it handles — no exceptions, all platforms
+5. **Quantify:** how many users affected, what data type, estimated $ value if applicable
+6. **Short:** under 600 words. Triagers skim.
+7. **Human:** write to a person, not a system
+8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; reference artifacts by path in the report body
 
 ## Reasoning (mandatory — before writing any report)
 
@@ -95,10 +103,18 @@ be technically valid but not impactful enough to pay.
 
 Before writing, gather:
 ```
-Platform: [Bugbounty.sa / HackerOne / Bugcrowd / Intigriti / Immunefi]
+Platform: [Bugbounty.sa / HackerOne / Bugcrowd / Intigriti / Immunefi / YesWeHack]
 Bug class: [IDOR / SSRF / XSS / Auth bypass / ...]
 Endpoint: [exact URL]
 Method: [GET/POST/PUT/DELETE]
+
+Feature Context (MANDATORY):
+  Feature name: [what the feature is called in the UI/API]
+  Purpose: [what it does for the user]
+  Users: [who uses it — admin, customer, API consumer, public]
+  Data handled: [PII, financial, internal, public]
+  Auth state: [public, authenticated, role-gated]
+
 Attacker account: [email, ID]
 Victim account: [email, ID]
 Request: [exact HTTP request]
@@ -272,6 +288,63 @@ Attack is [repeatable / one-time]. Fix cost: [simple one-line change].
 
 [Specific code change with before/after]
 ```
+
+## YesWeHack Format
+
+```markdown
+## Description
+
+[Feature context + what the vulnerability is. Do NOT repeat the CWE inline — it is set via the form.]
+
+## Vulnerability Discovery
+
+[How it was found — brief context, not a tutorial.]
+
+## Proof of Concept
+
+[Exact request/response, executed PoC, screenshots/video. Evidence the vuln exists.]
+
+## Exploitation
+
+[Numbered, reproduce-from-clean-session steps a triager can follow exactly.]
+
+## Impact
+
+[Concrete impact linked to the PoC. Quantify data/functionality at risk.]
+
+## Remediation (optional, appreciated)
+
+[Root-cause fix.]
+```
+
+YesWeHack specifics:
+- Title: `<vuln class> in <location> via <param/header>` (<100 chars)
+- CVSS 3.1 base-only; put vector string in body
+- Manual PoC mandatory — scanner output is non-qualifying
+- Redact all PII in PoC
+
+## Media & Attachment Workflow
+
+For CLI/terminal exploit demonstrations:
+
+```bash
+# Record the PoC execution
+asciinema rec /tmp/poc-exploit.cast
+TARGET=https://target.com ATTACKER_TOKEN=xxx python3 poc_123_idor.py
+# Ctrl+D to stop
+
+# Convert to GIF (HackerOne, Bugcrowd, Intigriti, YesWeHack)
+agg /tmp/poc-exploit.cast /tmp/poc-exploit.gif --cols 120 --rows 40
+
+# Static frame for Bugbounty.sa (PNG/JPEG/PDF only)
+agg /tmp/poc-exploit.cast /tmp/poc-exploit-frame.png --cols 120 --rows 40 --last-frame-only
+
+# Store alongside the finding
+cp /tmp/poc-exploit.gif programs/<slug>/findings/poc_123_idor.gif
+```
+
+Platform limits: H1 (10 files, 20MB), Bugcrowd (20 files, 400MB), Intigriti (10 files, 50MB),
+Bugbounty.sa (5 files, PNG/JPEG/PDF only), YWH (10 files, 25MB).
 
 ## Submission evaluation gate
 

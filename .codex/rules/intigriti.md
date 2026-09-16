@@ -52,7 +52,9 @@ if you are Claude you are `claude`, not `codex`/`opencode`. One provider, one na
 - **Endpoint / component:** the exact URL or path where it manifests.
 - **Type:** closest match from Intigriti's dropdown.
 - **Severity:** justify with CVSS 3.1 (vector + score) and the concrete impact tier; do not inflate.
-- **Description / PoC / Impact / Remediation:** clear reproduction from a clean state, the exact
+- **Description:** open with Feature Context (what the feature does, who uses it, what data it handles),
+  then describe the vulnerability. This is the #1 cause of "needs more info" rejections.
+- **PoC / Impact / Remediation:** clear reproduction from a clean state, the exact
   request/response evidence (credentials + unrelated PII redacted), the real impact on the in-scope
   asset, and a concrete fix.
 

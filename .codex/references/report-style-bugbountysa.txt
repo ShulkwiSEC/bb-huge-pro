@@ -76,7 +76,9 @@ TEMPLATE (write in Markdown; bbsa converts. "# Title" + "## Section" map to fiel
 # [Vulnerability type] in [endpoint/feature] allows [impact]
 
 ## Summary
-One or two direct sentences explaining the flaw and demonstrated impact.
+Open with Feature Context: what the feature/endpoint does, who uses it, what
+data it handles. Then explain the flaw and demonstrated impact in one or two
+direct sentences. Context first eliminates the #1 triage rejection.
 
 ## Proof of Concept
 1. State the required account, role, and starting state.

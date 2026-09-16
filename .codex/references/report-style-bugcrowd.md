@@ -31,6 +31,7 @@ draft until then). Get it right before you submit.
 ## Body template (official templates: github.com/bugcrowd/templates)
 ```
 ## Overview
+[FEATURE CONTEXT: what the feature does, who uses it, what data it handles].
 [VULN TYPE] in [COMPONENT] in [APPLICATION] allows [ATTACKER] to [IMPACT].
 Severity: P2 (High). VRT: <exact VRT path>. CVSS:3.1/AV:N/... = <score>.
 

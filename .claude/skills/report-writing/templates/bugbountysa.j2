@@ -1,0 +1,38 @@
+{# Bugbounty.sa report template.
+   bbsa converts Markdown → Quill HTML. This template produces the Markdown
+   source that bbsa reads. Each section maps to a separate platform field.
+   Render directly: python -c "..." with f=<dict> #}
+{% from '_base.j2' import feature_context, cvss_line, poc_script_section with context %}
+
+{% set f = f | default({}) %}
+# {{ f.title | default("[Vuln type] in " ~ f.endpoint | default("feature") ~ " allows " ~ f.impact_summary | default("impact")) }}
+
+## Summary
+{{ feature_context(f) }}
+{{ f.summary | default("This report describes a vulnerability in " ~ f.endpoint | default("the target") ~ ".") }}
+Severity: {{ f.severity | default("Medium") }} — {{ cvss_line(f) }}
+
+## Proof of Concept
+{% for step in f.poc_steps | default(["1. State the required account and starting state.", "2. Send the exact request.", "3. Observe the unauthorized result."]) %}
+{{ step }}
+{% endfor %}
+
+{% if f.poc_code is defined %}
+```{{ f.poc_lang | default("http") }}
+{{ f.poc_code }}
+```
+{% endif %}
+{% if f.poc_response is defined %}
+Relevant response:
+
+```http
+{{ f.poc_response }}
+```
+{% endif %}
+{{ poc_script_section(f) }}
+
+## Impact
+{{ f.impact | default("An attacker can " ~ f.impact_summary | default("access unauthorized data") ~ ".") }}
+
+## Remediation
+{{ f.remediation | default("Implement proper server-side access control validation and input sanitization.") }}

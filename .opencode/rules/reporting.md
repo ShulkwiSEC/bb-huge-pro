@@ -3,6 +3,10 @@
 The `report-writer` agent owns final triage, safe reproduction, and report rewriting.
 Do not treat a generated context pack or an earlier agent's confidence as validation.
 
+**All providers (Claude, Codex, OpenCode) must follow identical report standards.**
+The provider name affects only agent attribution — never report quality, structure,
+or evidence requirements.
+
 ## Required inputs
 
 Before testing or writing, read:
@@ -28,6 +32,19 @@ Before testing or writing, read:
 
 The program documents override generic platform conventions. A `private` platform
 value does not override explicit evidence that the program is hosted elsewhere.
+
+## Feature Context (mandatory — all platforms)
+
+Every report MUST open with a Feature Context paragraph before vulnerability details.
+This is the #1 cause of triage rejections and "needs more info" responses. Include:
+
+1. **What** the feature/endpoint does (user-facing purpose)
+2. **Who** uses it (role: admin, customer, API consumer, public)
+3. **What data** it handles (PII, financial, internal, public)
+4. **Auth state** (public, authenticated, role-gated)
+
+Place this as the first paragraph of Summary/Description on every platform.
+~30 words that eliminate the most common triage rejection.
 
 ## Validation before prose
 
@@ -99,6 +116,21 @@ file alone. `.http` snippets are optional illustration only, not the deliverable
   marking confirmed; paste its real output into the report's Steps/PoC section.
 - Store the script path + run command + observed output in the finding's `poc`
   field and attach/upload the script file so the operator and triager can rerun it.
+
+## Asciinema media workflow (recommended for CLI PoCs)
+
+For terminal/CLI exploit demonstrations, record with asciinema and convert:
+
+```bash
+asciinema rec /tmp/poc.cast
+# run PoC
+# Ctrl+D to stop
+agg /tmp/poc.cast /tmp/poc.gif --cols 120 --rows 40
+```
+
+Store the GIF/video alongside the finding in the filesystem mirror.
+Platform limits: H1/Bugcrowd/Intigriti/YWH accept GIF/MP4; Bugbounty.sa accepts
+PNG/JPEG/PDF only (use `agg --last-frame-only` for a static screenshot).
 
 ## Filesystem mirror (mandatory — portal alone is not enough)
 
