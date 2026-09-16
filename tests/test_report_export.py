@@ -111,6 +111,7 @@ class ReportExportTests(unittest.TestCase):
         page = self.client.get(f"/findings/{self.fid}").get_data(as_text=True)
         assert f'href="/findings/{self.fid}/report.html"' in page
         assert 'class="admonition warning"' in page
+        assert 'id="raw-poc"' in page
 
     def test_download_requires_login(self):
         with self.client.session_transaction() as session:
@@ -130,8 +131,19 @@ if __name__ == "__main__":
             program = Program(name="SA", platform="Bugbounty.sa")
             db.session.add(program)
             db.session.flush()
-            db.session.get(Finding, self.fid).program_id = program.id
+            finding = db.session.get(Finding, self.fid)
+            finding.program_id = program.id
+            finding.description = (
+                "# Report\n\n## Summary\nSummary body.\n\n"
+                "## Proof of Concept\nPreview PoC.\n\n## Impact\nImpact body.\n\n"
+                "## Remediation\nRemediation body."
+            )
+            finding.poc = "standalone-poc-marker"
             db.session.commit()
         page = self.client.get(f"/findings/{self.fid}").get_data(as_text=True)
         assert 'class="bbsa-preview"' in page and "quill.snow.css" in page
+        assert "writeup-section--bbsa" in page
+        assert "Bugbounty.sa submission preview" in page and "Quill HTML" in page
         assert 'class="admonition warning"' not in page
+        assert "Missing: add" not in page and "Preview PoC." in page
+        assert 'id="raw-poc"' not in page and "standalone-poc-marker" not in page
