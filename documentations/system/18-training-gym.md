@@ -31,6 +31,7 @@ operator guide lives next to the code.
 ```bash
 python3 scripts/bb_gym.py --demo        # network-free scorer self-check
 python3 scripts/bb_gym.py run-all       # all 3 providers → readiness scorecard
+python3 scripts/bb_gym.py run --provider codex --scenario hunt --harness
 ```
 
 Ready bar: total ≥ 60 **and** offense ≥ 42 (out of 100). Scoring is signal/rubric

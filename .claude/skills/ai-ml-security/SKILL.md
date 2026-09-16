@@ -10,9 +10,9 @@ description: >-
 
 ## 0. RELATED ROUTING
 
-- [llm-prompt-injection](../llm-prompt-injection/SKILL.md) for LLM-specific prompt injection, jailbreaking, and tool abuse techniques
+- llm-prompt-injection for LLM-specific prompt injection, jailbreaking, and tool abuse techniques
 - [deserialization-insecure](../deserialization-insecure/SKILL.md) for deeper coverage of Python pickle and general deserialization attack patterns
-- [dependency-confusion](../dependency-confusion/SKILL.md) when the ML pipeline has supply chain risks via pip/npm package confusion
+- dependency-confusion when the ML pipeline has supply chain risks via pip/npm package confusion
 
 ---
 
@@ -281,7 +281,7 @@ from shared gradients with high fidelity.
 
 ## 6. LLM-SPECIFIC SECURITY (Cross-ref)
 
-For detailed prompt injection techniques, see [llm-prompt-injection](../llm-prompt-injection/SKILL.md).
+For detailed prompt injection techniques, see llm-prompt-injection.
 
 ### 6.1 Training Data Extraction
 
@@ -409,7 +409,7 @@ Assessing an AI/ML system?
 │   │   └── Federated? → Gradient leakage (Section 5.3)
 │   └── No → Continue
 ├── Is it an LLM / chatbot?
-│   ├── Yes → Load [llm-prompt-injection](../llm-prompt-injection/SKILL.md)
+│   ├── Yes → Load llm-prompt-injection
 │   │   └── Also check training data extraction (Section 6.1)
 │   └── No → Continue
 ├── Is it an autonomous agent?

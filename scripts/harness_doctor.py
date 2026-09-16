@@ -16,6 +16,11 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+try:
+    from repair_skill_links import RELATIVE_PATH
+except ModuleNotFoundError:  # imported as scripts.harness_doctor in tests
+    from scripts.repair_skill_links import RELATIVE_PATH
+
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env", override=False)
 BEGIN = "# BEGIN bb-huge managed MCP"
@@ -26,9 +31,9 @@ def codex_config() -> Path:
     return Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "config.toml"
 
 
-def expected_args() -> list[str]:
+def expected_args(python: str | None = None) -> list[str]:
     command = "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec " + shlex.join([
-        sys.executable, str(ROOT / "scripts" / "run_bb_huge_mcp.py")
+        python or sys.executable, str(ROOT / "scripts" / "run_bb_huge_mcp.py")
     ])
     return ["-fc", command]
 
@@ -111,16 +116,38 @@ def _skills() -> dict:
             problems.append(str(path.relative_to(ROOT)))
         names.setdefault(value, []).append(str(path.relative_to(ROOT)))
     duplicates = {name: paths for name, paths in names.items() if name and len(paths) > 1}
-    shadows = [str(path.relative_to(ROOT)) for path in (ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
+    generated = [str(path.relative_to(ROOT)) for path in (ROOT / ".opencode" / "skills").glob("*/SKILL.md")]
+    broken = []
+    for provider in (".codex", ".opencode"):
+        root = ROOT / provider / "skills"
+        for path in root.glob("*/SKILL.md"):
+            for target in RELATIVE_PATH.findall(path.read_text(errors="replace")):
+                if not (root / target / "SKILL.md").is_file():
+                    broken.append(f"{path.relative_to(ROOT)} -> {target}")
     aliases = []
     agents_skills = ROOT / ".agents" / "skills"
     if agents_skills.exists():
         for path in (ROOT / ".claude" / "skills").iterdir():
             if path.is_symlink() and path.resolve().parent == agents_skills.resolve():
                 aliases.append(str(path.relative_to(ROOT)))
-    return {"status": "ok" if not problems and not duplicates and not shadows else "invalid",
+    return {"status": "ok" if not problems and not duplicates and not broken else "invalid",
             "count": len(names), "invalid": problems, "duplicates": duplicates,
-            "shadow_paths": shadows, "aliases": aliases}
+            "broken_links": broken, "generated_provider_paths": generated,
+            "shadow_paths": [], "aliases": aliases}
+
+
+def _httpx() -> dict:
+    selected = shutil.which("httpx")
+    projectdiscovery = Path.home() / ".go" / "bin" / "httpx"
+    if not projectdiscovery.is_file():
+        return {"status": "missing", "selected": selected,
+                "detail": "ProjectDiscovery httpx not found at ~/.go/bin/httpx"}
+    result = subprocess.run(
+        [str(projectdiscovery), "-version"], capture_output=True, text=True, timeout=10
+    )
+    valid = result.returncode == 0 and "projectdiscovery" in (result.stdout + result.stderr).lower()
+    return {"status": "collision" if valid and selected != str(projectdiscovery) else ("ok" if valid else "invalid"),
+            "selected": selected, "projectdiscovery": str(projectdiscovery)}
 
 
 def _roles() -> dict:
@@ -185,24 +212,32 @@ def _opencode() -> dict:
 
 
 def report() -> dict:
-    path = codex_config()
+    global_path = codex_config()
+    project_path = ROOT / ".codex" / "config.toml"
     try:
-        config = read_config(path)[1]
-        server = config.get("mcp_servers", {}).get("bb-huge")
-        mcp = "ok" if server and server.get("command") == "/usr/bin/zsh" and server.get("args") == expected_args() else "missing_or_mismatched"
+        project = read_config(project_path)[1].get("mcp_servers", {}).get("bb-huge")
+        global_server = read_config(global_path)[1].get("mcp_servers", {}).get("bb-huge")
+        if project and project.get("command") == "/usr/bin/zsh" and project.get("args") == expected_args("/usr/bin/python3"):
+            mcp, source = "ok", "project"
+        elif global_server and global_server.get("command") == "/usr/bin/zsh" and global_server.get("args") == expected_args():
+            mcp, source = "ok", "global"
+        else:
+            mcp, source = "missing_or_mismatched", None
     except (OSError, tomllib.TOMLDecodeError) as error:
-        mcp = f"invalid_config: {error}"
+        mcp, source = f"invalid_config: {error}", None
     return {
         "instructions": {"status": "ok" if (ROOT / "AGENTS.md").is_file() else "missing"},
         "skills": _skills(),
         "roles": _roles(),
         "opencode": _opencode(),
         "providers": {name: _version(name) for name in ("claude", "codex", "opencode")},
+        "tools": {"httpx": _httpx()},
         "generation": {
             "codex": _sync("sync_codex_harness.py"),
             "opencode": _sync("sync_opencode_harness.py"),
         },
-        "codex_mcp": {"status": mcp, "config": str(path)},
+        "codex_mcp": {"status": mcp, "source": source,
+                      "project_config": str(project_path), "global_config": str(global_path)},
         "portal": _portal(),
     }
 

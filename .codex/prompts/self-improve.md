@@ -42,7 +42,7 @@ Look for ONE concrete weakness, in priority order:
 - **A recurring hunt/lifecycle task with no reusable tool** → author a new
   `.codex/prompts/<name>.md` command (then install it, step 4) or a shared skill.
   This is how you *weaponize* the prompts folder over time — grow the arsenal.
-- **An underperforming competency** — check the latest `gym/reports/` scorecard
+- **An underperforming competency** — check the latest `gym/results/*/scorecard.json`
   (`scripts/bb_gym.py`); exploitation depth and chaining are the usual weak spots.
   Distil a concrete technique into the matching skill/reference.
 - **An unused Codex capability** that would help. Research it first (`codex --help`,

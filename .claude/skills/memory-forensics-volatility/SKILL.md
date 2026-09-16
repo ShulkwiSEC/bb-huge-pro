@@ -12,7 +12,7 @@ description: >-
 
 Before going deep, consider loading:
 
-- [traffic-analysis-pcap](../traffic-analysis-pcap/SKILL.md) for correlating network artifacts with memory findings
+- traffic-analysis-pcap for correlating network artifacts with memory findings
 - [steganography-techniques](../steganography-techniques/SKILL.md) if hidden data suspected in extracted files
 - [windows-privilege-escalation](../windows-privilege-escalation/SKILL.md) for understanding post-exploitation artifacts in memory
 

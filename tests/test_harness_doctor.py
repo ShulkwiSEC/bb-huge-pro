@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.harness_doctor import _skills, codex_config, install_codex_mcp, remove_codex_mcp
+from scripts.harness_doctor import _skills, codex_config, install_codex_mcp, remove_codex_mcp, report
 
 
 class HarnessDoctorTests(unittest.TestCase):
@@ -12,6 +12,13 @@ class HarnessDoctorTests(unittest.TestCase):
         result = _skills()
         self.assertNotIn(".agents/skills", result["shadow_paths"])
         self.assertIn(".claude/skills/academic-paper-reviewer", result["aliases"])
+        self.assertEqual(result["broken_links"], [])
+        self.assertTrue(result["generated_provider_paths"])
+
+    def test_project_codex_mcp_is_effective(self):
+        result = report()["codex_mcp"]
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["source"], "project")
 
     def test_managed_codex_mcp_round_trip_is_idempotent(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(

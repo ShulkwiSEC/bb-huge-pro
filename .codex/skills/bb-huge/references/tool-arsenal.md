@@ -17,6 +17,8 @@ when it's installed.
 5. **Scanner output is a lead, never a finding.** Manually reproduce every candidate and prove impact.
 6. Grow `memory/tools/<tool>.md` when a run yields a reusable invocation, caveat, or false-positive
    pattern (see `memory/tools/wpscan.md` for the shape). Then `memory/rebuild.sh`.
+7. **Close the proof.** After confirming a primitive, load `post-exploitation.md` and execute its
+   class-specific safe proof before handoff; otherwise keep the result as an observation.
 
 ## Wordlists (installed)
 - SecLists: `/usr/share/seclists/` (also `/usr/share/wordlists/seclists`)
@@ -28,7 +30,10 @@ when it's installed.
 
 ## Installed (this box)
 `ffuf gobuster dirb dirbuster feroxbuster wfuzz nuclei sqlmap wpscan nikto nmap masscan naabu
-subfinder amass httpx katana gau waybackurls hydra medusa john hashcat msfconsole whatweb curl jq`
+subfinder amass "$HOME/.go/bin/httpx" katana gau waybackurls hydra medusa john hashcat msfconsole whatweb curl jq`
+
+Use `"$HOME/.go/bin/httpx"` for ProjectDiscovery httpx on this host. Bare
+`httpx` resolves to `/usr/bin/httpx`, the unrelated Python HTTP client.
 
 ## Install-if-missing (record in memory/tools/)
 ```bash
@@ -52,7 +57,7 @@ git clone https://github.com/ticarpi/jwt_tool ~/tools/jwt_tool   # JWT
 subfinder -d $T -all -silent | anew $OUT/subs.txt
 amass enum -passive -d $T | anew $OUT/subs.txt
 dnsx -l $OUT/subs.txt -silent -a -resp | tee $OUT/resolved.txt
-httpx -l $OUT/subs.txt -silent -sc -title -tech-detect -json -o $OUT/httpx.json
+"$HOME/.go/bin/httpx" -l $OUT/subs.txt -silent -sc -title -tech-detect -json -o $OUT/httpx.json
 naabu -host $T -top-ports 1000 -silent            # ports (respect scope)
 katana -u https://$T -d 3 -jc -kf all -silent | anew $OUT/urls.txt
 gau --subs $T | anew $OUT/urls.txt ; echo $T | waybackurls | anew $OUT/urls.txt
@@ -83,7 +88,7 @@ nuclei -u https://$T -tags sqli,ssti,rce,xxe -o $OUT/nuclei_inj.txt
 ### XSS  (→ xss-hunter)
 ```bash
 dalfox url https://$T/search?q=FUZZ --waf-evasion -o $OUT/dalfox.txt
-gf xss < $OUT/urls.txt | qsreplace '"><svg onload=confirm(1)>' | httpx -silent -mc 200  # candidates
+gf xss < $OUT/urls.txt | qsreplace '"><svg onload=confirm(1)>' | "$HOME/.go/bin/httpx" -silent -mc 200  # candidates
 # ALWAYS confirm execution in a real browser (browser_navigate → browser_snapshot), not just reflection
 ```
 

@@ -32,6 +32,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+try:
+    from repair_skill_links import rewrite_catalog_links
+except ModuleNotFoundError:  # imported as scripts.sync_codex_harness in tests
+    from scripts.repair_skill_links import rewrite_catalog_links
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CLAUDE_DIR = REPO_ROOT / ".claude"
 CODEX_DIR = REPO_ROOT / ".codex"
@@ -103,6 +108,23 @@ def _kept_skills() -> set[str]:
         raise SystemExit(f"_KEEP_BASE names missing from .claude/skills: {sorted(missing)}")
     return keep
 
+
+def _source_files(name: str, keep_skills: set[str]):
+    """Yield source/relative pairs, traversing curated skill symlinks too."""
+    if name == "skills":
+        roots = [
+            (CLAUDE_DIR / "skills" / skill, Path("skills") / skill)
+            for skill in sorted(keep_skills)
+        ]
+    else:
+        roots = [(CLAUDE_DIR / name, Path(name))]
+    for root, prefix in roots:
+        if not root.is_dir():
+            continue
+        for source in root.rglob("*"):
+            if not source.is_dir() and "__pycache__" not in source.parts and source.suffix != ".pyc":
+                yield source, prefix / source.relative_to(root)
+
 _CANONICAL_REFS = {
     "`.claude/` is the hand-authored source": "@@CANONICAL_ROOT@@ is the hand-authored source",
     "canonical `.claude/` source": "canonical @@CANONICAL_ROOT@@ source",
@@ -156,17 +178,7 @@ def _generate() -> dict[Path, bytes]:
     keep_skills = _kept_skills()
 
     for name in SYNCED_DIRS:
-        source_root = CLAUDE_DIR / name
-        if not source_root.is_dir():
-            continue
-        for source in source_root.rglob("*"):
-            if source.is_dir() or "__pycache__" in source.parts or source.suffix == ".pyc":
-                continue
-            rel = source.relative_to(CLAUDE_DIR)
-            # Curate the Codex skills catalog to fit its context budget: only
-            # materialize kept skills. rel is skills/<skill>/... for skill files.
-            if rel.parts[0] == "skills" and len(rel.parts) > 1 and rel.parts[1] not in keep_skills:
-                continue
+        for source, rel in _source_files(name, keep_skills):
             # harness-integrity.md names every provider dir by design — copy it
             # byte-for-byte; a .claude/->.codex/ rewrite would corrupt its comparison.
             if source.name == "harness-integrity.md":
@@ -176,6 +188,7 @@ def _generate() -> dict[Path, bytes]:
                 text = source.read_text(errors="replace")
                 if source.name == "SKILL.md":
                     text = _normalize_skill(text)
+                    text = rewrite_catalog_links(text, CLAUDE_DIR / "skills", keep_skills)
                 text = _rewrite(text)
                 desired[rel] = text.encode()
             else:
