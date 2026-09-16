@@ -11,6 +11,16 @@ access + login secret + a lifecycle status, scoped to `(program, label)`.
 - You need a **second** account (attacker vs victim) to prove IDOR/BOLA/priv-esc.
 - An existing account got locked/rate-limited (`status=burned`) and you need a fresh one.
 
+### Intigriti exception
+
+For an Intigriti program, use the platform's **Bug Bounty Tester Account Mail**
+`<intigriti_username>@intigriti.me` as the login identifier when supplied. For
+this operator that is `shulkwisec@intigriti.me`. Record it with
+`bb_add_identity(..., email_provider="manual")`; do not call
+`bb_provision_identity` just to recreate this address. The address is not an
+inbox credential, so request or retrieve the target password, verification
+channel, and session independently.
+
 Don't use it to farm accounts for volume, to evade a target's abuse controls, or
 on any program where policy forbids account creation. That's what the gate enforces.
 

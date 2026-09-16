@@ -7,6 +7,19 @@ follow the platform-agnostic triage/verdict contract in `rules/reporting.md`.
 Onboarding a new Intigriti program (not submitting)? Follow
 `skills/bb-huge/references/intigriti-program-init.md` — the reusable init playbook.
 
+## Intigriti tester account email
+
+Intigriti programs provide a **Bug Bounty Tester Account Mail** address in the
+form `<intigriti_username>@intigriti.me`. Use that address as the target-account
+login identifier for Intigriti programs instead of inventing a disposable
+address. For this operator, the address is `shulkwisec@intigriti.me`.
+
+Record it with `bb_add_identity` using `email_provider="manual"` and a label such
+as `intigriti-tester`; the address alone does not grant mailbox or account
+access, so obtain/store any required password, OTP, or session separately. Keep
+the normal self-registration gate and program policy checks for any additional
+accounts.
+
 ## Sign your work with YOUR OWN provider name (load-bearing)
 
 You run under exactly one provider harness — the one your system prompt pins with
