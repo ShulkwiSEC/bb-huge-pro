@@ -1,6 +1,5 @@
 import json
 import subprocess
-import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,67 +54,6 @@ class ContinuityTests(unittest.TestCase):
                    expected_head=worker, ref="refs/workers/session-1")
         self.assertEqual(read_head(self.root), aggregate)
         self.assertNotEqual(read_ref(self.root, "refs/workers/session-1"), aggregate)
-
-    def test_workspace_sync_skips_swarm_workers(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_workspace_sync.py"
-        is_worker = runpy.run_path(hook)["is_worker"]
-        self.assertFalse(is_worker(self.root))
-        (self.root / ".bb-worktree.json").write_text("{}")
-        self.assertTrue(is_worker(self.root))
-
-    def test_codex_stop_continues_active_mission_once(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
-        stop_output = runpy.run_path(hook)["_codex_stop_output"]
-        state = {"phase": "hunting", "next_action": "Test the next in-scope host."}
-        self.assertEqual(stop_output(state, {})["decision"], "block")
-        self.assertEqual(stop_output({**state, "stop_continuation_count": 2}, {})["decision"], "block")
-        self.assertEqual(stop_output({**state, "stop_continuation_count": 3}, {}), {})
-        self.assertEqual(stop_output({**state, "phase": "completed"}, {}), {})
-
-    def test_checkpoint_hook_tolerates_legacy_and_missing_mission(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
-        mission_of = runpy.run_path(hook)["_mission_of"]
-        self.assertEqual(mission_of({"mission": {"id": "m", "kind": "development"}})["id"], "m")
-        legacy = mission_of({"program_id": 18, "status": "active"})
-        self.assertEqual((legacy["id"], legacy["kind"], legacy["program_id"]), ("program-18", "program", 18))
-        self.assertEqual(mission_of({})["kind"], "development")
-
-    def test_checkpoint_hook_runs_over_legacy_head_with_progress(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
-        initialize(self.root, {"program_id": 18, "status": "active", "next_action": "keep going"}, actor="codex")
-        (self.root / ".bb-hunt-progress").write_text("## Status\nactive\n\n## Objective\ntest\n")
-        process = subprocess.run(["python", str(hook), "--provider", "claude", "--event", "session_start"],
-                                 cwd=self.root, input=b"{}", capture_output=True)
-        self.assertEqual(process.returncode, 0, process.stderr)
-        self.assertEqual(read_checkpoint(self.root)["state"]["mission"]["id"], "program-18")
-
-    def test_opencode_checkpoint_does_not_wait_for_tui_stdin(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
-        process = subprocess.Popen(
-            ["python", str(hook), "--provider", "opencode", "--event", "session.idle"],
-            cwd=self.root, stdin=subprocess.PIPE,
-        )
-        try:
-            self.assertEqual(process.wait(timeout=2), 0)
-        finally:
-            if process.poll() is None:
-                process.kill()
-            if process.stdin:
-                process.stdin.close()
-
-    def test_opencode_workspace_sync_does_not_wait_for_tui_stdin(self):
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_workspace_sync.py"
-        process = subprocess.Popen(
-            ["python", str(hook), "--provider", "opencode", "--tool", "bb_update_program"],
-            cwd=self.root, stdin=subprocess.PIPE,
-        )
-        try:
-            self.assertEqual(process.wait(timeout=2), 0)
-        finally:
-            if process.poll() is None:
-                process.kill()
-            if process.stdin:
-                process.stdin.close()
 
     def test_legacy_progress_becomes_structured_state(self):
         state = state_from_progress(
@@ -189,12 +127,7 @@ class ContinuityTests(unittest.TestCase):
         self.assertFalse((worker / ".claude").is_symlink())
         self.assertEqual((worker / ".claude" / "settings.json").read_text(), "{}\n")
         self.assertTrue((worker / ".bb-continuity").is_symlink())
-        aggregate_before_hook = read_head(self.root)
-        hook = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "provider_checkpoint_hook.py"
-        subprocess.run(["python", str(hook), "--provider", "codex", "--event", "stop"], cwd=worker,
-                       input=json.dumps({"cwd": str(worker), "session_id": "session-1"}), text=True, check=True)
-        self.assertEqual(read_head(self.root), aggregate_before_hook)
-        self.assertNotEqual(read_ref(self.root, data["continuity_ref"]), aggregate_before_hook)
+        self.assertNotEqual(read_ref(self.root, data["continuity_ref"]), aggregate)
         renewed = subprocess.run(
             [str(cli), "--root", str(worker), "swarm", "renew", "--owner", "codex/session-1", "--json"],
             text=True, capture_output=True, check=True,

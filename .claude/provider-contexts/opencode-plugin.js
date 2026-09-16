@@ -1,8 +1,5 @@
-/** Canonical source for the generated OpenCode-native continuity hooks. */
-const PROTECTED = [
-  ".codex/agents", ".codex/rules",
-  ".opencode/agents", ".opencode/rules",
-];
+/** Canonical source for the generated OpenCode write guard. */
+const PROTECTED = [".codex/", ".opencode/"];
 
 function pathOf(args) {
   return args?.filePath || args?.filepath || args?.path || args?.filename || "";
@@ -26,23 +23,9 @@ function reason(path) {
 }
 
 export const BbHugeWriteGuard = async ({ $ }) => ({
-  event: async ({ event }) => {
-    if (event.type === "session.compacted" || event.type === "session.idle") {
-      await $`python3 .opencode/hooks/provider_checkpoint_hook.py --provider opencode --event ${event.type}`;
-    }
-  },
-  "experimental.session.compacting": async (_input, output) => {
-    output.context.push("Your continuity is checkpointed automatically by the harness — resume from .bb-continuity/HEAD and keep hunting; do not hand-write state files.");
-    await $`python3 .opencode/hooks/provider_checkpoint_hook.py --provider opencode --event pre-compact`;
-  },
   "tool.execute.before": async (_input, output) => {
     const path = pathOf(output?.args);
     const blocked = reason(path);
     if (blocked) throw new Error(`[WRITE_BLOCKED] ${blocked}: ${path}`);
-  },
-  "tool.execute.after": async (input, output) => {
-    const tool = String(input?.tool || input?.name || output?.tool || "");
-    if (!tool.includes("bb_") || !/(create|log|update|patch|delete|promote|save|add|import|generate|answer|claim|release)/i.test(tool)) return;
-    await $`python3 .opencode/hooks/provider_workspace_sync.py --provider opencode --tool ${tool}`;
   },
 });

@@ -32,43 +32,6 @@
           }
         ]
       }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "^mcp__bb-huge__",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider_workspace_sync.py\" --provider claude",
-            "timeout": 20,
-            "statusMessage": "syncing portal records to workspace"
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider_checkpoint_hook.py\" --provider claude --event pre-compact",
-            "timeout": 10,
-            "statusMessage": "checkpointing continuity"
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${CLAUDE_PROJECT_DIR}/.claude/hooks/provider_checkpoint_hook.py\" --provider claude --event stop",
-            "timeout": 10,
-            "statusMessage": "checkpointing continuity"
-          }
-        ]
-      }
     ]
   }
 }

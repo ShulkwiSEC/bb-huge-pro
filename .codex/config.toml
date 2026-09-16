@@ -1,7 +1,20 @@
 model_reasoning_effort = "high"
 
 [features]
+browser_use = true
+browser_use_external = true
+browser_use_full_cdp_access = true
+enable_request_compression = true
+goals = true
 hooks = true
+memories = false
+multi_agent = true
+prevent_idle_sleep = true
+remote_compaction_v2 = true
+shell_snapshot = true
+skill_search = true
+unified_exec = true
+unified_exec_tty = true
 
 [hooks]
 [[hooks.PreToolUse]]
@@ -9,25 +22,6 @@ matcher = "^(Write|Edit|MultiEdit|ApplyPatch|apply_patch)$"
 [[hooks.PreToolUse.hooks]]
 type = "command"
 command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_write_guard.py" --provider codex'
-timeout = 10
-
-[[hooks.PreCompact]]
-[[hooks.PreCompact.hooks]]
-type = "command"
-command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py" --provider codex --event pre-compact'
-timeout = 10
-
-[[hooks.PostToolUse]]
-matcher = "^mcp__bb-huge__"
-[[hooks.PostToolUse.hooks]]
-type = "command"
-command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_workspace_sync.py" --provider codex'
-timeout = 20
-
-[[hooks.Stop]]
-[[hooks.Stop.hooks]]
-type = "command"
-command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_checkpoint_hook.py" --provider codex --event stop'
 timeout = 10
 
 [agents]

@@ -90,25 +90,20 @@ Prefer specific note-title phrasing over vague questions.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
    that should retrieve it. Record the rebuild and retrieval result in progress.
 
-## Persistent execution cursor (hook-owned — do not hand-maintain)
+## Persistent execution cursor
 
-The harness persists lifecycle state for you. Lifecycle hooks
-(`.codex/hooks/provider_checkpoint_hook.py` on Stop/PreCompact, backed by
-`app/continuity.py`) snapshot `.bb-continuity/` automatically and derive the
-checkpoint from the portal and the current `.bb-hunt-progress`. Do **not** spend
-hunting context re-writing a multi-field cursor, appending the `.jsonl` ledger, or
-running `bb-continuity add`/`commit` after every action — the hooks do that. The
-immutable continuity checkpoints are the audit trail; `.bb-hunt-progress` and its
-`.jsonl` are a compatibility view the hooks maintain.
+`.bb-continuity/HEAD` is the concurrency-protected cursor. At session start, read
+it with `./bb-continuity status`. At a meaningful state transition and before
+compaction, handoff, or yield, stage one complete state document with
+`./bb-continuity add --state <state.json>` and commit it with
+`./bb-continuity commit --actor <provider> --message <reason>`. Do not checkpoint
+after every request; portal records already preserve observations, claims, and
+evidence. `.bb-hunt-progress*` is a compatibility view, not an input that may steer
+live continuation.
 
-Your only cursor duty: at session start read `.bb-continuity/HEAD` (or
-`./bb-continuity status`) to resume; and when you finish a turn, hand off, or yield,
-leave **one line** in `.bb-hunt-progress` — the single next action (owner + expected
-evidence) plus any new record/claim IDs. That one line is enough for the hook to
-checkpoint a complete state. Everything else is hunting.
-
-Portal records stay the source of truth for findings, claims, and evidence; a
-PostToolUse hook mirrors them to the workspace, so you never hand-copy portal state.
+Portal records stay the source of truth for findings, claims, and evidence. Flask
+refreshes the workspace mirror after successful API mutations, so providers do not
+run a second post-tool sync.
 Parallel workers use `bb-continuity swarm` worktrees (`refs/workers/<id>` from
 `.bb-worktree.json`); only the lead advances aggregate `HEAD`. A stale-head rejection
 means another provider advanced the mission — reload and merge, never overwrite.

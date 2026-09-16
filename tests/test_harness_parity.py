@@ -74,11 +74,31 @@ class HarnessParityTests(unittest.TestCase):
         # OpenCode is a fully independent harness: it owns its skills/hooks (never
         # borrows Claude's at runtime — harness-integrity).
         self.assertTrue((REPO / ".opencode" / "skills" / "bb-huge" / "SKILL.md").is_file())
-        self.assertTrue((REPO / ".opencode" / "hooks" / "provider_checkpoint_hook.py").is_file())
+        self.assertTrue((REPO / ".opencode" / "hooks" / "provider_write_guard.py").is_file())
+        self.assertFalse((REPO / ".opencode" / "hooks" / "provider_checkpoint_hook.py").exists())
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
         self.assertEqual(codex_config["model_reasoning_effort"], "high")
+        self.assertEqual(
+            codex_config["features"],
+            {
+                "browser_use": True,
+                "browser_use_external": True,
+                "browser_use_full_cdp_access": True,
+                "enable_request_compression": True,
+                "goals": True,
+                "hooks": True,
+                "memories": False,
+                "multi_agent": True,
+                "prevent_idle_sleep": True,
+                "remote_compaction_v2": True,
+                "shell_snapshot": True,
+                "skill_search": True,
+                "unified_exec": True,
+                "unified_exec_tty": True,
+            },
+        )
         self.assertTrue(codex_config["agents"]["enabled"])
         self.assertEqual(codex_config["agents"]["max_concurrent_threads_per_session"], 3)
         self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "high")
@@ -175,12 +195,10 @@ class HarnessParityTests(unittest.TestCase):
         hooks_rule = (REPO / ".codex/rules/hooks.md").read_text()
         self.assertIn("`.claude/` is the hand-authored source", hooks_skill)
         self.assertIn("Canonical scripts live in `.claude/hooks/`", hooks_skill)
-        self.assertIn("shared deterministic Python behavior in `.claude/hooks/`", hooks_skill)
         self.assertIn("generated `.codex/hooks/`", hooks_skill)
-        self.assertIn("canonical `.claude/` sources", hooks_rule)
-        self.assertIn("executable scripts under `.claude/hooks/`", hooks_rule)
-        self.assertIn("implementation is `.claude/hooks/provider_workspace_sync.py`", hooks_rule)
-        self.assertIn("generated provider rules/agents", hooks_rule)
+        self.assertIn("`.claude/` is the hand-authored source", hooks_rule)
+        self.assertIn("canonical `.claude/` source", hooks_rule)
+        self.assertIn("Native Goal mode owns continuation", hooks_skill)
 
     def test_canonical_agents_do_not_reference_missing_opencode_skills(self):
         for path in (REPO / ".claude/agents").glob("*.md"):

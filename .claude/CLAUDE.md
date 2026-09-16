@@ -31,10 +31,10 @@ see `.claude/rules/memory.md`.
 
 Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act → Verify.
 Run `./bb-continuity status` / read `.bb-continuity/HEAD` before program work to
-resume. The lifecycle hooks checkpoint immutable continuity state for you on turn
-end and compaction — do NOT hand-run `bb-continuity add`/`commit` or hand-write the
-cursor each cycle; at most leave one line in `.bb-hunt-progress` naming the next
-action, and spend the rest on hunting (see `memory.md` §Persistent execution cursor).
+resume. Checkpoint exact observed state with `bb-continuity add` and
+`bb-continuity commit` at meaningful milestones and before compaction, handoff, or
+yield—not after every request. Native Goal mode owns continuation; hooks never
+inject hunting directions (see `memory.md` §Persistent execution cursor).
 The workspace `.git/` versions artifacts separately and Git commits require operator
 authorization. Claim each task before parallel dispatch, renew long claims with the
 same owner, and yield only with an explicit terminal state and resumable next action.
