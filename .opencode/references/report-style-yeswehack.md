@@ -16,6 +16,7 @@ The form can auto-generate a title, but write a specific one:
 ## Body sections (YWH's canonical structure)
 ```
 ## Description
+[FEATURE CONTEXT: what the feature does, who uses it, what data it handles].
 What the vulnerability is. (The CWE is set via the form's bug-type field —
 do NOT repeat the CWE inline.)
 

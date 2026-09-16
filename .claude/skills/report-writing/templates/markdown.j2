@@ -1,0 +1,41 @@
+{# Markdown report template for HackerOne, Bugcrowd, YesWeHack, Intigriti.
+   Render directly: python -c "from jinja2 import Environment, FileSystemLoader; print(Environment(loader=FileSystemLoader('templates')).get_template('markdown.j2').render(f=<dict>))" #}
+{% from '_base.j2' import feature_context, cvss_line, severity_line, poc_script_section, remediation_section with context %}
+
+{% set f = f | default({}) %}
+# {{ f.title | default("[Vuln type] in " ~ f.component | default("feature") ~ " allows " ~ f.impact_summary | default("impact")) }}
+
+## Summary
+{{ feature_context(f) }}
+{{ f.summary | default("This report describes a " ~ f.cwe | default("security") ~ " vulnerability in " ~ f.endpoint | default("the target") ~ ".") }}
+
+## Severity
+{{ severity_line(f) }}
+
+## Affected Asset
+`{{ f.target_url | default("https://target.example.com") }}`
+
+## Steps to Reproduce
+{% for step in f.steps | default(["Send the crafted request to the endpoint."]) %}
+{{ loop.index }}. {{ step }}
+{% endfor %}
+
+## Proof of Concept
+{% if f.poc_code is defined %}
+```{{ f.poc_lang | default("http") }}
+{{ f.poc_code }}
+```
+{% endif %}
+{% if f.poc_response is defined %}
+Response:
+
+```http
+{{ f.poc_response }}
+```
+{% endif %}
+{{ poc_script_section(f) }}
+
+## Impact
+{{ f.impact | default("An attacker can " ~ f.impact_summary | default("access unauthorized data") ~ ".") }}
+
+{{ remediation_section(f) }}

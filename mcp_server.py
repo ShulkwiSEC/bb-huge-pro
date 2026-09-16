@@ -379,6 +379,44 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_dump_attachments",
+        "description": (
+            "Render a finding's report from Jinja2 templates, package PoC scripts "
+            "and media files, and dump everything to the program workspace filesystem "
+            "mirror. Returns paths to all written files. Use after confirming a finding "
+            "to produce the filesystem mirror alongside the portal record."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["finding_id"],
+            "properties": {
+                "finding_id": {
+                    "type": "integer",
+                    "description": "Finding ID to render and dump",
+                },
+                "template": {
+                    "type": "string",
+                    "description": "Jinja2 template name (default: auto-detect from platform)",
+                    "default": "auto",
+                },
+                "output_dir": {
+                    "type": "string",
+                    "description": "Override output directory (default: programs/<workspace_slug>/findings/)",
+                },
+                "include_poc": {
+                    "type": "boolean",
+                    "description": "Include PoC script in dump (default: true)",
+                    "default": True,
+                },
+                "include_media": {
+                    "type": "boolean",
+                    "description": "Include attached media files (default: true)",
+                    "default": True,
+                },
+            },
+        },
+    },
+    {
         "name": "bb_search_similar",
         "description": (
             "Search for existing findings similar to what you're about to log. "
@@ -1956,6 +1994,123 @@ def dispatch(name: str, args: dict) -> Any:
             )
         except Exception as e:
             return {"error": str(e)}
+
+    elif name == "bb_dump_attachments":
+        import shutil
+        from pathlib import Path
+
+        fid = args["finding_id"]
+        finding = api_get(f"/findings/{fid}")
+        if "error" in finding:
+            return finding
+
+        program_id = finding.get("program_id")
+        program = api_get(f"/programs/{program_id}")
+        workspace_slug = program.get("workspace_slug", f"program-{program_id}")
+
+        # Determine output directory
+        base_dir = Path(args.get("output_dir") or f"programs/{workspace_slug}/findings")
+        base_dir.mkdir(parents=True, exist_ok=True)
+
+        slug = finding.get("title", "").lower()
+        slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")[:60]
+        written_files = []
+
+        # Render report from Jinja2 template
+        try:
+            from jinja2 import Environment, FileSystemLoader
+
+            template_dir = Path(".claude/skills/report-writing/templates")
+            env = Environment(loader=FileSystemLoader(str(template_dir)), autoescape=False)
+
+            # Auto-detect template from platform
+            template_name = args.get("template", "auto")
+            if template_name == "auto":
+                platform = (finding.get("platform") or "").lower()
+                if "bugbounty" in platform or "bbsa" in platform:
+                    template_name = "bugbountysa.j2"
+                else:
+                    template_name = "markdown.j2"
+
+            template = env.get_template(template_name)
+
+            # Build finding dict for template
+            f_data = {
+                "title": finding.get("title", ""),
+                "component": finding.get("target", ""),
+                "endpoint": finding.get("target", ""),
+                "target_url": finding.get("target", ""),
+                "summary": finding.get("description", ""),
+                "severity": finding.get("severity", "Medium"),
+                "cwe": finding.get("cwe", ""),
+                "cvss_vector": "",
+                "cvss_score": finding.get("cvss", ""),
+                "impact": finding.get("description", ""),
+                "remediation": "",
+                "poc_code": finding.get("poc", ""),
+                "poc_lang": "http",
+                "steps": [],
+                "feature_what": "",
+            }
+
+            # Try to extract structured fields from description
+            desc = finding.get("description", "")
+            if "## Summary" in desc:
+                parts = desc.split("## Summary", 1)
+                if len(parts) > 1:
+                    f_data["summary"] = parts[1].split("##")[0].strip()
+
+            if "## Remediation" in desc:
+                parts = desc.split("## Remediation", 1)
+                if len(parts) > 1:
+                    f_data["remediation"] = parts[1].split("##")[0].strip()
+
+            rendered = template.render(f=f_data)
+
+            report_path = base_dir / f"{fid}-{slug}.md"
+            report_path.write_text(rendered)
+            written_files.append(str(report_path))
+        except Exception as e:
+            written_files.append(f"template-error: {e}")
+
+        # Copy PoC script if present and requested
+        if args.get("include_poc", True):
+            for note in api_get(f"/findings/{fid}/notes") if isinstance(api_get(f"/findings/{fid}/notes"), list) else []:
+                content = note.get("content", "")
+                if "poc_" in content and (".py" in content or ".sh" in content):
+                    # Extract script path from note
+                    import re as _re
+                    match = _re.search(r"(poc_\S+\.(?:py|sh))", content)
+                    if match:
+                        script_name = match.group(1)
+                        for candidate in [Path(script_name), Path("programs") / workspace_slug / "findings" / script_name]:
+                            if candidate.exists():
+                                dest = base_dir / script_name
+                                shutil.copy2(candidate, dest)
+                                written_files.append(str(dest))
+                                break
+
+        # Copy media files if requested
+        if args.get("include_media", True):
+            for artifact in finding.get("artifacts", []):
+                fname = artifact.get("filename", "")
+                if fname and any(fname.lower().endswith(ext) for ext in (".gif", ".mp4", ".webm", ".png", ".jpg", ".jpeg")):
+                    content = artifact.get("content", "")
+                    if content:
+                        import base64 as b64
+                        try:
+                            media_path = base_dir / fname
+                            media_path.write_bytes(b64.b64decode(content))
+                            written_files.append(str(media_path))
+                        except Exception:
+                            pass
+
+        return {
+            "finding_id": fid,
+            "workspace": str(base_dir),
+            "files_written": written_files,
+            "template_used": template_name if 'template_name' in dir() else "auto",
+        }
 
     elif name == "bb_search_similar":
         qs = _qs(args)

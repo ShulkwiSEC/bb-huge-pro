@@ -9,7 +9,12 @@ Concrete, no fluff. e.g. `IDOR in /api/invoice/{id} leaking other tenants' invoi
 ## Structure (use these H2/H3 headers)
 ```
 ## Summary
-One-paragraph what + impact.
+One-paragraph feature context + what + impact. Open with what the feature DOES,
+not what the bug is. E.g. "The Order History feature at /api/v2/orders/{id}
+lets authenticated customers retrieve past purchases, including billing address
+and partial payment info. An IDOR vulnerability in this endpoint allows any
+authenticated user to access any other user's order records by manipulating the
+{id} parameter."
 
 ## Affected Asset
 `https://target/...`
