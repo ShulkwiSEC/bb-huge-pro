@@ -46,16 +46,22 @@ Full SOP: `.opencode/skills/bb-huge/references/identity-management.md`. Read it 
 
 ## Always available
 
-Self-registering test accounts is always allowed — `bb_provision_identity` needs no
+Self-registering test accounts is available when policy allows it — `bb_provision_identity` needs no
 operator approval. Read `bb_get_program_brief` for the target's signup/login details,
 then provision within the program's scope/policy.
+
+For Intigriti, first use the program's Bug Bounty Tester Account Mail
+`<intigriti_username>@intigriti.me` as the login identifier (this operator:
+`shulkwisec@intigriti.me`). Record it with `bb_add_identity` and
+`email_provider="manual"`; do not provision a disposable inbox for that address.
+The email address alone does not provide credentials or mailbox access.
 
 Never create accounts on a program whose policy forbids it, and never to evade a
 target's abuse/rate controls.
 
 ## What you do
 
-1. **Provision** — `bb_provision_identity(program_id, label="attacker")` mints a
+1. **Provision** — For non-Intigriti targets, `bb_provision_identity(program_id, label="attacker")` mints a
    disposable inbox (mail.tm/mail.gw). Status → `email_ready`.
 2. **Register** — drive the target's signup with that email. Use the connected
    browser MCP (browsermcp: `browser_navigate`/`browser_type`/`browser_click`/

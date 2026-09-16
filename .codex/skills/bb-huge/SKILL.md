@@ -273,6 +273,8 @@ Read it before running an Intigriti init. Summary:
 4. Capture behaviour-changing RoE rules into notes + bb_save_context:
    safe harbour, automated-scanner rule (a restriction or "no scanners" wording
    is a HARD manual-only constraint), disclosure policy, SLAs/bounty (VDP = 0).
+   Also save the Intigriti Bug Bounty Tester Account Mail as
+   `tester_account_email`; for this operator it is `shulkwisec@intigriti.me`.
 ```
 
 **Only escalate to user for**: credentials, API keys, focus areas.

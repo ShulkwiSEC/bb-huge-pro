@@ -14,6 +14,14 @@ no operator Q&A unless a login/credential is actually needed.
 - Portal is running (default `http://127.0.0.1:5500` — **not** :5000; see the
   workspace step). `DEV_KEY` and `BB_HUGE_URL` live in `.env`.
 
+## 0.1 Tester account email
+Every Intigriti program exposes a **Bug Bounty Tester Account Mail** in the
+form `<intigriti_username>@intigriti.me`. For this operator, use
+`shulkwisec@intigriti.me` as the target-account login identifier. If an identity
+record is useful during init, save it with `bb_add_identity` and
+`email_provider="manual"` (the address is not a disposable inbox). Do not infer
+that the address provides mailbox access or credentials; those remain separate.
+
 ## 1. Find the program GUID + company handle
 `get_programs(limit=500)` returns the full catalogue, which **overflows the tool
 output limit and is auto-saved to a file** (the error message prints the path).
@@ -85,8 +93,9 @@ asset from step 3, each with `environment` and tier in `notes`.
 
 ## 7. Save pre-hunt context
 `bb_save_context(program_id, data={...})` — platform, handle, scope (web +
-mobile), safe harbour, the scanner rule, disclosure rule, SLAs/bounty. This is
-what stops future sessions from re-asking.
+mobile), safe harbour, the scanner rule, disclosure rule, SLAs/bounty, and
+`tester_account_email: "shulkwisec@intigriti.me"`. This is what stops future
+sessions from re-asking.
 
 ## 8. Logo (self-host — Intigriti has no bbsa avatar)
 Scrape the brand site for a real logo and self-host it (portal serves
