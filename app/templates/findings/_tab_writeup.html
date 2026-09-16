@@ -1,14 +1,16 @@
 <section class="finding-panel is-active" id="tab-writeup" role="tabpanel" aria-labelledby="tab-button-writeup" tabindex="0">
-  <article class="writeup-section">
+  {% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
+  <article class="writeup-section{{ ' writeup-section--bbsa' if platform in ('bugbounty.sa', 'bugbountysa') }}">
     <div class="section-content">
-      {% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
       {% if finding.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ finding.description }}</textarea>{% if platform in ('bugbounty.sa', 'bugbountysa') %}{% include "findings/_writeup_bugbountysa.html" %}{% else %}<div class="md-body writeup-content">{{ finding.description|report_md|safe }}</div>{% endif %}{% else %}<div class="empty-state"><strong>No description yet</strong><span>Add the impact and root cause before submission.</span></div>{% endif %}
     </div>
   </article>
+  {% if platform not in ('bugbounty.sa', 'bugbountysa') %}
   <article class="writeup-section">
     <div class="section-content">
       <div class="section-heading"><div><span>Verification</span><h3>PoC / Steps</h3></div>{% if finding.poc %}<button class="copy-action" type="button" data-copy-target="raw-poc">⎘ Copy</button>{% endif %}</div>
       {% if finding.poc %}<textarea id="raw-poc" class="raw-copy-source" readonly>{{ finding.poc }}</textarea><div class="md-body writeup-content">{{ finding.poc|report_md|safe }}</div>{% else %}<div class="empty-state"><strong>No proof of concept yet</strong><span>Add deterministic reproduction steps and the observed result.</span></div>{% endif %}
     </div>
   </article>
+  {% endif %}
 </section>

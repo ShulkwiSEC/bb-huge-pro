@@ -71,6 +71,13 @@ flowchart LR
 $\varphi(n)$
 ````
 
+For Bugbounty.sa findings, the Writeup tab renders the four submission fields
+from the `## Summary`, `## Proof of Concept`, `## Impact`, and `## Remediation`
+sections in `description`. It does not render the separate `poc` field again,
+because that content belongs inside the platform's Proof of Concept section.
+The preview keeps Quill's submission markup but uses the portal's dark surfaces,
+typography, semantic colors, responsive spacing, and code treatment.
+
 Python-Markdown differs from GitHub Markdown: a list needs a blank line before
 it, and a single newline does not create a line break.
 
