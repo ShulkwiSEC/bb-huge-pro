@@ -464,6 +464,18 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(result["decision"], "NEEDS_VALIDATION")
         self.assertTrue(any("concrete security consequence" in m for m in result["missing_evidence"]))
 
+    def test_boolean_demonstrated_value_returns_structured_validation_error(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        response = self.client.post("/api/v1/evaluations/run", json={
+            "hypothesis_id": hypothesis["id"],
+            "phase": "validation",
+            "facts": {"impact": {"demonstrated": True}},
+        }, headers=self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["error"]["code"], "INVALID_EVALUATION")
+        self.assertEqual(response.get_json()["error"]["message"], "facts.impact.demonstrated must be an array")
+
     def test_unexecuted_poc_blocks_submission_readiness(self):
         program, finding, asset, endpoint, artifacts = self.approve_and_promote()
         self.client.post("/api/v1/artifacts", json={
