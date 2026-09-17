@@ -40,6 +40,13 @@ input[type="search"]::-webkit-search-cancel-button { cursor: pointer; filter: in
 .programs-filters span { margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
 #programs-count { flex: none; color: var(--muted); font-size: 10px; }
 
+.programs-sections { display: grid; gap: 30px; }
+.programs-platform { min-width: 0; }
+.platform-heading { display: flex; align-items: baseline; gap: 9px; margin-bottom: 10px; }
+.platform-heading h2 { color: var(--text); font-size: 14px; font-weight: 700; text-transform: capitalize; }
+.platform-heading span { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.platform-heading::after { content: ""; height: 1px; flex: 1; margin-left: 3px; background: var(--border); }
+
 .programs-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
@@ -108,6 +115,7 @@ input[type="search"]::-webkit-search-cancel-button { cursor: pointer; filter: in
   .programs-controls { grid-template-columns: 1fr 1fr; }
   .programs-subbar { align-items: flex-start; flex-direction: column; gap: 8px; }
   .programs-filters { width: 100%; }
+  .programs-sections { gap: 24px; }
   .programs-list { gap: 10px; }
   .program-row { min-height: 196px; }
 }
