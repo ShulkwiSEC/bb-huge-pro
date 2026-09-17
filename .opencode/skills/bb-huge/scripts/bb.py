@@ -4,12 +4,16 @@
 import argparse
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.3.0"
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from _bbenv import load_env  # noqa: E402
 
@@ -17,6 +21,15 @@ load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
 HEADERS = {"Content-Type": "application/json", "X-Dev-Key": DEV_KEY}
+REPO_ROOT = Path(__file__).resolve().parents[4]
+GRAPH_PATH = REPO_ROOT / "graphify-out" / "graph.json"
+GRAPH_PYTHON = REPO_ROOT / "graphify-out" / ".graphify_python"
+
+
+class CliError(Exception):
+    def __init__(self, code, message, fix, exit_code=1, transient=False):
+        super().__init__(message)
+        self.code, self.fix, self.exit_code, self.transient = code, fix, exit_code, transient
 
 
 def req(method, path, body=None):
@@ -169,6 +182,103 @@ def cmd_workspace(args):
            ["Open the workspace path returned above.", "Run: rg --files observations hypotheses findings surface"])
 
 
+def graph_query(question, budget):
+    if not GRAPH_PATH.is_file():
+        raise CliError("GRAPH_NOT_FOUND", f"knowledge graph not found at {GRAPH_PATH}",
+                       "Run: memory/rebuild.sh", 3)
+    command = graphify_command()
+    result = subprocess.run(
+        [*command, "query", question, "--graph", str(GRAPH_PATH), "--budget", str(budget)],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip() or f"graphify exited {result.returncode}"
+        raise CliError("GRAPH_QUERY_FAILED", detail,
+                       "Run: memory/rebuild.sh, then retry the query")
+    return {"query": question, "graph": str(GRAPH_PATH), "result": result.stdout.strip()}
+
+
+def graphify_command():
+    command = None
+    if GRAPH_PYTHON.is_file():
+        interpreter = GRAPH_PYTHON.read_text(encoding="utf-8").strip()
+        if interpreter and Path(interpreter).is_file():
+            command = [interpreter, "-m", "graphify"]
+    if command is None:
+        executable = shutil.which("graphify")
+        if executable:
+            command = [executable]
+    if command is None:
+        raise CliError("GRAPHIFY_NOT_FOUND", "graphify is not installed",
+                       "Install graphifyy, then run: memory/rebuild.sh", 78)
+    return command
+
+
+def script_feedback(method):
+    records = []
+    for path in sorted((REPO_ROOT / "graphify-out" / "memory").glob("script_feedback_*.md")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        header = text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else ""
+        nodes = re.search(r'^source_nodes:\s*(\[.*\])$', header, re.MULTILINE)
+        outcome = re.search(r'^outcome:\s*"?([^"\n]+)', header, re.MULTILINE)
+        if not nodes or not outcome:
+            continue
+        try:
+            source_nodes = json.loads(nodes.group(1))
+        except json.JSONDecodeError:
+            continue
+        if method in source_nodes:
+            records.append({"path": str(path), "outcome": outcome.group(1)})
+    return records
+
+
+def rate_script(args):
+    outcome = "useful" if args.like else "dead_end"
+    sentiment = "like" if args.like else "dislike"
+    question = f"Script library feedback: {args.term}"
+    answer = f"{sentiment}: {args.reason}"
+    plan = {"method": args.term, "sentiment": sentiment, "outcome": outcome, "reason": args.reason}
+    if args.dry_run:
+        return emit(plan, args, None if args.json else f"Would rate {args.term}: {sentiment}")
+    result = subprocess.run(
+        [*graphify_command(), "save-result", "--question", question, "--answer", answer,
+         "--type", "script_feedback", "--nodes", args.term, "--outcome", outcome],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    if result.returncode:
+        detail = (result.stderr or result.stdout).strip() or f"graphify exited {result.returncode}"
+        raise CliError("SCRIPT_FEEDBACK_FAILED", detail, "Check graphify, then retry the rating")
+    data = {**plan, "saved": result.stdout.strip()}
+    emit(data, args, f"Rated {args.term}: {sentiment}.", [f"Run: bb script score {args.term}"])
+
+
+def score_script(args):
+    records = script_feedback(args.term)
+    likes = sum(record["outcome"] == "useful" for record in records)
+    dislikes = sum(record["outcome"] == "dead_end" for record in records)
+    total = likes + dislikes
+    data = {"method": args.term, "likes": likes, "dislikes": dislikes,
+            "score": likes - dislikes, "approval_percent": round(likes * 100 / total) if total else None,
+            "ratings": total}
+    emit(data, args, None if args.json else f"{args.term}: {likes} like, {dislikes} dislike (score {data['score']:+d})",
+         [f"Rate after verified use: bb script rate {args.term} --like|--dislike --reason \"...\""])
+
+
+def cmd_script(args):
+    if args.action == "rate":
+        return rate_script(args)
+    if args.action == "score":
+        return score_script(args)
+    facet = "vulnerability" if args.action == "query" else "technology"
+    data = graph_query(f"memory snippets catalog {facet} {args.term} exploitation script how to hunt escalation playbook", args.budget)
+    emit(data, args, data["result"], ["Open the cited method README and verify required context before execution."])
+
+
+def cmd_graph(args):
+    data = graph_query(f"memory snippets catalog offensive security method {args.question}", args.budget)
+    emit(data, args, data["result"], ["Open the cited source files; graph results are retrieval leads, not execution approval."])
+
+
 def _emit_evaluation(data, args):
     if args.json:
         emit(data, args)
@@ -258,6 +368,11 @@ def build_parser():
   bb observation create --program 7 --title "Unexpected role field" --priority hot
   bb hypothesis promote 8 --program 7 --json --dry-run
   bb workspace sync --program 7 --json
+  bb script query idor
+  bb script retrieve aws --json
+  bb script rate authz-sweep --like --reason "found the missing role check"
+  bb script score authz-sweep --json
+  bb graph retrieve-method "SSRF against cloud metadata"
 """
     parser = argparse.ArgumentParser(prog="bb", description="Manage bb-huge portal records and workspace mirrors.", epilog=examples, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
@@ -280,6 +395,29 @@ def build_parser():
     actions = workspace.add_subparsers(dest="action", required=True)
     sync = actions.add_parser("sync", help="regenerate DB-authoritative workspace files")
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
+    script = sub.add_parser("script", help="query the shared script repository")
+    script_actions = script.add_subparsers(dest="action", required=True)
+    for action, help_text in (("query", "find methods by vulnerability"), ("retrieve", "find methods by technology")):
+        command = script_actions.add_parser(action, help=help_text)
+        command.add_argument("term", help="vulnerability or technology facet")
+        command.add_argument("--budget", type=int, default=2000, help="maximum Graphify answer tokens")
+        output_flags(command)
+    rate = script_actions.add_parser("rate", help="record useful/dead-end feedback for a tried method")
+    rate.add_argument("term", help="method slug or cited method label")
+    sentiment = rate.add_mutually_exclusive_group(required=True)
+    sentiment.add_argument("--like", action="store_true", help="method was useful in the stated context")
+    sentiment.add_argument("--dislike", action="store_true", help="method was a dead end in the stated context")
+    rate.add_argument("--reason", required=True, help="short safe reason without secrets or target data")
+    output_flags(rate, dry_run=True)
+    score = script_actions.add_parser("score", help="show accumulated method feedback")
+    score.add_argument("term", help="method slug or cited method label")
+    output_flags(score)
+    graph = sub.add_parser("graph", help="retrieve cross-domain methods from Graphify")
+    graph_actions = graph.add_subparsers(dest="action", required=True)
+    retrieve = graph_actions.add_parser("retrieve-method", help="find a method from a natural-language need")
+    retrieve.add_argument("question", help="method, target, or attack-path description")
+    retrieve.add_argument("--budget", type=int, default=2000, help="maximum Graphify answer tokens")
+    output_flags(retrieve)
     evaluation = sub.add_parser("evaluation", help="run and read pre-submission evaluations")
     evaluation_actions = evaluation.add_subparsers(dest="action", required=True)
     run = evaluation_actions.add_parser("run", help="evaluate stored evidence and policy facts")
@@ -300,8 +438,8 @@ def build_parser():
     return parser
 
 
-def fail(args, code, message, transient, exit_code):
-    fix = "Check DEV_KEY and BB_HUGE_URL, then run: bb stats --json"
+def fail(args, code, message, transient, exit_code, fix=None):
+    fix = fix or "Check DEV_KEY and BB_HUGE_URL, then run: bb stats --json"
     if getattr(args, "json", False):
         print(json.dumps({"status": "error", "error": {"code": code, "message": message, "fix": fix, "transient": transient}}), file=sys.stderr)
     else:
@@ -314,6 +452,7 @@ def main():
     dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
+                "script": cmd_script, "graph": cmd_graph,
                 "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:
         args.resource = args.cmd
@@ -327,6 +466,8 @@ def main():
         return fail(args, "PORTAL_UNAVAILABLE", f"cannot reach {BASE_URL}: {exc.reason}", True, 75)
     except ValueError as exc:
         return fail(args, "INVALID_INPUT", str(exc), False, 2)
+    except CliError as exc:
+        return fail(args, exc.code, str(exc), exc.transient, exc.exit_code, exc.fix)
     return 0
 
 

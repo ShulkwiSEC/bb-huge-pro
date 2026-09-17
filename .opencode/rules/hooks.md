@@ -23,6 +23,12 @@ or provider reasoning.
 
 ## Implemented hook
 
+**Knowledge surface** injects a compact SessionStart summary of ingested
+knowledge bases plus the current script-library like/dislike counts and rating
+command. It reads local generated state only, fails open, and never rates a
+method on the agent's behalf. Cross-provider behavior remains enforced by the
+shared memory rule and `script-library` skill.
+
 **Structured write guard** blocks provider file-write tools from modifying:
 
 - generated `.codex/` and `.opencode/` harnesses;

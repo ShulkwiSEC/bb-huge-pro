@@ -197,7 +197,8 @@ Never re-import duplicates (the tool deduplicates automatically).
 ### Step 7 — Verify and Report
 
 1. `bb_get_program_brief(program_id)` — confirm everything is wired up
-2. Report a one-paragraph summary:
+2. From the program workspace, run `bb script score _template --json` — confirm the shared script library and Graphify feedback path resolve without a portal round trip.
+3. Report a one-paragraph summary:
    - Program name + platform
    - Scope (domains/endpoints count)
    - Tech stack (if known)
@@ -213,5 +214,6 @@ Init is complete when ALL of the following are true:
 - [ ] Brief pulled and read
 - [ ] Context saved (autofilled or from user)
 - [ ] Workspace scaffolded (hand-written files exist)
+- [ ] Shared script library resolves from the workspace
 - [ ] Recon imported (if available)
 - [ ] Verification summary delivered

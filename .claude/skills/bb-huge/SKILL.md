@@ -198,6 +198,7 @@ Load **only what you need** when the task requires it — never preload:
 | `core/mcp-tools.md` | Need the full MCP tools reference with behavioral notes, identity management, and webhook patterns |
 | `core/sops.md` | Need SOPs for session start, vulnerability found, resume finding, end of session, pre-hunt questioning, or report prep |
 | `core/browser.md` | Need browser automation for authenticated testing, form filling, SPA navigation, or screenshot evidence |
+| `.claude/skills/script-library/SKILL.md` | Need a reusable script, hunt guide, escalation playbook, or method feedback |
 
 ---
 

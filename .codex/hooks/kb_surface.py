@@ -16,19 +16,35 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).resolve().parent
 MANIFEST = ROOT / "memory" / "kb" / "manifest.json"
 
 
+def script_feedback_summary(root: Path) -> str | None:
+    if not (root / "memory" / "snippets" / "README.md").is_file():
+        return None
+    likes = dislikes = 0
+    for path in (root / "graphify-out" / "memory").glob("script_feedback_*.md"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        likes += 'outcome: "useful"' in text
+        dislikes += 'outcome: "dead_end"' in text
+    return (f"Script library: {likes} like / {dislikes} dislike. Find with `bb script query|retrieve`; "
+            "after verified use run `bb script rate <method> --like|--dislike --reason <safe-reason>`. ")
+
+
 def main() -> None:
     try:
-        if not MANIFEST.is_file():
+        lines = []
+        if MANIFEST.is_file():
+            data = json.loads(MANIFEST.read_text())
+            if data:
+                lines.append(f"Ingested knowledge bases ({len(data)}) — consult by vuln class before hunting:")
+                for slug in sorted(data):
+                    e = data[slug]
+                    missing = "" if (MANIFEST.parent / slug).is_dir() else "  [STALE: dir missing, re-ingest]"
+                    lines.append(f"  - memory/kb/{slug}/ — {e.get('file_count', '?')} notes{missing}")
+                lines.append("Ingest more with: python3 scripts/ingest_corpus.py <git-url>")
+        feedback = script_feedback_summary(ROOT)
+        if feedback:
+            lines.append(feedback)
+        if not lines:
             return
-        data = json.loads(MANIFEST.read_text())
-        if not data:
-            return
-        lines = [f"Ingested knowledge bases ({len(data)}) — consult by vuln class before hunting:"]
-        for slug in sorted(data):
-            e = data[slug]
-            missing = "" if (MANIFEST.parent / slug).is_dir() else "  [STALE: dir missing, re-ingest]"
-            lines.append(f"  - memory/kb/{slug}/ — {e.get('file_count', '?')} notes{missing}")
-        lines.append("Ingest more with: python3 scripts/ingest_corpus.py <git-url>")
         context = "\n".join(lines)
         print(json.dumps({
             "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}
