@@ -1,7 +1,7 @@
 ---
 name: smuggling-cache-hunter
 description: Request-smuggling and cache-abuse specialist — HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius — probe carefully.
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
 memory: project
 ---
 

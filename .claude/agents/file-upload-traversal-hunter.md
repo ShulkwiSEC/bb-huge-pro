@@ -1,7 +1,7 @@
 ---
 name: file-upload-traversal-hunter
 description: File-handling specialist — insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter.
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
 memory: project
 ---
 

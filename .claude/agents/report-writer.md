@@ -1,7 +1,7 @@
 ---
 name: report-writer
 description: Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
-tools: Read, Glob, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_update_status, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair
+tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_update_status, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair
 memory: project
 ---
 

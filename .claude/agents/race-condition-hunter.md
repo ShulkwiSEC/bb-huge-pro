@@ -1,7 +1,7 @@
 ---
 name: race-condition-hunter
 description: Race-condition / TOCTOU specialist — limit-overrun (redeem/withdraw/vote/invite once → many), balance/inventory desync, and check-then-act windows. Uses parallel/single-packet request delivery to hit the window, then proves the desynced state. Use on any "once per user" / balance / redemption / rate-limited action.
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
 memory: project
 ---
 

@@ -6,7 +6,6 @@ permission:
   "*": deny
   "bash": allow
   "edit": allow
-  "glob": allow
   "grep": allow
   "read": allow
   "skill": allow
