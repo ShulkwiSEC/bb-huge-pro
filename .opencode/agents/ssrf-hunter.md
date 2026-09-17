@@ -19,7 +19,6 @@ permission:
   "bb-huge_bb_refresh_webhook": allow
   "bb-huge_bb_search_similar": allow
   "edit": allow
-  "glob": allow
   "grep": allow
   "read": allow
   "skill": allow

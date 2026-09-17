@@ -1,7 +1,7 @@
 ---
 name: identity-manager
 description: Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing.
-tools: Bash, Read, Write, Edit, Glob, Grep, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_provision_identity, mcp__bb-huge__bb_read_inbox, mcp__bb-huge__bb_add_identity, mcp__bb-huge__bb_list_identities, mcp__bb-huge__bb_get_identity, mcp__bb-huge__bb_update_identity, mcp__bb-huge__bb_delete_identity, mcp__bb-huge__bb_save_session, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_update_session, mcp__bb-huge__bb_delete_session, mcp__bb-huge__bb_add_note, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_select_option, browser_press_key, browser_wait
+tools: Bash, Read, Write, Edit, Grep, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_provision_identity, mcp__bb-huge__bb_read_inbox, mcp__bb-huge__bb_add_identity, mcp__bb-huge__bb_list_identities, mcp__bb-huge__bb_get_identity, mcp__bb-huge__bb_update_identity, mcp__bb-huge__bb_delete_identity, mcp__bb-huge__bb_save_session, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_update_session, mcp__bb-huge__bb_delete_session, mcp__bb-huge__bb_add_note, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_select_option, browser_press_key, browser_wait
 memory: project
 ---
 

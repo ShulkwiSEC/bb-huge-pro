@@ -18,7 +18,6 @@ permission:
   "browser_screenshot": allow
   "browser_snapshot": allow
   "edit": allow
-  "glob": allow
   "grep": allow
   "read": allow
   "skill": allow

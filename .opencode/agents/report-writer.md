@@ -19,7 +19,6 @@ permission:
   "bb-huge_bb_list_sessions": allow
   "bb-huge_bb_update_finding": allow
   "bb-huge_bb_update_status": allow
-  "glob": allow
   "grep": allow
   "read": allow
   "skill": allow

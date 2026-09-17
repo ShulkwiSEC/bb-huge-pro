@@ -1,7 +1,7 @@
 ---
 name: xss-hunter
 description: Cross-site scripting specialist — reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_press_key, browser_wait
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_press_key, browser_wait
 memory: project
 ---
 

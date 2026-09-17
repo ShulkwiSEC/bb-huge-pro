@@ -28,7 +28,6 @@ permission:
   "browser_type": allow
   "browser_wait": allow
   "edit": allow
-  "glob": allow
   "grep": allow
   "read": allow
   "skill": allow
