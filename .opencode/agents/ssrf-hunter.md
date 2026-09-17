@@ -7,11 +7,16 @@ permission:
   "bash": allow
   "bb-huge_bb_add_note": allow
   "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_create_webhook": allow
+  "bb-huge_bb_generate_oob_payloads": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_program_brief": allow
   "bb-huge_bb_get_session": allow
+  "bb-huge_bb_get_webhook_callback": allow
+  "bb-huge_bb_list_webhook_callbacks": allow
   "bb-huge_bb_log_hypothesis": allow
   "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_refresh_webhook": allow
   "bb-huge_bb_search_similar": allow
   "edit": allow
   "glob": allow
@@ -51,18 +56,20 @@ with `bb_log_observation` / `bb_log_hypothesis`.
 
 Load `.opencode/skills/ssrf`, `.opencode/skills/ssrf-nextjs-server-actions`, and
 `.opencode/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
+Load `.opencode/skills/webhook-oob` for blind or delayed proof.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 
 ```bash
-interactsh-client -v                                  # unique OOB domain — use as the payload target, watch for DNS+HTTP hits
+# First use bb_create_webhook + bb_generate_oob_payloads for a durable, program-scoped receiver.
 gau --subs $T | gf ssrf > ssrf/candidates.txt         # URL/host-taking params
 ffuf -u "https://$T/fetch?url=FUZZ" -w ssrf-payloads.txt -rate 20 -mc all  # test the param with the bypass list
 nuclei -u https://$T -tags ssrf -o ssrf/nuclei.txt    # known SSRF templates (leads only)
 ```
-`command -v interactsh-client gau gf ffuf nuclei` first; install per the arsenal if missing. Blind
-cases require an interactsh/OOB hit tied to your token — DNS-only is a lead for chain-builder, not a
+`command -v gau gf ffuf nuclei` first; install per the arsenal if missing. Blind cases require a
+bb-huge callback tied to the unique identifier. Use `interactsh-client` only when the portal receiver
+is unavailable or the required protocol is unsupported. DNS-only is a lead for chain-builder, not a
 finding. Prove metadata reach by returning the (redacted) IMDS response.
 
 ## Where to look

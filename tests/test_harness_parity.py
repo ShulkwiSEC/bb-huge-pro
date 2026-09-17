@@ -79,7 +79,7 @@ class HarnessParityTests(unittest.TestCase):
         self.assertTrue((REPO / ".codex" / "config.toml").is_file())
         codex_config = tomllib.loads((REPO / ".codex" / "config.toml").read_text())
         self.assertIn("agents", codex_config)
-        self.assertEqual(codex_config["model_reasoning_effort"], "high")
+        self.assertEqual(codex_config["model_reasoning_effort"], "medium")
         self.assertEqual(
             codex_config["features"],
             {
@@ -101,7 +101,19 @@ class HarnessParityTests(unittest.TestCase):
         )
         self.assertTrue(codex_config["agents"]["enabled"])
         self.assertEqual(codex_config["agents"]["max_concurrent_threads_per_session"], 3)
-        self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "high")
+        self.assertEqual(codex_config["agents"]["default_subagent_reasoning_effort"], "medium")
+        expected_routes = {
+            "recon-agent": ("gpt-5.6-luna", "medium"),
+            "xss-hunter": ("gpt-5.6-terra", "medium"),
+            "ssrf-hunter": ("gpt-5.6-terra", "medium"),
+            "injection-hunter": ("gpt-5.6-terra", "medium"),
+            "chain-builder": ("gpt-5.6-sol", "high"),
+            "validator": ("gpt-5.6-sol", "high"),
+        }
+        for role, (model, effort) in expected_routes.items():
+            agent = tomllib.loads((REPO / ".codex" / "agents" / f"{role}.toml").read_text())
+            self.assertEqual(agent["model"], model)
+            self.assertEqual(agent["model_reasoning_effort"], effort)
         # Codex honors skills.config only from the global config layer, never a
         # project .codex/config.toml (verified via `codex debug prompt-input` and
         # `codex exec`), so we emit none and curate by materialization instead.

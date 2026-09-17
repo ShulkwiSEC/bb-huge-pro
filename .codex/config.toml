@@ -1,4 +1,4 @@
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 
 [features]
 browser_use = true
@@ -27,7 +27,7 @@ timeout = 10
 [agents]
 enabled = true
 max_concurrent_threads_per_session = 3
-default_subagent_reasoning_effort = "high"
+default_subagent_reasoning_effort = "medium"
 
 [mcp_servers.bb-huge]
 command = "/usr/bin/zsh"

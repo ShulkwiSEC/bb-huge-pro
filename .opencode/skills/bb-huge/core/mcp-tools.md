@@ -253,9 +253,12 @@ isolation, callback attribution, evidence preservation, and impact boundaries.
 | `bb_ask_operator` | Persist an operator-only question, blocker, review, or notice; returns immediately with an Inbox ID |
 | `bb_list_inbox` | Filter messages by program, agent, status, type, or priority at session start/resume |
 | `bb_get_inbox_message` | Retrieve the authoritative operator answer for a saved Inbox ID |
+| `bb_wait_for_operator` | Keep the current turn attached for a bounded wait and return as soon as the saved request is answered or dismissed |
 
 Follow `references/inbox.md`. Record returned IDs in program continuity, stop
-only the dependent branch, and never treat Discord as a reply channel.
+only the dependent branch, and never treat Discord as a reply channel. Waiting
+does not resurrect a completed provider session; later sessions recover the
+same answer with `bb_get_inbox_message`.
 
 **Agent identity rule**: Always set `agent` to your identity (dont use other agents identity or name)
 (`gemini-cli`, `claude`, `claude-code`, `opencode`, `codex`).

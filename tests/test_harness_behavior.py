@@ -61,6 +61,9 @@ class HarnessBehaviorTests(unittest.TestCase):
             result = mcp_server.dispatch("bb_refresh_webhook", {"program_id": 5, "webhook_id": 2})
         self.assertEqual(result, {"new_callbacks": 1})
         post.assert_called_once_with("/programs/5/webhooks/2/refresh", {})
+        with patch.object(mcp_server, "api_get", return_value={"id": "abc", "status": "answered", "answer": "go"}):
+            waited = mcp_server.dispatch("bb_wait_for_operator", {"id": "abc", "timeout_seconds": 0})
+        self.assertEqual(waited["answer"], "go")
 
     def test_07_provider_identity(self):
         create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")
@@ -222,6 +225,24 @@ class HarnessBehaviorTests(unittest.TestCase):
         initializer = (ROOT / ".claude/skills/bb-huge/scripts/bb-init-workspace.py").read_text()
         self.assertIn("bb-huge:continuity:start", initializer)
         self.assertIn("merge_continuity_block", initializer)
+
+    def test_27_native_oob_routing(self):
+        tools = {
+            "mcp__bb-huge__bb_create_webhook",
+            "mcp__bb-huge__bb_generate_oob_payloads",
+            "mcp__bb-huge__bb_refresh_webhook",
+            "mcp__bb-huge__bb_list_webhook_callbacks",
+            "mcp__bb-huge__bb_get_webhook_callback",
+        }
+        for role in ("xss-hunter", "ssrf-hunter", "injection-hunter"):
+            text = (ROOT / ".claude" / "agents" / f"{role}.md").read_text()
+            self.assertIn(".claude/skills/webhook-oob", text, role)
+            for tool in tools:
+                self.assertIn(tool, text, role)
+        self.assertNotIn("interactsh-client -v", (ROOT / ".claude/agents/ssrf-hunter.md").read_text())
+        self.assertNotIn("interactsh-client -v", (ROOT / ".claude/agents/injection-hunter.md").read_text())
+        names = {tool["name"] for tool in mcp_server.TOOLS}
+        self.assertIn("bb_wait_for_operator", names)
 
 
 if __name__ == "__main__":

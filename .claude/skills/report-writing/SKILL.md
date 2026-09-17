@@ -13,7 +13,7 @@ Impact-first. Human tone. No theoretical language. Triagers are people.
 1. **Never use "could potentially", "may allow", or "could be used to".** Either it does the thing or it doesn't.
 2. **Every report MUST open with Feature Context** — what the feature does, who uses it, what data it handles, auth state. No exceptions.
 3. **Title formula:** `[Bug Class] in [Exact Endpoint] allows [attacker role] to [impact]`
-4. **PoC is mandatory** — runnable script + real output, not just HTTP captures.
+4. **PoC is mandatory** — runnable script + real output, not just HTTP captures or a `.http` file.
 5. **Two test accounts minimum** — attacker + victim. One account testing itself is not a finding.
 
 ## LOADING STRATEGY

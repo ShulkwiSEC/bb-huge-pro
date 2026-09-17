@@ -190,7 +190,7 @@ Full reference: `core/mcp-tools.md`. **Load it for complete tool selection guida
 
 ## On-Demand Sub-Skills
 
-Load these only when the task requires them — never preload:
+Load **only what you need** when the task requires it — never preload:
 
 | Sub-skill | When to load |
 |-----------|-------------|
@@ -214,6 +214,12 @@ Environment variables:
 - `DEV_KEY` — defaults to `bb-huge-dev-key-change-me`
 
 ---
+
+### Memory-first lookup
+
+At session start, query the program's portal brief and one targeted Graphify
+question before opening large files. Read only the notes that query cites;
+load the matching vulnerability skill and tool reference on demand.
 
 ## Knowledge Base — Load on demand
 

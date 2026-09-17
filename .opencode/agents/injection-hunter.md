@@ -7,11 +7,16 @@ permission:
   "bash": allow
   "bb-huge_bb_add_note": allow
   "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_create_webhook": allow
+  "bb-huge_bb_generate_oob_payloads": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_program_brief": allow
   "bb-huge_bb_get_session": allow
+  "bb-huge_bb_get_webhook_callback": allow
+  "bb-huge_bb_list_webhook_callbacks": allow
   "bb-huge_bb_log_hypothesis": allow
   "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_refresh_webhook": allow
   "bb-huge_bb_search_similar": allow
   "edit": allow
   "glob": allow
@@ -53,6 +58,7 @@ Load on demand only, by sub-class: `.opencode/skills/sqli`,
 `.opencode/skills/api-hacking`, `.opencode/skills/cmdi-command-injection`,
 `.opencode/skills/server-side-template-injection`, `.opencode/skills/hunt-xxe`,
 `.opencode/skills/crlf-injection`. Reuse them — do not restate methodology here.
+Load `.opencode/skills/webhook-oob` for blind cmdi, SSTI, or XXE proof.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
@@ -63,10 +69,11 @@ sqlmap -u "https://$T/p?id=1" --batch --level 2 --risk 1 --random-agent --output
 sqlmap -r inj/request.txt --batch --technique=BEUST --current-user --current-db
 ghauri -u "https://$T/p?id=1" --batch                       # second engine to confirm
 nuclei -u https://$T -tags sqli,ssti,xxe,rce -o inj/nuclei.txt
-interactsh-client -v                                        # blind cmdi/SSTI/XXE OOB channel
+# For blind cmdi/SSTI/XXE, create a bb-huge webhook and generate a unique OOB payload first.
 ```
-`command -v sqlmap ghauri nuclei interactsh-client` first; install per the arsenal if missing. For
-cmdi use `commix` if available, else manual `;id`/`$(id)` + OOB. SSTI: manual `{{7*7}}` polyglot then
+`command -v sqlmap ghauri nuclei` first; install per the arsenal if missing. For cmdi use `commix`
+if available, else manual `;id`/`$(id)` + the native OOB receiver. Use `interactsh-client` only when
+bb-huge is unavailable or lacks the needed protocol. SSTI: manual `{{7*7}}` polyglot then
 engine-specific gadget. Every candidate must be reproduced by hand with a deterministic signal.
 
 ## Test Matrix

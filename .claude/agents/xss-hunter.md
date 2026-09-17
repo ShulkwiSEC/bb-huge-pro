@@ -1,7 +1,7 @@
 ---
 name: xss-hunter
 description: Cross-site scripting specialist — reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_press_key, browser_wait
+tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback, browser_navigate, browser_click, browser_type, browser_snapshot, browser_screenshot, browser_press_key, browser_wait
 memory: project
 ---
 
@@ -32,6 +32,8 @@ test accounts only. Return concise evidence to the lead; log signal with
 ## Skills to load
 
 Load `.claude/skills/xss` and `.claude/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
+For stored/admin-view or otherwise asynchronous execution proof, load
+`.claude/skills/webhook-oob` and provision the receiver before browser debugging.
 Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
@@ -59,6 +61,11 @@ Method: find the reflection/sink, identify the context (HTML body / attribute / 
 template), break out with a context-appropriate payload, defeat encoding/WAF, then **confirm
 execution in a real browser** via the browser MCP (`browser_navigate` → `browser_snapshot`). A
 reflection that is HTML-encoded and never executes is not XSS.
+
+For stored XSS that only an admin, moderator, or other victim renders, first create a program-scoped
+bb-huge webhook and generate an XSS payload with a unique identifier. Submit it once, then refresh
+and inspect matching callbacks. A callback proves execution reachability; keep browser proof when
+the viewer is directly available and route impact escalation to chain-builder.
 
 ## Proof Standard
 

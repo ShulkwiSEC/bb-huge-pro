@@ -1,8 +1,10 @@
 # bb-huge agent instructions
 
 Read `CLAUDE.md` in full; despite its filename, it is the shared repository
-contract for Claude, Codex, and OpenCode. Also read the active provider's rules
-under `.codex/rules/` or `.opencode/rules/` before substantial work.
+contract for Claude, Codex, and OpenCode. Before substantial work, read the
+active provider rules that govern the task; do not bulk-read unrelated rules or
+re-read instructions already present in the provider prompt. Harness changes
+must read every rule they modify or depend on.
 
 `.claude/` is the only hand-authored harness source. Never edit generated
 `.codex/{rules,agents,skills}` or `.opencode/{rules,agents}` directly;

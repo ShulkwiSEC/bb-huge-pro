@@ -76,6 +76,33 @@ _KEEP_BASE = {
     "subdomain-takeover", "web2-recon", "web3-audit", "xss", "webhook-oob",
 }
 
+# Native Codex role routing. Routine collection stays on Luna; exploit work uses
+# Terra; subtle chaining/state/validation uses Sol. Unlisted development roles
+# inherit the operator's selected model and the medium project default.
+_CODEX_ROLE_ROUTE = {
+    "recon-agent": ("gpt-5.6-luna", "medium"),
+    "identity-manager": ("gpt-5.6-luna", "medium"),
+    "js-recon-hunter": ("gpt-5.6-luna", "medium"),
+    "access-control-hunter": ("gpt-5.6-terra", "medium"),
+    "api-security-hunter": ("gpt-5.6-terra", "medium"),
+    "auth-hunter": ("gpt-5.6-terra", "medium"),
+    "csrf-cors-clickjacking-hunter": ("gpt-5.6-terra", "medium"),
+    "exposure-hunter": ("gpt-5.6-terra", "medium"),
+    "file-upload-traversal-hunter": ("gpt-5.6-terra", "medium"),
+    "graphql-hunter": ("gpt-5.6-terra", "medium"),
+    "injection-hunter": ("gpt-5.6-terra", "medium"),
+    "report-writer": ("gpt-5.6-terra", "medium"),
+    "ssrf-hunter": ("gpt-5.6-terra", "medium"),
+    "xss-hunter": ("gpt-5.6-terra", "medium"),
+    "business-logic-hunter": ("gpt-5.6-sol", "high"),
+    "chain-builder": ("gpt-5.6-sol", "high"),
+    "oauth-sso-hunter": ("gpt-5.6-sol", "high"),
+    "race-condition-hunter": ("gpt-5.6-sol", "high"),
+    "smuggling-cache-hunter": ("gpt-5.6-sol", "high"),
+    "validator": ("gpt-5.6-sol", "high"),
+    "web3-auditor": ("gpt-5.6-sol", "high"),
+}
+
 # Canonical files whose text explicitly names skills the roles must be able to load.
 _SKILL_REF_RE = re.compile(r"(?:\.claude|\.codex|\.opencode)/skills/([a-zA-Z0-9_-]+)")
 
@@ -209,7 +236,7 @@ def _generate() -> dict[Path, bytes]:
         for name in ("bugcrowd", "yeswehack", "intigriti")
     }
     desired[Path("config.toml")] = (
-        b'model_reasoning_effort = "high"\n\n'
+        b'model_reasoning_effort = "medium"\n\n'
         b"[features]\n"
         b"browser_use = true\n"
         b"browser_use_external = true\n"
@@ -235,7 +262,7 @@ def _generate() -> dict[Path, bytes]:
         b"[agents]\n"
         b"enabled = true\n"
         b"max_concurrent_threads_per_session = 3\n"
-        b'default_subagent_reasoning_effort = "high"\n\n'
+        b'default_subagent_reasoning_effort = "medium"\n\n'
         b"[mcp_servers.bb-huge]\n"
         + b'command = "/usr/bin/zsh"\n'
         + f'args = ["-fc", {json.dumps(bb_huge_command)}]\n\n'.encode()
@@ -272,10 +299,13 @@ def _generate() -> dict[Path, bytes]:
                     if line.startswith("description:"):
                         description = line.split(":", 1)[1].strip()
             instructions = _rewrite(text + "\n\n" + specialist_contract)
+            route = _CODEX_ROLE_ROUTE.get(canonical)
             config = (
                 f"name = {json.dumps(canonical)}\n"
                 f"description = {json.dumps(description)}\n"
-                f"developer_instructions = {json.dumps(instructions)}\n"
+                + (f"model = {json.dumps(route[0])}\n"
+                   f"model_reasoning_effort = {json.dumps(route[1])}\n" if route else "")
+                + f"developer_instructions = {json.dumps(instructions)}\n"
             )
             desired[Path("agents") / f"{canonical}.toml"] = config.encode()
 

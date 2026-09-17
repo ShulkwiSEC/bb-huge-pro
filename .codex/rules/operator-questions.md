@@ -22,8 +22,12 @@ credentials). Never put a password, token, or verification code in a message.
    decision and consequence, two or three mutually exclusive options when
    useful, and one recommended option.
 3. The call is non-blocking. Record its returned Inbox ID and stop only the
-   blocked branch; continue independent safe work.
-4. Resume by calling `bb_get_inbox_message(id)`. Treat only `status="answered"`
+   blocked branch; continue independent safe work. When no independent work
+   remains and the current provider turn should stay attached, call
+   `bb_wait_for_operator(id, timeout_seconds)` once with a bounded timeout. Its
+   tool result injects an answer into the waiting turn; a timeout is not an
+   answer and must checkpoint `awaiting_input`.
+4. Resume a later turn by calling `bb_get_inbox_message(id)`. Treat only `status="answered"`
    as operator direction. `dismissed` means continue without that requested
    authority or input.
 5. Discord is notification-only. Never expect or consume a Discord reply; the

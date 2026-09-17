@@ -1,7 +1,7 @@
 ---
 name: ssrf-hunter
 description: Server-side request forgery specialist — in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata).
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback
 memory: project
 ---
 
@@ -34,18 +34,20 @@ with `bb_log_observation` / `bb_log_hypothesis`.
 
 Load `.claude/skills/ssrf`, `.claude/skills/ssrf-nextjs-server-actions`, and
 `.claude/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
+Load `.claude/skills/webhook-oob` for blind or delayed proof.
 Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
 
 ```bash
-interactsh-client -v                                  # unique OOB domain — use as the payload target, watch for DNS+HTTP hits
+# First use bb_create_webhook + bb_generate_oob_payloads for a durable, program-scoped receiver.
 gau --subs $T | gf ssrf > ssrf/candidates.txt         # URL/host-taking params
 ffuf -u "https://$T/fetch?url=FUZZ" -w ssrf-payloads.txt -rate 20 -mc all  # test the param with the bypass list
 nuclei -u https://$T -tags ssrf -o ssrf/nuclei.txt    # known SSRF templates (leads only)
 ```
-`command -v interactsh-client gau gf ffuf nuclei` first; install per the arsenal if missing. Blind
-cases require an interactsh/OOB hit tied to your token — DNS-only is a lead for chain-builder, not a
+`command -v gau gf ffuf nuclei` first; install per the arsenal if missing. Blind cases require a
+bb-huge callback tied to the unique identifier. Use `interactsh-client` only when the portal receiver
+is unavailable or the required protocol is unsupported. DNS-only is a lead for chain-builder, not a
 finding. Prove metadata reach by returning the (redacted) IMDS response.
 
 ## Where to look
