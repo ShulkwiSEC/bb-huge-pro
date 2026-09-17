@@ -287,6 +287,48 @@ bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
 create one evidence-backed finding per report. Report submission and external
 follow-up require operator approval.
 
+## Memory Protocol (query before you build, write before you leave)
+Four modules, gated by where you are in the hunt, not by session boot alone.
+Re-enter a module whenever its trigger recurs (new asset, new tech, new vuln
+class) — do not treat any module as a one-time checkbox.
+
+### 1. Recall — session start
+Run `graphify query "<program and task>" --graph graphify-out/graph.json` and
+open only the notes it cites; do not dump `memory/`. Then read
+`memory/programs/{p['workspace_slug']}/` for what was already tried on this
+exact target and skip recorded dead ends instead of retesting them.
+
+### 2. Fingerprint — once recon names a technology
+As soon as a stack, CMS, framework, server, or WAF is identified, check
+`memory/technologies/<tech>/{{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}}.md`
+before probing it. This is shared across every program that has touched that
+stack, so it is usually richer than this program's own notes.
+
+### 3. Methodology — once a vuln-class hypothesis is chosen
+Before writing a single payload, pull the strategic reference for that class,
+not just a snippet:
+1. Load the matching `hunt-<class>` skill (e.g. `hunt-sqli`, `hunt-ssrf`,
+   `hunt-xxe`, `hunt-file-upload`) or the closest tech-specific skill
+   (`wordpress-penetration-testing`, `graphql`, ...) via the Skill tool for
+   the attack methodology — this is strategy, not payload text.
+2. Load `.claude/skills/bb-methodology/core/mindset.md` for the
+   attacker-outcome framing before finalizing the hypothesis.
+3. Only then grep `memory/kb/<source>/` (see `memory/kb/manifest.json` for
+   ingested corpora — PayloadsAllTheThings, HowToHunt, AllAboutBugBounty) for
+   concrete payloads/technique notes, and `graphify explain "<class> <tech>"`
+   for notes that link this vuln class to this specific stack.
+Reach for a websearch or a payload retyped from memory only after this
+three-step chain has come up empty.
+
+### 4. Capture — session end, before compaction/handoff/yield
+Write the smallest useful note for anything reusable this session learned —
+dead end, false positive, effective technique, defensive behavior, or
+fingerprint — to `memory/technologies/<tech>/` (shared) or
+`memory/programs/{p['workspace_slug']}/` (private). Then run
+`memory/rebuild.sh` and a targeted `graphify query` to confirm the new note
+retrieves. If nothing was learned, record that explicitly rather than
+skipping the step silently.
+
 ## Report copy sync (portal DB is source of truth)
 `bb_sync_workspace` rewrites the DB mirror (findings/finding-<id>.generated.md,
 surface/*.json) and returns a `report_drift` list: any hand-written

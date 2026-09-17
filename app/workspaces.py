@@ -173,8 +173,10 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
   `./bb-continuity swarm create --task-key <key> --owner <provider/session-id>` for each independent
   task. Workers checkpoint private refs; portal claims remain authoritative.
 - Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
-- At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites.
-- Put evidence-backed durable knowledge in `memory/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
+- (recall) At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites; then read `memory/programs/{program.workspace_slug}/` for prior work on this exact target.
+- (fingerprint) Once recon names a technology/stack/CMS/WAF, check `memory/technologies/<tech>/{{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}}.md` before probing it — shared across every program on that stack.
+- (methodology) Before testing a vuln-class hypothesis: load the matching `hunt-<class>` skill (or closest tech-specific skill) plus `.claude/skills/bb-methodology/core/mindset.md` for the attack strategy, then grep `memory/kb/<source>/` (see `memory/kb/manifest.json`) for concrete payloads/technique notes and `graphify explain "<class> <tech>"` for cross-links. Only reach for a websearch or a retyped payload after that chain comes up empty.
+- (capture) At session end, put evidence-backed durable knowledge — dead ends, effective techniques, fingerprints, defensive behaviors, false positives — in `memory/technologies/<tech>/` or `memory/programs/{program.workspace_slug}/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
 - If the harness causes a reproducible issue, repeated friction, or a concrete improvement opportunity, follow `.claude/rules/harness-feedback.md`: save/update one deduplicated report with its goal and notify the operator when it is ready to ship.
 - Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
