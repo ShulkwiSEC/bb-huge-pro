@@ -454,7 +454,12 @@ def _selftest() -> None:
         "summary": "",
     }
     assert split_lines("a\n\nb\n") == ["a", "b"]
-    assert "Acme" in render_claude_local(sample)
+    claude_local = render_claude_local(sample)
+    assert "Acme" in claude_local
+    assert "## Authorization" in claude_local
+    assert "## Scope Guard" in claude_local
+    assert "## Finding Protocol" in claude_local
+    assert "acme.example.com" in claude_local
     agents = render_agents_md(sample)
     assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
     assert CONTINUITY_START in agents
