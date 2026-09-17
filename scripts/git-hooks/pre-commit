@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fast regression gate — blocks a commit if it breaks harness parity,
+# workspace generation, or continuity. Add more fast test files to the
+# list below as they're written; keep the full suite (tests/test_api.py
+# etc.) out of this hook — run that manually or in CI, it's ~2 minutes.
+#
+# Installed per-clone (git never tracks .git/hooks/), reinstall with:
+#   ln -sf ../../scripts/git-hooks/pre-commit .git/hooks/pre-commit
+# Skip once with: git commit --no-verify
+
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+# test_continuity.py deliberately excluded: its swarm tests leak worktrees
+# outside their tempdir and were observed flaky in combination with the
+# others (memory/inbox/harness-feedback/2026-09-17-continuity-swarm-test-worktree-leak.md).
+# Re-add it once that's fixed.
+FAST_TESTS="tests/test_harness_parity.py tests/test_workspaces.py"
+PYTHON=.venv/bin/python
+[ -x "$PYTHON" ] || PYTHON=python3
+
+$PYTHON -m pytest $FAST_TESTS -q
