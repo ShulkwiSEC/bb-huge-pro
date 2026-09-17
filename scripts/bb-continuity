@@ -187,12 +187,6 @@ def parser() -> argparse.ArgumentParser:
     finish.add_argument("--owner", required=True)
     finish.add_argument("--dry-run", action="store_true")
 
-    legacy = commands.add_parser("checkpoint", help=argparse.SUPPRESS)
-    legacy.add_argument("--state", required=True)
-    legacy.add_argument("--expected-head", required=True)
-    legacy.add_argument("--actor", choices=("claude", "codex", "opencode", "operator"), required=True)
-    legacy.add_argument("--session-id")
-    legacy.add_argument("--reason", required=True)
     return result
 
 
@@ -387,11 +381,6 @@ def run(args) -> None:
                  f"Worker {metadata['task_key']} is ready for lead review.",
                  (f"git -C {main} diff {metadata['base_commit']}..{ready['head_commit']}",
                   f"git -C {main} merge --no-ff {metadata['branch']}"))
-    else:
-        state = load_json(args.state)
-        object_id = checkpoint(root, state, actor=args.actor, reason=args.reason,
-                               expected_head=args.expected_head, session_id=args.session_id, ref=ref)
-        emit(args, {"head": object_id}, object_id, ("bb-continuity status",))
 
 
 def main() -> int:
