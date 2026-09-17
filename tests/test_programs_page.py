@@ -47,10 +47,10 @@ class ProgramsPageTests(unittest.TestCase):
             db.session.commit()
         page = self.client.get("/programs")
         self.assertEqual(page.status_code, 200)
-        for text in [b"Atlas &lt;Cloud&gt;", b"Python", b"1 confirmed \xc2\xb7 ready to report", b"Research paused", b"Add scope", b"3 of 3 programs", b"status=confirmed", b'data-confirmed="1"', b'data-heat="needs"', b'data-heat="paused"', b'data-heat="progress"', b">hackerone</span>"]:
+        for text in [b"Atlas &lt;Cloud&gt;", b"python graphql", b"1 confirmed \xc2\xb7 ready to report", b"Research paused", b"Scope not set", b"3 of 3 programs", b'href="/programs/1"', b'data-confirmed="1"', b'class="program-row heat-needs"', b'data-state="paused"', b'class="program-row heat-progress"', b'id="prog-platform"', b'id="prog-sort"', b">hackerone</span>"]:
             self.assertIn(text, page.data)
         self.assertNotIn(b"Atlas <Cloud>", page.data)
-        self.assertEqual(page.data.count(b'<article class="program-row'), 3)
+        self.assertEqual(page.data.count(b'<a class="program-row'), 3)
 
     def test_tech_stack_accepts_json_string(self):
         program = Program(name="Json", workspace_slug="json", tech_stack='["nginx", "PHP"]')
