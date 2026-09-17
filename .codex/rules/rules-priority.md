@@ -50,7 +50,6 @@ If two rules in the same priority level contradict:
 ├── scriptkid.md        ← P5 (domain): tool-first hunting
 ├── comment-checker.md  ← P5 (domain): AI-slop detection
 ├── team-mode.md        ← P5 (domain): parallel coordination
-├── boulder.md          ← P5 (domain): goal tracking
 └── rules-priority.md   ← P4 (meta): this file
 ```
 

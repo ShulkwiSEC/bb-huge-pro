@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 SCHEMA = 1
-PHASES = {"ready", "active", "hunting", "paused", "awaiting_input", "blocked", "completed", "safety_stop"}
+PHASES = {"ready", "active", "hunting", "paused", "awaiting_input", "blocked", "completed", "stopped", "safety_stop"}
 REF_RE = re.compile(r"^(?:HEAD|refs/[a-z0-9._-]+(?:/[a-z0-9._-]+)*)$")
 
 
