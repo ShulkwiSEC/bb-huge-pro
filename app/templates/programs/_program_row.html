@@ -1,17 +1,3 @@
-{% macro icon(name) -%}
-<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-{%- if name == 'workspace' %}<path d="M2 4.5h4l1.5 1.5H14v6.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/>
-{%- elif name == 'findings' %}<path d="M3.5 14V2.5M3.5 3h8l-1.8 3 1.8 3h-8"/>
-{%- elif name == 'recon' %}<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/>
-{%- elif name == 'edit' %}<path d="M10.5 2.5l3 3L6 13H3v-3z"/>
-{%- elif name == 'external' %}<path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5V13a.5.5 0 0 1-.5.5h-8A.5.5 0 0 1 3 13V5a.5.5 0 0 1 .5-.5H7"/>
-{%- elif name == 'pause' %}<path d="M5.5 3v10M10.5 3v10"/>
-{%- elif name == 'play' %}<path d="M4.5 2.5v11l9-5.5z"/>
-{%- elif name == 'key' %}<circle cx="5" cy="11" r="2.5"/><path d="M6.8 9.2 13.5 2.5M11 5l2 2"/>
-{%- elif name == 'chevron' %}<path d="M4 6l4 4 4-4"/>
-{%- endif %}</svg>
-{%- endmacro %}
-
 {% macro ago(seconds) -%}
 {%- if seconds is none %}no activity
 {%- elif seconds < 3600 %}{{ [(seconds // 60)|int, 1]|max }}m ago
@@ -20,77 +6,30 @@
 {%- else %}{{ (seconds // 2592000)|int }}mo ago{% endif %}
 {%- endmacro %}
 
-{% macro program_row(p, s, r, loop_index) %}
+{% macro program_row(p, s, r) %}
 {% set heat_label = {'needs': 'Needs you', 'progress': 'In progress', 'idle': 'Idle', 'paused': 'Paused'}[r.heat] %}
-{% set funnel_max = [r.obs, r.hyp, s.total, 1]|max %}
 {% set detail = url_for('programs.detail', pid=p.id) %}
-<article class="program-row heat-{{ r.heat }}" data-heat="{{ r.heat }}" data-name="{{ p.name|lower }}"
+<a class="program-row heat-{{ r.heat }}" href="{{ detail }}" aria-label="Open {{ p.name }} workspace" data-heat="{{ r.heat }}" data-state="{{ 'active' if p.active else 'paused' }}"
   data-search="{{ (p.name ~ ' ' ~ p.platform ~ ' ' ~ p.field ~ ' ' ~ p.summary ~ ' ' ~ p.scope_in ~ ' ' ~ p.tech_stack|join(' '))|lower }}"
-  data-platform="{{ p.platform }}" data-order="{{ loop_index }}" data-activity="{{ -(r.age|int) if r.age is not none else -999999999 }}"
-  data-signals="{{ r.obs + r.hyp }}" data-findings="{{ s.total }}" data-confirmed="{{ s.by_status.confirmed }}"
-  data-created="{{ p.created_at.strftime('%Y%m%d%H%M%S') if p.created_at else '0' }}">
-  <div class="pr-main">
-    <div class="pr-identity">
-      <div class="pr-logo" aria-hidden="true"><span>{{ p.name[:1]|upper }}</span>{% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</div>
-      <div class="pr-id-text">
-        <h2 title="{{ p.name }}"><a href="{{ detail }}">{{ p.name }}</a>{% if p.program_url %} <a class="pr-ext" href="{{ p.program_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open {{ p.name }} on {{ p.platform }}" title="Open program page">{{ icon('external') }}</a>{% endif %}</h2>
-        <p class="pr-chips"><span class="pr-platform" data-platform="{{ p.platform }}">{{ p.platform }}</span><span>{{ p.field }}</span><span title="In-scope entries">{{ r.scope }} scope</span></p>
-        <p class="pr-tech" title="{{ p.tech_stack|join(', ') }}">{{ p.tech_stack[:3]|join(' · ') if p.tech_stack else 'Tech stack not added' }}{% if p.tech_stack|length > 3 %} · +{{ p.tech_stack|length - 3 }}{% endif %}</p>
-      </div>
-    </div>
-
-    <dl class="pr-funnel" aria-label="Signal pipeline">
-      {% for label, full, n, extra in [('OBS', 'Observations', r.obs, r.obs_open ~ ' open' if r.obs_open else ''), ('HYP', 'Hypotheses', r.hyp, r.hyp_open ~ ' open' if r.hyp_open else ''), ('FND', 'Findings', s.total, s.by_status.confirmed ~ ' confirmed' if s.by_status.confirmed else '')] %}
-      <div class="pr-stage stage-{{ label|lower }}">
-        <dt title="{{ full }}">{{ label }}</dt>
-        <dd><b>{{ n }}</b><span class="pr-bar"><i style="width:{{ ((n ** 0.5) / (funnel_max ** 0.5) * 100)|round|int }}%"></i></span><small>{{ extra }}</small></dd>
-      </div>
-      {% endfor %}
-    </dl>
-
-    <ul class="pr-surface" aria-label="Attack surface">
-      <li><b>{{ r.assets }}</b> assets</li>
-      <li><b>{{ r.recon }}</b> recon</li>
-      <li class="{{ 'has-auth' if r.identities }}" title="{{ r.identities }} stored identities">{{ icon('key') }}<b>{{ r.identities }}</b> accounts</li>
-    </ul>
-
-    <div class="pr-momentum">
-      <span class="pr-ago" title="{{ heat_label }} · last activity">{{ ago(r.age) }}</span>
-      <p class="pr-next" title="{{ r.next[0] }}">{{ r.next[0] }}</p>
-    </div>
-
-    <div class="pr-actions">
-      {% if r.next[1] %}<a class="btn btn-primary pr-cta" href="{{ r.next[2] }}">{{ r.next[1] }} ▸</a>
-      {% else %}<form method="POST" action="{{ url_for('programs.toggle_active', pid=p.id) }}"><button class="btn btn-primary pr-cta" type="submit">Resume ▸</button></form>{% endif %}
-      <div class="pr-icons">
-        <a href="{{ detail }}" aria-label="Open workspace" title="Workspace">{{ icon('workspace') }}</a>
-        <a href="{{ url_for('findings.list_findings', program_id=p.id) }}" aria-label="Findings for {{ p.name }}" title="Findings">{{ icon('findings') }}</a>
-        <a href="{{ detail }}#recon" aria-label="Recon for {{ p.name }}" title="Recon">{{ icon('recon') }}</a>
-        <a href="{{ url_for('programs.edit_program', pid=p.id) }}" aria-label="Edit {{ p.name }}" title="Edit">{{ icon('edit') }}</a>
-        {% if p.active %}<form method="POST" action="{{ url_for('programs.toggle_active', pid=p.id) }}"><button type="submit" aria-label="Pause {{ p.name }}" title="Pause research">{{ icon('pause') }}</button></form>{% endif %}
-        <button type="button" class="pr-toggle" aria-expanded="false" aria-controls="pr-drawer-{{ p.id }}" aria-label="Show details for {{ p.name }}" title="Details">{{ icon('chevron') }}</button>
-      </div>
-    </div>
+  data-platform="{{ p.platform }}" data-name="{{ p.name|lower }}" data-activity="{{ r.age|int if r.age is not none else 999999999 }}"
+  data-signals="{{ r.obs_open + r.hyp_open }}" data-findings="{{ s.total }}" data-confirmed="{{ s.by_status.confirmed }}">
+  <div class="pr-top">
+    <div class="pr-logo" aria-hidden="true"><span>{{ p.name[:1]|upper }}</span>{% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</div>
+    <span class="pr-state"><i></i>{{ heat_label }}</span>
+    <svg class="pr-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
   </div>
-
-  <div class="pr-drawer" id="pr-drawer-{{ p.id }}" hidden>
-    <section>
-      <h3>Brief</h3>
-      <p class="pr-summary">{{ p.summary or 'No brief yet.' }}</p>
-      <div class="pr-severity" role="img" aria-label="Severity mix: {{ s.by_severity.critical }} critical, {{ s.by_severity.high }} high, {{ s.by_severity.medium }} medium, {{ s.by_severity.low }} low, {{ s.by_severity.info }} info">{% for severity, count in s.by_severity.items() %}{% if count %}<span style="flex:{{ count }};background:{{ severity_color(severity) }}" title="{{ count }} {{ severity }}"></span>{% endif %}{% endfor %}</div>
-      <p class="pr-meta">Added {{ p.created_at.strftime('%d %b %Y') if p.created_at else '—' }} · {{ p.workspace_slug }} · self-registration {{ 'on' if p.self_registration_allowed else 'off' }}{% if s.by_status.rewarded %} · {{ s.by_status.rewarded }} rewarded{% endif %}</p>
-    </section>
-    <section>
-      <h3>Scope in</h3>
-      <pre class="pr-scope">{{ p.scope_in|trim or 'Not set' }}</pre>
-      {% if p.scope_out|trim %}<h3>Scope out</h3><pre class="pr-scope">{{ p.scope_out|trim }}</pre>{% endif %}
-    </section>
-    <section>
-      <h3>Latest findings</h3>
-      {% for f in r.recent %}
-      <a class="pr-finding" href="{{ url_for('findings.detail', fid=f.id) }}" title="{{ f.title }}"><i style="background:{{ severity_color(f.severity) }}"></i><span>{{ f.title }}</span><small>{{ f.status }}</small></a>
-      {% else %}<p class="pr-summary">No findings yet.</p>{% endfor %}
-    </section>
+  <div class="pr-copy">
+    <div class="pr-heading">
+      <h2 title="{{ p.name }}">{{ p.name }}</h2>
+    </div>
+    <p class="pr-meta"><span>{{ p.platform }}</span><span>{{ p.field|replace('_', ' ') }}</span></p>
+    <p class="pr-next">{{ r.next }}</p>
   </div>
-</article>
+  {% set signals = r.obs_open + r.hyp_open %}
+  <dl class="pr-stats">
+    <div><dt>Signals</dt><dd>{{ signals }}</dd></div>
+    <div><dt>Findings</dt><dd>{{ s.total }}</dd></div>
+    <div><dt>Activity</dt><dd>{{ ago(r.age) }}</dd></div>
+  </dl>
+</a>
 {% endmacro %}

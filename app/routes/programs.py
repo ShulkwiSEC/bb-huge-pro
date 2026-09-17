@@ -68,12 +68,8 @@ def list_programs():
         q = db.session.query(column, func.count()).filter(*where).group_by(column)
         return dict(q.all())
 
-    obs = counts(Observation.program_id)
     obs_open = counts(Observation.program_id, Observation.status.in_(["open", "testing"]))
-    hyp = counts(Hypothesis.program_id)
     hyp_open = counts(Hypothesis.program_id, Hypothesis.status.in_(["open", "testing"]))
-    assets = counts(Asset.program_id)
-    identities = counts(Identity.program_id)
     inbox = counts(InboxMessage.program_id, InboxMessage.status == "pending")
     last = {}
     for column, stamp in [(Observation.program_id, Observation.updated_at),
@@ -95,12 +91,8 @@ def list_programs():
         if when and when.tzinfo is None:
             when = when.replace(tzinfo=timezone.utc)
         age = (now - when).total_seconds() if when else None
-        row = dict(obs=obs.get(p.id, 0), obs_open=obs_open.get(p.id, 0),
-                   hyp=hyp.get(p.id, 0), hyp_open=hyp_open.get(p.id, 0),
-                   assets=assets.get(p.id, 0), identities=identities.get(p.id, 0),
-                   inbox=inbox.get(p.id, 0), recon=len(p.recon), age=age,
-                   scope=len([line for line in p.scope_in.splitlines() if line.strip()]),
-                   recent=sorted(p.findings, key=lambda f: f.created_at or now, reverse=True)[:3])
+        row = dict(obs_open=obs_open.get(p.id, 0), hyp_open=hyp_open.get(p.id, 0),
+                   inbox=inbox.get(p.id, 0), recon=len(p.recon), age=age)
         confirmed = s["by_status"]["confirmed"]
         if not p.active:
             row["heat"] = "paused"
@@ -110,25 +102,22 @@ def list_programs():
             row["heat"] = "progress"
         else:
             row["heat"] = "idle"
-        detail = url_for("programs.detail", pid=p.id)
         if not p.active:
-            row["next"] = ("Research paused", None, None)
+            row["next"] = "Research paused"
         elif row["inbox"]:
-            row["next"] = (f"{plural(row['inbox'], 'operator question')} waiting",
-                           "Answer", url_for("inbox.index", program_id=p.id))
+            row["next"] = f"{plural(row['inbox'], 'operator question')} waiting"
         elif confirmed:
-            row["next"] = (f"{confirmed} confirmed · ready to report", "Review",
-                           url_for("findings.list_findings", program_id=p.id, status="confirmed"))
+            row["next"] = f"{confirmed} confirmed · ready to report"
         elif not p.scope_in.strip():
-            row["next"] = ("Scope not set", "Add scope", url_for("programs.edit_program", pid=p.id))
+            row["next"] = "Scope not set"
         elif row["hyp_open"]:
-            row["next"] = (f"{plural(row['hyp_open'], 'hypothesis', 'hypotheses')} to validate", "Validate", detail + "#hypotheses")
+            row["next"] = f"{plural(row['hyp_open'], 'hypothesis', 'hypotheses')} to validate"
         elif row["obs_open"]:
-            row["next"] = (f"{plural(row['obs_open'], 'observation')} to triage", "Triage", detail + "#observations")
+            row["next"] = f"{plural(row['obs_open'], 'observation')} to triage"
         elif not row["recon"]:
-            row["next"] = ("No recon yet", "Start recon", detail + "#recon")
+            row["next"] = "No recon yet"
         else:
-            row["next"] = ("Surface mapped · keep exploring", "Hunt", detail)
+            row["next"] = "Surface mapped · keep exploring"
         rows[p.id] = row
     return render_template("programs/list.html", programs=programs,
                            program_stats=stats, rows=rows)
