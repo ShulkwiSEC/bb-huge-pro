@@ -17,7 +17,7 @@
   <form class="programs-controls" id="programs-controls" role="search" aria-label="Filter programs">
     <label class="programs-search" for="prog-search">
       <span>Search programs</span>
-      <span class="search-input"><input type="search" id="prog-search" placeholder="Name, technology, scope…" autocomplete="off"><kbd>/</kbd></span>
+      <span class="search-input"><input style="padding-left: 10px;" type="search" id="prog-search" placeholder="Name, technology, scope…" autocomplete="off"><kbd>/</kbd></span>
     </label>
     <label class="programs-field" for="prog-platform"><span>Platform</span><select id="prog-platform"><option value="all">All platforms</option>{% for platform in programs|map(attribute='platform')|unique|sort %}<option value="{{ platform }}">{{ platform }}</option>{% endfor %}</select></label>
     <label class="programs-field" for="prog-sort"><span>Sort</span><select id="prog-sort"><option value="priority">Recommended</option><option value="recent">Recent activity</option><option value="name">Name A–Z</option><option value="signals">Most signals</option><option value="findings">Most findings</option></select></label>
