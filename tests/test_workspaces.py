@@ -61,6 +61,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("https://acme.test", (workspace / "CLAUDE.md").read_text())
         self.assertIn("lead orchestrator", (workspace / "CLAUDE.md").read_text())
         self.assertIn("graphify query", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("memory/kb/manifest.json", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("hunt-<class>", (workspace / "CLAUDE.md").read_text())
         self.assertIn("bb_ask_operator", (workspace / "CLAUDE.md").read_text())
         self.assertIn("interactive-session-resume.md", (workspace / "CLAUDE.md").read_text())
         self.assertIn("Do not declare the hunt blocked", (workspace / "CLAUDE.md").read_text())

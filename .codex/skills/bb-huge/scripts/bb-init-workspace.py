@@ -458,6 +458,13 @@ def _selftest() -> None:
     agents = render_agents_md(sample)
     assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
     assert CONTINUITY_START in agents
+    assert "## Memory Protocol" in agents
+    assert "memory/kb/manifest.json" in agents
+    assert "memory/programs/acme/" in agents
+    assert "hunt-<class>" in agents
+    assert "## Scope Guard" in agents
+    assert "## Hard Program Rules" in agents
+    assert "## Your identity (tri-harness)" in agents
     assert merge_continuity_block("custom\n").startswith("custom\n")
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
