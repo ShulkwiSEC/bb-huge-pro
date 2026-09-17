@@ -1,7 +1,8 @@
 # Dynamic Prompt Builder
 
-Agent prompts are assembled dynamically from sections, not static files.
-The prompt adapts to the agent's role, available tools, and current context.
+Agent prompts are assembled dynamically from a stable prefix and task-specific
+suffix. The prompt adapts to the agent's role, available tools, and current
+context without repeating the whole harness.
 
 ## Prompt Assembly Order
 
@@ -18,8 +19,8 @@ The prompt adapts to the agent's role, available tools, and current context.
 ## Section Rules
 
 ### ROLE IDENTITY (always present)
-The agent's name, description, and primary responsibility. This is the only
-static section — it comes from the agent's `.md` file.
+The agent's name, description, and primary responsibility. It comes from the
+agent's `.md` file.
 
 ### THINKING PROTOCOL (always present)
 From `orchestration.md` — assumptions, alternatives, confidence, uncertainty.
@@ -49,6 +50,18 @@ every dispatch — different program = different context.
 ### CURRENT TASK (dynamic, from queue)
 The specific work item being dispatched. This is the most variable
 section — it changes with every Task tool call.
+
+## Cache boundary
+
+Keep role identity, reasoning policy, strategic gates, and stable tool
+descriptions byte-stable and first. Put program facts, timestamps, record IDs,
+operator answers, and the current task after that prefix. Version the stable
+prefix only when the canonical harness changes.
+
+Load **only what you need**: one selected vulnerability skill plus a compact
+program/task brief. Reference durable records by ID or path instead of pasting
+whole rules, histories, scopes, or tool manuals. Prompt caching lowers repeated
+prefix cost and latency; it does not make unnecessary context free.
 
 ## Adaptive Behavior
 

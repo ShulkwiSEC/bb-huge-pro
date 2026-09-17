@@ -1,6 +1,6 @@
 ---
 name: webhook-oob
-description: Use bb-huge webhook.site endpoints for authorized out-of-band vulnerability testing, callback attribution, and evidence capture.
+description: Use bb-huge webhook.site endpoints when proof is blind, delayed, stored for another viewer, or otherwise asynchronous, including stored/admin-view XSS and blind SSRF, XXE, command injection, and SSTI. Provides callback attribution and evidence capture; use external collaborators only as fallback.
 ---
 
 # Webhook OOB testing
@@ -9,6 +9,11 @@ Use a separate webhook for each bounded hypothesis or target feature. Give it a
 specific label, the active `program_id`, your real provider identity in
 `created_by`, and `finding_id` when one already exists. Do not reuse an endpoint
 across unrelated programs or hypotheses.
+
+Provision the receiver before browser troubleshooting or repeated blind probes
+when a callback can answer the hypothesis directly. Prefer this durable,
+program-scoped receiver over ad-hoc external services; use an external receiver
+only when bb-huge is unavailable or does not support the required protocol.
 
 1. Call `bb_create_webhook`, then `bb_generate_oob_payloads` with a unique,
    opaque `identifier` for the exact parameter and attempt being tested. Keep

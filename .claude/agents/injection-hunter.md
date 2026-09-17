@@ -1,7 +1,7 @@
 ---
 name: injection-hunter
 description: Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header.
-tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Glob, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback
 memory: project
 ---
 
@@ -36,6 +36,7 @@ Load on demand only, by sub-class: `.claude/skills/sqli`,
 `.claude/skills/api-hacking`, `.claude/skills/cmdi-command-injection`,
 `.claude/skills/server-side-template-injection`, `.claude/skills/hunt-xxe`,
 `.claude/skills/crlf-injection`. Reuse them — do not restate methodology here.
+Load `.claude/skills/webhook-oob` for blind cmdi, SSTI, or XXE proof.
 Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
@@ -46,10 +47,11 @@ sqlmap -u "https://$T/p?id=1" --batch --level 2 --risk 1 --random-agent --output
 sqlmap -r inj/request.txt --batch --technique=BEUST --current-user --current-db
 ghauri -u "https://$T/p?id=1" --batch                       # second engine to confirm
 nuclei -u https://$T -tags sqli,ssti,xxe,rce -o inj/nuclei.txt
-interactsh-client -v                                        # blind cmdi/SSTI/XXE OOB channel
+# For blind cmdi/SSTI/XXE, create a bb-huge webhook and generate a unique OOB payload first.
 ```
-`command -v sqlmap ghauri nuclei interactsh-client` first; install per the arsenal if missing. For
-cmdi use `commix` if available, else manual `;id`/`$(id)` + OOB. SSTI: manual `{{7*7}}` polyglot then
+`command -v sqlmap ghauri nuclei` first; install per the arsenal if missing. For cmdi use `commix`
+if available, else manual `;id`/`$(id)` + the native OOB receiver. Use `interactsh-client` only when
+bb-huge is unavailable or lacks the needed protocol. SSTI: manual `{{7*7}}` polyglot then
 engine-specific gadget. Every candidate must be reproduced by hand with a deterministic signal.
 
 ## Test Matrix

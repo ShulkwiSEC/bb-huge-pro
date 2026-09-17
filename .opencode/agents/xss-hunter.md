@@ -7,11 +7,16 @@ permission:
   "bash": allow
   "bb-huge_bb_add_note": allow
   "bb-huge_bb_check_existing_work": allow
+  "bb-huge_bb_create_webhook": allow
+  "bb-huge_bb_generate_oob_payloads": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_program_brief": allow
   "bb-huge_bb_get_session": allow
+  "bb-huge_bb_get_webhook_callback": allow
+  "bb-huge_bb_list_webhook_callbacks": allow
   "bb-huge_bb_log_hypothesis": allow
   "bb-huge_bb_log_observation": allow
+  "bb-huge_bb_refresh_webhook": allow
   "bb-huge_bb_search_similar": allow
   "browser_click": allow
   "browser_navigate": allow
@@ -56,6 +61,8 @@ test accounts only. Return concise evidence to the lead; log signal with
 ## Skills to load
 
 Load `.opencode/skills/xss` and `.opencode/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
+For stored/admin-view or otherwise asynchronous execution proof, load
+`.opencode/skills/webhook-oob` and provision the receiver before browser debugging.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand
@@ -83,6 +90,11 @@ Method: find the reflection/sink, identify the context (HTML body / attribute / 
 template), break out with a context-appropriate payload, defeat encoding/WAF, then **confirm
 execution in a real browser** via the browser MCP (`browser_navigate` → `browser_snapshot`). A
 reflection that is HTML-encoded and never executes is not XSS.
+
+For stored XSS that only an admin, moderator, or other victim renders, first create a program-scoped
+bb-huge webhook and generate an XSS payload with a unique identifier. Submit it once, then refresh
+and inspect matching callbacks. A callback proves execution reachability; keep browser proof when
+the viewer is directly available and route impact escalation to chain-builder.
 
 ## Proof Standard
 

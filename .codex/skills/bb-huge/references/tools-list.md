@@ -23,6 +23,7 @@
 * `bb_ask_operator` — Create a non-blocking operator question/review/blocker/notice. Include program, agent, context, options, recommendation, and priority; persist the returned ID.
 * `bb_list_inbox` — List messages filtered by `program_id`, `agent`, `status`, `kind`, and `priority`.
 * `bb_get_inbox_message` — Read one persisted message and its operator answer by ID.
+* `bb_wait_for_operator` — Wait up to 55 seconds for one saved message when the current provider turn should remain attached; timeout preserves the pending request.
 
 Discord mirrors are outbound-only. See `inbox.md` for the complete ask/resume contract.
 

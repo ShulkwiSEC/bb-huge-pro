@@ -43,6 +43,29 @@ Do the full cycle before a new branch, dispatch, mutation, or verdict. Closely
 related read-only calls may share one cycle. Never repeat an unchanged action
 without new evidence; re-orient after a failed attempt.
 
+### Capability and model routing
+
+For a hunter task, load only the selected vulnerability skill and the compact
+attacker-mindset reference at `.claude/skills/bb-methodology/core/mindset.md`.
+Name the attacker outcome, form at most three target-specific hypotheses across
+trust, state, or version boundaries, then run the cheapest test that separates
+them. Tool output updates the hypotheses; a generic checklist is not a result.
+
+When the expected proof is blind, delayed, stored for another viewer, or
+otherwise asynchronous, load `.claude/skills/webhook-oob/SKILL.md` and provision
+a program-scoped `bb_create_webhook` endpoint with a unique identifier before
+browser debugging or repeated manual probes. This includes stored/admin-view
+XSS and blind SSRF, XXE, command injection, and SSTI. Prefer the durable bb-huge
+receiver; use an external collaborator only when the portal receiver is
+unavailable or the required protocol is unsupported.
+
+Route mechanical discovery, retrieval, polling, and extraction to an economical
+model at medium effort. Route exploit verification to a capable model at medium
+effort. Route chain construction, subtle state/business logic, race conditions,
+and final validation to the strongest available model at high effort. Escalate
+after a concrete uncertainty, not merely because one attempt failed. Provider
+adapters map these classes to provider-specific model names.
+
 ### Before finalizing a signal or verdict
 
 **Brainstorm and poll (3 perspectives).** Check the conclusion against three

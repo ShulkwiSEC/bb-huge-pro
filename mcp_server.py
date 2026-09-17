@@ -19,6 +19,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 import logging
+import time
 from typing import Any
 
 # ── Silence ALL stderr output immediately ─────────────────────────────────────
@@ -683,6 +684,23 @@ TOOLS = [
             "type": "object",
             "required": ["id"],
             "properties": {"id": {"type": "string"}},
+        },
+    },
+    {
+        "name": "bb_wait_for_operator",
+        "description": (
+            "Wait briefly for one saved Inbox request and return immediately when it is answered or dismissed. "
+            "Use only when no independent work remains and the current turn should stay attached; on timeout, "
+            "checkpoint awaiting_input and recover later with bb_get_inbox_message."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["id"],
+            "properties": {
+                "id": {"type": "string"},
+                "timeout_seconds": {"type": "integer", "minimum": 0, "maximum": 55, "default": 45},
+                "poll_interval_seconds": {"type": "number", "minimum": 1, "maximum": 10, "default": 2},
+            },
         },
     },
     {
@@ -1836,8 +1854,9 @@ TOOLS = [
     {
         "name": "bb_create_webhook",
         "description": (
-            "Create a webhook.site endpoint for OOB testing (SSRF, XSS, blind vulns). "
-            "Stores in the portal and returns the URL, email, and DNS endpoints."
+            "Create a durable, program-scoped webhook.site endpoint before testing blind, delayed, "
+            "stored/admin-view, or asynchronous behavior such as XSS, SSRF, XXE, cmdi, or SSTI. "
+            "Returns URL, email, and DNS endpoints; follow with bb_generate_oob_payloads."
         ),
         "inputSchema": {
             "type": "object",
@@ -1899,7 +1918,10 @@ TOOLS = [
     },
     {
         "name": "bb_generate_oob_payloads",
-        "description": "Generate SSRF or XSS payloads pointing at a webhook.",
+        "description": (
+            "Generate SSRF or XSS callback payloads for a bb-huge webhook. Use a unique opaque "
+            "identifier per parameter and attempt so later callbacks are attributable."
+        ),
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "webhook_token", "kind"],
@@ -2135,6 +2157,21 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_get_inbox_message":
         return api_get(f"/inbox/{args['id']}")
+
+    elif name == "bb_wait_for_operator":
+        timeout = max(0, min(int(args.get("timeout_seconds", 45)), 55))
+        interval = max(1.0, min(float(args.get("poll_interval_seconds", 2)), 10.0))
+        deadline = time.monotonic() + timeout
+        while True:
+            message = api_get(f"/inbox/{args['id']}")
+            if not isinstance(message, dict) or message.get("error"):
+                return message
+            if message.get("status") in {"answered", "dismissed"}:
+                return message
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return {**message, "wait_timed_out": True, "waited_seconds": timeout}
+            time.sleep(min(interval, remaining))
 
     elif name == "bb_get_config":
         return api_get("/config")

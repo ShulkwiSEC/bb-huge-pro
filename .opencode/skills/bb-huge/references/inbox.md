@@ -31,6 +31,18 @@ bb_ask_operator({
 Save the returned `id` in `.bb-hunt-progress`. The tool does not wait for a
 reply; pause only the dependent branch.
 
+If every independent branch is exhausted and the current provider turn should
+remain attached, make one bounded wait:
+
+```json
+bb_wait_for_operator({"id": "<saved-id>", "timeout_seconds": 45})
+```
+
+An answered or dismissed record returns immediately and becomes the next tool
+result in the active turn. A timeout preserves the pending record; checkpoint
+`awaiting_input` and let the next session recover it. This is an MCP wait tool,
+not a lifecycle hook, and it cannot inject into a session that already ended.
+
 ### Resume
 
 ```json

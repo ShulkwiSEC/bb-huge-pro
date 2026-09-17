@@ -6,7 +6,7 @@
   },
   "phase": "completed",
   "objective": "Make Codex sustain explicit long-running bb-huge missions and close reproduced harness gaps.",
-  "status_detail": "Codex Goal-mode routing, bounded Stop continuation, high reasoning defaults, valid specialist skill paths, and a budget-fit curated Codex skill catalog implemented and verified. Project skills.config is a no-op (global-only), so the catalog is curated by MATERIALIZATION: the generator writes only ~60 skills into .codex/skills (the routing base UNION every skill any canonical agent/rule names). Real `codex exec` now reports the soft 'descriptions shortened, Codex can still see every skill' state instead of 'all descriptions removed + ~28 skills omitted'. Full library retained for Claude/OpenCode.",
+  "status_detail": "Implemented cache-friendly progressive prompts, medium default reasoning, native Codex role routing, attacker-hypothesis routing, program-scoped OOB-first behavior for blind/stored tests, bounded Inbox answer waiting, and gym usage/cache metrics. Codex and OpenCode were regenerated from canonical .claude sources.",
   "active_claim": {
     "task_key": null,
     "owner": null,
@@ -30,7 +30,9 @@
     "51/51 focused continuity, harness behavior, parity, and doctor tests passed",
     "108/109 repository-wide tests passed; sole unrelated Discord notification wording assertion failed",
     "Native Codex Stop lifecycle continued after an early final answer and committed terminal state",
-    "After trimming .codex/skills to ~60 curated skills, `codex exec` budget message downgraded from hard omission ('All descriptions removed and 28 skills not included') to soft ('descriptions shortened, Codex can still see every skill'). All 48 agent-referenced skills present; harness doctor green; 41/41 focused tests pass.",
+    "After trimming .codex/skills to ~60 curated skills, `codex exec` budget message downgraded from hard omission ('All descriptions removed and 28 skills not included') to soft ('descriptions shortened, Codex can still see every skill'). All agent-referenced skills present; harness doctor green; focused parity/MCP/gym tests pass.",
+    "Native OOB tools are present in xss-hunter, ssrf-hunter, and injection-hunter; generated Codex prompt input exposes the capability.",
+    "Full suite: 142 tests passed; one unrelated existing Discord notification wording assertion failed.",
     "Harness doctor: 325 valid skills, zero duplicates, zero shadow catalogs, all providers and generation healthy",
     "Graphify retrieved the new harness report and modified hook/rules",
     "Codex and OpenCode generators report current"
@@ -53,5 +55,5 @@
     "rebuilt": true
   },
   "inbox": [],
-  "next_action": "Optional further tightening: if a zero-warning fully-described list is wanted, reduce the .agents/skills (r5, 75) marketplace root Codex also discovers, or narrow _KEEP_BASE. Then run a matched live Codex/Claude/OpenCode hunt evaluation before comparative quality claims."
+  "next_action": "Run a matched live Codex/Claude/OpenCode hunt evaluation later to measure quality, total tokens, and cache hits; do not claim comparative superiority from configuration alone."
 }
