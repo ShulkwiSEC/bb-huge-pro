@@ -1,6 +1,7 @@
 # Lead orchestrator memory
 
 - The portal and per-program continuity files are lifecycle truth; chat is not.
+- [Continuity simplification](lesson_continuity_simplification.md) — every `.claude/rules/*.md` auto-loads into every session regardless of `@`-imports; check for an existing home before adding a new one. boulder.md (duplicate goal state machine) deleted 2026-09-17, commit 6ede459.
 - Route through `.claude/coordinators.json` and `.claude/rules/orchestration.md`.
 - Formatting-rule changes require re-dispatching affected stored reports.
 - [Program workspace init](program_workspace_init.md) — workspace lives at `programs/<slug>/` (portal auto-creates it), never `programs/workspaces/<slug>/`; use `bb-init-workspace.py` for the hand-written files.
