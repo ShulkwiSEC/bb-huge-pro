@@ -201,6 +201,7 @@ bb-huge/
 ├── .claude/skills/MANIFEST.md   # 350+ skill catalog
 ├── documentations/              # Guides and docs
 ├── memory/                      # Obsidian knowledge base
+│   └── snippets/                # shared script, hunt-guide, and escalation catalog
 ├── programs/                    # Per-program workspaces
 ├── scripts/                     # harness_doctor.py, install scripts
 ├── mcp_server.py                # MCP stdio server (35+ tools)

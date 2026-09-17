@@ -6,7 +6,7 @@ import sys
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 CLI_PATH = Path(__file__).parents[1] / ".claude/skills/bb-huge/scripts/bb.py"
@@ -81,6 +81,78 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output)["data"]["decision"], "NEEDS_VALIDATION")
         self.assertEqual(calls[0][2]["hypothesis_id"], 9)
+
+    def test_script_query_uses_vulnerability_facet_and_structured_output(self):
+        completed = Mock(returncode=0, stdout="NODE IDOR method", stderr="")
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            graph = Path(directory) / "graph.json"
+            graph.touch()
+            with patch.object(bb, "GRAPH_PATH", graph), \
+                    patch.object(bb, "GRAPH_PYTHON", Path(directory) / ".graphify_python"), \
+                    patch.object(bb.shutil, "which", return_value="/usr/bin/graphify"), \
+                    patch.object(bb.subprocess, "run", return_value=completed) as run, \
+                    patch.object(sys, "argv", ["bb", "script", "query", "idor", "--json"]), \
+                    redirect_stdout(output):
+                code = bb.main()
+
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())["data"]
+        self.assertEqual(data["result"], "NODE IDOR method")
+        self.assertIn("vulnerability idor", data["query"])
+        self.assertIn("--graph", run.call_args.args[0])
+
+    def test_graph_query_missing_index_is_actionable(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(bb, "GRAPH_PATH", Path(directory) / "missing.json"), \
+                patch.object(sys, "argv", ["bb", "graph", "retrieve-method", "aws ssrf", "--json"]), \
+                redirect_stdout(output), patch("sys.stderr", new=output):
+            code = bb.main()
+
+        self.assertEqual(code, 3)
+        error = json.loads(output.getvalue())["error"]
+        self.assertEqual(error["code"], "GRAPH_NOT_FOUND")
+        self.assertEqual(error["fix"], "Run: memory/rebuild.sh")
+
+    def test_script_rate_maps_like_to_graphify_useful(self):
+        completed = Mock(returncode=0, stdout="Saved feedback.md\n", stderr="")
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(bb, "REPO_ROOT", Path(directory)), \
+                patch.object(bb, "GRAPH_PYTHON", Path(directory) / ".graphify_python"), \
+                patch.object(bb.shutil, "which", return_value="/usr/bin/graphify"), \
+                patch.object(bb.subprocess, "run", return_value=completed) as run, \
+                patch.object(sys, "argv", ["bb", "script", "rate", "authz-sweep", "--like",
+                                           "--reason", "confirmed role differential", "--json"]), \
+                redirect_stdout(output):
+            code = bb.main()
+
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["data"]["outcome"], "useful")
+        command = run.call_args.args[0]
+        self.assertIn("save-result", command)
+        self.assertEqual(command[command.index("--outcome") + 1], "useful")
+
+    def test_script_score_counts_local_graphify_feedback(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            feedback = Path(directory) / "graphify-out" / "memory"
+            feedback.mkdir(parents=True)
+            (feedback / "script_feedback_like.md").write_text(
+                '---\ntype: "script_feedback"\noutcome: "useful"\nsource_nodes: ["authz-sweep"]\n---\n'
+            )
+            (feedback / "script_feedback_dislike.md").write_text(
+                '---\ntype: "script_feedback"\noutcome: "dead_end"\nsource_nodes: ["authz-sweep"]\n---\n'
+            )
+            with patch.object(bb, "REPO_ROOT", Path(directory)), \
+                    patch.object(sys, "argv", ["bb", "script", "score", "authz-sweep", "--json"]), \
+                    redirect_stdout(output):
+                code = bb.main()
+
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())["data"]
+        self.assertEqual((data["likes"], data["dislikes"], data["score"]), (1, 1, 0))
 
 if __name__ == "__main__":
     unittest.main()

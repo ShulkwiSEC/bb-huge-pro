@@ -64,6 +64,25 @@ Concurrent writers use `./bb-continuity swarm create --task-key <key> --owner
 Workers checkpoint private refs; the lead alone advances aggregate `HEAD` and integrates branches.
 `.bb-hunt-progress*` remains a human-readable compatibility view.
 {CONTINUITY_END}"""
+SCRIPT_LIBRARY_START = "<!-- bb-huge:script-library:start -->"
+SCRIPT_LIBRARY_END = "<!-- bb-huge:script-library:end -->"
+SCRIPT_LIBRARY_BLOCK = f"""{SCRIPT_LIBRARY_START}
+## Shared Script Library
+Load the active provider's `script-library` skill. Find existing methods before
+writing a new one:
+
+```bash
+bb script retrieve <technology>
+bb script query <vulnerability>
+bb graph retrieve-method "<need>"
+```
+
+Open the cited method README and verify required context and side effects before
+execution. After actually trying a method, record one safe feedback signal with
+`bb script rate <method> --like|--dislike --reason "<why>"`; check accumulated
+feedback with `bb script score <method>`. Never put secrets, PII, tokens, or raw
+target data in feedback.
+{SCRIPT_LIBRARY_END}"""
 
 
 def api_get(path: str) -> dict:
@@ -320,6 +339,8 @@ not just a snippet:
 Reach for a websearch or a payload retyped from memory only after this
 three-step chain has come up empty.
 
+{SCRIPT_LIBRARY_BLOCK}
+
 ### 4. Capture — session end, before compaction/handoff/yield
 Write the smallest useful note for anything reusable this session learned —
 dead end, false positive, effective technique, defensive behavior, or
@@ -362,6 +383,14 @@ def merge_continuity_block(text: str) -> str:
         _, after = rest.split(CONTINUITY_END, 1)
         return before.rstrip() + "\n\n" + CONTINUITY_BLOCK + after
     return text.rstrip() + "\n\n" + CONTINUITY_BLOCK + "\n"
+
+
+def merge_script_library_block(text: str) -> str:
+    if SCRIPT_LIBRARY_START in text and SCRIPT_LIBRARY_END in text:
+        before, rest = text.split(SCRIPT_LIBRARY_START, 1)
+        _, after = rest.split(SCRIPT_LIBRARY_END, 1)
+        return before.rstrip() + "\n\n" + SCRIPT_LIBRARY_BLOCK + after
+    return text.rstrip() + "\n\n" + SCRIPT_LIBRARY_BLOCK + "\n"
 
 
 FILES = {
@@ -425,7 +454,7 @@ def main() -> None:
         if dest.exists() and not args.force:
             if filename == "AGENTS.md":
                 original = dest.read_text(encoding="utf-8")
-                merged = merge_continuity_block(original)
+                merged = merge_script_library_block(merge_continuity_block(original))
                 if merged != original:
                     dest.write_text(merged, encoding="utf-8")
                     updated.append(filename)
@@ -467,10 +496,13 @@ def _selftest() -> None:
     assert "memory/kb/manifest.json" in agents
     assert "memory/programs/acme/" in agents
     assert "hunt-<class>" in agents
+    assert SCRIPT_LIBRARY_START in agents
+    assert "bb script rate" in agents
     assert "## Scope Guard" in agents
     assert "## Hard Program Rules" in agents
     assert "## Your identity (tri-harness)" in agents
     assert merge_continuity_block("custom\n").startswith("custom\n")
+    assert merge_script_library_block("custom\n").startswith("custom\n")
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
     assert "DoS" in render_out_of_scope_txt(sample)

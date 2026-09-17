@@ -21,6 +21,7 @@ memory/
   operations/            source-of-truth and memory discipline
   platforms/             shared platform behavior
   tools/                 reusable installed-tool playbooks and caveats
+  snippets/              executable methods + hunt guides + escalation playbooks
   technologies/<tech>/   shared per-stack dead-ends, techniques, fingerprints, defensive behaviors, false-positives
   kb/<source>/           ingested external knowledge bases (vuln-class corpora); see kb/manifest.json
   techniques/ patterns/  reusable methods and recognition notes
@@ -45,6 +46,20 @@ graphify god-nodes          --graph graphify-out/graph.json
 ```
 Treat results as *leads to confirm against the actual note*, not a ranked answer.
 Prefer specific note-title phrasing over vague questions.
+
+For reusable offensive methods, query the shared `memory/snippets/` catalog through
+`bb script retrieve <tech>`, `bb script query <vulnerability>`, or
+`bb graph retrieve-method "<need>"`. Open only the cited method README, verify its
+required context and side effects, then follow its guide/playbook links before
+executing a helper. Graph retrieval discovers context; it never grants scope or
+execution authorization.
+
+Load `.claude/skills/script-library/SKILL.md` for this workflow. After a method is
+actually tried, record one concise signal with `bb script rate <method> --like` or
+`--dislike --reason "<safe context>"`; inspect accumulated signals with
+`bb script score <method>`. Do not rate an untried result or include secrets, PII,
+tokens, or raw target data. Ratings reuse Graphify's local outcome memory and add
+no portal/API or model call.
 
 ### Write & rebuild
 - One note = one idea. Cross-link with double-bracket wikilinks; they become graph edges.

@@ -15,6 +15,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 - [[hunt-lifecycle]] — reusable end-to-end bug bounty workflow
 - [[knowledge-capture]] — what belongs in the portal, workspace, or memory vault
 - [[tool-playbooks]] — installed-tool selection and reusable usage knowledge
+- [[snippets/README|script repository]] — reusable scripts, hunt guides, and escalation playbooks
 - [[platforms]] — platform-specific constraints and report formats
 - [[techniques]] — reusable testing methods
 - [[patterns]] — signals suggesting vulnerability classes or attack chains
@@ -115,7 +116,18 @@ graphify query "<question>" --graph graphify-out/graph.json
 
 # Snippets
 
-(none)
+## (uncategorized)
+
+- [[snippets/README|Domain-Driven Human-Agent Hybrid Script Repository]]
+- [[snippets/init-repo.sh|Init Repo]]
+
+## catalog
+
+- [[snippets/catalog/README|Method catalog]]
+- [[snippets/catalog/_template/README|Method title]]
+- [[snippets/catalog/_template/guides/README|How-to-hunt guides]]
+- [[snippets/catalog/_template/playbooks/README|Escalation playbooks]]
+- [[snippets/catalog/_template/scripts/README|Method scripts]]
 
 ---
 

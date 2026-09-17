@@ -17,7 +17,7 @@ one-liners pointing at Tier B or the portal.
 memory/
   MEMORY.md            entrypoint / maps of content
   architecture/  hunting/  operations/  platforms/  tools/
-  techniques/  patterns/  research/  decisions/  lessons/
+  techniques/  patterns/  research/  decisions/  lessons/  snippets/
   programs/<slug>/     private per-program (git-ignored)
 graphify-out/graph.json  derived index (never hand-edit)
 ```
@@ -31,6 +31,11 @@ graphify god-nodes             --graph graphify-out/graph.json
 Write & rebuild: one note = one idea, cross-link with `[[wikilinks]]` (they become graph edges);
 after any add/edit/remove run `memory/rebuild.sh`, then a targeted `graphify query` to confirm
 retrieval; record the rebuild + result in `.bb-hunt-progress`.
+
+`memory/snippets/` is the shared human/agent script repository. Methods live once under
+`catalog/<method-slug>/` and use technology/vulnerability metadata as dynamic facets. Query it with
+`bb script retrieve <tech>`, `bb script query <vulnerability>`, or
+`bb graph retrieve-method "<need>"`; the existing workspace `memory` symlink mounts it everywhere.
 
 ## Cognitive-purpose organization (implemented)
 The current domain folders answer "what area is this about"; they don't answer "what is this
