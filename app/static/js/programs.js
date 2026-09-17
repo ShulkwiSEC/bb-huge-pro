@@ -1,6 +1,7 @@
 (() => {
-  const root = document.getElementById('programs-list');
+  const root = document.getElementById('programs-sections');
   if (!root) return;
+  const sections = [...root.querySelectorAll('.programs-platform')];
   const rows = [...root.querySelectorAll('.program-row')];
   const search = document.getElementById('prog-search');
   const platform = document.getElementById('prog-platform');
@@ -23,7 +24,14 @@
       signals: (a, b) => Number(b.dataset.signals) - Number(a.dataset.signals),
       findings: (a, b) => Number(b.dataset.findings) - Number(a.dataset.findings)
     }[sort.value];
-    rows.sort(compare).forEach(row => root.appendChild(row));
+    sections.forEach(section => {
+      const grid = section.querySelector('.programs-list');
+      const members = rows.filter(row => row.closest('.programs-platform') === section);
+      members.sort(compare).forEach(row => grid.appendChild(row));
+      const shown = members.filter(row => !row.hidden).length;
+      section.hidden = shown === 0;
+      section.querySelector('[data-section-count]').textContent = `${shown} program${shown === 1 ? '' : 's'}`;
+    });
     document.getElementById('no-results').hidden = visible !== 0;
     document.getElementById('programs-count').textContent = `${visible} of ${rows.length} programs`;
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));

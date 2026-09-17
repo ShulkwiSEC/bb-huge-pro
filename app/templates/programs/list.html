@@ -28,8 +28,18 @@
     </div>
     <p id="programs-count" role="status" aria-live="polite">{{ programs|length }} of {{ programs|length }} programs</p>
   </div>
-  <div class="programs-list" id="programs-list">
-    {% for p in programs %}{{ program_row(p, program_stats[p.id], rows[p.id]) }}{% endfor %}
+  <div class="programs-sections" id="programs-sections">
+    {% for platform, platform_programs in programs|groupby('platform') %}
+    <section class="programs-platform" data-platform-section="{{ platform }}" aria-labelledby="platform-{{ loop.index }}">
+      <header class="platform-heading">
+        <h2 id="platform-{{ loop.index }}">{{ platform }}</h2>
+        <span data-section-count>{{ platform_programs|length }} program{{ '' if platform_programs|length == 1 else 's' }}</span>
+      </header>
+      <div class="programs-list">
+        {% for p in platform_programs %}{{ program_row(p, program_stats[p.id], rows[p.id]) }}{% endfor %}
+      </div>
+    </section>
+    {% endfor %}
   </div>
   <div id="no-results" class="programs-empty" hidden><h2>No matching programs</h2><p>Try another search or clear the filters.</p><button type="button" class="btn btn-ghost" id="programs-reset">Clear filters</button></div>
   {% else %}
