@@ -155,7 +155,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.client.post("/login", data={"dev_key": "test"})
         detail = self.client.get(f"/findings/{finding['id']}")
         self.assertEqual(detail.status_code, 200)
-        self.assertIn(b"Autonomous vulnerability evaluation", detail.data)
+        self.assertIn(b"Final decision", detail.data)
         self.assertIn(b"Finding status", detail.data)
         self.assertIn(b"Confirmed", detail.data)
         self.assertIn(b"Devil&#39;s Advocate Check: Passed", detail.data)

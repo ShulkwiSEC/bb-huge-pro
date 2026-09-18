@@ -787,6 +787,15 @@ def retest_finding(finding, remediation):
 
 Render from structured facts.
 
+**Implemented** in `app/vuln_eval.py` as `triage_decision.reason` (`_reason_sentence`),
+`.severity_justification` (`_severity_narrative`, one line per evidence-backed CVSS
+metric), `.missing_breakdown` (`_missing_breakdown`, the flat `missing_evidence` list
+regrouped into test runs / facts / report fields / severity gaps), and `.next_action`
+(`_next_action`, a per-reason-code hint built from the finding's own profile, scope
+match, and policy — not a generic operator-escalation string). `app/templates/findings/_tab_evaluation.html`
+renders these fields; the same JSON is returned to MCP/API callers so any provider
+reading `bb_get_evaluation` gets the narrative, not just codes.
+
 Example TRIAGED template:
 
 ```text

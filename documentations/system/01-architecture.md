@@ -69,7 +69,9 @@ facts from immutable profile-specific TestRuns, resolves typed scope/policy,
 validates canonical ReportDrafts and evidence-backed severity, records one bounded
 adversarial pass, and atomically writes immutable lifecycle events. Web, REST, bulk,
 MCP, and compatibility status paths all use that choke point. Platform and bounty
-outcomes remain separate from technical lifecycle state.
+outcomes remain separate from technical lifecycle state. Every decision also carries a
+plain-English `triage_decision.reason`/`.next_action`/`.severity_justification`
+rendered from the same structured facts — a real triage message, not a code dump.
 
 ## Orchestration model (lead + specialists)
 The top session is the **lead orchestrator**: it routes work, claims queue items, reviews

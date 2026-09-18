@@ -1,29 +1,45 @@
 <section class="finding-panel" id="tab-evaluation" role="tabpanel" aria-labelledby="tab-button-evaluation" tabindex="0" hidden>
   {% set current = evaluations[0] if evaluations else none %}
-  <div class="panel-intro">
-    <div>
-      <h2>Autonomous vulnerability evaluation</h2>
-      <p>Evidence, policy, and report checks for this finding. Risk scores are internal indicators, not bounty predictions.</p>
-    </div>
-  </div>
 
   {% if current %}
+  {% set td = current.triage_decision or {} %}
+  {% set legacy_reason = current.rejection_reason if current.rejection_reason is mapping else none %}
+  {% set reason_code = legacy_reason.code if legacy_reason else (current.reason_codes[0] if current.reason_codes else current.rejection_reason_code) %}
+  {% set reason_text = td.reason or (legacy_reason.explanation if legacy_reason else (td.summary or current.final_recommendation)) %}
+  {% set severity_lines = td.severity_justification %}
+  {% set missing_breakdown = td.missing_breakdown %}
   <div class="evaluation-verdict">
-    <div><span>Decision</span><strong>{{ current.decision.replace('_', ' ').title() }}</strong></div>
+    <div><span>Final decision</span><strong>{{ current.decision.replace('_', ' ').title() }}</strong></div>
+    <div><span>Reason</span><strong>{{ reason_code.replace('_', ' ').title() if reason_code else 'Validated — no blocker' }}</strong></div>
     <div><span>Profile</span><strong>{{ current.profile|default('Legacy') }}</strong></div>
     <div><span>Finding status</span><strong>{{ finding.status.replace('_', ' ').title() }}</strong></div>
     <div><span>Severity</span><strong>{{ finding.severity.title() }}</strong></div>
     <div><span>Lifecycle</span><strong>{{ finding.lifecycle_state.replace('_', ' ').title() }}</strong></div>
     <div><span>Evaluation</span><strong>{{ 'Stale — rerun required' if current.stale else 'Current' }}</strong></div>
   </div>
-  {% if current.final_recommendation %}<p class="evaluation-recommendation">{{ current.final_recommendation }}</p>{% endif %}
+  {% if reason_text %}<p class="evaluation-recommendation">{{ reason_text }}</p>{% endif %}
+  {% if td.next_action %}<p class="evaluation-next-action"><strong>Next action:</strong> {{ td.next_action }}</p>{% endif %}
+
+  {% if severity_lines %}
+  <section class="evaluation-section">
+    <h3>Severity justification</h3>
+    <p>{{ severity_lines[0] }}</p>
+    {% if severity_lines[1:] %}<ul>{% for line in severity_lines[1:] %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
 
   <div class="evaluation-columns">
     <section>
       <h3>Blocked by</h3>
-      {% set blockers = (current.missing_evidence|default([])) + (current.improvement_hints|default([])) %}
-      {% if current.rejection_reason %}<p><strong>{{ current.rejection_reason.code }}</strong> — {{ current.rejection_reason.explanation }}</p>{% endif %}
-      {% if blockers %}<ul>{% for item in blockers %}<li>{{ item }}</li>{% endfor %}</ul>{% elif not current.rejection_reason %}<p>No hard blocker is recorded.</p>{% endif %}
+      {% if missing_breakdown %}
+        {% for category, items in missing_breakdown.items() %}
+        <p class="missing-category"><strong>{{ category }}</strong></p>
+        <ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endfor %}
+      {% else %}
+        {% set blockers = (current.missing_evidence|default([])) + (current.improvement_hints|default([])) %}
+        {% if blockers %}<ul>{% for item in blockers %}<li>{{ item }}</li>{% endfor %}</ul>{% elif not reason_code %}<p>No hard blocker is recorded.</p>{% endif %}
+      {% endif %}
     </section>
     <section>
       <h3>Scope and policy</h3>
@@ -52,8 +68,6 @@
   {% else %}
   <div class="empty-state"><strong>Not evaluated</strong><span>The assigned report agent will evaluate the draft from stored evidence and policy.</span></div>
   {% endif %}
-
-  <p class="tiny">Evaluation is agent-owned and reruns after evidence, policy, subject, or draft changes. No operator-authored JSON is required.</p>
 
   {% if evaluations %}
   <details class="evaluation-history"><summary>Evaluation history ({{ evaluations|length }})</summary>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision.replace('_', ' ').title() }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</details>
