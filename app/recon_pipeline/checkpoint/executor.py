@@ -1,0 +1,435 @@
+"""Resume/execute engine: commit protocol, drift detection, executor lease.
+
+This module owns generic stage orchestration; it never encodes a specific
+tool invocation itself — that lives one per concern in the five stage
+packages (`discovery`, `liveness`, `historical`, `js_miner`, `misconfig`),
+reached through the small registries below.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import socket
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Iterable
+from urllib.parse import urlparse
+
+from .. import discovery, historical, js_miner, liveness, misconfig
+from .state import (
+    OUTPUT_FILES,
+    STAGES,
+    TERMINAL_STAGE_STATES,
+    MAX_ATTEMPTS,
+    ExecutorBusy,
+    PipelineError,
+    ScopeGuard,
+    UnitFailure,
+    _binary_fingerprint,
+    _exec_lock_path,
+    _json,
+    _lock,
+    _read_snapshot,
+    _run_dir,
+    _sha256_bytes,
+    _sha256_file,
+    _utcnow,
+    _write_part,
+    _write_snapshot,
+    load_state,
+    mutate_state,
+)
+
+STAGE_BUILDERS = {
+    "discovery": discovery.build_input,
+    "liveness": liveness.build_input,
+    "historical_urls": historical.build_input,
+    "js_secret_mining": js_miner.build_input,
+    "misconfig_scan": misconfig.build_input,
+}
+STAGE_EXECUTE = {
+    "discovery": discovery.execute,
+    "liveness": liveness.execute,
+    "historical_urls": historical.execute,
+    "js_secret_mining": js_miner.execute,
+    "misconfig_scan": misconfig.execute,
+}
+STAGE_TOOLS = {
+    "discovery": discovery.TOOLS,
+    "liveness": liveness.TOOLS,
+    "historical_urls": historical.TOOLS,
+    "js_secret_mining": js_miner.TOOLS,
+    "misconfig_scan": misconfig.TOOLS,
+}
+
+
+class SystemExecutor:
+    """Dispatches one committed work unit to its owning stage package."""
+
+    def execute(self, state_path: Path, stage: str, unit: dict, items: list):
+        return STAGE_EXECUTE[stage](state_path, unit, items)
+
+
+def _toolchain(stage: str, executor) -> tuple[list[dict], str]:
+    if hasattr(executor, "fingerprints"):
+        details = executor.fingerprints(stage)
+    else:
+        details = [_binary_fingerprint(name) for name in STAGE_TOOLS[stage]]
+    return details, _sha256_bytes(_json({"stage": stage, "chunking": 1, "tools": details}).encode())
+
+
+def _natural_key(stage: str, row: dict | str):
+    if isinstance(row, str):
+        return row
+    if stage == "discovery":
+        return row.get("category"), row.get("value")
+    if stage == "liveness":
+        return row.get("identifier")
+    if stage == "historical_urls":
+        return row.get("identifier"), row.get("path"), row.get("protocol")
+    if stage == "js_secret_mining":
+        return row.get("kind"), row.get("bundle_url"), row.get("pattern") or row.get("path")
+    return _json(row)
+
+
+def _materialize(state_path: Path, stage: str) -> tuple[str, int]:
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    seen: dict[object, dict | str] = {}
+    sources: dict[object, set[str]] = {}
+    raw_lines: list[str] = []
+    for unit in state["stages"][stage]["units"]:
+        if unit.get("status") != "committed":
+            continue
+        part = run_dir / unit["output_part"]
+        for line in part.read_text(encoding="utf-8").splitlines():
+            if stage == "misconfig_scan":
+                if line not in seen:
+                    seen[line] = line
+                    raw_lines.append(line)
+                continue
+            row = json.loads(line)
+            key = _natural_key(stage, row)
+            if key not in seen:
+                seen[key] = row
+            if stage == "discovery":
+                sources.setdefault(key, set()).update(row.get("sources", [row.get("source")]))
+    if stage == "discovery":
+        for key, row in seen.items():
+            row.pop("source", None)
+            row["sources"] = sorted(source for source in sources[key] if source)
+    rows = raw_lines if stage == "misconfig_scan" else [seen[key] for key in sorted(seen, key=str)]
+    output = run_dir / OUTPUT_FILES[stage]
+    digest, count = _write_snapshot(output, rows)
+
+    def update(current):
+        current_stage = current["stages"][stage]
+        current_stage["output_sha256"] = digest
+        current_stage["count"] = count
+
+    mutate_state(state_path, update)
+    if stage == "js_secret_mining":
+        _merge_js_endpoints(state_path, rows)
+    return digest, count
+
+
+def _merge_js_endpoints(state_path: Path, findings: list[dict | str]) -> None:
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    url_path = run_dir / OUTPUT_FILES["historical_urls"]
+    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"])
+    merged = {_natural_key("historical_urls", row): row for row in urls if isinstance(row, dict)}
+    for finding in findings:
+        if not isinstance(finding, dict) or finding.get("kind") != "endpoint_candidate":
+            continue
+        bundle = urlparse(finding["bundle_url"])
+        row = {
+            "identifier": bundle.hostname,
+            "path": finding["path"],
+            "protocol": bundle.scheme if bundle.scheme in {"http", "https"} else "https",
+            "discovered_by": "js-mining",
+            "found_at": finding.get("found_at") or _utcnow(),
+        }
+        merged.setdefault(_natural_key("historical_urls", row), row)
+    digest, count = _write_snapshot(url_path, [merged[key] for key in sorted(merged, key=str)])
+
+    def update(current):
+        stage_state = current["stages"]["historical_urls"]
+        stage_state["output_sha256"] = digest
+        stage_state["count"] = count
+
+    mutate_state(state_path, update)
+
+
+def _stage_input(state_path: Path, stage: str, snapshot_guard: ScopeGuard) -> tuple[str, list, list[dict]]:
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    relative, rows, units = STAGE_BUILDERS[stage](state, run_dir, snapshot_guard)
+    _write_snapshot(run_dir / relative, rows)
+    return relative, rows, units
+
+
+def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, executor) -> dict:
+    relative, _, units = _stage_input(state_path, stage, snapshot_guard)
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    tools, toolchain_hash = _toolchain(stage, executor)
+    input_hash = _sha256_file(run_dir / relative)
+    parts = run_dir / ".parts" / stage
+    parts.mkdir(parents=True, exist_ok=True)
+    for unit in units:
+        unit["toolchain_hash"] = toolchain_hash
+        unit["argv_hash"] = _sha256_bytes(_json({"stage": stage, "source": unit.get("source"), "version": 1}).encode())
+
+    def update(current):
+        current_stage = current["stages"][stage]
+        current_stage.update({
+            "status": "running",
+            "input_snapshot": relative,
+            "input_sha256": input_hash,
+            "input_count": len(_read_snapshot(run_dir, relative)),
+            "chunk_size": current["chunk_sizes"].get(stage),
+            "tools": tools,
+            "toolchain_hash": toolchain_hash,
+            "units": units,
+            "last_committed_seq": 0,
+            "errors": [],
+        })
+        current["status"] = "running"
+
+    return mutate_state(state_path, update)
+
+
+def _unit_items(state_path: Path, stage: str, unit: dict) -> list:
+    if "literal_items" in unit:
+        return unit["literal_items"]
+    state = load_state(state_path)
+    rows = _read_snapshot(_run_dir(state_path, state), state["stages"][stage]["input_snapshot"])
+    return rows[unit["input_start"]:unit["input_end"]]
+
+
+def _reconcile_parts(state_path: Path, stage: str):
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    changed = []
+    for unit in state["stages"][stage]["units"]:
+        if unit["status"] == "committed":
+            continue
+        part = run_dir / ".parts" / stage / f"{unit['seq']:06d}.jsonl"
+        if not part.exists():
+            continue
+        digest = _sha256_file(part)
+        if unit.get("pending_output_sha256") == digest:
+            changed.append((unit["seq"], str(part.relative_to(run_dir)), digest, len(part.read_text(encoding="utf-8").splitlines())))
+        else:
+            part.rename(part.with_suffix(".jsonl.orphan"))
+    if changed:
+        def update(current):
+            current_stage = current["stages"][stage]
+            for seq, relative, digest, count in changed:
+                unit = next(item for item in current_stage["units"] if item["seq"] == seq)
+                unit.update(status="committed", output_part=relative, output_sha256=digest, rows=count, committed_at=_utcnow())
+                unit.pop("pending_output_sha256", None)
+            committed = [unit["seq"] for unit in current_stage["units"] if unit["status"] == "committed"]
+            current_stage["last_committed_seq"] = max(committed, default=0)
+        mutate_state(state_path, update)
+
+
+def _terminate_stale_child(state_path: Path, stage: str):
+    state = load_state(state_path)
+    generation = state.get("lease_owner", {}).get("generation") if state.get("lease_owner") else None
+    for unit in state["stages"][stage].get("units", []):
+        pgid = unit.get("pgid")
+        if unit.get("status") == "running" and pgid and unit.get("lease_generation") != generation:
+            try:
+                os.killpg(pgid, signal.SIGTERM)
+            except ProcessLookupError:
+                continue
+
+
+def _check_drift(state_path: Path, stage: str, executor, *, override: bool) -> bool:
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    stage_state = state["stages"][stage]
+    if _sha256_file(run_dir / stage_state["input_snapshot"]) != stage_state["input_sha256"]:
+        reason = "input snapshot hash changed"
+    else:
+        _, current_hash = _toolchain(stage, executor)
+        reason = "toolchain fingerprint changed" if current_hash != stage_state["toolchain_hash"] else ""
+    if not reason or override:
+        if reason:
+            mutate_state(state_path, lambda current: current.setdefault("drift_overrides", []).append({"stage": stage, "reason": reason, "at": _utcnow()}))
+        return True
+    mutate_state(state_path, lambda current: current["stages"][stage].update(status="blocked_drift", error=reason))
+    return False
+
+
+def _commit_unit(state_path: Path, stage: str, unit: dict, result) -> None:
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    part = run_dir / ".parts" / stage / f"{unit['seq']:06d}.jsonl"
+    digest, count = _write_part(part, result.rows)
+
+    def pending(current):
+        owned = next(item for item in current["stages"][stage]["units"] if item["seq"] == unit["seq"])
+        owned["pending_output_sha256"] = digest
+
+    mutate_state(state_path, pending)
+
+    def committed(current):
+        current_stage = current["stages"][stage]
+        owned = next(item for item in current_stage["units"] if item["seq"] == unit["seq"])
+        owned.update(
+            status="committed", output_part=str(part.relative_to(run_dir)), output_sha256=digest,
+            rows=count, committed_at=_utcnow(), retry_after=None, next_retry_at=None,
+        )
+        owned.pop("pending_output_sha256", None)
+        owned.pop("pid", None)
+        owned.pop("pgid", None)
+        current_stage["last_committed_seq"] = max(
+            item["seq"] for item in current_stage["units"] if item["status"] == "committed"
+        )
+        if result.next_cursor:
+            next_seq = max(item["seq"] for item in current_stage["units"]) + 1
+            clone = {key: value for key, value in owned.items() if key not in {"output_part", "output_sha256", "rows", "committed_at", "pid", "pgid", "lease_generation"}}
+            clone.update(seq=next_seq, id=f"cdx:{current['target']}:{result.next_cursor}", cursor=result.next_cursor, status="pending", attempt=0, pending_output_sha256=None)
+            current_stage["units"].append(clone)
+        for warning in result.warnings:
+            current_stage["errors"].append({"unit": owned["id"], "error": warning, "warning": True, "at": _utcnow()})
+
+    mutate_state(state_path, committed)
+
+
+def _fail_unit(state_path: Path, stage: str, seq: int, failure: UnitFailure) -> str:
+    state = load_state(state_path)
+    unit = next(item for item in state["stages"][stage]["units"] if item["seq"] == seq)
+    retry = failure.retryable and unit["attempt"] < MAX_ATTEMPTS
+    status = "waiting_rate_limit" if retry else "failed"
+    next_retry = (datetime.now(timezone.utc) + timedelta(seconds=failure.retry_after or 60)).isoformat().replace("+00:00", "Z") if retry else None
+
+    def update(current):
+        current_stage = current["stages"][stage]
+        owned = next(item for item in current_stage["units"] if item["seq"] == seq)
+        owned.update(status=status, error_class=type(failure).__name__, error=str(failure), retry_after=failure.retry_after or None, next_retry_at=next_retry)
+        current_stage["errors"].append({"unit": owned["id"], "error": str(failure), "recoverable": retry, "at": _utcnow()})
+        current_stage["status"] = status if retry else "running"
+    mutate_state(state_path, update)
+    return status
+
+
+def _allowed_items(items: list, snapshot_guard: ScopeGuard, current_guard: ScopeGuard) -> list:
+    allowed = []
+    for item in items:
+        value = item.get("identifier") if isinstance(item, dict) else str(item)
+        if snapshot_guard.allows(value) and current_guard.allows(value):
+            allowed.append(item)
+    return allowed
+
+
+def _aggregate(state_path: Path) -> dict:
+    def update(state):
+        statuses = [stage["status"] for stage in state["stages"].values()]
+        if any(status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"} for status in statuses):
+            state["status"] = next(status for status in statuses if status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"})
+        elif all(status in TERMINAL_STAGE_STATES for status in statuses):
+            state["status"] = "completed" if all(status == "completed" for status in statuses) else "completed_with_errors"
+            state["completed_at"] = _utcnow()
+        else:
+            state["status"] = "running"
+    return mutate_state(state_path, update)
+
+
+def execute_run(
+    state_path: str | Path,
+    current_scope_entries: Iterable[str],
+    *,
+    executor=None,
+    drift_override: bool = False,
+) -> dict:
+    """Run or resume all deterministic stages. It never invokes an AI provider."""
+    state_path = Path(state_path)
+    executor = executor or SystemExecutor()
+    current_guard = ScopeGuard(current_scope_entries)
+    state_loaded = False
+    try:
+        lease = _lock(_exec_lock_path(state_path), blocking=False)
+        lease.__enter__()
+    except ExecutorBusy:
+        state = load_state(state_path)
+        state_loaded = True
+        state["attached"] = True
+        return state
+    try:
+        state = load_state(state_path)
+        run_dir = _run_dir(state_path, state)
+        scope_path = run_dir / "inputs" / "scope.snapshot.json"
+        if _sha256_file(scope_path) != state["scope_snapshot_sha256"]:
+            raise PipelineError("scope snapshot hash changed")
+        snapshot_guard = ScopeGuard(json.loads(scope_path.read_text(encoding="utf-8"))["entries"])
+        if not snapshot_guard.allows(state["target"]) or not current_guard.allows(state["target"]):
+            mutate_state(state_path, lambda current: current["stages"][next(name for name in STAGES if current["stages"][name]["status"] not in TERMINAL_STAGE_STATES)].update(status="blocked_scope"))
+            return _aggregate(state_path)
+        previous_generation = (state.get("lease_owner") or {}).get("generation", 0)
+        owner = {"host": socket.gethostname(), "pid": os.getpid(), "started_at": _utcnow(), "heartbeat_at": _utcnow(), "generation": previous_generation + 1}
+        mutate_state(state_path, lambda current: current.update(lease_owner=owner, status="running"))
+
+        for stage in STAGES:
+            state = load_state(state_path)
+            stage_state = state["stages"][stage]
+            if stage_state["status"] in TERMINAL_STAGE_STATES:
+                continue
+            if stage_state["status"] == "blocked_drift" and not drift_override:
+                return _aggregate(state_path)
+            if stage_state["status"] == "pending":
+                _initialize_stage(state_path, stage, snapshot_guard, executor)
+            elif not _check_drift(state_path, stage, executor, override=drift_override):
+                return _aggregate(state_path)
+            _terminate_stale_child(state_path, stage)
+            _reconcile_parts(state_path, stage)
+
+            while True:
+                state = load_state(state_path)
+                stage_state = state["stages"][stage]
+                unit = next((item for item in stage_state["units"] if item["status"] not in {"committed", "failed", "skipped_scope"}), None)
+                if not unit:
+                    break
+                if unit.get("next_retry_at"):
+                    retry_at = datetime.fromisoformat(unit["next_retry_at"].replace("Z", "+00:00"))
+                    if retry_at > datetime.now(timezone.utc):
+                        return _aggregate(state_path)
+                items = _unit_items(state_path, stage, unit)
+                allowed = _allowed_items(items, snapshot_guard, current_guard)
+                if not allowed:
+                    mutate_state(state_path, lambda current, seq=unit["seq"]: next(item for item in current["stages"][stage]["units"] if item["seq"] == seq).update(status="skipped_scope"))
+                    continue
+
+                def starting(current, seq=unit["seq"]):
+                    owned = next(item for item in current["stages"][stage]["units"] if item["seq"] == seq)
+                    owned["status"] = "running"
+                    owned["attempt"] += 1
+                    current["stages"][stage]["status"] = "running"
+                    current["lease_owner"]["heartbeat_at"] = _utcnow()
+                mutate_state(state_path, starting)
+                unit = next(item for item in load_state(state_path)["stages"][stage]["units"] if item["seq"] == unit["seq"])
+                try:
+                    result = executor.execute(state_path, stage, unit, allowed)
+                except UnitFailure as failure:
+                    if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit":
+                        return _aggregate(state_path)
+                    continue
+                _commit_unit(state_path, stage, unit, result)
+
+            _materialize(state_path, stage)
+            state = load_state(state_path)
+            has_errors = any(unit["status"] == "failed" for unit in state["stages"][stage]["units"]) or any(
+                error.get("warning") for error in state["stages"][stage].get("errors", [])
+            )
+            mutate_state(state_path, lambda current: current["stages"][stage].update(status="completed_with_errors" if has_errors else "completed"))
+        return _aggregate(state_path)
+    finally:
+        if "lease" in locals() and state_loaded:
+            mutate_state(state_path, lambda current: current.update(lease_owner=None))
+        if "lease" in locals():
+            lease.__exit__(None, None, None)

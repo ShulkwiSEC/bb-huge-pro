@@ -43,6 +43,7 @@ class V2ApiTests(unittest.TestCase):
             UPLOAD_FOLDER = upload_dir
             PROGRAMS_ROOT = programs_root
             HARNESS_ROOT = harness_root
+            MEMORY_VAULT_ROOT = os.path.join(self.tmpdir.name, "vault")
 
         self.app = create_app(Config)
         self.client = self.app.test_client()

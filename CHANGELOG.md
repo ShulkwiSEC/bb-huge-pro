@@ -2,6 +2,33 @@
 
 ## 2026-09-18
 
+- Added the deterministic, resumable five-stage recon pipeline
+  (`app/recon_pipeline/`: `discovery`, `liveness`, `historical`, `js_miner`,
+  `misconfig` stage packages plus `checkpoint` for the atomic state manifest,
+  locking, and drift-detected resume engine) replacing the unresumable
+  subfinder+gau-only `recon_runner.py` job for programs that need full coverage
+  (the old quick job remains available). Zero AI/LLM calls anywhere in the five
+  stages; every stage reaches a terminal state with AI providers unreachable.
+- Added `POST/GET /programs/<pid>/recon/pipeline/...` REST routes (start,
+  resume, get state, sync), matching `bb_start_recon_pipeline`/
+  `bb_resume_recon_pipeline`/`bb_get_recon_pipeline`/`bb_sync_recon_pipeline` MCP
+  wrappers, and a bidirectional `app/recon_pipeline/sync` bridge that pushes
+  committed pipeline rows through the existing idempotent `_import_recon_entries`/
+  `_import_assets` (newly shared out of `recon_runner.py`)/`_import_endpoints`
+  helpers and pulls portal state into generated workspace mirrors. Added the
+  additive `20260918_recon_pipeline` migration (`ReconJob.run_id/stage/resumable/
+  state_seq/state_sha256/artifact_manifest_json`, `Asset.live/last_status_code/
+  last_title/technologies_json/last_seen_at`).
+- Componentized the program dashboard's Assets/Recon/Logs tabs into
+  `app/templates/programs/tabs/_assets.html`, `_recon.html`, and the new
+  `_recon_pipeline.html` (five-stage status chips, Start/Resume/Sync controls,
+  a "Quick / legacy runs" section for pre-pipeline `ReconJob` rows), polling
+  `state_seq` so a stale response can never roll the UI backward.
+- Added `bb recon start|resume|sync|status|query` to the `bb` CLI, a deterministic
+  Graphify run-summary note writer (`app/recon_pipeline/graph`), and rewrote
+  `recon-agent` (synced to `.codex`/`.opencode`) to dispatch the pipeline instead
+  of improvising an inline bash recon script.
+
 - Added the shared `vuln-eval-2` autonomous vulnerability evaluation core.
 - Added protected DRAFT→review→triage→remediation→retest lifecycle transitions,
   immutable TestRuns/events/drafts, field-aware profiles, typed scope precedence,

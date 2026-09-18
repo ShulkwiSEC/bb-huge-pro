@@ -359,6 +359,7 @@ class ReconEntry(db.Model):
             "source": self.source,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+        return data
 
 
 class Note(db.Model):
@@ -824,6 +825,11 @@ class Asset(db.Model):
     notes = db.Column(db.Text, nullable=False, default="")
     active = db.Column(db.Boolean, nullable=False, default=True)
     version = db.Column(db.Integer, nullable=False, default=1)
+    live = db.Column(db.Boolean, nullable=True)
+    last_status_code = db.Column(db.Integer, nullable=True)
+    last_title = db.Column(db.String(500), nullable=True)
+    technologies_json = db.Column(db.Text, nullable=False, default="[]")
+    last_seen_at = db.Column(db.DateTime, nullable=True)
     deprecated_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -843,6 +849,11 @@ class Asset(db.Model):
             "notes": self.notes,
             "active": self.active,
             "version": self.version,
+            "live": self.live,
+            "last_status_code": self.last_status_code,
+            "last_title": self.last_title,
+            "technologies": _load_json(self.technologies_json, []),
+            "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
             "deprecated_at": self.deprecated_at.isoformat() if self.deprecated_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
@@ -1142,6 +1153,12 @@ class ReconJob(db.Model):
     triggered_by = db.Column(db.String(100), nullable=True)
     summary = db.Column(db.Text, nullable=False, default="")
     error = db.Column(db.Text, nullable=True)
+    run_id = db.Column(db.String(120), nullable=True, unique=True)
+    stage = db.Column(db.String(30), nullable=True)
+    resumable = db.Column(db.Boolean, nullable=False, default=False)
+    state_seq = db.Column(db.Integer, nullable=False, default=0)
+    state_sha256 = db.Column(db.String(64), nullable=True)
+    artifact_manifest_json = db.Column(db.Text, nullable=True)
     started_at = db.Column(db.DateTime, default=_now)
     finished_at = db.Column(db.DateTime, nullable=True)
 
@@ -1155,6 +1172,12 @@ class ReconJob(db.Model):
             "triggered_by": self.triggered_by,
             "summary": self.summary,
             "error": self.error,
+            "run_id": self.run_id,
+            "stage": self.stage,
+            "resumable": self.resumable,
+            "state_seq": self.state_seq,
+            "state_sha256": self.state_sha256,
+            "artifact_manifest": _load_json(self.artifact_manifest_json, {}),
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
         }

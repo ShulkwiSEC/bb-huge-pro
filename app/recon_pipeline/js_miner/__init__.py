@@ -1,0 +1,119 @@
+"""Stage 4a — deterministic JS secret/endpoint extraction, zero AI tokens.
+
+4b (optional AI triage) is a decoupled side-channel that reads this stage's
+committed `js-findings.jsonl` after the fact; it has no code here and no
+stage-transition authority (see `00`/`01`'s AI-assist decoupling contract).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import tempfile
+from pathlib import Path
+from urllib.parse import urlparse
+
+from ..checkpoint.state import (
+    OUTPUT_FILES,
+    UnitResult,
+    _binary,
+    _chunk_units,
+    _http_text,
+    _read_snapshot,
+    _redact,
+    _run_command,
+    _run_dir,
+    _sha256_bytes,
+    _utcnow,
+    load_state,
+)
+
+TOOLS = ("trufflehog3",)
+
+SECRET_PATTERNS = {
+    "aws_access_key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "github_token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,255}\b"),
+    "google_api_key": re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    "generic_secret": re.compile(
+        r"(?i)(?:api[_-]?key|secret|token|password)\s*[:=]\s*['\"]([A-Za-z0-9_./+=-]{20,})['\"]"
+    ),
+}
+ENDPOINT_RE = re.compile(
+    r"(?P<quote>['\"])(?P<value>(?:https?://[^'\"\s]+|/(?:api|v1|v2|graphql)(?:/[^'\"\s]*)?))(?P=quote)"
+)
+
+
+def _row_url(row: dict) -> str:
+    if row.get("url"):
+        return row["url"]
+    return f"{row.get('protocol', 'https')}://{row['identifier']}{row.get('path', '/') or '/'}"
+
+
+def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
+    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"])
+    rows = [
+        row for row in urls
+        if isinstance(row, dict)
+        and urlparse(_row_url(row)).path.lower().endswith(".js")
+        and snapshot_guard.allows(row.get("identifier", ""))
+    ]
+    relative = "inputs/js_secret_mining.jsonl"
+    units = _chunk_units(rows, state["chunk_sizes"]["js_secret_mining"])
+    return relative, rows, units
+
+
+def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
+    rows: list[dict] = []
+    warnings = []
+    run_dir = _run_dir(state_path, load_state(state_path))
+    for item in items:
+        bundle_url = _row_url(item)
+        body = _http_text(bundle_url)
+        content_hash = _sha256_bytes(body.encode())
+        for match in ENDPOINT_RE.finditer(body):
+            value = match.group("value")
+            parsed = urlparse(value)
+            path = parsed.path or value
+            rows.append({
+                "kind": "endpoint_candidate", "path": path,
+                "bundle_url": bundle_url, "bundle_sha256": content_hash,
+                "validation_status": "unverified", "ai_triage": None,
+                "found_at": _utcnow(),
+            })
+        for pattern, detector in SECRET_PATTERNS.items():
+            for match in detector.finditer(body):
+                candidate = match.group(1) if match.lastindex else match.group(0)
+                rows.append({
+                    "kind": "secret_candidate", "bundle_url": bundle_url,
+                    "bundle_sha256": content_hash, "pattern": pattern,
+                    "excerpt_redacted": _redact(candidate),
+                    "validation_status": "unverified", "ai_triage": None,
+                })
+        tool = _binary("trufflehog3")
+        if tool:
+            raw_dir = run_dir / ".parts" / "js_secret_mining" / ".raw"
+            raw_dir.mkdir(mode=0o700, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=raw_dir, suffix=".js")
+            raw = Path(name)
+            try:
+                os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    handle.write(body)
+                for line in _run_command(state_path, "js_secret_mining", unit, [tool, "--format", "json", str(raw)]):
+                    try:
+                        finding = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    detector_name = finding.get("detector") or finding.get("rule_id") or "trufflehog3"
+                    rows.append({
+                        "kind": "secret_candidate", "bundle_url": bundle_url,
+                        "bundle_sha256": content_hash, "pattern": detector_name,
+                        "excerpt_redacted": "[redacted by trufflehog3]",
+                        "validation_status": "unverified", "ai_triage": None,
+                    })
+            finally:
+                raw.unlink(missing_ok=True)
+        else:
+            warnings.append("trufflehog3 is not installed; curated detectors completed")
+    return UnitResult(rows, warnings=sorted(set(warnings)))

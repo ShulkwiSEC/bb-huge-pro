@@ -1,0 +1,40 @@
+<div id="tab-recon" class="tab-panel">
+  {% set cat_icons = {'subdomain':'🌐','endpoint':'🔗','technology':'⚙️','parameter':'🔧','credential':'🔑','ip':'📡','other':'📌'} %}
+  {% for category in recon_categories %}
+    {% if recon_grouped.get(category) %}
+      <div class="recon-section">
+        <div class="stack-title">
+          {{ cat_icons.get(category,'📌') }} {{ category }}
+          <span class="tab-count" style="margin-left:0">{{ recon_grouped[category]|length }}</span>
+        </div>
+        <div class="recon-chips">
+          {% for r in recon_grouped[category] %}
+            <div class="recon-chip" title="{{ r.notes or r.value }}">
+              <span>{{ r.value }}</span>
+              {% if r.source %}
+                <span class="chip-source">{{ r.source }}</span>
+                {% if r.source.startswith('pipeline:') %}<span class="brief-chip">run {{ r.source.split(':')[1] }}</span>{% endif %}
+              {% endif %}
+              <form method="POST" action="{{ url_for('programs.delete_recon', rid=r.id) }}" style="display:inline" onsubmit="return confirm('Delete?')">
+                <button type="submit" class="chip-del" title="Delete" aria-label="Delete recon entry">✕</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  {% endfor %}
+
+  <div class="inline-form">
+    <div class="brief-label">+ Add Recon Entry</div>
+    <form method="POST" action="{{ url_for('programs.add_recon', pid=program.id) }}">
+      <div class="form-row">
+        <div><label>Category</label><select name="category">{% for c in recon_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+        <div style="flex:2"><label>Value</label><input type="text" name="value" required></div>
+        <div><label>Source</label><input type="text" name="source"></div>
+        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+      </div>
+      <div class="form-group mt-4"><label>Notes</label><input type="text" name="notes"></div>
+    </form>
+  </div>
+</div>

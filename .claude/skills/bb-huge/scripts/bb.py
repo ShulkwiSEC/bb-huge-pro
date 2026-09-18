@@ -24,6 +24,7 @@ HEADERS = {"Content-Type": "application/json", "X-Dev-Key": DEV_KEY}
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GRAPH_PATH = REPO_ROOT / "graphify-out" / "graph.json"
 GRAPH_PYTHON = REPO_ROOT / "graphify-out" / ".graphify_python"
+PROGRAMS_ROOT = Path(os.environ.get("PROGRAMS_ROOT", REPO_ROOT / "programs"))
 
 
 class CliError(Exception):
@@ -180,6 +181,56 @@ def cmd_resource(args):
 def cmd_workspace(args):
     mutate(args, "POST", f"/programs/{args.program_id}/workspace/sync", {}, f"Synced program {args.program_id} workspace.",
            ["Open the workspace path returned above.", "Run: rg --files observations hypotheses findings surface"])
+
+
+PIPELINE_STAGES = ("discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan")
+
+
+def _format_pipeline_state(state):
+    lines = [f"run {state['run_id']}  status={state['status']}  state_seq={state['state_seq']}  target={state['target']}"]
+    for name in PIPELINE_STAGES:
+        stage = state["stages"][name]
+        units = stage.get("units", [])
+        lines.append(f"  {name:<18} {stage['status']:<20} {stage.get('last_committed_seq', 0)}/{len(units)} units")
+    push = state["sync"]["push"]
+    lines.append("  push: " + ", ".join(f"{kind}=chunk {cursor['chunk_seq']}" for kind, cursor in push.items()))
+    lines.append(f"  pull: {state['sync']['pull'].get('pulled_at') or 'never'}")
+    return "\n".join(lines)
+
+
+def _recent_pipeline_runs(program_id):
+    programs = req("GET", "/programs")
+    programs = programs if isinstance(programs, list) else programs.get("programs", programs)
+    program = next((entry for entry in programs if entry["id"] == program_id), None)
+    if not program:
+        raise ValueError(f"no program with id {program_id}")
+    status_path = PROGRAMS_ROOT / program["workspace_slug"] / "recon" / "pipeline-status.generated.md"
+    if not status_path.is_file():
+        return {"program_id": program_id, "runs": [], "note": "no recon pipeline runs yet"}
+    runs = [line[2:] for line in status_path.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
+    return {"program_id": program_id, "runs": runs}
+
+
+def cmd_recon(args):
+    if args.action == "start":
+        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/start", {"target": args.target},
+               f"Started recon pipeline for {args.target}.",
+               [f"bb recon status --program {args.program_id} --run-id <run_id>"])
+    elif args.action == "resume":
+        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}/resume", {},
+               f"Resumed pipeline {args.run_id} from its last committed work unit.")
+    elif args.action == "sync":
+        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}/sync",
+               {"direction": args.direction}, f"Synced pipeline {args.run_id} ({args.direction}).")
+    elif args.action == "status":
+        if args.run_id:
+            data = req("GET", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}")
+            emit(data, args, None if args.json else _format_pipeline_state(data))
+        else:
+            emit(_recent_pipeline_runs(args.program_id), args)
+    elif args.action == "query":
+        data = graph_query(args.question, args.budget)
+        emit(data, args, data["result"], ["Query results are retrieval leads — verify against the cited note or JSONL."])
 
 
 def graph_query(question, budget):
@@ -368,6 +419,9 @@ def build_parser():
   bb observation create --program 7 --title "Unexpected role field" --priority hot
   bb hypothesis promote 8 --program 7 --json --dry-run
   bb workspace sync --program 7 --json
+  bb recon start --program 7 --target example.com
+  bb recon status --program 7 --run-id example-com-20260918-120301-97a7d10e
+  bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --direction both
   bb script query idor
   bb script retrieve aws --json
   bb script rate authz-sweep --like --reason "found the missing role check"
@@ -395,6 +449,25 @@ def build_parser():
     actions = workspace.add_subparsers(dest="action", required=True)
     sync = actions.add_parser("sync", help="regenerate DB-authoritative workspace files")
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
+    recon = sub.add_parser("recon", help="drive the deterministic five-stage recon pipeline")
+    recon_actions = recon.add_subparsers(dest="action", required=True)
+    recon_start = recon_actions.add_parser("start", help="start or attach to a pipeline run for an in-scope target")
+    recon_start.add_argument("--program", dest="program_id", type=int, required=True)
+    recon_start.add_argument("--target", required=True); output_flags(recon_start, dry_run=True)
+    recon_resume = recon_actions.add_parser("resume", help="resume an interrupted run from its last committed unit")
+    recon_resume.add_argument("--program", dest="program_id", type=int, required=True)
+    recon_resume.add_argument("--run-id", dest="run_id", required=True); output_flags(recon_resume, dry_run=True)
+    recon_sync = recon_actions.add_parser("sync", help="push committed artifacts and/or pull portal mirrors")
+    recon_sync.add_argument("--program", dest="program_id", type=int, required=True)
+    recon_sync.add_argument("--run-id", dest="run_id", required=True)
+    recon_sync.add_argument("--direction", choices=("push", "pull", "both"), default="both")
+    output_flags(recon_sync, dry_run=True)
+    recon_status = recon_actions.add_parser("status", help="show one run's state, or recent runs for a program")
+    recon_status.add_argument("--program", dest="program_id", type=int, required=True)
+    recon_status.add_argument("--run-id", dest="run_id"); output_flags(recon_status)
+    recon_query = recon_actions.add_parser("query", help="on-demand Graphify query over recon-derived knowledge")
+    recon_query.add_argument("question")
+    recon_query.add_argument("--budget", type=int, default=2000); output_flags(recon_query)
     script = sub.add_parser("script", help="query the shared script repository")
     script_actions = script.add_subparsers(dest="action", required=True)
     for action, help_text in (("query", "find methods by vulnerability"), ("retrieve", "find methods by technology")):
@@ -452,6 +525,7 @@ def main():
     dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
+                "recon": cmd_recon,
                 "script": cmd_script, "graph": cmd_graph,
                 "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:

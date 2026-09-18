@@ -58,7 +58,7 @@ def run_recon_job(app, job_id):
     object (not current_app — threads outside a request need their own
     context)."""
     with app.app_context():
-        from .routes.api import _import_recon_entries, _import_endpoints  # avoid import cycle
+        from .routes.api import _import_assets, _import_recon_entries, _import_endpoints  # avoid import cycle
 
         job = ReconJob.query.get(job_id)
         if job is None:
@@ -132,29 +132,3 @@ def run_recon_job(app, job_id):
         )
         job.finished_at = datetime.now(timezone.utc)
         db.session.commit()
-
-
-def _import_assets(program_id, assets_data):
-    """Local helper mirroring the /assets/batch dedup-by-identifier
-    behavior closely enough for this job's purposes — subdomains are
-    idempotent to (re)insert as assets since create_assets_batch doesn't
-    dedupe by identifier itself, so we do it here to avoid piling up
-    duplicate Asset rows across repeated restarts."""
-    from .models import ASSET_KINDS
-
-    existing_identifiers = {
-        a.identifier for a in Asset.query.filter_by(program_id=program_id).all()
-    }
-    for entry in assets_data:
-        identifier = (entry.get("identifier") or "").strip()
-        kind = entry.get("kind", "other")
-        if not identifier or kind not in ASSET_KINDS or identifier in existing_identifiers:
-            continue
-        existing_identifiers.add(identifier)
-        db.session.add(Asset(
-            program_id=program_id,
-            kind=kind,
-            identifier=identifier,
-            environment=entry.get("environment", "unknown"),
-        ))
-    db.session.commit()
