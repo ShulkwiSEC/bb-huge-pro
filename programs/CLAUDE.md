@@ -68,6 +68,16 @@ contains.
 
 `programs/nournet/` is the reference layout every workspace should match.
 
+## Recon workspace navigation
+
+Once a workspace has recon data, query `recon/{discovery,liveness,historical,
+js_miner,misconfigs}/*.jsonl` with grep/rg/jq/head/tail — never bulk-read a `.jsonl`
+file into context — and check `recommended_next_actions`
+(`bb_get_program_brief`, mirrored to `recon/NEXT_ACTIONS.generated.md`) before
+guessing a next step. Full navigation table, query one-liners, target
+prioritization, and 403/429 handling:
+`.claude/skills/bb-huge/references/bb-recon.md` ("Agent Workspace Navigation").
+
 ## Working inside a workspace
 
 Once a workspace exists, `cd programs/<slug>/` (or dispatch a specialist
