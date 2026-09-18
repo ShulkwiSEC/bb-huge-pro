@@ -1592,8 +1592,14 @@ def bump_asset_version(pid):
 @api_bp.get("/programs/<int:pid>/brief")
 @api_key_required
 def get_program_brief(pid):
+    from ..recon_tips import generate_tips
+    from ..workspaces import ensure_program_workspace
+
     program = Program.query.get_or_404(pid)
     context = TargetContext.query.filter_by(program_id=pid).first()
+    policy = (context.data or {}).get("policy") if context else None
+    recon_dir = ensure_program_workspace(program) / "recon"
+    recommended_next_actions = generate_tips(recon_dir, policy)
     recent_findings = (
         Finding.query.filter_by(program_id=pid)
         .order_by(Finding.updated_at.desc())
@@ -1656,6 +1662,7 @@ def get_program_brief(pid):
                 _hypothesis_summary(hypothesis) for hypothesis in open_hypotheses
             ],
             "duplicate_hotspots": _top_duplicate_hotspots(pid),
+            "recommended_next_actions": recommended_next_actions,
             "identities": [
                 i.to_dict()
                 for i in Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()

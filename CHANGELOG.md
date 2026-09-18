@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-09-19
+
+- Added a Smart Tips / recommended-next-actions engine for the recon pipeline
+  (`app/recon_tips.py::generate_tips`): a short fixed list of pattern → tip
+  detectors over the six agent recon mirror files (`/api/...` route in
+  `js_miner/endpoints.jsonl` → content-discovery tip, `?url=`/`?redirect=` in
+  `historical/urls.jsonl` → SSRF/open-redirect tip, plus secret/cloud-misconfig
+  detectors from the same mirror data). Every tip is gated against the
+  program's stored `TargetContext.data.policy.prohibited_testing_methods`:
+  a prohibited category (e.g. `automated_scanners`) rewrites the tip to a
+  manual-equivalent action instead of naming an automated tool, and a program
+  with no stored policy fails closed to the manual phrasing. Wired into
+  `GET /programs/<id>/brief` (`recommended_next_actions` field, thin
+  `bb_get_program_brief` MCP passthrough) and into `write_agent_mirror()`,
+  which now also regenerates `programs/<slug>/recon/NEXT_ACTIONS.generated.md`
+  alongside `RECON_INDEX.generated.md`.
+
 ## 2026-09-18
 
 - Recon pipeline: fixed the tool dependency/capture/exit-code bugs behind the
