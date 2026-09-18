@@ -1,4 +1,6 @@
 import os
+import json
+import sqlite3
 import tempfile
 import unittest
 import base64
@@ -11,6 +13,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = self.tmp.name
+        self.root = root
         os.makedirs(f"{root}/uploads")
         os.makedirs(f"{root}/.claude")
 
@@ -129,11 +132,36 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.assertTrue(evaluation["adversarial_review"]["defense"]["asserted_decisive"])
         current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
         self.assertEqual(current["lifecycle_state"], "TRIAGED")
+        self.assertEqual(current["status"], "confirmed")
         self.assertEqual(current["severity"], "medium")
+        with sqlite3.connect(f"{self.root}/test.db") as connection:
+            persisted = connection.execute(
+                "SELECT status, lifecycle_state, severity, cvss FROM findings WHERE id = ?",
+                (finding["id"],),
+            ).fetchone()
+        self.assertEqual(persisted, ("confirmed", "TRIAGED", "medium", 6.5))
+
+        mirror = os.path.join(self.root, "programs", program["workspace_slug"], "findings",
+                              f"finding-{finding['id']}.generated.md")
+        with open(mirror, encoding="utf-8") as mirror_file:
+            mirrored = mirror_file.read()
+        self.assertIn('status: "confirmed"', mirrored)
+        self.assertIn('severity: "medium"', mirrored)
+        evaluations_mirror = os.path.join(self.root, "programs", program["workspace_slug"],
+                                          "surface", "evaluations.json")
+        with open(evaluations_mirror, encoding="utf-8") as evaluations_file:
+            self.assertEqual(json.load(evaluations_file)[-1]["decision"], "TRIAGED")
+
         self.client.post("/login", data={"dev_key": "test"})
         detail = self.client.get(f"/findings/{finding['id']}")
         self.assertEqual(detail.status_code, 200)
         self.assertIn(b"Autonomous vulnerability evaluation", detail.data)
+        self.assertIn(b"Finding status", detail.data)
+        self.assertIn(b"Confirmed", detail.data)
+        self.assertIn(b"Devil&#39;s Advocate Check: Passed", detail.data)
+        self.assertIn(b"State changed to Triaged", detail.data)
+        self.assertIn(b"Severity adjusted to Medium", detail.data)
+        self.assertNotIn(b"subject_hash", detail.data)
 
         remediation = self.post(f"/api/v1/findings/{finding['id']}/remediations", {
             "summary": "Added an owner predicate", "fix_reference": "PR-42",
@@ -162,7 +190,44 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.assertEqual(executive["lifecycle_counts"]["RESOLVED"], 1)
         activity = self.client.get(f"/api/v1/findings/{finding['id']}/activity", headers=self.headers).get_json()["events"]
         self.assertTrue(all(event["message"] and event["event_hash"] for event in activity))
-        self.assertIn("report_hash", activity[-2]["snapshot"])
+        self.assertTrue(any("report_hash" in event["snapshot"] for event in activity))
+
+    def test_legacy_database_state_is_reconciled_before_evaluation(self):
+        from app.models import Finding
+        from app.vuln_eval import reconcile_legacy_state
+
+        _, finding_data = self._finding()
+        with self.app.app_context():
+            finding = db.session.get(Finding, finding_data["id"])
+            finding.status = "confirmed"
+            finding.lifecycle_state = "DRAFT"
+            db.session.commit()
+            self.assertTrue(reconcile_legacy_state(finding))
+            db.session.commit()
+            db.session.expire_all()
+            repaired = db.session.get(Finding, finding.id)
+            self.assertEqual((repaired.status, repaired.lifecycle_state), ("confirmed", "TRIAGED"))
+            latest_event = max(repaired.lifecycle_events, key=lambda event: event.id)
+            self.assertEqual(latest_event.reason_code, "LEGACY_STATE_RECONCILED")
+
+    def test_debugging_status_reopens_a_closed_evaluation_state(self):
+        _, finding_data = self._finding()
+        with self.app.app_context():
+            from app.models import Finding
+            finding = db.session.get(Finding, finding_data["id"])
+            finding.status = "n/a"
+            finding.lifecycle_state = "NOT_APPLICABLE"
+            db.session.commit()
+        response = self.client.patch(
+            f"/api/v1/findings/{finding_data['id']}/status",
+            json={"status": "debugging"}, headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.get_json())
+        refreshed = self.client.get(
+            f"/api/v1/findings/{finding_data['id']}", headers=self.headers,
+        ).get_json()
+        self.assertEqual((refreshed["status"], refreshed["lifecycle_state"]),
+                         ("debugging", "UNDER_REVIEW"))
 
     def test_exclusion_wins_and_bulk_status_cannot_bypass(self):
         _, finding = self._finding("admin.example.test")

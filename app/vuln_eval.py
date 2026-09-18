@@ -52,6 +52,18 @@ DECISION_STATE = {
     "TRIAGED": "TRIAGED",
 }
 
+LEGACY_STATUS_BY_STATE = {
+    "DRAFT": "discovered", "SUBMITTED": "debugging", "UNDER_REVIEW": "debugging",
+    "TRIAGED": "confirmed", "DUPLICATE": "duplicate", "OUT_OF_SCOPE": "n/a",
+    "INFORMATIVE": "n/a", "NOT_APPLICABLE": "n/a", "REOPENED": "debugging",
+    "RESOLVED": "confirmed",
+}
+INITIAL_STATE_BY_STATUS = {
+    "debugging": "UNDER_REVIEW", "confirmed": "TRIAGED", "reported": "TRIAGED",
+    "rewarded": "RESOLVED", "duplicate": "DUPLICATE", "denied": "NOT_APPLICABLE",
+    "n/a": "NOT_APPLICABLE",
+}
+
 DECISION_CODES = (
     "POLICY_REJECT", "OUT_OF_SCOPE", "DUPLICATE", "NOT_REPRODUCIBLE",
     "NO_SECURITY_BOUNDARY", "NO_SECURITY_IMPACT", "BENIGN_BEHAVIOR",
@@ -185,12 +197,8 @@ def transition(finding, to_state, reason_code, actor="manual", origin="api", eva
                 "DECISION_MISMATCH",
             )
     finding.lifecycle_state = to_state
-    legacy = {"DRAFT": "discovered", "SUBMITTED": "debugging", "UNDER_REVIEW": "debugging",
-              "TRIAGED": "confirmed", "DUPLICATE": "duplicate", "OUT_OF_SCOPE": "n/a",
-              "INFORMATIVE": "n/a", "NOT_APPLICABLE": "n/a", "REOPENED": "debugging",
-              "RESOLVED": "confirmed"}
-    if to_state in legacy:
-        finding.status = legacy[to_state]
+    if to_state in LEGACY_STATUS_BY_STATE:
+        finding.status = LEGACY_STATUS_BY_STATE[to_state]
     row = _event(finding, "STATE_TRANSITION", reason_code, actor, origin, current, to_state,
                  evaluation, extra)
     activity_types = {
@@ -213,7 +221,9 @@ def apply_legacy_status(finding, status, actor="manual", origin="api", commit=Tr
     if status == "debugging":
         if finding.lifecycle_state == "DRAFT":
             transition(finding, "SUBMITTED", "LEGACY_REVIEW_REQUEST", actor, origin, commit=False)
-        if finding.lifecycle_state in {"SUBMITTED", "REOPENED"}:
+        if finding.lifecycle_state in {
+                "SUBMITTED", "OUT_OF_SCOPE", "DUPLICATE", "INFORMATIVE",
+                "NOT_APPLICABLE", "TRIAGED", "REOPENED"}:
             transition(finding, "UNDER_REVIEW", "LEGACY_REVIEW_REQUEST", actor, origin, commit=False)
     elif status == "discovered":
         if finding.lifecycle_state != "DRAFT":
@@ -238,6 +248,30 @@ def apply_legacy_status(finding, status, actor="manual", origin="api", commit=Tr
     finding.status = status
     if commit:
         db.session.commit()
+
+
+def reconcile_legacy_state(finding, actor="system", origin="evaluator"):
+    """Repair pre-v2 rows whose lifecycle column still has its default value."""
+    expected = INITIAL_STATE_BY_STATUS.get(finding.status)
+    if finding.lifecycle_state != "DRAFT" or not expected:
+        return False
+    before = finding.lifecycle_state
+    finding.lifecycle_state = expected
+    if finding.status in {"reported", "rewarded", "denied"} and not finding.platform_status:
+        finding.platform_status = finding.status
+    _event(finding, "STATE_TRANSITION", "LEGACY_STATE_RECONCILED", actor, origin,
+           before, expected, extra={"database_status": finding.status})
+    return True
+
+
+def activity_feed(finding, limit=30):
+    """User-facing lifecycle history without duplicate internal transition chatter."""
+    duplicate_transition_events = {
+        "REPORT_SUBMITTED", "VALIDATION_STARTED", "REMEDIATION_STARTED", "RETEST_STARTED",
+        "REPORT_REOPENED", "REPORT_RESOLVED",
+    }
+    events = sorted(finding.lifecycle_events, key=lambda event: event.id, reverse=True)
+    return [event.to_dict() for event in events if event.event_type not in duplicate_transition_events][:limit]
 
 
 def record_platform_outcome(finding, data):
@@ -794,6 +828,7 @@ def evaluate(finding, data, actor="manual", origin="api"):
     _check_versions(data)
     if not finding.program_id or not str(finding.target or "").strip():
         raise EvaluationV2Error("a linked program and resolvable target are required", "INVALID_INTAKE")
+    reconcile_legacy_state(finding, actor, origin)
     draft = ReportDraft.query.get(data.get("report_draft_id")) if data.get("report_draft_id") else None
     if draft and draft.finding_id != finding.id:
         raise EvaluationV2Error("report draft belongs to another finding", "DRAFT_OWNERSHIP")

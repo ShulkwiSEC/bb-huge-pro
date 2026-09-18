@@ -9,10 +9,12 @@
 
   {% if current %}
   <div class="evaluation-verdict">
-    <div><span>Decision</span><strong>{{ current.decision }}</strong></div>
+    <div><span>Decision</span><strong>{{ current.decision.replace('_', ' ').title() }}</strong></div>
     <div><span>Profile</span><strong>{{ current.profile|default('Legacy') }}</strong></div>
-    <div><span>Severity</span><strong>{{ current.severity.label|default(current.severity.severity)|default(finding.severity) }}</strong></div>
-    <div><span>State</span><strong>{{ 'Stale — rerun required' if current.stale else 'Current' }}</strong></div>
+    <div><span>Finding status</span><strong>{{ finding.status.replace('_', ' ').title() }}</strong></div>
+    <div><span>Severity</span><strong>{{ finding.severity.title() }}</strong></div>
+    <div><span>Lifecycle</span><strong>{{ finding.lifecycle_state.replace('_', ' ').title() }}</strong></div>
+    <div><span>Evaluation</span><strong>{{ 'Stale — rerun required' if current.stale else 'Current' }}</strong></div>
   </div>
   {% if current.final_recommendation %}<p class="evaluation-recommendation">{{ current.final_recommendation }}</p>{% endif %}
 
@@ -54,9 +56,23 @@
   <p class="tiny">Evaluation is agent-owned and reruns after evidence, policy, subject, or draft changes. No operator-authored JSON is required.</p>
 
   {% if evaluations %}
-  <section class="evaluation-history"><h3>Immutable history</h3>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</section>
+  <details class="evaluation-history"><summary>Evaluation history ({{ evaluations|length }})</summary>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision.replace('_', ' ').title() }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</details>
   {% endif %}
-  {% if finding.lifecycle_events %}
-  <section class="evaluation-history"><h3>Activity</h3>{% for event in finding.lifecycle_events|sort(attribute='id', reverse=true) %}<div><strong>{{ event.to_dict().message }}</strong><span>{{ event.created_at }}</span></div>{% endfor %}</section>
+  {% if evaluation_activity %}
+  <section class="evaluation-activity" aria-labelledby="evaluation-activity-title">
+    <h3 id="evaluation-activity-title">Activity</h3>
+    <ol class="activity-stream">
+      {% for event in evaluation_activity %}
+      <li>
+        <span class="activity-dot" aria-hidden="true"></span>
+        <div class="activity-copy">
+          <strong>{{ event.title }}</strong>
+          {% if event.detail %}<p>{{ event.detail }}</p>{% endif %}
+          <small><time datetime="{{ event.created_at }}">{{ event.display_time }}</time>{% if event.actor %} · {{ event.actor }}{% endif %}</small>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
   {% endif %}
 </section>

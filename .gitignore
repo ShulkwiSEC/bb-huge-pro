@@ -31,6 +31,8 @@ UPGRADE_EXPLAINER.md
 docs
 programs/*
 !programs/README.md
+!programs/AGENTS.md
+!programs/CLAUDE.md
 memory/programs/
 memory/graphify-out/
 memory/platforms/flagyard/
