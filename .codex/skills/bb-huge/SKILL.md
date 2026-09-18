@@ -87,6 +87,11 @@ collected.
 2. Load field-specific methodology (e.g., `mobile-methodology.md`).
 3. Set `field` on every finding/observation/hypothesis.
 
+For `web` recon, dispatch `recon-agent`, which starts/resumes/syncs the deterministic,
+resumable five-stage pipeline (`bb recon start|resume|sync|status`, or the matching
+`bb_*_recon_pipeline` MCP tools) instead of running tools inline — see
+`documentations/system/20-recon-engine.md`.
+
 ---
 
 ## COMPLIANCE MANDATE — READ BEFORE ANYTHING ELSE

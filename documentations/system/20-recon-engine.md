@@ -1,0 +1,206 @@
+# 20 — Recon engine (deterministic, resumable pipeline)
+
+The full design lived in `tmp/recon-engine-specs/00-*.md` through `04-*.md` during
+the build; this file is the condensed, shipped-behavior version. Read it before
+touching `app/recon_pipeline/`, the `/recon/pipeline/*` routes, or `bb recon`.
+
+## Why this exists
+
+`app/recon_runner.py`'s original background job ran exactly `subfinder` + `gau`
+with no checkpointing — a crash or restart meant starting over. This pipeline
+replaces that gap with five checkpointed stages while keeping `recon_runner.py`
+itself as the "quick/legacy" restart path for programs that don't need the full
+pipeline (both still exist; see `app/templates/programs/tabs/_recon_pipeline.html`'s
+"Quick / legacy runs" section).
+
+## The 90/10 split (non-negotiable)
+
+Discovery, liveness, historical URL mining, JS secret extraction, and misconfig
+scanning are **100% deterministic Python + subprocess** — zero AI/LLM calls
+anywhere in that path. The pipeline must reach a terminal state on every stage
+with every AI provider unreachable; `tests/test_recon_pipeline.py::test_no_ai_environment_is_required`
+proves this by stripping `OPENAI_*`/`ANTHROPIC_*`/`GEMINI_*` env vars and running
+all five stages to completion. AI is restricted to two decoupled, on-demand
+helpers that are never on the critical path: (1) `bb recon query` — a thin
+`graphify query` wrapper, no pipeline state footprint at all — and (2) an
+optional Stage-4b JS-candidate triage side-channel that, if it ever runs, reads
+only the already-`completed` `js-findings.jsonl` and writes to a separate
+`js-findings.ai-triage.jsonl`; it cannot change a stage's status, a run's
+status, or the resume cursor. Neither helper is implemented as scheduled work —
+they are user-triggered, and the deterministic backbone ships without them.
+
+## Module layout
+
+```
+app/recon_pipeline/
+  checkpoint/       state schema, atomic manifest (load_state/mutate_state),
+                    locks (exec lease + state mutex), ScopeGuard, drift
+                    detection, and the resume/execute engine (checkpoint/state.py
+                    + checkpoint/executor.py)
+  discovery/        Stage 1 — subfinder/amass/assetfinder/chaos
+  liveness/         Stage 2 — dnsx + httpx
+  historical/       Stage 3 — katana/gau/waybackurls/CDX
+  js_miner/         Stage 4 — JS fetch + regex/entropy + trufflehog3 (4a only;
+                    4b AI-triage is an external, decoupled process, not code here)
+  misconfig/        Stage 5 — nuclei, exactly one pass
+  sync/             bidirectional pipeline JSONL <-> portal DB bridge
+  graph/            deterministic Graphify/Obsidian run-summary note writer
+  background.py     Flask background-thread adapter (mirrors recon_runner.py's shape)
+  __init__.py       public API: create_run, execute_run, load_state, mutate_state,
+                     parse_scope_entries, ExecutorBusy/PipelineError/ScopeBlocked
+```
+
+Each of the five stage packages exposes exactly two functions: `build_input(state,
+run_dir, snapshot_guard) -> (relative_path, rows, units)` (what to run) and
+`execute(state_path, unit, items) -> UnitResult` (how to run one committed work
+unit). `checkpoint/executor.py` owns everything stage-agnostic — chunking,
+commit/fail/reconcile, drift checks, the executor lease, and aggregation — and
+never encodes a tool invocation itself. This split is a structural refactor of
+one working 995-line `engine.py`, not a rewrite of its semantics: the state
+schema, on-disk layout, and resumability guarantees below are unchanged from the
+original design.
+
+## State machine (per `(program, target)` run)
+
+One JSON manifest per run at `programs/<slug>/recon/.pipeline/<run_id>.json`,
+schema-versioned and mutated only through `mutate_state` (atomic write + `state_seq`
+bump under a short file lock). Stage statuses: `pending`, `running`,
+`waiting_rate_limit`, `completed`, `completed_with_errors`, `failed`,
+`blocked_scope`, `blocked_drift`. A run is `completed` only when every stage is
+`completed`.
+
+**Work-unit commit protocol (the resumability contract):** each stage partitions
+its frozen input snapshot into numbered work units. A unit's tool output goes to
+a `.tmp` part file first; only after fsync+rename+state-commit is it
+`committed`. Resume never re-invokes a committed unit — it replays only the
+current uncommitted one, verified by content hash before adoption (an orphan
+part with a matching hash is adopted without replay; a mismatched one is
+quarantined and the unit re-run). `tests/test_recon_pipeline.py` proves this
+directly: kill mid-unit, reload, resume, assert no double-invocation
+(`test_every_stage_resumes_without_reinvoking_committed_units`), a simulated 429
+with `Retry-After` backs off without losing state
+(`test_retry_after_orphan_reconciliation_and_executor_lease`), a concurrent
+second `execute_run` attaches instead of double-running (same test, via the
+executor lease), an orphan part is adopted only after hash verification
+(`test_hash_verified_orphan_is_adopted_without_replay`), scope narrowing blocks
+cleanly (`test_scope_narrowing_blocks_without_erroring`), and drift is fail-closed
+until an explicit override (`test_drift_blocks_resume_until_operator_override`).
+
+**Drift detection:** resume re-hashes the frozen input snapshot and the
+toolchain fingerprint (binary path/version + argv shape) before executing
+another unit. A mismatch sets `blocked_drift` and stops; only `drift_override=True`
+(an explicit operator/agent decision, never automatic) proceeds, recorded in
+`state["drift_overrides"]`.
+
+**Scope:** a run's authorized scope is frozen at start (`inputs/scope.snapshot.json`,
+hashed into `scope_snapshot_sha256`). Every resume intersects that frozen
+snapshot with the *current* program scope — scope can only narrow a running
+pipeline, never widen it back to something the operator removed.
+
+## Portal sync (bidirectional, idempotent)
+
+`app/recon_pipeline/sync/__init__.py`:
+
+- **Push** (workspace → DB): reads committed discovery/liveness/historical-URL
+  parts beyond each kind's `sync.push.<kind>` high-water mark, maps them through
+  the existing dedup helpers in `app/routes/api.py` — `_import_recon_entries`,
+  the newly-shared `_import_assets` (promoted out of `app/recon_runner.py`, now
+  used by both the quick-recon job and the pipeline), and `_import_endpoints` —
+  then advances the cursor only after the DB commit succeeds. Running push twice
+  in a row is a no-op the second time (`tests/test_recon_sync.py::test_push_pull_replay_and_generated_mirror_repair`).
+- **Pull** (DB → workspace): regenerates `recon/portal-{recon,assets,endpoints}.generated.jsonl`,
+  `recon/pipeline-status.generated.md`, and `scope.generated.yaml` — clearly
+  marked generated files, repaired on every pull even if hand-tampered.
+- Stage 4/5 (`js-findings.jsonl`, `misconfig.jsonl`) sync as **run-level artifact
+  metadata only** (path, hash, count, status) onto the `ReconJob` row — never
+  auto-promoted into `Observation`/`Hypothesis`/`Finding`. That stays a hunter's
+  manual-verification job per `.claude/rules/scriptkid.md`.
+- When a push leaves the run in a terminal state, sync also writes the Graphify
+  run-summary note (see below) and returns `"vault_rebuild_needed": true` so the
+  caller runs `memory/rebuild.sh` — the write itself never shells out or calls
+  an LLM.
+
+`ReconJob` (existing model) gained `run_id`, `stage`, `resumable`, `state_seq`,
+`state_sha256`, `artifact_manifest_json` via the additive migration
+`20260918_recon_pipeline` in `app/migrations.py`. `Asset` gained `live`,
+`last_status_code`, `last_title`, `technologies_json`, `last_seen_at` in the same
+migration, populated by `_import_assets`.
+
+## REST + MCP surface
+
+Four routes under `/api/v1/programs/<pid>/recon/pipeline/...` (`start`,
+`<run_id>/resume`, `<run_id>` GET, `<run_id>/sync`), all behind the existing
+`@api_key_required` gate — see `app/routes/api.py`. Matching thin MCP wrappers in
+`mcp_server.py`: `bb_start_recon_pipeline`, `bb_resume_recon_pipeline`,
+`bb_get_recon_pipeline`, `bb_sync_recon_pipeline`. Session-authed UI equivalents
+live in `app/routes/programs.py` (`start_pipeline`, `resume_pipeline`,
+`sync_pipeline_run`, `pipeline_state`) for the dashboard tab below.
+
+## Dashboard
+
+`app/templates/programs/detail.html` now includes three focused tab partials
+under `app/templates/programs/tabs/`: `_recon.html` (legacy recon-entry chips,
+unchanged), `_assets.html` (adds live/tech/last-seen columns the pipeline
+populates), and `_recon_pipeline.html` (new "Recon Pipeline" tab — five-stage
+status chips per run, Start/Resume/Sync controls, and a collapsed "Quick / legacy
+runs" section for `ReconJob` rows that predate the pipeline). The tab polls its
+own `GET .../pipeline/<run_id>/state` endpoint and only redraws on a **higher**
+`state_seq` than what's displayed — a stale response can never roll the UI
+backward.
+
+## CLI
+
+`bb recon start|resume|sync|status|query` in `.claude/skills/bb-huge/scripts/bb.py`
+(same `BB_HUGE_URL`/`DEV_KEY` contract as every other `bb` command). `start`,
+`resume`, and `sync` are thin HTTP clients against the four routes above.
+`status --run-id <id>` GETs and renders one run's full state; `status` without
+`--run-id` reads the generated `recon/pipeline-status.generated.md` mirror for a
+quick per-program run list (no new route). `query "<question>"` shells out to
+`graphify query` directly — it is the one command with zero pipeline-state
+footprint, matching the 90/10 split.
+
+```
+$ bb recon start --program 7 --target example.com
+$ bb recon status --program 7 --run-id example-com-20260918-120301-97a7d10e
+run example-com-20260918-120301-97a7d10e  status=running  state_seq=20  target=example.com
+  discovery          completed            3/3 units
+  liveness           running              0/1 units
+  historical_urls    pending              0/0 units
+  js_secret_mining   pending              0/0 units
+  misconfig_scan     pending              0/0 units
+  push: assets=chunk 0, endpoints=chunk 0, recon=chunk 0
+  pull: never
+$ bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --direction both
+```
+
+## Graphify / Obsidian mapping
+
+Raw per-run JSONL never becomes individual vault notes (that would be exactly
+the "dumping the vault" anti-pattern `.claude/rules/memory.md` warns against).
+Instead, `app/recon_pipeline/graph/write_run_summary` writes one deterministic,
+zero-AI Markdown note per run to `memory/programs/<slug>/recon/<run_id>-summary.md`
+with stable frontmatter (`id: recon-run:<slug>:<run_id>`) and `[[wikilinks]]` to
+any detected technologies. `tests/test_recon_graph.py` proves the note is
+deterministic and idempotent (re-running produces byte-identical output).
+
+**Known gap:** `memory/programs/` is git-ignored (private per-program notes), and
+this box's installed `graphify` only indexes tracked files — a written
+run-summary note does not currently surface in `graphify query`/`explain` until
+that indexing gap is fixed. This predates and is independent of this feature:
+verified during this work that `memory/technologies/` (tracked) indexes fine
+while `memory/programs/<existing-slug>/*.md` (git-ignored) does not, for
+programs that had nothing to do with recon. Flagged to the operator; the note
+writer itself is correct and un-blocked by this.
+
+## Known operational constraints
+
+- Nuclei runs exactly one severity-filtered pass (`critical,high,medium`,
+  `-c 15 -rl 100`) per run; there is no "rerun with higher intensity" — start a
+  new run instead. This is deliberate (see
+  `.claude/agent-memory/lead-orchestrator/feedback_recon_agent_scan_intensity.md`).
+- The pipeline only ever targets assets already in-scope; discovery output that
+  expands the attack surface is recon evidence to review, not automatic scope
+  expansion.
+- Secrets are redacted before being committed to any JSONL; raw candidate values
+  are never sent to AI, matching `.claude/rules/reporting.md`'s evidence-hygiene
+  discipline.

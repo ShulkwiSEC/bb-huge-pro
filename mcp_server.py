@@ -1875,6 +1875,46 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_start_recon_pipeline",
+        "description": "Start or attach to the deterministic resumable five-stage recon pipeline for an explicitly in-scope target.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "target"],
+            "properties": {"program_id": {"type": "integer"}, "target": {"type": "string"}},
+        },
+    },
+    {
+        "name": "bb_resume_recon_pipeline",
+        "description": "Resume an interrupted recon pipeline from its last committed work unit.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "run_id"],
+            "properties": {"program_id": {"type": "integer"}, "run_id": {"type": "string"}},
+        },
+    },
+    {
+        "name": "bb_get_recon_pipeline",
+        "description": "Get the authoritative filesystem state manifest for a recon pipeline run.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "run_id"],
+            "properties": {"program_id": {"type": "integer"}, "run_id": {"type": "string"}},
+        },
+    },
+    {
+        "name": "bb_sync_recon_pipeline",
+        "description": "Synchronize committed pipeline artifacts with portal records and generated workspace mirrors.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "run_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "run_id": {"type": "string"},
+                "direction": {"type": "string", "enum": ["push", "pull", "both"], "default": "both"},
+            },
+        },
+    },
+    {
         "name": "bb_batch_add_endpoints",
         "description": "Bulk-import endpoints from external tool output (katana/gau/waybackurls-style URL lists) in one call. Auto-creates the parent Asset by identifier (hostname) if it does not already exist. Skips entries that duplicate an existing (asset, method, path) row. Use instead of many bb_add_endpoint calls.",
         "inputSchema": {
@@ -2549,6 +2589,23 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_batch_add_recon":
         pid = args.pop("program_id")
         return api_post(f"/programs/{pid}/recon/batch", args)
+
+    elif name == "bb_start_recon_pipeline":
+        pid = args.pop("program_id")
+        return api_post(f"/programs/{pid}/recon/pipeline/start", args)
+
+    elif name == "bb_resume_recon_pipeline":
+        pid = args.pop("program_id")
+        run_id = args.pop("run_id")
+        return api_post(f"/programs/{pid}/recon/pipeline/{run_id}/resume", args)
+
+    elif name == "bb_get_recon_pipeline":
+        return api_get(f"/programs/{args['program_id']}/recon/pipeline/{args['run_id']}")
+
+    elif name == "bb_sync_recon_pipeline":
+        pid = args.pop("program_id")
+        run_id = args.pop("run_id")
+        return api_post(f"/programs/{pid}/recon/pipeline/{run_id}/sync", args)
 
     elif name == "bb_batch_add_endpoints":
         pid = args.pop("program_id")

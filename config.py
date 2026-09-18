@@ -49,6 +49,8 @@ class Config:
     UPLOAD_FOLDER       = os.path.join(BASE_DIR, "app", "static", "uploads")
     PROGRAMS_ROOT       = os.environ.get("PROGRAMS_ROOT", os.path.join(BASE_DIR, "programs"))
     HARNESS_ROOT        = os.environ.get("HARNESS_ROOT", os.path.join(BASE_DIR, ".claude"))
+    # Repo root of the Obsidian/Graphify vault recon-run summaries are written into (spec 03).
+    MEMORY_VAULT_ROOT   = os.environ.get("MEMORY_VAULT_ROOT", BASE_DIR)
     MAX_CONTENT_LENGTH  = 16 * 1024 * 1024
     ALLOWED_EXTENSIONS  = {"png", "jpg", "jpeg", "gif", "pdf", "txt", "md", "xml", "json", "html", "zip"}
 

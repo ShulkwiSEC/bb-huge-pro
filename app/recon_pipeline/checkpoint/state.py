@@ -1,0 +1,406 @@
+"""State schema, atomic checkpoint primitives, locks, and scope guard.
+
+Everything here is imported by both the resume engine (`checkpoint.executor`)
+and the five stage packages, so it lives below both in the dependency graph —
+no stage package or executor module is imported from here.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Iterable
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+from app.workspaces import _atomic_write
+
+SCHEMA_VERSION = 2
+STAGES = (
+    "discovery",
+    "liveness",
+    "historical_urls",
+    "js_secret_mining",
+    "misconfig_scan",
+)
+OUTPUT_FILES = {
+    "discovery": "discovery.jsonl",
+    "liveness": "liveness.jsonl",
+    "historical_urls": "urls.jsonl",
+    "js_secret_mining": "js-findings.jsonl",
+    "misconfig_scan": "misconfig.jsonl",
+}
+TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed"}
+ACTIVE_RUN_STATES = {"pending", "running", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
+DEFAULT_CHUNKS = {"liveness": 5000, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
+MAX_ATTEMPTS = 3
+
+
+class PipelineError(RuntimeError):
+    """Invalid or unsafe pipeline state."""
+
+
+class ScopeBlocked(PipelineError):
+    """The requested target is not authorized by the supplied scope."""
+
+
+class ExecutorBusy(PipelineError):
+    """Another process owns the executor lease."""
+
+
+class SimulatedInterruption(BaseException):
+    """Test-only crash signal that deliberately bypasses normal error handling."""
+
+
+class UnitFailure(RuntimeError):
+    def __init__(self, message: str, *, retryable: bool = False, retry_after: int = 0):
+        super().__init__(message)
+        self.retryable = retryable
+        self.retry_after = retry_after
+
+
+@dataclass
+class UnitResult:
+    rows: list[dict | str] = field(default_factory=list)
+    next_cursor: str | None = None
+    warnings: list[str] = field(default_factory=list)
+
+
+def _utcnow() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _sha256_bytes(value: bytes) -> str:
+    return hashlib.sha256(value).hexdigest()
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _json(value) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _safe_slug(value: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "target"
+
+
+def _normalize_host(value: str) -> str:
+    parsed = urlparse(value if "://" in value else f"//{value}")
+    return (parsed.hostname or value.split("/")[0]).strip(". ").lower()
+
+
+def parse_scope_entries(scope_text: str) -> list[str]:
+    """Extract only explicit URL/host/wildcard tokens from the program scope text."""
+    entries = []
+    pattern = re.compile(r"(?:https?://[^\s,;]+|\*\.[A-Za-z0-9.-]+|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?)")
+    for match in pattern.finditer(scope_text or ""):
+        value = match.group(0).rstrip(".)]}")
+        entries.append(value)
+    return sorted(set(entries))
+
+
+class ScopeGuard:
+    """Small, explicit hostname guard; plain hosts are exact, wildcards include descendants."""
+
+    def __init__(self, entries: Iterable[str]):
+        self.entries = tuple(sorted({str(entry).strip() for entry in entries if str(entry).strip()}))
+
+    def allows(self, value: str) -> bool:
+        host = _normalize_host(value)
+        for entry in self.entries:
+            candidate = entry.strip().lstrip("- ")
+            if not candidate or candidate.startswith("#"):
+                continue
+            scoped = _normalize_host(candidate[2:] if candidate.startswith("*.") else candidate)
+            if candidate.startswith("*.") and host.endswith(f".{scoped}"):
+                return True
+            if host == scoped:
+                return True
+        return False
+
+    def snapshot(self) -> dict:
+        return {"entries": list(self.entries)}
+
+    @property
+    def digest(self) -> str:
+        return _sha256_bytes(_json(self.snapshot()).encode())
+
+
+@contextlib.contextmanager
+def _lock(path: Path, *, blocking: bool = True):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+") as handle:
+        operation = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+        try:
+            fcntl.flock(handle, operation)
+        except BlockingIOError as exc:
+            raise ExecutorBusy(f"executor lease is already held: {path.name}") from exc
+        try:
+            yield handle
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _state_lock_path(state_path: Path) -> Path:
+    return state_path.with_suffix(".state.lock")
+
+
+def _exec_lock_path(state_path: Path) -> Path:
+    return state_path.with_suffix(".exec.lock")
+
+
+def _run_dir(state_path: Path, state: dict | None = None) -> Path:
+    run_id = state["run_id"] if state else state_path.stem
+    return state_path.parent.parent / run_id
+
+
+def load_state(state_path: str | Path) -> dict:
+    path = Path(state_path)
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise PipelineError(f"cannot load pipeline state {path}: {exc}") from exc
+    if state.get("schema_version") != SCHEMA_VERSION or state.get("run_id") != path.stem:
+        raise PipelineError(f"invalid pipeline state schema or run id: {path}")
+    if set(state.get("stages", {})) != set(STAGES):
+        raise PipelineError(f"pipeline state has an invalid stage map: {path}")
+    return state
+
+
+def mutate_state(state_path: str | Path, mutation: Callable[[dict], None]) -> dict:
+    path = Path(state_path)
+    with _lock(_state_lock_path(path)):
+        state = load_state(path)
+        mutation(state)
+        state["state_seq"] += 1
+        state["updated_at"] = _utcnow()
+        _atomic_write(path, _json(state) + "\n")
+        return state
+
+
+def _write_snapshot(path: Path, rows: Iterable[dict | str]) -> tuple[str, int]:
+    materialized = []
+    for row in rows:
+        materialized.append(row if isinstance(row, str) else _json(row))
+    content = "\n".join(materialized) + ("\n" if materialized else "")
+    _atomic_write(path, content)
+    return _sha256_bytes(content.encode()), len(materialized)
+
+
+def _write_part(path: Path, rows: list[dict | str]) -> tuple[str, int]:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [row if isinstance(row, str) else _json(row) for row in rows]
+    content = "\n".join(lines) + ("\n" if lines else "")
+    _atomic_write(path, content)
+    return _sha256_bytes(content.encode()), len(lines)
+
+
+def _read_snapshot(run_dir: Path, relative: str) -> list[dict | str]:
+    path = run_dir / relative
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            rows.append(line)
+    return rows
+
+
+def _chunk_units(rows: list, size: int, *, source: str | None = None) -> list[dict]:
+    units = []
+    for seq, start in enumerate(range(0, len(rows), max(size, 1)), 1):
+        end = min(start + max(size, 1), len(rows))
+        payload = rows[start:end]
+        unit = {
+            "seq": seq,
+            "id": f"{source or 'chunk'}:{seq}",
+            "input_start": start,
+            "input_end": end,
+            "input_sha256": _sha256_bytes(_json(payload).encode()),
+            "status": "pending",
+            "attempt": 0,
+            "retry_after": None,
+            "next_retry_at": None,
+            "output_part": None,
+            "output_sha256": None,
+            "rows": 0,
+            "committed_at": None,
+        }
+        if source:
+            unit["source"] = source
+        units.append(unit)
+    return units
+
+
+def create_run(
+    workspace: str | Path,
+    program_id: int,
+    target: str,
+    scope_entries: Iterable[str],
+    *,
+    chunks: dict[str, int] | None = None,
+) -> tuple[Path, dict, bool]:
+    """Create one active run per (program, target), returning an existing run when present."""
+    workspace = Path(workspace).resolve()
+    target = _normalize_host(target)
+    guard = ScopeGuard(scope_entries)
+    if not guard.allows(target):
+        raise ScopeBlocked(f"target is not explicitly in scope: {target}")
+    pipeline_dir = workspace / "recon" / ".pipeline"
+    pipeline_dir.mkdir(parents=True, exist_ok=True)
+    start_lock = pipeline_dir / f".start-{program_id}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.lock"
+    with _lock(start_lock):
+        for candidate in sorted(pipeline_dir.glob("*.json")):
+            existing = load_state(candidate)
+            if (
+                existing["program_id"] == program_id
+                and existing["target"] == target
+                and existing["status"] in ACTIVE_RUN_STATES
+            ):
+                return candidate, existing, False
+
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        run_id = f"{_safe_slug(target)}-{stamp}-{secrets.token_hex(4)}"
+        state_path = pipeline_dir / f"{run_id}.json"
+        run_dir = pipeline_dir.parent / run_id
+        inputs = run_dir / "inputs"
+        inputs.mkdir(parents=True)
+        (run_dir / ".parts").mkdir()
+        scope_path = inputs / "scope.snapshot.json"
+        _atomic_write(scope_path, _json(guard.snapshot()) + "\n")
+        now = _utcnow()
+        stage_map = {
+            name: {
+                "status": "pending",
+                "input_snapshot": None,
+                "last_committed_seq": 0,
+                "units": [],
+                "output_file": OUTPUT_FILES[name],
+                "output_sha256": None,
+                "count": 0,
+            }
+            for name in STAGES
+        }
+        state = {
+            "schema_version": SCHEMA_VERSION,
+            "state_seq": 0,
+            "run_id": run_id,
+            "program_id": int(program_id),
+            "target": target,
+            "scope_snapshot_sha256": _sha256_file(scope_path),
+            "started_at": now,
+            "updated_at": now,
+            "completed_at": None,
+            "status": "pending",
+            "lease_owner": None,
+            "chunk_sizes": {**DEFAULT_CHUNKS, **(chunks or {})},
+            "stages": stage_map,
+            "sync": {
+                "push": {
+                    kind: {"chunk_seq": 0, "row_offset": 0, "last_batch_sha256": None}
+                    for kind in ("recon", "assets", "endpoints")
+                },
+                "pull": {"portal_revision": None, "mirror_sha256": None, "pulled_at": None},
+            },
+            "ai_assist": {"js_triage": {"status": "not_started", "triaged_count": 0, "candidate_count": 0}},
+        }
+        _atomic_write(state_path, _json(state) + "\n")
+        return state_path, state, True
+
+
+def _binary(name: str) -> str | None:
+    if name == "httpx":
+        preferred = Path.home() / ".go" / "bin" / "httpx"
+        return str(preferred) if preferred.exists() else None
+    return shutil.which(name)
+
+
+def _binary_fingerprint(name: str) -> dict:
+    path = _binary(name)
+    if not path:
+        return {"name": name, "path": None, "version": "missing"}
+    version = "unknown"
+    for flag in ("-version", "--version", "version"):
+        try:
+            result = subprocess.run([path, flag], capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        text = (result.stdout or result.stderr).strip().splitlines()
+        if text:
+            version = text[0][:300]
+            break
+    stat = Path(path).stat()
+    return {"name": name, "path": path, "version": version, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+
+
+def _record_process(state_path: Path, stage: str, seq: int, process: subprocess.Popen):
+    def update(state):
+        unit = next(item for item in state["stages"][stage]["units"] if item["seq"] == seq)
+        unit["pid"] = process.pid
+        unit["pgid"] = os.getpgid(process.pid)
+        unit["lease_generation"] = state["lease_owner"]["generation"]
+
+    mutate_state(state_path, update)
+
+
+def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], *, input_text: str | None = None, timeout: int = 600) -> list[str]:
+    if not args[0]:
+        raise UnitFailure(f"{Path(args[0] or 'tool').name} is not installed")
+    try:
+        process = subprocess.Popen(
+            args,
+            stdin=subprocess.PIPE if input_text is not None else None,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise UnitFailure(f"cannot start {args[0]}: {exc}") from exc
+    _record_process(state_path, stage, unit["seq"], process)
+    try:
+        stdout, stderr = process.communicate(input=input_text, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait()
+        raise UnitFailure(f"{Path(args[0]).name} timed out", retryable=True, retry_after=60) from exc
+    if process.returncode:
+        message = stderr.strip()[-1000:] or f"exit {process.returncode}"
+        retryable = process.returncode in {28, 75} or "429" in message or "rate limit" in message.lower()
+        raise UnitFailure(message, retryable=retryable, retry_after=60 if retryable else 0)
+    return [line.strip() for line in stdout.splitlines() if line.strip()]
+
+
+def _http_text(url: str, *, headers: dict | None = None, timeout: int = 30) -> str:
+    try:
+        with urlopen(Request(url, headers={"User-Agent": "bb-huge-recon/1", **(headers or {})}), timeout=timeout) as response:
+            return response.read().decode("utf-8", "replace")
+    except HTTPError as exc:
+        retry = int(exc.headers.get("Retry-After", "60")) if exc.code in {429, 503} else 0
+        raise UnitFailure(f"HTTP {exc.code} for {url}", retryable=bool(retry), retry_after=retry) from exc
+    except URLError as exc:
+        raise UnitFailure(f"fetch failed for {url}: {exc.reason}", retryable=True, retry_after=60) from exc
+
+
+def _redact(value: str) -> str:
+    if len(value) <= 8:
+        return "*" * len(value)
+    return value[:4] + "*" * min(16, len(value) - 8) + value[-4:]

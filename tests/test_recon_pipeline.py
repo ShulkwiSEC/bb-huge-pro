@@ -1,0 +1,215 @@
+import hashlib
+import json
+import os
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+
+from app.recon_pipeline.checkpoint import (
+    STAGES,
+    SimulatedInterruption,
+    UnitFailure,
+    UnitResult,
+    _exec_lock_path,
+    _lock,
+    _run_dir,
+    create_run,
+    execute_run,
+    load_state,
+    mutate_state,
+)
+
+
+class FakeExecutor:
+    """Deterministic local target: no network, scanner binaries, or AI providers."""
+
+    def __init__(self):
+        self.calls = Counter()
+        self.crash_stage = None
+        self.crashed = set()
+
+    def fingerprints(self, stage):
+        return [{"name": f"fake-{stage}", "path": "/fake", "version": "1"}]
+
+    def arm(self, stage):
+        self.crash_stage = stage
+
+    def execute(self, state_path, stage, unit, items):
+        key = (stage, unit["seq"])
+        self.calls[key] += 1
+        if stage == self.crash_stage and unit["seq"] == 2 and stage not in self.crashed:
+            self.crashed.add(stage)
+            raise SimulatedInterruption(stage)
+        now = "2026-09-18T00:00:00Z"
+        if stage == "discovery":
+            return UnitResult([
+                {"category": "subdomain", "value": host, "source": unit["source"], "discovered_at": now}
+                for host in ("api.example.test", "static.example.test")
+            ])
+        if stage == "liveness":
+            return UnitResult([
+                {"identifier": str(item), "url": f"https://{item}", "status_code": 200,
+                 "title": "Local", "tech": ["nginx"], "kind": "subdomain", "checked_at": now}
+                for item in items
+            ])
+        if stage == "historical_urls":
+            rows = []
+            if unit["source"] == "katana":
+                for item in items:
+                    path = "/app.js" if item["identifier"].startswith("api.") else "/vendor.js"
+                    rows.append({"identifier": item["identifier"], "path": path, "protocol": "https", "discovered_by": "katana", "found_at": now})
+            else:
+                rows.append({"identifier": "api.example.test", "path": "/archive", "protocol": "https", "discovered_by": unit["source"], "found_at": now})
+            return UnitResult(rows)
+        if stage == "js_secret_mining":
+            return UnitResult([
+                {"kind": "secret_candidate", "bundle_url": f"https://{item['identifier']}{item['path']}",
+                 "pattern": "fake_key", "excerpt_redacted": "FAKE********KEY", "validation_status": "unverified", "ai_triage": None}
+                for item in items
+            ] + [
+                {"kind": "endpoint_candidate", "bundle_url": f"https://{item['identifier']}{item['path']}",
+                 "path": "/api/from-js", "validation_status": "unverified", "ai_triage": None, "found_at": now}
+                for item in items
+            ])
+        return UnitResult([json.dumps({"template-id": "local-misconfig", "host": item["identifier"]}, separators=(",", ":")) for item in items])
+
+
+class ReconPipelineStateMachineTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.workspace = Path(self.temp.name)
+        self.scope = ["example.test", "*.example.test"]
+
+    def new_run(self):
+        state_path, _, created = create_run(
+            self.workspace, 7, "example.test", self.scope,
+            chunks={"liveness": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1},
+        )
+        self.assertTrue(created)
+        return state_path
+
+    def test_every_stage_resumes_without_reinvoking_committed_units(self):
+        state_path = self.new_run()
+        executor = FakeExecutor()
+        for stage in STAGES:
+            executor.arm(stage)
+            with self.assertRaises(SimulatedInterruption):
+                execute_run(state_path, self.scope, executor=executor)
+            state = load_state(state_path)
+            self.assertEqual(state["stages"][stage]["units"][0]["status"], "committed")
+            self.assertEqual(executor.calls[(stage, 1)], 1)
+
+        executor.crash_stage = None
+        state = execute_run(state_path, self.scope, executor=executor)
+        self.assertEqual(state["status"], "completed")
+        self.assertTrue(all(state["stages"][stage]["status"] == "completed" for stage in STAGES))
+        self.assertTrue(all(executor.calls[(stage, 1)] == 1 for stage in STAGES))
+        self.assertEqual(state["ai_assist"]["js_triage"]["status"], "not_started")
+
+        run_dir = _run_dir(state_path, state)
+        discovery = [json.loads(line) for line in (run_dir / "discovery.jsonl").read_text().splitlines()]
+        self.assertEqual({row["value"] for row in discovery}, {"api.example.test", "static.example.test"})
+        self.assertTrue(all(row["sources"] == ["amass", "assetfinder", "subfinder"] for row in discovery))
+        urls = [json.loads(line) for line in (run_dir / "urls.jsonl").read_text().splitlines()]
+        self.assertEqual(len({(row["identifier"], row["path"], row["protocol"]) for row in urls}), len(urls))
+        self.assertTrue(any(row["discovered_by"] == "js-mining" for row in urls))
+        self.assertGreater((run_dir / "js-findings.jsonl").stat().st_size, 0)
+        self.assertGreater((run_dir / "misconfig.jsonl").stat().st_size, 0)
+
+    def test_retry_after_orphan_reconciliation_and_executor_lease(self):
+        state_path = self.new_run()
+
+        class RateLimited(FakeExecutor):
+            def execute(inner, path, stage, unit, items):
+                if stage == "discovery" and unit["seq"] == 2 and inner.calls[(stage, unit["seq"])] == 0:
+                    inner.calls[(stage, unit["seq"])] += 1
+                    raise UnitFailure("HTTP 429", retryable=True, retry_after=120)
+                return super().execute(path, stage, unit, items)
+
+        executor = RateLimited()
+        state = execute_run(state_path, self.scope, executor=executor)
+        self.assertEqual(state["status"], "waiting_rate_limit")
+        waiting = state["stages"]["discovery"]["units"][1]
+        self.assertEqual(waiting["status"], "waiting_rate_limit")
+        self.assertEqual(waiting["retry_after"], 120)
+
+        def make_due(current):
+            current["stages"]["discovery"]["units"][1]["next_retry_at"] = "2026-01-01T00:00:00Z"
+
+        mutate_state(state_path, make_due)
+        state = execute_run(state_path, self.scope, executor=executor)
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(executor.calls[("discovery", 1)], 1)
+
+        with _lock(_exec_lock_path(state_path), blocking=False):
+            attached = execute_run(state_path, self.scope, executor=executor)
+            self.assertTrue(attached["attached"])
+            mutated = mutate_state(state_path, lambda current: current["sync"]["pull"].update(portal_revision=9))
+            self.assertEqual(mutated["sync"]["pull"]["portal_revision"], 9)
+
+    def test_hash_verified_orphan_is_adopted_without_replay(self):
+        state_path = self.new_run()
+        executor = FakeExecutor()
+        executor.arm("discovery")
+        with self.assertRaises(SimulatedInterruption):
+            execute_run(state_path, self.scope, executor=executor)
+        state = load_state(state_path)
+        run_dir = _run_dir(state_path, state)
+        part = run_dir / ".parts" / "discovery" / "000002.jsonl"
+        row = {"category": "subdomain", "value": "api.example.test", "source": "amass", "discovered_at": "2026-09-18T00:00:00Z"}
+        content = json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n"
+        part.write_text(content, encoding="utf-8")
+        digest = hashlib.sha256(content.encode()).hexdigest()
+
+        def prove_part(current):
+            unit = current["stages"]["discovery"]["units"][1]
+            unit["pending_output_sha256"] = digest
+
+        mutate_state(state_path, prove_part)
+        executor.crash_stage = None
+        execute_run(state_path, self.scope, executor=executor)
+        self.assertEqual(executor.calls[("discovery", 2)], 1)
+        self.assertEqual(load_state(state_path)["status"], "completed")
+
+    def test_scope_narrowing_blocks_without_erroring(self):
+        state_path = self.new_run()
+        state = execute_run(state_path, ["other.test"], executor=FakeExecutor())
+        self.assertEqual(state["status"], "blocked_scope")
+        self.assertEqual(state["stages"]["discovery"]["status"], "blocked_scope")
+
+    def test_drift_blocks_resume_until_operator_override(self):
+        state_path = self.new_run()
+        executor = FakeExecutor()
+        executor.arm("discovery")
+        with self.assertRaises(SimulatedInterruption):
+            execute_run(state_path, self.scope, executor=executor)
+
+        def corrupt_input_hash(current):
+            current["stages"]["discovery"]["input_sha256"] = "0" * 64
+
+        mutate_state(state_path, corrupt_input_hash)
+        executor.crash_stage = None
+        blocked = execute_run(state_path, self.scope, executor=executor)
+        self.assertEqual(blocked["status"], "blocked_drift")
+        self.assertEqual(blocked["stages"]["discovery"]["status"], "blocked_drift")
+        self.assertEqual(executor.calls[("discovery", 2)], 1)
+
+        resumed = execute_run(state_path, self.scope, executor=executor, drift_override=True)
+        self.assertEqual(resumed["status"], "completed")
+        self.assertEqual(len(resumed["drift_overrides"]), 1)
+
+    def test_no_ai_environment_is_required(self):
+        state_path = self.new_run()
+        keys = [key for key in os.environ if any(name in key.upper() for name in ("OPENAI", "ANTHROPIC", "GEMINI"))]
+        saved = {key: os.environ.pop(key) for key in keys}
+        self.addCleanup(os.environ.update, saved)
+        state = execute_run(state_path, self.scope, executor=FakeExecutor())
+        self.assertIn(state["status"], {"completed", "completed_with_errors"})
+        self.assertTrue(all(state["stages"][name]["status"] in {"completed", "completed_with_errors", "failed"} for name in STAGES))
+        self.assertEqual(state["ai_assist"]["js_triage"], {"status": "not_started", "triaged_count": 0, "candidate_count": 0})
+
+
+if __name__ == "__main__":
+    unittest.main()

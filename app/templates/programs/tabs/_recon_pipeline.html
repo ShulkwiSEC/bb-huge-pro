@@ -1,0 +1,67 @@
+<div id="tab-pipeline" class="tab-panel">
+  <form method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}" class="pipeline-controls">
+    <label for="pipeline-target">In-scope target</label>
+    <input id="pipeline-target" name="target" required placeholder="example.com">
+    <button class="btn btn-primary btn-sm" type="submit">Start</button>
+  </form>
+
+  <div id="pipeline-runs">
+    {% for job in recon_jobs if job.run_id %}
+      {% set state = pipeline_states.get(job.run_id) %}
+      <article class="log-card status-{{ state.status if state else job.status }} pipeline-run" data-run-id="{{ job.run_id }}" data-state-seq="{{ state.state_seq if state else job.state_seq }}" data-state-url="{{ url_for('programs.pipeline_state', pid=program.id, run_id=job.run_id) }}">
+        <div class="pipeline-head">
+          <div style="min-width:0">
+            <span class="log-status-badge {{ state.status if state else job.status }}">{{ (state.status if state else job.status).replace('_', ' ') }}</span>
+            <span class="mono-tiny truncate-value" title="{{ job.run_id }}">{{ job.run_id }}</span>
+          </div>
+          <div class="pipeline-actions">
+            {% if state and state.status not in ['completed','completed_with_errors','failed'] %}
+              <form method="POST" action="{{ url_for('programs.resume_pipeline', pid=program.id, run_id=job.run_id) }}"><button class="btn btn-ghost btn-sm">Resume</button></form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=job.run_id) }}">
+              <input type="hidden" name="direction" value="both"><button class="btn btn-ghost btn-sm">Sync now</button>
+            </form>
+          </div>
+        </div>
+        {% if state %}
+          <div class="pipeline-stages">
+            {% for name in ['discovery','liveness','historical_urls','js_secret_mining','misconfig_scan'] %}
+              {% set stage = state.stages[name] %}
+              <span class="recon-chip stage-{{ stage.status }}" title="{{ name }}: {{ stage.status }}">{{ name.replace('_',' ') }} · {{ stage.last_committed_seq }}/{{ stage.units|length }}</span>
+            {% endfor %}
+          </div>
+          <div class="meta-line">
+            <span class="tiny">state {{ state.state_seq }}</span>
+            {% if state.lease_owner %}<span class="tiny">heartbeat {{ state.lease_owner.heartbeat_at }}</span>{% endif %}
+            {% for name, stage in state.stages.items() if stage.status in ['waiting_rate_limit','blocked_scope','blocked_drift'] %}
+              <span class="tiny" title="{{ stage.error or '' }}">{{ name }}: {{ stage.status }}{% if stage.units %} · retry {{ stage.units|selectattr('next_retry_at')|map(attribute='next_retry_at')|first or 'operator action required' }}{% endif %}</span>
+            {% endfor %}
+          </div>
+          <div class="meta-line">
+            <span class="tiny">push: recon {{ state.sync.push.recon.chunk_seq }}, assets {{ state.sync.push.assets.chunk_seq }}, endpoints {{ state.sync.push.endpoints.chunk_seq }}</span>
+            <span class="tiny">pull: {{ state.sync.pull.pulled_at or 'never' }}</span>
+          </div>
+        {% else %}
+          <div class="log-error">State file unavailable.</div>
+        {% endif %}
+      </article>
+    {% else %}
+      <div class="muted-box">No resumable pipeline runs yet.</div>
+    {% endfor %}
+  </div>
+
+  {% set legacy_jobs = recon_jobs|rejectattr('run_id')|list %}
+  {% if legacy_jobs %}
+    <details style="margin-top:16px">
+      <summary class="stack-title">Quick / legacy runs ({{ legacy_jobs|length }})</summary>
+      {% for job in legacy_jobs %}
+        <div class="log-card status-{{ job.status }}">
+          <span class="log-status-badge {{ job.status }}">{{ job.status.replace('_', ' ') }}</span>
+          <span class="mono-tiny">#{{ job.id }}</span>
+          {% if job.summary %}<div class="log-summary">{{ job.summary }}</div>{% endif %}
+          {% if job.error %}<div class="log-error">{{ job.error }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    </details>
+  {% endif %}
+</div>

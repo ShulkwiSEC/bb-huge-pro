@@ -3,6 +3,7 @@ import hashlib
 import mimetypes
 import os
 from pathlib import Path
+import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -51,6 +52,7 @@ from ..models import (
     Program,
     ProgramWebhook,
     ReconEntry,
+    ReconJob,
     TargetContext,
     Credential,
     CoverageCheck,
@@ -1662,6 +1664,97 @@ def get_program_brief(pid):
     )
 
 
+def _pipeline_job(pid, run_id):
+    return ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+
+
+def _pipeline_state_path(program, run_id):
+    from ..workspaces import ensure_program_workspace
+    return ensure_program_workspace(program) / "recon" / ".pipeline" / f"{run_id}.json"
+
+
+def _start_pipeline_thread(job, state_path):
+    from ..recon_pipeline.background import run_pipeline_job
+    app = current_app._get_current_object()
+    threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
+
+
+@api_bp.post("/programs/<int:pid>/recon/pipeline/start")
+@api_key_required
+def start_recon_pipeline(pid):
+    from ..recon_pipeline import create_run, parse_scope_entries
+    from ..workspaces import ensure_program_workspace
+
+    program = Program.query.get_or_404(pid)
+    data = request.get_json(force=True) or {}
+    target = (data.get("target") or "").strip()
+    if not target:
+        return jsonify({"error": "target is required"}), 400
+    try:
+        state_path, state, created = create_run(
+            ensure_program_workspace(program), pid, target, parse_scope_entries(program.scope_in)
+        )
+    except (ValueError, RuntimeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    job = ReconJob.query.filter_by(program_id=pid, run_id=state["run_id"]).first()
+    if job is None:
+        job = ReconJob(
+            program_id=pid,
+            status=state["status"],
+            triggered_by="api",
+            run_id=state["run_id"],
+            stage="discovery",
+            resumable=True,
+            state_seq=state["state_seq"],
+        )
+        db.session.add(job)
+        db.session.commit()
+    _start_pipeline_thread(job, state_path)
+    return jsonify({"created": created, "run_id": state["run_id"], "state_seq": state["state_seq"], "state": state}), 202 if created else 200
+
+
+@api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
+@api_key_required
+def resume_recon_pipeline(pid, run_id):
+    from ..recon_pipeline import load_state
+    program = Program.query.get_or_404(pid)
+    job = _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file():
+        return jsonify({"error": "pipeline state file is missing"}), 409
+    state = load_state(state_path)
+    _start_pipeline_thread(job, state_path)
+    return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
+
+
+@api_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>")
+@api_key_required
+def get_recon_pipeline(pid, run_id):
+    from ..recon_pipeline import load_state
+    program = Program.query.get_or_404(pid)
+    _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file():
+        return jsonify({"error": "pipeline state file is missing"}), 404
+    return jsonify(load_state(state_path))
+
+
+@api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/sync")
+@api_key_required
+def sync_recon_pipeline(pid, run_id):
+    from ..recon_pipeline.sync import sync_pipeline
+    program = Program.query.get_or_404(pid)
+    _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file():
+        return jsonify({"error": "pipeline state file is missing"}), 404
+    direction = (request.get_json(silent=True) or {}).get("direction", "both")
+    try:
+        return jsonify(sync_pipeline(program, state_path, direction))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
 @api_bp.get("/programs/<int:pid>/recon")
 @api_key_required
 def list_recon(pid):
@@ -2588,8 +2681,27 @@ def create_assets_batch(pid):
     if not assets_data or not isinstance(assets_data, list):
         return jsonify({"error": "assets list is required"}), 400
 
+    created, errors, skipped, updated = _import_assets(pid, assets_data)
+
+    return jsonify({
+        "created": [asset.to_dict() for asset in created],
+        "errors": errors,
+        "total_created": len(created),
+        "total_updated": updated,
+        "total_skipped_duplicates": skipped,
+        "total_errors": len(errors),
+    }), 201 if created else 200
+
+
+def _import_assets(program_id, assets_data):
+    """Shared idempotent asset import used by API, quick recon, and pipelines."""
+    existing = {
+        asset.identifier: asset for asset in Asset.query.filter_by(program_id=program_id).all()
+    }
     created = []
     errors = []
+    skipped = 0
+    updated = 0
     for idx, asset_data in enumerate(assets_data):
         identifier = (asset_data.get("identifier") or "").strip()
         if not identifier:
@@ -2606,26 +2718,52 @@ def create_assets_batch(pid):
             errors.append({"index": idx, "error": f"environment must be one of {ASSET_ENVIRONMENTS}"})
             continue
 
+        asset = existing.get(identifier)
+        if asset is not None:
+            changed = False
+            for field, value in {
+                "live": asset_data.get("live"),
+                "last_status_code": asset_data.get("status_code"),
+                "last_title": asset_data.get("title"),
+                "last_seen_at": _parse_datetime(asset_data.get("last_seen_at") or asset_data.get("checked_at")),
+            }.items():
+                if value is not None and getattr(asset, field) != value:
+                    setattr(asset, field, value)
+                    changed = True
+            if "technologies" in asset_data or "tech" in asset_data:
+                technologies = sorted(set(asset_data.get("technologies") or asset_data.get("tech") or []))
+                serialized = json.dumps(technologies)
+                if asset.technologies_json != serialized:
+                    asset.technologies_json = serialized
+                    changed = True
+            if changed:
+                _touch(asset)
+                updated += 1
+            else:
+                skipped += 1
+            continue
+
         asset = Asset(
-            program_id=pid,
+            program_id=program_id,
             kind=kind,
             identifier=identifier,
             environment=environment,
             notes=asset_data.get("notes", ""),
             active=asset_data.get("active", True),
+            live=asset_data.get("live"),
+            last_status_code=asset_data.get("status_code"),
+            last_title=asset_data.get("title"),
+            technologies_json=json.dumps(sorted(set(asset_data.get("technologies") or asset_data.get("tech") or []))),
+            last_seen_at=_parse_datetime(asset_data.get("last_seen_at") or asset_data.get("checked_at")),
         )
         db.session.add(asset)
         created.append(asset)
+        existing[identifier] = asset
 
     if created:
         _save()
 
-    return jsonify({
-        "created": [asset.to_dict() for asset in created],
-        "errors": errors,
-        "total_created": len(created),
-        "total_errors": len(errors),
-    }), 201 if created else 400
+    return created, errors, skipped, updated
 
 
 @api_bp.patch("/assets/<int:aid>")

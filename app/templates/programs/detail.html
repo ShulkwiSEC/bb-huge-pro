@@ -388,6 +388,25 @@
     padding:10px 12px; margin-top:10px;
   }
   .log-error { color:#ff8ba0; border-color:rgba(255,77,109,.2); background:rgba(255,77,109,.05); }
+  .pipeline-controls, .pipeline-actions, .compact-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pipeline-controls { margin-bottom:14px; }
+  .pipeline-controls input { min-width:220px; }
+  .pipeline-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .pipeline-stages { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .pipeline-stages .recon-chip { font-size:10px; }
+  .stage-running, .stage-waiting_rate_limit { border-color:#6bbcff; }
+  .stage-completed { border-color:#06d6a0; }
+  .stage-failed, .stage-blocked_scope, .stage-blocked_drift { border-color:#ff4d6d; }
+  .truncate-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+  .endpoint-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:8px; background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; font-family:var(--mono); }
+  .compact-form { margin-top:6px; }
+  .compact-form input { min-width:120px; flex:1; }
+  @media(max-width:700px){
+    .pipeline-controls { align-items:stretch; }
+    .pipeline-controls input, .pipeline-controls button { width:100%; }
+    .endpoint-row { grid-template-columns:auto minmax(0,1fr) auto; }
+    .endpoint-row .tiny { display:none; }
+  }
 
   /* ─── Confirm modal (shared with restart-scripts) ───────── */
   .confirm-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1000; align-items:center; justify-content:center; }
@@ -455,7 +474,7 @@
       <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
       <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
       <button class="tab-btn" onclick="showTab('recon',this)" id="recon-tab-btn">Recon<span class="tab-count">{{ program.recon|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ recon_jobs|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('pipeline',this)" id="pipeline-tab-btn">Recon Pipeline<span class="tab-count">{{ recon_jobs|selectattr('run_id')|list|length }}</span></button>
       <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
       <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
@@ -686,102 +705,7 @@
     </div>
 
 
-    <!-- ═══════════════════════════════════════════════════════
-         ASSETS TAB
-    ════════════════════════════════════════════════════════ -->
-    <div id="tab-assets" class="tab-panel">
-      {% if assets %}
-        {% for asset in assets %}
-          <div class="obs-card" style="margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-              <div>
-                <div style="font-weight:600">
-                  <span class="badge badge-informational">{{ asset.kind }}</span>
-                  {{ asset.identifier }}
-                </div>
-                {% if asset.notes %}<div class="tiny" style="margin-top:6px">{{ asset.notes }}</div>{% endif %}
-              </div>
-              <div class="meta-line">
-                <span class="brief-chip">{{ asset.environment }}</span>
-                {% if not asset.active %}<span class="brief-chip" style="color:var(--critical)">inactive</span>{% endif %}
-                <span class="mono-tiny">#{{ asset.id }}</span>
-              </div>
-            </div>
-            <div class="meta-line">
-              <span class="tiny">created {{ asset.created_at.strftime('%Y-%m-%d') if asset.created_at }}</span>
-            </div>
-
-            <!-- Endpoints for this asset — collapsed by default, bulk gau/katana
-                 imports can land hundreds per asset and would otherwise blow up
-                 the card's height. -->
-            <div style="margin-top:10px">
-              {% if asset.endpoints %}
-                <details>
-                  <summary style="font-size:11px;color:var(--muted);cursor:pointer">Endpoints ({{ asset.endpoints|length }})</summary>
-                  <div style="display:grid;gap:4px;margin-top:6px;max-height:340px;overflow-y:auto">
-                    {% for ep in asset.endpoints %}
-                      <div style="display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:12px;font-family:var(--mono)">
-                        <span class="brief-chip" style="font-size:10px">{{ ep.method }}</span>
-                        <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ ep.path }}</span>
-                        <span class="tiny">{{ ep.protocol }}</span>
-                        {% if ep.content_type %}<span class="tiny">{{ ep.content_type }}</span>{% endif %}
-                        {% if ep.auth_required is not none %}<span class="tiny">{{ 'auth' if ep.auth_required else 'public' }}</span>{% endif %}
-                        {% if ep.discovered_by %}<span class="tiny">via {{ ep.discovered_by }}</span>{% endif %}
-                        <form method="POST" action="{{ url_for('programs.delete_endpoint', eid=ep.id) }}" style="display:inline" onsubmit="return confirm('Delete endpoint?')">
-                          <button type="submit" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:2px" title="Delete endpoint">✕</button>
-                        </form>
-                      </div>
-                    {% endfor %}
-                  </div>
-                </details>
-              {% endif %}
-
-              <!-- Add endpoint form -->
-              <details style="margin-top:6px">
-                <summary style="font-size:11px;color:var(--muted);cursor:pointer">+ Add endpoint</summary>
-                <form method="POST" action="{{ url_for('programs.add_endpoint', aid=asset.id) }}" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center">
-                  <select name="method" style="font-size:11px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                    <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option>
-                  </select>
-                  <input type="text" name="path" placeholder="/api/path" required style="flex:1;min-width:120px;font-size:11px;padding:3px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                  <select name="protocol" style="font-size:11px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                    {% for p in endpoint_protocols %}<option value="{{ p }}">{{ p }}</option>{% endfor %}
-                  </select>
-                  <input type="text" name="content_type" placeholder="content-type" style="font-size:11px;padding:3px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                  <label style="font-size:11px;color:var(--muted)"><input type="checkbox" name="auth_required"> Auth</label>
-                  <input type="text" name="discovered_by" placeholder="tool" style="font-size:11px;padding:3px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                  <button type="submit" class="btn btn-primary btn-sm" style="font-size:10px;padding:3px 8px">Add</button>
-                </form>
-              </details>
-            </div>
-
-            <div class="meta-line" style="margin-top:8px">
-              <form method="POST" action="{{ url_for('programs.delete_asset', aid=asset.id) }}" onsubmit="return confirm('Delete asset and all its endpoints?')">
-                <button type="submit" class="btn btn-danger btn-sm" style="font-size:10px">Delete</button>
-              </form>
-            </div>
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No assets tracked yet.</div>
-      {% endif %}
-
-      <!-- Add Asset form -->
-      <div class="inline-form">
-        <div class="brief-label">+ Add Asset</div>
-        <form method="POST" action="{{ url_for('programs.add_asset', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Kind</label><select name="kind">{% for k in asset_kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></div>
-            <div style="flex:2"><label>Identifier (domain / URL)</label><input type="text" name="identifier" required></div>
-            <div><label>Environment</label><select name="environment">{% for e in asset_environments %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></div>
-            <div><label>Active?</label><select name="active"><option value="on">Yes</option><option value="">No</option></select></div>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
-          </div>
-          <div class="form-group mt-4"><label>Notes</label><textarea name="notes"></textarea></div>
-        </form>
-      </div>
-    </div>
-
+    {% include "programs/tabs/_assets.html" %}
 
     <!-- ═══════════════════════════════════════════════════════
          IDENTITIES TAB — self-managed target accounts
@@ -1101,85 +1025,9 @@
     </div>
 
 
-    <!-- ═══════════════════════════════════════════════════════
-         RECON TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    <div id="tab-recon" class="tab-panel">
-      {% set cat_icons = {'subdomain':'🌐','endpoint':'🔗','technology':'⚙️','parameter':'🔧','credential':'🔑','ip':'📡','other':'📌'} %}
-      {% for category in recon_categories %}
-        {% if recon_grouped.get(category) %}
-        <div class="recon-section">
-          <div class="stack-title">
-            {{ cat_icons.get(category,'📌') }} {{ category }}
-            <span class="tab-count" style="margin-left:0">{{ recon_grouped[category]|length }}</span>
-          </div>
-          <div class="recon-chips">
-            {% for r in recon_grouped[category] %}
-            <div class="recon-chip" title="{{ r.notes or '' }}">
-              <span>{{ r.value }}</span>
-              {% if r.source %}<span class="chip-source">{{ r.source }}</span>{% endif %}
-              <form method="POST" action="{{ url_for('programs.delete_recon', rid=r.id) }}" style="display:inline" onsubmit="return confirm('Delete?')">
-                <button type="submit" class="chip-del" title="Delete">✕</button>
-              </form>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
-      {% endfor %}
+    {% include "programs/tabs/_recon.html" %}
 
-      <div class="inline-form">
-        <div class="brief-label">+ Add Recon Entry</div>
-        <form method="POST" action="{{ url_for('programs.add_recon', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Category</label><select name="category">{% for c in recon_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
-            <div style="flex:2"><label>Value</label><input type="text" name="value" required></div>
-            <div><label>Source</label><input type="text" name="source"></div>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
-          </div>
-          <div class="form-group mt-4"><label>Notes</label><input type="text" name="notes"></div>
-        </form>
-      </div>
-    </div>
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         LOGS TAB — "Restart Automatic Scripts" run history
-    ════════════════════════════════════════════════════════ -->
-    <div id="tab-logs" class="tab-panel">
-      <p class="tiny" style="margin-bottom:14px">
-        Every "Restart Automatic Scripts" run, most recent first. Each entry
-        shows exactly what subfinder/gau found per domain — if a run says
-        "0 new" that's not a bug, it means the tools ran fine but found
-        nothing your portal doesn't already have.
-      </p>
-      {% if recon_jobs %}
-        {% for job in recon_jobs %}
-          <div class="log-card status-{{ job.status }}">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-              <div>
-                <span class="log-status-badge {{ job.status }}">{{ job.status.replace('_', ' ') }}</span>
-                <span class="mono-tiny" style="margin-left:8px">#{{ job.id }}</span>
-              </div>
-              <div class="meta-line" style="margin-top:0">
-                {% if job.triggered_by %}<span class="tiny">triggered by: {{ job.triggered_by }}</span>{% endif %}
-                <span class="tiny">started {{ job.started_at.strftime('%Y-%m-%d %H:%M:%S') if job.started_at }}</span>
-                {% if job.finished_at %}<span class="tiny">finished {{ job.finished_at.strftime('%Y-%m-%d %H:%M:%S') }}</span>{% endif %}
-              </div>
-            </div>
-            {% if job.summary %}
-              <div class="log-summary">{{ job.summary }}</div>
-            {% endif %}
-            {% if job.error %}
-              <div class="log-error">{{ job.error }}</div>
-            {% endif %}
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No script runs yet. Use "Restart Automatic Scripts" in the Danger Zone below to run subfinder/gau against this program's domain assets.</div>
-      {% endif %}
-    </div>
-
+    {% include "programs/tabs/_recon_pipeline.html" %}
 
     <!-- ═══════════════════════════════════════════════════════
          SCOPE TAB — unchanged
@@ -1430,13 +1278,27 @@
     '#artifacts': 'artifacts-tab-btn',
     '#assets': 'assets-tab-btn',
     '#identities': 'identities-tab-btn',
-    '#logs': 'logs-tab-btn'
+    '#logs': 'pipeline-tab-btn',
+    '#pipeline': 'pipeline-tab-btn'
     ,'#webhooks': 'webhooks-tab-btn'
   };
   const btnId = hashToTab[window.location.hash];
   if (btnId) {
     document.getElementById(btnId)?.click();
   }
+
+  document.querySelectorAll('.pipeline-run').forEach(run => {
+    const refresh = () => fetch(run.dataset.stateUrl, {headers:{'Accept':'application/json'}})
+      .then(response => response.ok ? response.json() : Promise.reject(new Error(`status ${response.status}`)))
+      .then(state => {
+        const displayed = Number(run.dataset.stateSeq || 0);
+        if (state.state_seq < displayed) return;
+        if (state.state_seq > displayed) window.location.reload();
+        if (!['completed','completed_with_errors','failed'].includes(state.status)) setTimeout(refresh, 4000);
+      })
+      .catch(() => setTimeout(refresh, 8000));
+    refresh();
+  });
 
   // Poll recon job status while a "Restart Automatic Scripts" run is in flight.
   {% if recon_job and recon_job.status == 'running' %}

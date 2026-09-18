@@ -36,6 +36,7 @@ MIGRATION_PATTERN_REGISTRY = "20260915_pattern_registry"
 MIGRATION_PATTERN_OPERATIONS = "20260915_pattern_operations"
 MIGRATION_AUTONOMOUS_VULN_EVAL = "20260918_autonomous_vuln_eval"
 MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL = "20260918_autonomous_vuln_eval_final"
+MIGRATION_RECON_PIPELINE = "20260918_recon_pipeline"
 
 
 def run_migrations():
@@ -95,7 +96,36 @@ def _migrations():
         (MIGRATION_PATTERN_OPERATIONS, _migration_pattern_operations),
         (MIGRATION_AUTONOMOUS_VULN_EVAL, _migration_autonomous_vuln_eval),
         (MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL, _migration_autonomous_vuln_eval_final),
+        (MIGRATION_RECON_PIPELINE, _migration_recon_pipeline),
     ]
+
+
+def _migration_recon_pipeline(conn):
+    """Add observational pipeline fields without changing the original recon migration."""
+    inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
+    if "recon_jobs" in tables:
+        columns = {column["name"] for column in inspector.get_columns("recon_jobs")}
+        for name, definition in {
+            "run_id": "VARCHAR(120)",
+            "stage": "VARCHAR(30)",
+            "resumable": "BOOLEAN NOT NULL DEFAULT 0",
+            "state_seq": "INTEGER NOT NULL DEFAULT 0",
+            "state_sha256": "VARCHAR(64)",
+            "artifact_manifest_json": "TEXT",
+        }.items():
+            _add_column_if_missing(conn, columns, name, f"ALTER TABLE recon_jobs ADD COLUMN {name} {definition}")
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_recon_jobs_run_id ON recon_jobs (run_id)"))
+    if "assets" in tables:
+        columns = {column["name"] for column in inspector.get_columns("assets")}
+        for name, definition in {
+            "live": "BOOLEAN",
+            "last_status_code": "INTEGER",
+            "last_title": "VARCHAR(500)",
+            "technologies_json": "TEXT NOT NULL DEFAULT '[]'",
+            "last_seen_at": "DATETIME",
+        }.items():
+            _add_column_if_missing(conn, columns, name, f"ALTER TABLE assets ADD COLUMN {name} {definition}")
 
 
 def _migration_autonomous_vuln_eval_final(conn):

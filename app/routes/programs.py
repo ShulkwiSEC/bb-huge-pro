@@ -3,6 +3,7 @@ import json
 import uuid
 import threading
 from datetime import datetime, timezone
+from pathlib import Path
 from flask import (Blueprint, render_template, request, redirect,
                    url_for, flash, current_app, jsonify)
 from sqlalchemy import func
@@ -189,6 +190,16 @@ def detail(pid):
         .all()
     )
     recon_job = recon_jobs[0] if recon_jobs else None
+    pipeline_states = {}
+    from ..recon_pipeline import load_state
+    pipeline_dir = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug / "recon" / ".pipeline"
+    for job in recon_jobs:
+        if not job.run_id:
+            continue
+        try:
+            pipeline_states[job.run_id] = load_state(pipeline_dir / f"{job.run_id}.json")
+        except Exception:
+            pipeline_states[job.run_id] = None
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
         .order_by(ProgramWebhook.created_at.desc())
@@ -240,6 +251,7 @@ def detail(pid):
         target_context=target_context,
         recon_job=recon_job,
         recon_jobs=recon_jobs,
+        pipeline_states=pipeline_states,
         webhooks=webhooks,
         webhook_callbacks=webhook_callbacks,
         duplicate_hotspots=duplicate_hotspots,
@@ -448,6 +460,80 @@ def scripts_status(pid):
         .first()
     )
     return jsonify(job.to_dict() if job else {"status": "never_run"})
+
+
+def _ui_pipeline_path(program, run_id):
+    return Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug / "recon" / ".pipeline" / f"{run_id}.json"
+
+
+def _ui_start_pipeline_thread(job, state_path):
+    from ..recon_pipeline.background import run_pipeline_job
+    app = current_app._get_current_object()
+    threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
+
+
+@programs_bp.post("/programs/<int:pid>/recon/pipeline/start")
+@login_required
+def start_pipeline(pid):
+    from ..recon_pipeline import create_run, parse_scope_entries
+    from ..workspaces import ensure_program_workspace
+    program = Program.query.get_or_404(pid)
+    target = request.form.get("target", "").strip()
+    try:
+        state_path, state, created = create_run(
+            ensure_program_workspace(program), pid, target, parse_scope_entries(program.scope_in)
+        )
+    except (ValueError, RuntimeError) as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+    job = ReconJob.query.filter_by(program_id=pid, run_id=state["run_id"]).first()
+    if job is None:
+        job = ReconJob(
+            program_id=pid, status=state["status"], triggered_by="web-ui",
+            run_id=state["run_id"], stage="discovery", resumable=True, state_seq=state["state_seq"],
+        )
+        db.session.add(job)
+        db.session.commit()
+    _ui_start_pipeline_thread(job, state_path)
+    flash("Recon pipeline started." if created else "Attached to the active recon pipeline.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
+@login_required
+def resume_pipeline(pid, run_id):
+    program = Program.query.get_or_404(pid)
+    job = ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    state_path = _ui_pipeline_path(program, run_id)
+    if not state_path.is_file():
+        flash("Pipeline state file is missing.", "error")
+    else:
+        _ui_start_pipeline_thread(job, state_path)
+        flash("Resume requested from the last committed work unit.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/sync")
+@login_required
+def sync_pipeline_run(pid, run_id):
+    from ..recon_pipeline.sync import sync_pipeline
+    program = Program.query.get_or_404(pid)
+    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    try:
+        sync_pipeline(program, _ui_pipeline_path(program, run_id), request.form.get("direction", "both"))
+        flash("Pipeline and portal synchronized.", "success")
+    except (OSError, RuntimeError, ValueError) as exc:
+        flash(f"Pipeline sync failed: {exc}", "error")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>/state")
+@login_required
+def pipeline_state(pid, run_id):
+    from ..recon_pipeline import load_state
+    program = Program.query.get_or_404(pid)
+    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    return jsonify(load_state(_ui_pipeline_path(program, run_id)))
 
 
 # ── Recon: Add ────────────────────────────────────────────────────────────────

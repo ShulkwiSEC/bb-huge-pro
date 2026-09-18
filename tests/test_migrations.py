@@ -4,7 +4,11 @@ import unittest
 
 from sqlalchemy import create_engine, inspect, text
 
-from app.migrations import _migration_autonomous_vuln_eval, _migration_evaluation_columns_backfill
+from app.migrations import (
+    _migration_autonomous_vuln_eval,
+    _migration_evaluation_columns_backfill,
+    _migration_recon_pipeline,
+)
 
 
 class EvaluationColumnsBackfillTest(unittest.TestCase):
@@ -65,6 +69,30 @@ class AutonomousVulnerabilityEvaluationMigrationTest(unittest.TestCase):
                 "SELECT id, lifecycle_state, platform_status FROM findings ORDER BY id"
             )).fetchall()
         self.assertEqual(rows, [(1, "TRIAGED", "reported"), (2, "DUPLICATE", None)])
+
+
+class ReconPipelineMigrationTest(unittest.TestCase):
+    def test_adds_pipeline_and_asset_observability_columns_to_existing_database(self):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        self.addCleanup(os.unlink, tmp.name)
+        engine = create_engine(f"sqlite:///{tmp.name}")
+        self.addCleanup(engine.dispose)
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE recon_jobs (id INTEGER PRIMARY KEY, status VARCHAR(30))"))
+            conn.execute(text("CREATE TABLE assets (id INTEGER PRIMARY KEY, identifier VARCHAR(500))"))
+            _migration_recon_pipeline(conn)
+            _migration_recon_pipeline(conn)
+            recon_columns = {column["name"] for column in inspect(conn).get_columns("recon_jobs")}
+            asset_columns = {column["name"] for column in inspect(conn).get_columns("assets")}
+        self.assertLessEqual(
+            {"run_id", "stage", "resumable", "state_seq", "state_sha256", "artifact_manifest_json"},
+            recon_columns,
+        )
+        self.assertLessEqual(
+            {"live", "last_status_code", "last_title", "technologies_json", "last_seen_at"},
+            asset_columns,
+        )
 
 
 if __name__ == "__main__":

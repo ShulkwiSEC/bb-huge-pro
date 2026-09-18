@@ -1,0 +1,70 @@
+<div id="tab-assets" class="tab-panel">
+  {% if assets %}
+    {% for asset in assets %}
+      <div class="obs-card" style="margin-bottom:12px;min-width:0">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;min-width:0">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:600;overflow-wrap:anywhere" title="{{ asset.identifier }}">
+              <span class="badge badge-informational">{{ asset.kind }}</span> {{ asset.identifier }}
+            </div>
+            {% if asset.last_title %}<div class="tiny truncate-value" title="{{ asset.last_title }}">{{ asset.last_title }}</div>{% endif %}
+            {% if asset.notes %}<div class="tiny" style="margin-top:6px">{{ asset.notes }}</div>{% endif %}
+          </div>
+          <div class="meta-line">
+            <span class="brief-chip">{{ asset.environment }}</span>
+            {% if asset.live is not none %}<span class="brief-chip">{{ 'live' if asset.live else 'offline' }}{% if asset.last_status_code %} · {{ asset.last_status_code }}{% endif %}</span>{% endif %}
+            {% if not asset.active %}<span class="brief-chip" style="color:var(--critical)">inactive</span>{% endif %}
+            <span class="mono-tiny">#{{ asset.id }}</span>
+          </div>
+        </div>
+        <div class="meta-line">
+          {% for tech in asset.to_dict().technologies %}<span class="brief-chip">{{ tech }}</span>{% endfor %}
+          {% if asset.last_seen_at %}<span class="tiny">seen {{ asset.last_seen_at.strftime('%Y-%m-%d %H:%M') }}</span>{% endif %}
+        </div>
+        {% if asset.endpoints %}
+          <details style="margin-top:10px">
+            <summary class="tiny" style="cursor:pointer">Endpoints ({{ asset.endpoints|length }})</summary>
+            <div style="display:grid;gap:4px;margin-top:6px;max-height:340px;overflow-y:auto">
+              {% for ep in asset.endpoints %}
+                <div class="endpoint-row">
+                  <span class="brief-chip" style="font-size:10px">{{ ep.method }}</span>
+                  <span class="truncate-value" title="{{ ep.path }}">{{ ep.path }}</span>
+                  <span class="tiny">{{ ep.protocol }}</span>
+                  {% if ep.discovered_by %}<span class="tiny">via {{ ep.discovered_by }}</span>{% endif %}
+                  <form method="POST" action="{{ url_for('programs.delete_endpoint', eid=ep.id) }}" onsubmit="return confirm('Delete endpoint?')">
+                    <button type="submit" class="chip-del" title="Delete endpoint" aria-label="Delete endpoint">✕</button>
+                  </form>
+                </div>
+              {% endfor %}
+            </div>
+          </details>
+        {% endif %}
+        <details style="margin-top:6px">
+          <summary class="tiny" style="cursor:pointer">+ Add endpoint</summary>
+          <form method="POST" action="{{ url_for('programs.add_endpoint', aid=asset.id) }}" class="compact-form">
+            <select name="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select>
+            <input type="text" name="path" placeholder="/api/path" required>
+            <select name="protocol">{% for p in endpoint_protocols %}<option value="{{ p }}">{{ p }}</option>{% endfor %}</select>
+            <input type="text" name="discovered_by" placeholder="tool">
+            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+          </form>
+        </details>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="muted-box">No assets tracked yet.</div>
+  {% endif %}
+
+  <div class="inline-form">
+    <div class="brief-label">+ Add Asset</div>
+    <form method="POST" action="{{ url_for('programs.add_asset', pid=program.id) }}">
+      <div class="form-row">
+        <div><label>Kind</label><select name="kind">{% for k in asset_kinds %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></div>
+        <div style="flex:2"><label>Identifier</label><input type="text" name="identifier" required></div>
+        <div><label>Environment</label><select name="environment">{% for e in asset_environments %}<option value="{{ e }}">{{ e }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn btn-primary btn-sm">Add</button>
+      </div>
+      <div class="form-group mt-4"><label>Notes</label><textarea name="notes"></textarea></div>
+    </form>
+  </div>
+</div>
