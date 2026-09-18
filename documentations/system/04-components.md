@@ -3,7 +3,7 @@
 The primitives everything else composes from: the data model, the packages that own it, the REST
 surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`, `mcp_server.py`.
 
-## Data model — 19 models (`app/models.py`)
+## Data model (`app/models.py`)
 
 | Model | Owns / role |
 |---|---|
@@ -15,7 +15,7 @@ surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`,
 | `InboxMessage` | Operator questions/answers (the durable human-in-the-loop channel) |
 | `Observation` | **Raw signal** — first stage of the pipeline; `category`, `status`, `confidence` |
 | `Hypothesis` | **Candidate** — `weakness_hint`, `cwe`, `severity_hint`, `attack_path`, `impact_hypothesis`; back-refs Observation |
-| `Finding` | **Confirmed** — the report unit; `field` drives methodology/report reference; back-refs Hypothesis |
+| `Finding` | Report unit with protected `lifecycle_state`; `field` selects the evidence profile; platform outcome is separate |
 | `Asset` | A target asset; owned by a Program; owns Endpoints |
 | `Endpoint` | Method+path+protocol under an Asset; `auth_required`, `discovered_by` |
 | `CoverageCheck` | One endpoint/class/identity/variant test and its result/evidence |
@@ -24,7 +24,11 @@ surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`,
 | `AuthSession` | Captured cookie/session, scoped to `(program, label)`; `active|expired|invalid` |
 | `Identity` | One target account `(program, label)`; `email_ready→registered→verified→active→(expired|burned)` |
 | `ReconJob` | A recon run; `running|completed|completed_with_errors|failed` |
-| `ReportDraft` | Snapshot of a finding's prior fields (taken before a confirmed rewrite) |
+| `ReportDraft` | Immutable canonical report version with content/policy/evidence hashes |
+| `EvaluationTestRun` | Immutable observed execution used to derive eligible facts and attempt counts |
+| `VulnerabilityEvaluation` | Immutable structured decision, reasons, profile, severity, and adversarial result |
+| `VulnerabilityLifecycleEvent` | Append-only state/severity/platform activity with snapshot hashes |
+| `RemediationRecord` / `RetestRecord` | Fix evidence and verification; pass resolves, failure reopens |
 | `AlertRule` | Trigger→filter→delivery rule for notifications; `trigger_event`, `filter_expression`, `last_fired_at` |
 
 Enum-like constants + Jinja color maps live alongside the models (`SEVERITIES`, `STATUSES`,
@@ -49,6 +53,7 @@ Enum-like constants + Jinja color maps live alongside the models (`SEVERITIES`, 
 | `app/routes/settings.py` | Webhook config, note management | runtime sessions |
 | `app/utils.py` | Upload validation, webhook dispatch on finding events | provider logic |
 | `app/mailclient.py` | Disposable-email client (mail.tm/mail.gw) for identities | lifecycle |
+| `app/vuln_eval.py` | Authoritative v2 evaluation, scope, report, severity, transition, remediation, and aggregation logic | provider-specific behavior |
 
 Adding a column/table? Add a migration function in `app/migrations.py` — `db.create_all()` won't
 alter existing tables.
@@ -67,6 +72,7 @@ Every tool is a thin wrapper (`api_get/post/patch/put/delete` → REST). Grouped
 - **Surface:** `bb_add_asset`/`bb_batch_add_assets`/`bb_list_assets`/`bb_update_asset`/`bb_delete_asset`/`bb_bump_asset_version`; `bb_add_endpoint`/`bb_batch_add_endpoints`/`bb_list_endpoints`/`bb_search_endpoints`/`bb_update_endpoint`/`bb_delete_endpoint`; `bb_add_recon`/`bb_batch_add_recon`/`bb_get_recon_summary`/`bb_delete_recon`
 - **Identity/auth:** `bb_provision_identity`, `bb_read_inbox`, `bb_add_identity`, `bb_list_identities`, `bb_get_identity`, `bb_update_identity`, `bb_delete_identity`; `bb_save_session`/`bb_get_session`/`bb_list_sessions`/`bb_update_session`/`bb_delete_session`; `bb_add_credential`/`bb_list_credentials`/`bb_delete_credential`
 - **Evidence/drafts:** `bb_upload_attachment`, `bb_attach_http_pair`, `bb_create_draft`, `bb_get_draft`, `bb_list_drafts`
+- **Evaluation/lifecycle:** `bb_record_test_run`, `bb_evaluate_vulnerability`, `bb_transition_vulnerability`, `bb_record_remediation`, `bb_record_retest`, `bb_get_executive_report`, `bb_record_platform_outcome`
 - **Work/queue:** `bb_get_next_work_item`, `bb_claim_work_item`, `bb_release_work_item`, `bb_check_existing_work`, `bb_search_similar`
 - **Inbox/alerts/notify:** `bb_ask_operator`, `bb_list_inbox`, `bb_get_inbox_message`; `bb_add_alert`/`bb_list_alerts`/`bb_update_alert`/`bb_delete_alert`; `bb_notify`; `bb_session_resume`
 

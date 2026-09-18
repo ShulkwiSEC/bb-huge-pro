@@ -2,7 +2,7 @@
   {% set current = evaluations[0] if evaluations else none %}
   <div class="panel-intro">
     <div>
-      <h2>Submission evaluation</h2>
+      <h2>Autonomous vulnerability evaluation</h2>
       <p>Evidence, policy, and report checks for this finding. Risk scores are internal indicators, not bounty predictions.</p>
     </div>
   </div>
@@ -10,8 +10,8 @@
   {% if current %}
   <div class="evaluation-verdict">
     <div><span>Decision</span><strong>{{ current.decision }}</strong></div>
-    <div><span>Confidence</span><strong>{{ current.technical_validity.confidence_score|default(0) }}/100</strong></div>
-    <div><span>Readiness</span><strong>{{ current.submission.submission_readiness_score|default(0) }}/100</strong></div>
+    <div><span>Profile</span><strong>{{ current.profile|default('Legacy') }}</strong></div>
+    <div><span>Severity</span><strong>{{ current.severity.label|default(current.severity.severity)|default(finding.severity) }}</strong></div>
     <div><span>State</span><strong>{{ 'Stale — rerun required' if current.stale else 'Current' }}</strong></div>
   </div>
   {% if current.final_recommendation %}<p class="evaluation-recommendation">{{ current.final_recommendation }}</p>{% endif %}
@@ -19,7 +19,7 @@
   <div class="evaluation-columns">
     <section>
       <h3>Blocked by</h3>
-      {% set blockers = current.missing_evidence + current.improvement_hints %}
+      {% set blockers = (current.missing_evidence|default([])) + (current.improvement_hints|default([])) %}
       {% if current.rejection_reason %}<p><strong>{{ current.rejection_reason.code }}</strong> — {{ current.rejection_reason.explanation }}</p>{% endif %}
       {% if blockers %}<ul>{% for item in blockers %}<li>{{ item }}</li>{% endfor %}</ul>{% elif not current.rejection_reason %}<p>No hard blocker is recorded.</p>{% endif %}
     </section>
@@ -28,8 +28,8 @@
       <dl>
         <div><dt>Scope</dt><dd>{{ current.scope.status }}</dd></div>
         <div><dt>Policy</dt><dd>{{ current.policy.status }}</dd></div>
-        <div><dt>N/A risk</dt><dd>{{ current.submission.na_risk.level }} ({{ current.submission.na_risk.score }}/100)</dd></div>
-        <div><dt>Duplicate risk</dt><dd>{{ current.submission.duplicate_risk.level }} ({{ current.submission.duplicate_risk.score }}/100)</dd></div>
+        {% if current.submission %}<div><dt>N/A risk</dt><dd>{{ current.submission.na_risk.level }} ({{ current.submission.na_risk.score }}/100)</dd></div>{% endif %}
+        <div><dt>Duplicate</dt><dd>{% if current.duplicate_finding_id %}Finding #{{ current.duplicate_finding_id }}{% elif current.submission %}{{ current.submission.duplicate_risk.level }}{% else %}No equivalent root cause{% endif %}</dd></div>
       </dl>
     </section>
   </div>
@@ -38,12 +38,14 @@
   <section class="evaluation-section"><h3>Safe chain checks</h3><ul>{% for hint in current.next_chain_hints %}<li><strong>{{ hint.title }}</strong> — {{ hint.safe_action }} <small>Stop: {{ hint.stop_condition }}</small></li>{% endfor %}</ul></section>
   {% endif %}
 
-  <details class="evaluation-section">
+  {% if current.adversarial_review %}<section class="evaluation-section"><h3>Adversarial review</h3><p>Judge: <strong>{{ current.adversarial_review.judge }}</strong> · one bounded pass</p></section>{% endif %}
+
+  {% if current.rule_results %}<details class="evaluation-section">
     <summary>Deterministic rule results</summary>
     <div class="rule-table" role="table" aria-label="Evaluation rules">
       {% for rule in current.rule_results %}<div role="row"><code>{{ rule.rule_id }}</code><strong>{{ rule.outcome }}</strong><span>{{ rule.explanation }}</span></div>{% endfor %}
     </div>
-  </details>
+  </details>{% endif %}
 
   {% else %}
   <div class="empty-state"><strong>Not evaluated</strong><span>The assigned report agent will evaluate the draft from stored evidence and policy.</span></div>
@@ -53,5 +55,8 @@
 
   {% if evaluations %}
   <section class="evaluation-history"><h3>Immutable history</h3>{% for row in evaluations %}<div><a href="#evaluation-{{ row.evaluation_id }}">#{{ row.evaluation_id }}</a><strong>{{ row.decision }}</strong><span>{{ row.evaluated_at or row.created_at }}{{ ' · stale' if row.stale }}</span></div>{% endfor %}</section>
+  {% endif %}
+  {% if finding.lifecycle_events %}
+  <section class="evaluation-history"><h3>Activity</h3>{% for event in finding.lifecycle_events|sort(attribute='id', reverse=true) %}<div><strong>{{ event.to_dict().message }}</strong><span>{{ event.created_at }}</span></div>{% endfor %}</section>
   {% endif %}
 </section>

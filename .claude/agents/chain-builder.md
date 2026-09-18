@@ -86,8 +86,7 @@ ACTION: [write report now / confirm B first / not worth chaining]
 
 ## Consume evaluation chain hints
 
-When the primitive already has an evaluation, read its `next_chain_hints` first — each carries a
-`title`, `rationale`, `safe_action`, and `stop_condition`, and a `blocking: true` hint is one the
-gate itself flagged as likely to change impact. Treat those as your ranked B candidates before
-brainstorming new ones, and honor each hint's stop condition as the time box for that hop. Prove the
-hop; never report a hint as a chain on its own.
+When the primitive has a v2 evaluation, consume its structured `chain_candidates`.
+The evaluator caps exploration at four candidates and depth two. Do one bounded
+prosecutor/defense/judge pass, honor each stop condition, persist actual executions
+as TestRuns, and never report an unproved candidate as a chain.

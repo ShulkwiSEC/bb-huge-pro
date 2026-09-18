@@ -28,6 +28,7 @@ GENERATED_DIRS = ("plugins",)
 SYNCED_FILES = ("coordinators.json",)
 GENERATED_FILES = ("context.md",)
 REQUIRED_FILES = ("opencode.json",)
+REQUIRED_TASK_ROLES = ("vulnerability-evaluator",)
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 _AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
 
@@ -164,7 +165,28 @@ def _problems() -> list[str]:
     for name in REQUIRED_FILES:
         if not (OPENCODE_DIR / name).is_file():
             problems.append(f".opencode/{name} missing")
+    config_path = OPENCODE_DIR / "opencode.json"
+    if config_path.is_file():
+        try:
+            task = json.loads(config_path.read_text())["agent"]["build"]["permission"]["task"]
+            for role in REQUIRED_TASK_ROLES:
+                if task.get(role) != "allow":
+                    problems.append(f"{role} missing from OpenCode build task allowlist")
+        except (KeyError, TypeError, json.JSONDecodeError):
+            problems.append("invalid OpenCode build task allowlist")
     return problems
+
+
+def _update_required_config() -> None:
+    """Preserve provider-owned config while registering generated native roles."""
+    path = OPENCODE_DIR / "opencode.json"
+    if not path.is_file():
+        return
+    config = json.loads(path.read_text())
+    task = config["agent"]["build"]["permission"]["task"]
+    for role in REQUIRED_TASK_ROLES:
+        task[role] = "allow"
+    path.write_text(json.dumps(config, indent=2) + "\n")
 
 
 def main() -> None:
@@ -187,6 +209,7 @@ def main() -> None:
         target = OPENCODE_DIR / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
+    _update_required_config()
     print(f"Wrote {len(desired)} file(s) into .opencode/.")
 
 

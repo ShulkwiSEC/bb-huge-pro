@@ -200,10 +200,11 @@ rate-escalating reruns.) Each specialist has its own SOP; recon shown as the pat
 ## Level 4 — The report workflow (special: has its own queue)
 Every report-format or program-rule change creates a **report review queue** for retained findings
 on that platform (`.claude/rules/reporting.md`). Dispatch `report-writer` across the full affected
-set; require a `bb_create_draft` snapshot before mutating a confirmed report; verify every original
-finding ID receives a verdict. Confirmed → snapshot + rewrite + `status=confirmed`. Valid-but-
-incomplete → stay `debugging`. Invalid → `denied`/`n/a`. Duplicate → `duplicate`. Never delete or
-re-status `reported`/`rewarded`. **External submission always needs the operator.**
+set; require an immutable canonical `bb_create_draft` and profile-valid TestRuns; verify every
+original finding ID receives a structured verdict. `bb_evaluate_vulnerability` alone advances
+UNDER_REVIEW to a triage decision. Remediation and retest are explicit records; pass resolves and
+failure reopens. Platform/reward outcomes never overwrite technical validity. **External submission
+always needs the operator.**
 
 ## Level 5 — A single MCP tool call (smallest network unit)
 `bb_<verb>_<noun>(args)` → `mcp_server.py` wrapper → `api_get/post/patch/put/delete` →
@@ -212,9 +213,9 @@ persists + returns an ID; `bb_list_inbox`/`bb_get_inbox_message` recover answers
 tool catalog in [04-components.md](04-components.md).
 
 ## Level 6 — A single record mutation (smallest state unit)
-One row in the portal DB (Observation/Hypothesis/Finding/Asset/Endpoint/Identity/…). A mutation is
+One row in the portal DB (Observation/Hypothesis/Finding/TestRun/LifecycleEvent/…). A mutation is
 only "done" when it moves the owning work item out of its ready state. Records carry `claimed_by`/
-`claimed_at` for the claim protocol and `status` for lifecycle position. This is the atom the whole
+`claimed_at` for the claim protocol; finding lifecycle position changes only in the transition engine. This is the atom the whole
 stack exists to write correctly.
 
 ---

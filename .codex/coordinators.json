@@ -6,6 +6,7 @@
     "chain-builder",
     "web3-auditor",
     "report-writer",
+    "vulnerability-evaluator",
     "access-control-hunter",
     "auth-hunter",
     "ssrf-hunter",

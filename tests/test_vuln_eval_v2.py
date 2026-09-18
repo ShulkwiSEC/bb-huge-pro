@@ -1,0 +1,370 @@
+import os
+import tempfile
+import unittest
+import base64
+from types import SimpleNamespace
+
+from app import create_app, db
+
+
+class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = self.tmp.name
+        os.makedirs(f"{root}/uploads")
+        os.makedirs(f"{root}/.claude")
+
+        class Config:
+            TESTING = True
+            SECRET_KEY = DEV_KEY = "test"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            UPLOAD_FOLDER = f"{root}/uploads"
+            PROGRAMS_ROOT = f"{root}/programs"
+            HARNESS_ROOT = f"{root}/.claude"
+            MAX_CONTENT_LENGTH = 999999
+            ALLOWED_EXTENSIONS = {"txt"}
+            EVALUATION_ENFORCEMENT = "full"
+
+        self.app = create_app(Config)
+        with self.app.app_context():
+            db.create_all()
+        self.client = self.app.test_client()
+        self.headers = {"X-Dev-Key": "test"}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def post(self, path, data):
+        return self.client.post(path, json=data, headers=self.headers)
+
+    def _finding(self, target="api.example.test"):
+        program = self.post("/api/v1/programs", {
+            "name": "Program", "scope_in": "api.example.test", "scope_out": "admin.example.test",
+        }).get_json()
+        finding = self.post("/api/v1/findings", {
+            "program_id": program["id"], "title": "IDOR exposes another user's invoice",
+            "target": target, "severity": "low", "status": "debugging", "cwe": "CWE-639",
+        }).get_json()
+        return program, finding
+
+    def _run(self, finding_id, kind, principal, facts):
+        artifact = self.post("/api/v1/artifacts", {
+            "finding_id": finding_id, "filename": f"{kind}.txt",
+            "content": base64.b64encode(f"{kind}:{principal}:{facts}".encode()).decode(),
+            "description": f"Observed {kind} output", "metadata": {"kind": "test_run_evidence"},
+        })
+        self.assertEqual(artifact.status_code, 201, artifact.get_json())
+        response = self.post(f"/api/v1/findings/{finding_id}/test-runs", {
+            "profile": "AUTHORIZATION", "run_kind": kind, "outcome": "PASS",
+            "principal_label": principal,
+            "record": {"facts": facts, "evidence_refs": [f"artifact:{artifact.get_json()['id']}"]},
+            "actor": "codex",
+        })
+        self.assertEqual(response.status_code, 201, response.get_json())
+        return response.get_json()
+
+    def _draft(self, finding_id, refs):
+        severity = self._severity(refs)
+        body = {
+            "title": "Cross-user invoice disclosure", "vulnerability_class": "BOLA",
+            "cwe": "CWE-639",
+            "canonical_asset": "api.example.test", "feature_context": "Invoice detail API",
+            "endpoint_location": "/v1/invoices/{id}", "method_trigger": "GET with another user's ID",
+            "attacker_model": "Authenticated basic user", "prerequisites": ["Two test users"],
+            "reproduction_steps": ["Create invoices as victim", "Request the victim ID as attacker"],
+            "expected_behavior": "The API returns 403.", "actual_behavior": "The API returns the victim invoice.",
+            "technical_impact": "Cross-account confidentiality boundary bypass.",
+            "business_impact": "Billing data can be disclosed to other customers.",
+            "severity": severity, "evidence_refs": refs,
+            "test_run_refs": refs, "remediation": "Enforce invoice ownership in the data query.",
+        }
+        response = self.post(f"/api/v1/findings/{finding_id}/drafts", {"canonical": body})
+        self.assertEqual(response.status_code, 201, response.get_json())
+        return response.get_json()
+
+    @staticmethod
+    def _severity(refs):
+        values = {"AV": "N", "AC": "L", "PR": "L", "UI": "N",
+                  "S": "U", "C": "H", "I": "N", "A": "N"}
+        return {
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+            "label": "medium",
+            "metrics": {key: {"value": value, "reason": "Supported by the authorization runs",
+                               "evidence_refs": refs} for key, value in values.items()},
+        }
+
+    def _evaluate(self, shared_permission=False):
+        program, finding = self._finding()
+        common = {"distinct_principals": True, "resource_owner": "victim", "same_resource": True,
+                  "shared_permission_ruled_out": not shared_permission,
+                  "shared_permission": shared_permission,
+                  "negative_control_valid": True, "security_boundary": "customer account",
+                  "protected_object": "victim invoice", "realistic_preconditions": True,
+                  "false_positive_challenge_passed": True,
+                  "security_consequence": "cross-user invoice disclosure"}
+        runs = [
+            self._run(finding["id"], "owner_control", "victim", common),
+            self._run(finding["id"], "unauthorized_attempt", "attacker", {**common, "unauthorized_access": True}),
+            self._run(finding["id"], "negative_control", "attacker", common),
+        ]
+        refs = [f"test-run:{row['id']}" for row in runs]
+        draft = self._draft(finding["id"], refs)
+        response = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
+            "report_draft_id": draft["id"], "profile": "AUTHORIZATION",
+            "severity": self._severity(refs),
+            "root_cause": {"component": "invoice query", "failure_mode": "missing ownership predicate",
+                           "security_boundary": "customer account", "remediation_key": "owner-scoped query"},
+            "assertions": {"severity": "critical"}, "defense": {"decisive": True}, "actor": "codex",
+        })
+        self.assertEqual(response.status_code, 201, response.get_json())
+        return program, finding, runs, response.get_json()
+
+    def test_full_lifecycle_uses_derived_evidence_and_retest(self):
+        program, finding, runs, evaluation = self._evaluate()
+        self.assertEqual(evaluation["decision"], "TRIAGED")
+        self.assertEqual(evaluation["severity"]["label"], "medium")
+        self.assertEqual(evaluation["adversarial_review"]["pass"], 1)
+        self.assertEqual(evaluation["adversarial_review"]["judge"], "UPHOLD")
+        self.assertTrue(evaluation["adversarial_review"]["defense"]["asserted_decisive"])
+        current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
+        self.assertEqual(current["lifecycle_state"], "TRIAGED")
+        self.assertEqual(current["severity"], "medium")
+        self.client.post("/login", data={"dev_key": "test"})
+        detail = self.client.get(f"/findings/{finding['id']}")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn(b"Autonomous vulnerability evaluation", detail.data)
+
+        remediation = self.post(f"/api/v1/findings/{finding['id']}/remediations", {
+            "summary": "Added an owner predicate", "fix_reference": "PR-42",
+            "fixed_version_or_commit": "abc123", "actor": "manual",
+        }).get_json()
+        retest_run = self._run(finding["id"], "negative_control", "attacker", {
+            "remediation_effective": True, "original_security_issue_reproduced": False,
+            "expected_controls_hold": True,
+        })
+        retest = self.post(f"/api/v1/findings/{finding['id']}/retests", {
+            "remediation_id": remediation["id"], "successful": False,
+            "test_run_ids": [retest_run["id"]], "actor": "codex",
+        })
+        self.assertEqual(retest.status_code, 201, retest.get_json())
+        current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
+        self.assertEqual(current["lifecycle_state"], "RESOLVED")
+        outcome = self.post(f"/api/v1/findings/{finding['id']}/platform-outcome", {
+            "external_report_id": "H1-123", "platform_status": "rewarded",
+            "bounty_amount": 500, "bounty_currency": "USD", "actor": "codex",
+        })
+        self.assertEqual(outcome.status_code, 201, outcome.get_json())
+        current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
+        self.assertEqual(current["lifecycle_state"], "RESOLVED")
+        self.assertEqual(current["platform_outcome"]["status"], "rewarded")
+        executive = self.client.get(f"/api/v1/programs/{program['id']}/executive-report", headers=self.headers).get_json()
+        self.assertEqual(executive["lifecycle_counts"]["RESOLVED"], 1)
+        activity = self.client.get(f"/api/v1/findings/{finding['id']}/activity", headers=self.headers).get_json()["events"]
+        self.assertTrue(all(event["message"] and event["event_hash"] for event in activity))
+        self.assertIn("report_hash", activity[-2]["snapshot"])
+
+    def test_exclusion_wins_and_bulk_status_cannot_bypass(self):
+        _, finding = self._finding("admin.example.test")
+        bypass = self.client.patch("/api/v1/findings/bulk/status", json={
+            "ids": [finding["id"]], "status": "confirmed"}, headers=self.headers)
+        self.assertEqual(bypass.status_code, 409)
+        result = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
+            "profile": "AUTHORIZATION", "severity": {}, "root_cause": {}, "actor": "codex",
+        }).get_json()
+        self.assertEqual(result["decision"], "OUT_OF_SCOPE")
+        self.assertEqual(self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()["lifecycle_state"],
+                         "OUT_OF_SCOPE")
+
+    def test_unbacked_test_run_and_specialized_transition_are_rejected(self):
+        _, finding = self._finding()
+        unbacked = self.post(f"/api/v1/findings/{finding['id']}/test-runs", {
+            "profile": "PASSIVE_EXPOSURE", "run_kind": "exposure_observation",
+            "outcome": "PASS", "record": {"facts": {"sensitive_exposure": True}},
+        })
+        self.assertEqual(unbacked.status_code, 409)
+        self.assertEqual(unbacked.get_json()["error"]["code"], "EVIDENCE_REFERENCE_REQUIRED")
+        bypass = self.post(f"/api/v1/findings/{finding['id']}/transition", {
+            "to_state": "RESOLVED", "reason_code": "caller_says_fixed",
+        })
+        self.assertEqual(bypass.status_code, 409)
+        self.assertEqual(bypass.get_json()["error"]["code"], "SPECIALIZED_TRANSITION_REQUIRED")
+
+    def test_incompatible_manifest_version_fails_closed(self):
+        _, finding = self._finding()
+        response = self.post(f"/api/v1/findings/{finding['id']}/test-runs", {
+            "manifest_version": "1.0", "profile": "AUTHORIZATION",
+            "run_kind": "owner_control", "outcome": "PASS", "record": {},
+        })
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.get_json()["error"]["code"], "INCOMPATIBLE_EVALUATION_VERSION")
+
+    def test_policy_exclusion_precedes_evidence_claims(self):
+        program, finding = self._finding()
+        saved = self.client.put(f"/api/v1/programs/{program['id']}/context", json={
+            "data": {"policy": {"excluded_vulnerability_classes": ["BOLA"]}}
+        }, headers=self.headers)
+        self.assertEqual(saved.status_code, 201, saved.get_json())
+        result = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
+            "profile": "AUTHORIZATION", "vulnerability_class": "BOLA",
+            "assertions": {"security_consequence": "critical"},
+            "severity": {}, "root_cause": {},
+        }).get_json()
+        self.assertEqual(result["decision"], "NOT_APPLICABLE")
+        self.assertEqual(result["reason_codes"], ["POLICY_REJECT"])
+
+    def test_report_placeholders_and_assertions_never_satisfy_hard_gates(self):
+        _, finding = self._finding()
+        draft = self._draft(finding["id"], ["assertion:1"])
+        body = draft["canonical"]
+        body["technical_impact"] = "TODO"
+        bad = self.post(f"/api/v1/findings/{finding['id']}/drafts", {"canonical": body}).get_json()
+        response = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
+            "report_draft_id": bad["id"], "profile": "AUTHORIZATION",
+            "assertions": {"unauthorized_access": True, "security_consequence": "data leak"},
+            "severity": {}, "root_cause": {},
+        })
+        self.assertEqual(response.status_code, 201)
+        result = response.get_json()
+        self.assertEqual(result["decision"], "NOT_APPLICABLE")
+        self.assertIn("NO_SECURITY_BOUNDARY", result["reason_codes"])
+        self.assertIn("placeholder:technical_impact", result["missing_evidence"])
+
+    def test_all_evidence_profiles_have_native_sufficient_fixtures(self):
+        from app.vuln_eval import _profile_result
+
+        def run(kind, principal=None):
+            return SimpleNamespace(run_kind=kind, outcome="PASS", principal_label=principal)
+
+        common = {"security_boundary": "trust boundary", "protected_object": "protected object",
+                  "realistic_preconditions": True, "false_positive_challenge_passed": True,
+                  "negative_control_valid": True}
+        cases = {
+            "HTTP_DIFFERENTIAL": (
+                [run("baseline"), run("modified"), run("negative_control")],
+                {"meaningful_delta": True, "attacker_controlled": True,
+                 "security_consequence": "data changed"}),
+            "AUTHORIZATION": (
+                [run("owner_control", "victim"), run("unauthorized_attempt", "attacker"),
+                 run("negative_control", "attacker")],
+                {"distinct_principals": True, "resource_owner": "victim", "same_resource": True,
+                 "unauthorized_access": True, "shared_permission_ruled_out": True,
+                 "security_consequence": "cross-user read"}),
+            "PASSIVE_EXPOSURE": (
+                [run("exposure_observation")],
+                {"attacker_reachable": True, "sensitive_exposure": True, "access_requirements_known": True,
+                 "security_consequence": "secret disclosed"}),
+            "CLIENT_SIDE": (
+                [run("runtime_execution"), run("negative_control")],
+                {"runtime_executed": True, "client_constraint_satisfied": True, "attacker_controlled": True,
+                 "security_consequence": "script ran in victim origin"}),
+            "MOBILE": (
+                [run("mobile_execution"), run("negative_control")],
+                {"build_hash": "sha256:x", "package_id": "app.test", "version": "1.0",
+                 "device_os": "Android 16", "clean_state_reproduction": True,
+                 "security_consequence": "auth token exposed"}),
+            "BINARY": (
+                [run("binary_execution"), run("binary_execution"), run("negative_control")],
+                {"binary_hash": "sha256:x", "version": "1.0", "environment": "linux-amd64",
+                 "reproducer_input_hash": "sha256:y", "same_input": True, "same_security_effect": True,
+                 "security_consequence": "controlled write"}),
+            "SOURCE_CODE": (
+                [run("source_trace"), run("negative_control")],
+                {"repository": "repo", "repo_commit": "abc", "file_line": "a.py:10",
+                 "source_sink_path": "q->sql", "reachable_path": True,
+                 "runtime_reproduced_or_allowed": True, "security_consequence": "SQL injection"}),
+        }
+        for profile, (runs, values) in cases.items():
+            facts = {name: {"value": value} for name, value in {**common, **values}.items()}
+            with self.subTest(profile=profile):
+                self.assertEqual(_profile_result(profile, runs, facts), (True, []))
+
+    def test_shared_permission_false_idor_is_rejected(self):
+        from app.vuln_eval import _profile_result
+        runs = [SimpleNamespace(run_kind="owner_control", outcome="PASS", principal_label="victim"),
+                SimpleNamespace(run_kind="unauthorized_attempt", outcome="PASS", principal_label="attacker"),
+                SimpleNamespace(run_kind="negative_control", outcome="PASS", principal_label="attacker")]
+        facts = {name: {"value": value} for name, value in {
+            "distinct_principals": True, "resource_owner": "victim", "unauthorized_access": True,
+            "shared_permission_ruled_out": True, "shared_permission": True,
+            "security_consequence": "read",
+        }.items()}
+        valid, missing = _profile_result("AUTHORIZATION", runs, facts)
+        self.assertFalse(valid)
+        self.assertIn("shared_permission_false_idor", missing)
+
+        _, _, _, evaluation = self._evaluate(shared_permission=True)
+        self.assertEqual(evaluation["decision"], "NOT_APPLICABLE")
+        self.assertIn("BENIGN_BEHAVIOR", evaluation["reason_codes"])
+        self.assertIn("shared_permission_false_idor", evaluation["missing_evidence"])
+
+    def test_failed_retest_reopens(self):
+        _, finding, runs, _ = self._evaluate()
+        remediation = self.post(f"/api/v1/findings/{finding['id']}/remediations", {
+            "summary": "Attempted owner filter", "fix_reference": "PR-43",
+            "fixed_version_or_commit": "def456", "actor": "manual",
+        }).get_json()
+        retest_run = self._run(finding["id"], "negative_control", "attacker", {
+            "remediation_effective": False, "original_security_issue_reproduced": True,
+            "expected_controls_hold": False,
+        })
+        response = self.post(f"/api/v1/findings/{finding['id']}/retests", {
+            "remediation_id": remediation["id"], "successful": True,
+            "test_run_ids": [retest_run["id"]], "actor": "codex",
+        })
+        self.assertEqual(response.status_code, 201, response.get_json())
+        current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
+        self.assertEqual(current["lifecycle_state"], "REOPENED")
+
+    def test_current_evaluation_becomes_stale_after_new_test_run(self):
+        _, finding, runs, evaluation = self._evaluate()
+        current = self.client.get(f"/api/v1/evaluations/{evaluation['evaluation_id']}", headers=self.headers).get_json()
+        self.assertFalse(current["stale"])
+        added = self._run(finding["id"], "negative_control", "attacker", {
+            "distinct_principals": True, "resource_owner": "victim",
+            "shared_permission_ruled_out": True, "security_consequence": "cross-user invoice disclosure",
+        })
+        stale = self.client.get(f"/api/v1/evaluations/{evaluation['evaluation_id']}", headers=self.headers).get_json()
+        self.assertTrue(stale["stale"])
+        refs = [f"test-run:{row['id']}" for row in [*runs, added]]
+        draft = self._draft(finding["id"], refs)
+        replacement = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
+            "report_draft_id": draft["id"], "profile": "AUTHORIZATION",
+            "severity": self._severity(refs),
+            "root_cause": {"component": "invoice query", "failure_mode": "missing ownership predicate",
+                           "security_boundary": "customer account", "remediation_key": "owner-scoped query"},
+        })
+        self.assertEqual(replacement.status_code, 201, replacement.get_json())
+        self.assertEqual(replacement.get_json()["decision"], "TRIAGED")
+        self.assertEqual(replacement.get_json()["supersedes_evaluation_id"], evaluation["evaluation_id"])
+
+    def test_severity_is_derived_from_metrics_not_claimed_vector(self):
+        from app.vuln_eval import _severity
+        refs = ["test-run:1"]
+        payload = {"severity": self._severity(refs)}
+        payload["severity"]["vector"] = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+        calculated, problems = _severity(payload, refs)
+        self.assertEqual(problems, [])
+        self.assertEqual(calculated["vector"], "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N")
+        self.assertEqual(calculated["label"], "medium")
+
+    def test_duplicate_uses_structured_root_cause_not_title(self):
+        program, original, _, _ = self._evaluate()
+        with self.app.app_context():
+            from app.models import Finding
+            from app.vuln_eval import _duplicate
+            candidate = Finding(program_id=program["id"], title="Completely unrelated wording",
+                                target="api.example.test", severity="low")
+            db.session.add(candidate)
+            db.session.flush()
+            duplicate_id, root, problem = _duplicate(candidate, {"root_cause": {
+                "component": "invoice query", "failure_mode": "missing ownership predicate",
+                "security_boundary": "customer account", "remediation_key": "owner-scoped query",
+            }})
+            self.assertEqual(duplicate_id, original["id"])
+            self.assertTrue(root["signature"].startswith("sha256:"))
+            self.assertIsNone(problem)
+
+
+if __name__ == "__main__":
+    unittest.main()

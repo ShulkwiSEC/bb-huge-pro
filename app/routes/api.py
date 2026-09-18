@@ -57,6 +57,10 @@ from ..models import (
     AlertRule,
     ReportDraft,
     VulnerabilityEvaluation,
+    EvaluationTestRun,
+    RemediationRecord,
+    RetestRecord,
+    VulnerabilityLifecycleEvent,
     WebhookCallback,
 )
 api_bp = Blueprint("api", __name__)
@@ -533,13 +537,12 @@ def create_finding():
     err = _validate_from_data(status, "status", STATUSES)
     if err:
         return err
-    from ..evaluation import submission_gate_enforced
-    if status not in {"discovered", "debugging"} and submission_gate_enforced():
+    if status not in {"discovered", "debugging"}:
         return jsonify({
             "error": {
                 "code": "EVALUATION_REQUIRED",
-                "message": "New findings start discovered or debugging; mature states require evaluation.",
-                "fix": "Create the finding in debugging, create a report draft, and run submission evaluation.",
+                "message": "New findings start in DRAFT/discovered; mature states require the transition engine.",
+                "fix": "Create the finding, record test runs and a report draft, then run vuln-eval-2.",
                 "transient": False,
             },
             "required_decision": "READY_FOR_SUBMISSION",
@@ -577,7 +580,7 @@ def create_finding():
         platform=data.get("platform", "private"),
         field=field,
         severity=severity,
-        status=status,
+        status="discovered",
         agent=agent,
         cwe=data.get("cwe") or None,
         cvss=_parse_float(data.get("cvss")),
@@ -590,7 +593,12 @@ def create_finding():
         related_finding_ids=_parse_id_list(data.get("related_finding_ids")),
         tags=data.get("tags", []),
     )
-    _save(finding)
+    db.session.add(finding)
+    db.session.flush()
+    if status == "debugging":
+        from ..vuln_eval import apply_legacy_status
+        apply_legacy_status(finding, "debugging", agent, "api", commit=False)
+    _save()
     from ..utils import notify_finding_created
     notify_finding_created(finding)
     _check_alert_rules("finding.created", {
@@ -644,11 +652,16 @@ def update_finding(fid):
             if err:
                 return err
             if field == "status":
-                from ..evaluation import finding_transition_problem
-                problem = finding_transition_problem(finding, data[field], _report_draft(finding, data.get("report_draft_id")))
-                if problem:
-                    return jsonify(problem), 409
-            setattr(finding, field, data[field])
+                from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+                try:
+                    apply_legacy_status(finding, data[field], data.get("actor") or "manual", "api", commit=False)
+                except EvaluationV2Error as exc:
+                    return jsonify({"error": {"code": exc.code, "message": str(exc), "details": exc.details}}), 409
+            else:
+                if field == "severity" and finding.lifecycle_state != "DRAFT":
+                    return jsonify({"error": {"code": "SEVERITY_EVALUATION_REQUIRED",
+                                              "message": "Severity changes after submission require vuln-eval-2 evidence."}}), 409
+                setattr(finding, field, data[field])
 
     if "cvss" in data:
         finding.cvss = _parse_float(data["cvss"])
@@ -715,7 +728,7 @@ def _apply_resolution(finding, new_status, data):
 @api_bp.patch("/findings/<int:fid>/status")
 @api_key_required
 def update_status(fid):
-    from ..evaluation import finding_transition_problem
+    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
@@ -723,14 +736,14 @@ def update_status(fid):
     err = _validate_from_data(new_status, "status", STATUSES)
     if err:
         return err
-    problem = finding_transition_problem(finding, new_status, _report_draft(finding, data.get("report_draft_id")))
-    if problem:
-        return jsonify(problem), 409
     resolution_err = _apply_resolution(finding, new_status, data)
     if resolution_err:
         return resolution_err
     old_status = finding.status
-    finding.status = new_status
+    try:
+        apply_legacy_status(finding, new_status, data.get("actor") or "manual", "api", commit=False)
+    except EvaluationV2Error as exc:
+        return jsonify({"error": {"code": exc.code, "message": str(exc), "details": exc.details}}), 409
     _touch(finding)
     _save()
     if finding.program_id:
@@ -1418,10 +1431,43 @@ def list_report_drafts(fid):
 def create_report_draft(fid):
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
+    from ..vuln_eval import (EVALUATOR_VERSION, RULESET_VERSION, EvaluationV2Error,
+                             _check_versions, _policy_hash, digest)
+    try:
+        _check_versions(data)
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
 
     prev = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
     next_ver = (prev.version + 1) if prev else 1
 
+    canonical = data.get("canonical") if isinstance(data.get("canonical"), dict) else {
+        "title": data.get("title", finding.title),
+        "vulnerability_class": data.get("vulnerability_class") or finding.cwe,
+        "cwe": data.get("cwe") or finding.cwe,
+        "canonical_asset": data.get("canonical_asset") or finding.target,
+        "feature_context": data.get("feature_context") or data.get("description", ""),
+        "endpoint_location": data.get("endpoint_location"),
+        "method_trigger": data.get("method_trigger"),
+        "attacker_model": data.get("attacker_model"),
+        "prerequisites": data.get("prerequisites") or [],
+        "reproduction_steps": data.get("reproduction_steps") or [],
+        "expected_behavior": data.get("expected_behavior"),
+        "actual_behavior": data.get("actual_behavior"),
+        "technical_impact": data.get("technical_impact") or data.get("impact", ""),
+        "business_impact": data.get("business_impact"),
+        "severity": data.get("severity") or {"label": finding.severity, "score": finding.cvss},
+        "evidence_refs": data.get("evidence_refs") or [],
+        "test_run_refs": data.get("test_run_refs") or [],
+        "remediation": data.get("remediation"),
+    }
+    canonical.setdefault("cwe", data.get("cwe") or finding.cwe)
+    canonical.update({
+        "finding_id": fid, "program_id": finding.program_id, "draft_version": next_ver,
+        "ruleset_version": RULESET_VERSION, "evaluator_version": EVALUATOR_VERSION,
+        "policy_snapshot_hash": _policy_hash(finding),
+        "evidence_snapshot_hash": digest([run.record_hash for run in finding.test_runs]),
+    })
     draft = ReportDraft(
         finding_id=fid,
         version=next_ver,
@@ -1432,6 +1478,12 @@ def create_report_draft(fid):
         impact=data.get("impact", ""),
         cwe=data.get("cwe", finding.cwe),
         cvss=data.get("cvss", finding.cvss),
+        canonical=canonical,
+        content_hash=digest(canonical),
+        ruleset_version=RULESET_VERSION,
+        evaluator_version=EVALUATOR_VERSION,
+        evidence_snapshot_hash=digest([run.record_hash for run in finding.test_runs]),
+        policy_snapshot_hash=_policy_hash(finding),
     )
     db.session.add(draft)
     _save()
@@ -2097,7 +2149,7 @@ def promote_hypothesis(hid):
         platform=data.get("platform", hypothesis.program.platform),
         field=data.get("field", "web"),
         severity=severity,
-        status=status,
+        status="discovered",
         agent=data.get("agent", hypothesis.agent),
         cwe=data.get("cwe") or hypothesis.cwe,
         cvss=_parse_float(data.get("cvss")),
@@ -2109,7 +2161,12 @@ def promote_hypothesis(hid):
     hypothesis.status = "promoted"
     _touch(hypothesis)
 
-    _save(finding)
+    db.session.add(finding)
+    db.session.flush()
+    from ..vuln_eval import apply_legacy_status
+    apply_legacy_status(finding, status, data.get("agent", hypothesis.agent), "api", commit=False)
+
+    _save()
     from ..utils import notify_finding_created
     notify_finding_created(finding)
     _check_alert_rules("finding.created", {
@@ -2173,6 +2230,119 @@ def get_evaluation(evaluation_id):
 
     evaluation = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
     return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation)))
+
+
+def _v2_failure(exc):
+    return jsonify({"error": {"code": exc.code, "message": str(exc),
+                              "details": exc.details, "transient": False}}), 409
+
+
+@api_bp.get("/evaluation/manifest")
+@api_key_required
+def get_evaluation_manifest():
+    from ..vuln_eval import capability_manifest
+    return jsonify(capability_manifest())
+
+
+@api_bp.post("/findings/<int:fid>/test-runs")
+@api_key_required
+def create_test_run(fid):
+    from ..vuln_eval import EvaluationV2Error, record_test_run
+    try:
+        row = record_test_run(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.get("/findings/<int:fid>/test-runs")
+@api_key_required
+def list_test_runs(fid):
+    Finding.query.get_or_404(fid)
+    rows = EvaluationTestRun.query.filter_by(finding_id=fid).order_by(EvaluationTestRun.id).all()
+    return jsonify({"test_runs": [row.to_dict() for row in rows]})
+
+
+@api_bp.post("/findings/<int:fid>/evaluate")
+@api_key_required
+def evaluate_finding_v2(fid):
+    from ..vuln_eval import EvaluationV2Error, evaluate
+    data = request.get_json(force=True) or {}
+    try:
+        row = evaluate(Finding.query.get_or_404(fid), data, data.get("actor") or "manual",
+                       data.get("origin") or "api")
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict(False)), 201
+
+
+@api_bp.post("/findings/<int:fid>/transition")
+@api_key_required
+def transition_finding_v2(fid):
+    from ..vuln_eval import EvaluationV2Error, transition
+    data = request.get_json(force=True) or {}
+    to_state = str(data.get("to_state") or "").upper()
+    if to_state not in {"SUBMITTED", "UNDER_REVIEW"}:
+        return jsonify({"error": {"code": "SPECIALIZED_TRANSITION_REQUIRED",
+                                  "message": "Decision, remediation, retest, reopen, and resolution states are applied only by their authoritative service."}}), 409
+    evaluation = VulnerabilityEvaluation.query.get(data.get("evaluation_id")) if data.get("evaluation_id") else None
+    try:
+        row = transition(Finding.query.get_or_404(fid), to_state,
+                         data.get("reason_code") or "OPERATOR_TRANSITION",
+                         data.get("actor") or "manual", data.get("origin") or "api", evaluation)
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.get("/findings/<int:fid>/activity")
+@api_key_required
+def finding_activity(fid):
+    Finding.query.get_or_404(fid)
+    rows = VulnerabilityLifecycleEvent.query.filter_by(finding_id=fid).order_by(
+        VulnerabilityLifecycleEvent.id).all()
+    return jsonify({"events": [row.to_dict() for row in rows]})
+
+
+@api_bp.post("/findings/<int:fid>/platform-outcome")
+@api_key_required
+def add_platform_outcome(fid):
+    from ..vuln_eval import EvaluationV2Error, record_platform_outcome
+    try:
+        row = record_platform_outcome(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.post("/findings/<int:fid>/remediations")
+@api_key_required
+def add_remediation(fid):
+    from ..vuln_eval import EvaluationV2Error, create_remediation
+    try:
+        row = create_remediation(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.post("/findings/<int:fid>/retests")
+@api_key_required
+def add_retest(fid):
+    from ..vuln_eval import EvaluationV2Error, create_retest
+    try:
+        row = create_retest(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+    except EvaluationV2Error as exc:
+        return _v2_failure(exc)
+    return jsonify(row.to_dict()), 201
+
+
+@api_bp.get("/programs/<int:pid>/executive-report")
+@api_key_required
+def get_executive_report(pid):
+    from ..vuln_eval import executive_report
+    _require_program(pid)
+    return jsonify(executive_report(pid))
 
 
 # ── Work queue (multi-agent orchestration) ────────────────────────────────────
@@ -2972,6 +3142,7 @@ def bulk_update_status():
     if err:
         return err
 
+    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
     updated = []
     for fid in ids:
         finding = db.session.get(Finding, fid)
@@ -2979,7 +3150,12 @@ def bulk_update_status():
             resolution_err = _apply_resolution(finding, status, data)
             if resolution_err:
                 return resolution_err
-            finding.status = status
+            try:
+                apply_legacy_status(finding, status, data.get("actor") or "manual", "bulk_api", commit=False)
+            except EvaluationV2Error as exc:
+                db.session.rollback()
+                return jsonify({"error": {"code": exc.code, "message": str(exc), "details": exc.details},
+                                "finding_id": fid}), 409
             _touch(finding)
             updated.append(fid)
     _save()
@@ -3162,7 +3338,7 @@ def recover_stale_claims():
 @api_key_required
 def prepare_submission(fid):
     from ..submit_guard import decide_submission
-    from ..evaluation import finding_transition_problem, latest_evaluation
+    from ..evaluation import latest_evaluation
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(silent=True) or {}
@@ -3178,9 +3354,12 @@ def prepare_submission(fid):
             },
             "required_decision": "READY_FOR_SUBMISSION",
         }), 409
-    problem = finding_transition_problem(finding, "confirmed", draft)
-    if problem:
-        return jsonify(problem), 409
+    current_evaluation = latest_evaluation(finding, "triage", current_only=True, draft=draft)
+    if (finding.lifecycle_state != "TRIAGED" or not current_evaluation
+            or current_evaluation.decision != "TRIAGED"
+            or current_evaluation.ruleset_version != "vuln-eval-2"):
+        return jsonify({"error": {"code": "EVALUATION_REQUIRED",
+                                  "message": "Submission requires a current TRIAGED vuln-eval-2 decision for this exact draft."}}), 409
 
     # 2) platform: explicit override, else the program's platform.
     platform = data.get("platform")
@@ -3189,19 +3368,25 @@ def prepare_submission(fid):
         platform = getattr(program, "platform", None)
 
     platform_key = (platform or "").lower().replace(" ", "")
+    body = draft.canonical
+    title = body.get("title") or draft.title or finding.title
+    summary = body.get("feature_context") or draft.summary or draft.description
+    steps = "\n".join(f"{index}. {step}" for index, step in enumerate(
+        body.get("reproduction_steps") or [draft.poc], 1))
+    impact = "\n\n".join(filter(None, [body.get("technical_impact"), body.get("business_impact")])) or draft.impact
     if platform_key in {"bugbounty.sa", "bugbountysa"}:
         from html import escape
         report = (
-            f"<h2>Summary</h2><p>{escape(draft.summary or draft.description or draft.title or '')}</p>"
-            f"<h2>Steps to reproduce</h2><pre>{escape(draft.poc)}</pre>"
-            f"<h2>Impact</h2><p>{escape(draft.impact)}</p>"
+            f"<h1>{escape(title)}</h1><h2>Summary</h2><p>{escape(summary or '')}</p>"
+            f"<h2>Steps to reproduce</h2><pre>{escape(steps)}</pre>"
+            f"<h2>Impact</h2><p>{escape(impact or '')}</p>"
         )
         extension, content_type = "html", "text/html"
     else:
         report = (
-            f"# {draft.title or finding.title}\n\n## Summary\n\n{draft.summary or draft.description}\n\n"
-            f"## Steps to reproduce\n\n{draft.poc}\n\n"
-            f"## Impact\n\n{draft.impact}\n"
+            f"# {title}\n\n## Summary\n\n{summary}\n\n"
+            f"## Steps to reproduce\n\n{steps}\n\n"
+            f"## Impact\n\n{impact}\n"
         )
         extension, content_type = "md", "text/markdown"
     local_path = None
@@ -3219,7 +3404,6 @@ def prepare_submission(fid):
         operator_approved=bool(data.get("operator_approved", False)),
         agree=bool(data.get("agree", False)),
     )
-    current_evaluation = latest_evaluation(finding, "submission", current_only=True, draft=draft)
     duplicate_data = current_evaluation.result.get("submission", {}).get("duplicate_risk", {}) if current_evaluation else {}
     return jsonify({
         "finding_id": fid,

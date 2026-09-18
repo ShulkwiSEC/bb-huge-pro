@@ -1,5 +1,10 @@
 # Memory System Escalation — Combined Removal + Upgrade Report
 
+> **Historical record — vulnerability-evaluation recommendation superseded
+> 2026-09-18.** The removal sections below concern the legacy `eval-rules/2`
+> intake evaluator, not the active field-aware `vuln-eval-2` lifecycle core.
+> They must not be used as current implementation instructions.
+
 **Date:** 2026-09-15  
 **Author:** opencode  
 **Program:** council.gov.sd (Incident Recovery)  

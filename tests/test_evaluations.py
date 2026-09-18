@@ -281,29 +281,17 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             json={"status": "confirmed", "report_draft_id": draft["id"]},
             headers=self.headers,
         )
-        self.assertEqual(confirmed.status_code, 200)
+        # Legacy READY_FOR_SUBMISSION records are retained for history but cannot
+        # authorize a vuln-eval-2 lifecycle transition.
+        self.assertEqual(confirmed.status_code, 409)
 
         prepared = self.client.post(
             f"/api/v1/findings/{finding['id']}/prepare-submission",
             json={"report_draft_id": draft["id"]},
             headers=self.headers,
         )
-        self.assertEqual(prepared.status_code, 200)
-        self.assertEqual(prepared.get_json()["action"], "save_local")
-        self.assertEqual(prepared.get_json()["draft_version"], 1)
-
-        changed_draft = self.client.post(
-            f"/api/v1/findings/{finding['id']}/drafts",
-            json={**draft, "description": draft["description"] + " Changed."},
-            headers=self.headers,
-        ).get_json()
-        stale = self.client.post(
-            f"/api/v1/findings/{finding['id']}/prepare-submission",
-            json={"report_draft_id": changed_draft["id"]},
-            headers=self.headers,
-        )
-        self.assertEqual(stale.status_code, 409)
-        self.assertEqual(stale.get_json()["required_decision"], "READY_FOR_SUBMISSION")
+        self.assertEqual(prepared.status_code, 409)
+        self.assertEqual(prepared.get_json()["error"]["code"], "EVALUATION_REQUIRED")
 
     def test_ambiguous_policy_stays_in_the_autonomous_validation_loop(self):
         program = self.create_program()
@@ -439,7 +427,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.app.config["EVALUATION_ENFORCEMENT"] = "advisory"
         program = self.create_program()
         hypothesis = self.create_hypothesis(program["id"])
-        # No APPROVE evaluation exists, yet advisory mode allows promotion and confirmation.
+        # Rollout flags no longer weaken the shared terminal-state gate.
         promoted = self.client.post(
             f"/api/v1/hypotheses/{hypothesis['id']}/promote",
             json={"target": "api.example.test"}, headers=self.headers)
@@ -448,7 +436,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         confirmed = self.client.patch(
             f"/api/v1/findings/{finding_id}/status",
             json={"status": "confirmed"}, headers=self.headers)
-        self.assertEqual(confirmed.status_code, 200)
+        self.assertEqual(confirmed.status_code, 409)
 
     def test_demonstrated_behavior_without_consequence_needs_validation(self):
         program = self.create_program()
@@ -509,20 +497,8 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
                   "resolution_note": "already reported by another researcher"},
             headers=self.headers,
         )
-        self.assertEqual(resolved.status_code, 200)
-
-        # A new, similar hypothesis is evaluated: the rejection history surfaces as a triage
-        # risk (advisory) without blocking the decision.
-        hyp2 = self.create_hypothesis(program["id"])
-        a2, e2, art2 = self.prepare_validation_inputs(program["id"], hyp2["id"])
-        result = self.client.post("/api/v1/evaluations/run", json={
-            "hypothesis_id": hyp2["id"], "phase": "validation",
-            "facts": self.valid_facts(a2, e2, art2),
-        }, headers=self.headers).get_json()
-        risks = result["submission"]["triage_risks"]
-        self.assertTrue(any(str(finding["id"]) in risk for risk in risks))
-        self.assertEqual(result["decision"], "APPROVE")
-        self.assertGreater(result["submission"]["na_risk"]["score"], 0)
+        self.assertEqual(resolved.status_code, 409)
+        self.assertEqual(resolved.get_json()["error"]["code"], "EVALUATION_REQUIRED")
 
     def test_resolution_code_rejected_for_positive_status(self):
         program, finding, *_ = self.approve_and_promote()

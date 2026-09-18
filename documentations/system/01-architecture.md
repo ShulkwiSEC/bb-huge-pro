@@ -22,7 +22,7 @@ Status: current. Verify against code; update when an ownership boundary changes.
         │  PORTAL (Flask + SQLAlchemy + SQLite)                          │
         │  app/routes/api.py  ← the REST API the bridge talks to        │
         │  app/routes/{auth,findings,programs,settings}.py ← web UI      │
-        │  app/models.py (11 models)  app/migrations.py  app/utils.py   │
+        │  app/models.py + app/vuln_eval.py + migrations/utilities      │
         └───────────────┬───────────────────────────────────────────────┘
                         │
               instance/ (SQLite, source of truth)   programs/<slug>/ (workspaces + continuity)
@@ -56,13 +56,20 @@ Status: current. Verify against code; update when an ownership boundary changes.
 
 ## The signal pipeline (why findings aren't the only unit)
 ```text
-Observation (raw signal) ──promote──► Hypothesis (candidate) ──promote──► Finding (confirmed)
+Observation (raw signal) ──promote──► Hypothesis (candidate) ──promote──► Finding (DRAFT)
 ```
 Each promoted record back-references its origin, so a Finding traces to its Hypothesis, its
 Observation, and any linked EvidenceRecord. **Programs** own Assets; Assets own Endpoints;
 ReconEntry rows hang off a Program. A Finding's `field` (`web`/`mobile`/`binary`/`source_code`)
 changes which references the skill layer loads. See [04-components.md](04-components.md) for the
 full model. Observation `priority` and `rationale` keep triage order explicit.
+
+`app/vuln_eval.py` is the single authoritative finding lifecycle core. It derives
+facts from immutable profile-specific TestRuns, resolves typed scope/policy,
+validates canonical ReportDrafts and evidence-backed severity, records one bounded
+adversarial pass, and atomically writes immutable lifecycle events. Web, REST, bulk,
+MCP, and compatibility status paths all use that choke point. Platform and bounty
+outcomes remain separate from technical lifecycle state.
 
 ## Orchestration model (lead + specialists)
 The top session is the **lead orchestrator**: it routes work, claims queue items, reviews
@@ -77,6 +84,7 @@ in `.claude/coordinators.json`) do the focused work and return an evidence-backe
 | `chain-builder` | Proof-driven chaining of a confirmed primitive |
 | `web3-auditor` | In-scope smart-contract analysis |
 | `report-writer` | Final triage, safe repro, drafts, lifecycle verdict, submission-ready rewrite |
+| `vulnerability-evaluator` | Thin native provider adapter to the shared `vuln-eval-2` core |
 
 Rules that bind this: `.claude/rules/{orchestration,handoffs,operator-questions,reporting,memory,scriptkid}.md`.
 Ownership invariants: one item → one primary owner; helpers can't spawn children, claim work, mutate

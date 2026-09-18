@@ -83,7 +83,9 @@ summary and tech stack to help future sessions.
    - **Binary**: disassembly dump, hex dump, or debugger stack trace.
    - **Source Code**: code snippet with file:line reference.
 5. Continue enriching; promote when confidence grows.
-6. `bb_update_status() → confirmed` only when reproducible 3 times in a row.
+6. Persist actual attempts with `bb_record_test_run`; never supply a trusted attempt
+   count. Create the canonical draft and call `bb_evaluate_vulnerability`. Only its
+   `TRIAGED` decision confirms the finding.
 
 ---
 
@@ -210,6 +212,9 @@ Never ask these questions again — always `bb_get_context` first.
    - **Mobile**: include device model, OS version, app version, reproduction steps with APK/IPA.
    - **Binary**: include binary name, version, platform, disassembly/decompilation evidence.
    - **Source Code**: include file:line references, SAST tool output, dependency versions.
-5. Fill all required fields: title, severity, CWE, CVSS, description, PoC, impact, remediation.
-6. Create draft with `bb_create_draft`.
-7. Self-review against anti-rejection checklist before operator review.
+5. Fill the canonical fields: class, asset/location, context, trigger, attacker,
+   prerequisites, steps, expected/actual behavior, separate technical/business impact,
+   evidence-backed severity, evidence/TestRun refs, and remediation.
+6. Create the immutable draft with `bb_create_draft` and call
+   `bb_evaluate_vulnerability` after one bounded adversarial pass.
+7. Only a current `TRIAGED` result proceeds to operator review.

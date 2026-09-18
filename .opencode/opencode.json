@@ -11,49 +11,87 @@
   "mcp": {
     "bb-huge": {
       "type": "local",
-      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/.opencode/run-bb-huge-mcp.py"],
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/.opencode/run-bb-huge-mcp.py"
+      ],
       "enabled": true
     },
     "cloakbrowser": {
       "type": "local",
-      "command": ["npx", "-y", "cloakbrowser-mcp@latest"],
+      "command": [
+        "npx",
+        "-y",
+        "cloakbrowser-mcp@latest"
+      ],
       "enabled": true
     },
     "hackerone": {
       "type": "local",
       "comment": "Read-only public HackerOne GraphQL MCP. Run scripts/setup_platform_mcps.sh once; no token required.",
-      "command": ["python3", "/data/Work/bb-huge/scripts/run_platform_mcp.py", "hackerone"],
+      "command": [
+        "python3",
+        "/data/Work/bb-huge/scripts/run_platform_mcp.py",
+        "hackerone"
+      ],
       "enabled": true
     },
     "bugcrowd": {
       "type": "local",
       "comment": "Community read-only Bugcrowd MCP. Run scripts/setup_platform_mcps.sh; needs BUGCROWD_API_USERNAME/PASSWORD.",
-      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py bugcrowd"],
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py bugcrowd"
+      ],
       "enabled": true
     },
     "yeswehack": {
       "type": "local",
       "comment": "Community read-only YesWeHack MCP. Run scripts/setup_platform_mcps.sh; needs YWH_PAT.",
-      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py yeswehack"],
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py yeswehack"
+      ],
       "enabled": true
     },
     "intigriti": {
       "type": "local",
       "comment": "Community read-only Intigriti MCP. Run scripts/setup_platform_mcps.sh; needs INTIGRITI_API_TOKEN.",
-      "command": ["/usr/bin/zsh", "-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"],
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"
+      ],
       "enabled": true
     },
     "obsidian": {
       "type": "local",
       "comment": "Obsidian MCP vault for memory access.",
-      "command": ["npx", "-y", "@bitbonsai/mcpvault@latest", "/data/Work/bb-huge/memory"],
+      "command": [
+        "npx",
+        "-y",
+        "@bitbonsai/mcpvault@latest",
+        "/data/Work/bb-huge/memory"
+      ],
       "enabled": true
     },
     "bugbounty.sa": {
       "type": "local",
       "comment": "Bugbounty.sa MCP for platform integration.",
-      "command": ["uvx", "--refresh-package", "bugbounty.sa", "--from", "bugbounty.sa", "bbsa-mcp"],
-      "env": {"BUGBOUNTY_SA_TOKEN": "Ude90eskL8VRjU5MBL3EgsHFduV9fMidztAkoa1V57e61941"},
+      "command": [
+        "uvx",
+        "--refresh-package",
+        "bugbounty.sa",
+        "--from",
+        "bugbounty.sa",
+        "bbsa-mcp"
+      ],
+      "env": {
+        "BUGBOUNTY_SA_TOKEN": "Ude90eskL8VRjU5MBL3EgsHFduV9fMidztAkoa1V57e61941"
+      },
       "enabled": true
     },
     "burp": {
@@ -68,7 +106,7 @@
   "agent": {
     "build": {
       "mode": "primary",
-      "description": "Autonomous bug bounty orchestrator — routes, delegates, triages, chains, and reports. Never does specialist work inline.",
+      "description": "Autonomous bug bounty orchestrator \u2014 routes, delegates, triages, chains, and reports. Never does specialist work inline.",
       "permission": {
         "task": {
           "*": "deny",
@@ -78,7 +116,8 @@
           "validator": "allow",
           "chain-builder": "allow",
           "web3-auditor": "allow",
-          "report-writer": "allow"
+          "report-writer": "allow",
+          "vulnerability-evaluator": "allow"
         },
         "todowrite": "allow"
       }

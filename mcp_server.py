@@ -265,6 +265,12 @@ TOOLS = [
                 "agent": {"type": "string"},
                 "cwe": {"type": "string"},
                 "cvss": {"type": "number"},
+                "canonical": {"type": "object", "description": "Complete immutable vuln-eval-2 report contract."},
+                "manifest_version": {"type": "string"},
+                "schema_version": {"type": "string"},
+                "ruleset_version": {"type": "string"},
+                "lifecycle_version": {"type": "string"},
+                "evidence_profile_version": {"type": "string"},
                 "description": {"type": "string"},
                 "poc": {"type": "string"},
                 "victory_message": {
@@ -1598,6 +1604,81 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_get_evaluation_manifest",
+        "description": "Get the authoritative vuln-eval-2 versions, states, decision codes, evidence profiles, and bounded limits.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "bb_record_test_run",
+        "description": "Record one immutable field-aware test run. Assertions are not proof; the evaluator derives facts from these records.",
+        "inputSchema": {"type": "object", "required": ["finding_id", "run_kind", "outcome", "record"],
+            "properties": {"finding_id": {"type": "integer"}, "profile": {"type": "string"},
+                "run_kind": {"type": "string"}, "outcome": {"type": "string", "enum": ["PASS", "FAIL", "BLOCKED"]},
+                "principal_label": {"type": "string"}, "record": {"type": "object"}, "actor": {"type": "string"},
+                "manifest_version": {"type": "string"},
+                "schema_version": {"type": "string"}, "ruleset_version": {"type": "string"},
+                "lifecycle_version": {"type": "string"}, "evidence_profile_version": {"type": "string"}}},
+    },
+    {
+        "name": "bb_evaluate_vulnerability",
+        "description": "Run the shared vuln-eval-2 core and atomically apply its lifecycle decision.",
+        "inputSchema": {"type": "object", "required": ["finding_id", "report_draft_id", "severity", "root_cause"],
+            "properties": {"finding_id": {"type": "integer"}, "report_draft_id": {"type": "integer"},
+                "profile": {"type": "string"}, "severity": {"type": "object"}, "root_cause": {"type": "object"},
+                "assertions": {"type": "object"}, "defense": {"type": "object"},
+                "chain_candidates": {"type": "array"}, "testing_method": {"type": "string"},
+                "manifest_version": {"type": "string"},
+                "schema_version": {"type": "string"}, "ruleset_version": {"type": "string"},
+                "lifecycle_version": {"type": "string"}, "evidence_profile_version": {"type": "string"},
+                "actor": {"type": "string"}}},
+    },
+    {
+        "name": "bb_transition_vulnerability",
+        "description": "Request a protected lifecycle transition; invalid edges and unevaluated decision states fail closed.",
+        "inputSchema": {"type": "object", "required": ["finding_id", "to_state", "reason_code"],
+            "properties": {"finding_id": {"type": "integer"}, "to_state": {"type": "string"},
+                "reason_code": {"type": "string"}, "evaluation_id": {"type": "integer"}, "actor": {"type": "string"}}},
+    },
+    {
+        "name": "bb_record_remediation",
+        "description": "Record remediation and enter REMEDIATION through the protected lifecycle.",
+        "inputSchema": {"type": "object", "required": ["finding_id", "summary", "fix_reference", "fixed_version_or_commit"],
+            "properties": {"finding_id": {"type": "integer"}, "summary": {"type": "string"},
+                "owner": {"type": "string"}, "fix_reference": {"type": "string"},
+                "fixed_version_or_commit": {"type": "string"},
+                "artifact_refs": {"type": "array"}, "actor": {"type": "string"},
+                "manifest_version": {"type": "string"}, "schema_version": {"type": "string"},
+                "ruleset_version": {"type": "string"}, "lifecycle_version": {"type": "string"},
+                "evidence_profile_version": {"type": "string"}}},
+    },
+    {
+        "name": "bb_record_retest",
+        "description": "Record an evidence-linked retest; pass resolves and failure reopens the finding.",
+        "inputSchema": {"type": "object", "required": ["finding_id", "remediation_id", "test_run_ids"],
+            "properties": {"finding_id": {"type": "integer"}, "remediation_id": {"type": "integer"},
+                "successful": {"type": "boolean"}, "test_run_ids": {"type": "array", "items": {"type": "integer"}},
+                "notes": {"type": "string"}, "actor": {"type": "string"},
+                "manifest_version": {"type": "string"}, "schema_version": {"type": "string"},
+                "ruleset_version": {"type": "string"}, "lifecycle_version": {"type": "string"},
+                "evidence_profile_version": {"type": "string"}}},
+    },
+    {
+        "name": "bb_get_executive_report",
+        "description": "Get a deterministic program-level aggregation of lifecycle, severity, class, assets, and remediation.",
+        "inputSchema": {"type": "object", "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}}},
+    },
+    {
+        "name": "bb_record_platform_outcome",
+        "description": "Record external platform/report/bounty outcomes separately from technical lifecycle validity.",
+        "inputSchema": {"type": "object", "required": ["finding_id"],
+            "properties": {"finding_id": {"type": "integer"}, "external_report_id": {"type": "string"},
+                "platform_url": {"type": "string"}, "platform_status": {"type": "string"},
+                "submitted_at": {"type": "string"}, "bounty_amount": {"type": "number"},
+                "bounty_currency": {"type": "string"}, "awarded_at": {"type": "string"},
+                "actor": {"type": "string"}}},
+    },
+    {
         "name": "bb_get_evaluation",
         "description": "Get one immutable evaluation and its current/stale state.",
         "inputSchema": {"type": "object", "required": ["id"], "properties": {"id": {"type": "integer"}}},
@@ -2325,6 +2406,36 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_run_evaluation":
         return api_post("/evaluations/run", args)
+
+    elif name == "bb_record_test_run":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/test-runs", args)
+
+    elif name == "bb_get_evaluation_manifest":
+        return api_get("/evaluation/manifest")
+
+    elif name == "bb_evaluate_vulnerability":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/evaluate", args)
+
+    elif name == "bb_transition_vulnerability":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/transition", args)
+
+    elif name == "bb_record_remediation":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/remediations", args)
+
+    elif name == "bb_record_retest":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/retests", args)
+
+    elif name == "bb_get_executive_report":
+        return api_get(f"/programs/{args['program_id']}/executive-report")
+
+    elif name == "bb_record_platform_outcome":
+        fid = args.pop("finding_id")
+        return api_post(f"/findings/{fid}/platform-outcome", args)
 
     elif name == "bb_get_evaluation":
         return api_get(f"/evaluations/{args['id']}")

@@ -7,6 +7,20 @@ Do not treat a generated context pack or an earlier agent's confidence as valida
 The provider name affects only agent attribution — never report quality, structure,
 or evidence requirements.
 
+## Authoritative evaluation contract
+
+The portal's `vuln-eval-2` core is the only lifecycle authority. Provider prose,
+validator verdicts, confidence, and caller-supplied counters are assertions, not
+proof. Record immutable field-aware runs with `bb_record_test_run`, create an
+immutable canonical draft with `bb_create_draft`, then call
+`bb_evaluate_vulnerability`. Only its current decision may enter a terminal triage
+state. Never use status, bulk, web, import, or MCP paths to bypass that decision.
+
+Use the profile selected by the core: `HTTP_DIFFERENTIAL`, `AUTHORIZATION`,
+`PASSIVE_EXPOSURE`, `CLIENT_SIDE`, `MOBILE`, `BINARY`, or `SOURCE_CODE`. HTTP pairs
+and executable scripts are required only when that profile calls for them. Every
+hard-gate fact must be `DERIVED` or `CORROBORATED` from persisted test runs.
+
 ## Required inputs
 
 Before testing or writing, read:
@@ -60,18 +74,16 @@ Place this as the first paragraph of Summary/Description on every platform.
 
 ## Portal outcome
 
-- Programmatic discoveries always enter as observations. Promote when the evidence
-  supports it; the `APPROVE` validation evaluation is an advisory signal to weigh, not a
-  hard gate (enforcement defaults to `advisory` — set `EVALUATION_ENFORCEMENT=full` to
-  make it blocking again). Info-disclosure, misconfiguration, and enumeration findings do
-  not need baseline/modified artifact pairs to be valid.
-- Confirmed: create a versioned `bb_create_draft`, attach the executed PoC, and run the
-  submission evaluation as an advisory check. Set `status=confirmed` on evidence-backed
-  judgment; a `READY_FOR_SUBMISSION` result is supporting signal, not a precondition. A
-  changed subject, artifact, policy, or draft makes a prior evaluation stale.
-- Valid but incomplete: keep `status=debugging` and add the missing-evidence action.
-- Invalid or excluded: set `status=denied` or `status=n/a` with a concrete reason.
-- Duplicate: set `status=duplicate`; hard-delete only exact duplicate, conclusively
+- Programmatic discoveries always enter as observations. Legacy `APPROVE` may promote
+  a hypothesis into a draft finding but cannot authorize a v2 finding decision.
+- Submit a DRAFT for review, record profile-specific TestRuns, create the canonical
+  `ReportDraft`, and run `bb_evaluate_vulnerability`. The core advances through
+  SUBMITTED and UNDER_REVIEW to OUT_OF_SCOPE, DUPLICATE, INFORMATIVE,
+  NOT_APPLICABLE, or TRIAGED.
+- Incomplete evidence produces exact missing-evidence codes; add immutable runs and
+  evaluate again rather than editing history.
+- Duplicate means equivalent root cause, security boundary, and remediation—not a similar title.
+- Hard-delete only an exact duplicate, conclusively
   false, or empty accidental records whose removal loses no useful research trail.
 - Never delete or change the lifecycle status of `reported` or `rewarded` findings.
 - Never submit externally. Submission and follow-up always require operator approval.
@@ -103,12 +115,16 @@ reproduction, proof, concrete impact, and remediation in that platform's syntax.
 The `poc` field stores the exact standalone steps and evidence for future re-testing.
 Use one root-cause vulnerability per report and only claims supported by evidence.
 
-## Executable PoC script (mandatory)
+## Reproduction artifact (field-aware)
 
-Every confirmed finding must ship a runnable exploit script — never a `.http`
-file alone. `.http` snippets are optional illustration only, not the deliverable.
+Every TRIAGED finding must ship the reproduction artifact required by its evidence
+profile. Do not demand a Python or shell exploit for passive exposure, mobile,
+binary, client-side, or source-code findings when the decisive artifact is instead
+a captured exposure, device/build run, debugger trace, runtime proof, or source/sink trace.
+An exact `.http` request transcript is useful HTTP evidence, but is not a universal
+requirement and does not replace the profile's decisive control and consequence proof.
 
-- Write `poc_<finding-id>_<slug>.py` (preferred; `requests`-only stdlib+requests,
+- For HTTP/executable profiles, write `poc_<finding-id>_<slug>.py` (preferred; `requests`-only stdlib+requests,
   no exotic deps) or `poc_<finding-id>_<slug>.sh` (curl) that reproduces the bug
   end-to-end from env vars (`TARGET`, `ATTACKER_TOKEN`, etc.), prints each step,
   asserts the vulnerable condition, and exits 0 on reproduced / non-zero otherwise.
