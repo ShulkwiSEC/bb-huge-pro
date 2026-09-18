@@ -379,11 +379,58 @@ def create_run(
         return state_path, state, True
 
 
+# The recon binaries (`go install`/`pipx`/`cargo install` targets) live under
+# per-user tool dirs that a service manager's PATH typically excludes (confirmed
+# on this host: systemd unit PATH is venv+/usr/{,local/}{s,}bin only, no ~/.go,
+# ~/.local, or ~/.cargo). Search these in addition to the inherited PATH so a
+# real system PATH still takes priority.
+_TOOL_DIRS = (
+    Path.home() / "go" / "bin",
+    Path.home() / ".go" / "bin",
+    Path("/root/go/bin"),
+    Path("/usr/local/go/bin"),
+    Path.home() / ".cargo" / "bin",
+    Path.home() / ".local" / "bin",
+    Path("/usr/local/sbin"), Path("/usr/local/bin"),
+    Path("/usr/sbin"), Path("/usr/bin"), Path("/sbin"), Path("/bin"),
+)
+_TOOL_SEARCH_PATH = os.pathsep.join([os.environ.get("PATH", ""), *(str(p) for p in _TOOL_DIRS)])
+
+
 def _binary(name: str) -> str | None:
     if name == "httpx":
+        # /usr/bin/httpx on Kali is the unrelated Python HTTP client CLI, not
+        # ProjectDiscovery's httpx — the go-installed one must win explicitly,
+        # since a plain PATH search would hit the wrong binary first.
         preferred = Path.home() / ".go" / "bin" / "httpx"
-        return str(preferred) if preferred.exists() else None
-    return shutil.which(name)
+        if preferred.exists():
+            return str(preferred)
+    return shutil.which(name, path=_TOOL_SEARCH_PATH)
+
+
+def stage_display_status(status: str) -> str:
+    """Map a stage's internal status to its UI label.
+
+    A stage where a unit permanently failed (stderr-backed) never actually
+    reaches a "failed" stage status in practice — `_fail_unit` keeps the stage
+    "running" for the remaining units and `finish_stage` lands it on
+    "completed_with_errors" once done. That used to render identically to a
+    fully clean "completed" stage ("Done"), hiding a crashed tool (e.g. amass
+    exiting non-zero) behind a green-looking status. Route both the (reachable)
+    "completed_with_errors" and the (defensive) "failed" cases to "Failed" so
+    they render distinctly from a genuinely blocked stage
+    ("blocked_scope"/"blocked_drift", which stays "Skipped") and from a
+    missing-binary tool (handled separately by the per-tool "Skipped" check).
+    """
+    if status == "completed":
+        return "Done"
+    if status in {"running", "waiting_rate_limit"}:
+        return "Live"
+    if status in {"completed_with_errors", "failed"}:
+        return "Failed"
+    if status in {"blocked_scope", "blocked_drift"}:
+        return "Skipped"
+    return "Pending"
 
 
 def _binary_fingerprint(name: str) -> dict:

@@ -19,7 +19,9 @@ from app.recon_pipeline.checkpoint import (
     execute_run,
     load_state,
     mutate_state,
+    stage_display_status,
 )
+from app.recon_pipeline.checkpoint.state import _binary, _TOOL_DIRS
 
 
 class FakeExecutor:
@@ -227,6 +229,42 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.assertIn(state["status"], {"completed", "completed_with_errors"})
         self.assertTrue(all(state["stages"][name]["status"] in {"completed", "completed_with_errors", "failed"} for name in STAGES))
         self.assertEqual(state["ai_assist"]["js_triage"], {"status": "not_started", "triaged_count": 0, "candidate_count": 0})
+
+
+class BinaryResolutionTest(unittest.TestCase):
+    """`_binary()` is the single choke point every stage resolves tools through
+    (`.claude/agent-memory/dev-lifecycle-architect/`); a regression here silently
+    breaks every stage at once. Uses a dir that's in `_TOOL_DIRS` but genuinely
+    absent from PATH on this host (`~/go/bin`, not the populated `~/.go/bin`),
+    so this fails if `_binary` reverts to plain `shutil.which(name)`.
+    """
+
+    def test_resolves_a_tool_installed_outside_the_inherited_path(self):
+        target_dir = next(d for d in _TOOL_DIRS if d.name == "bin" and d.parent.name == "go" and str(d) not in os.environ.get("PATH", ""))
+        target_dir.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(lambda: target_dir.rmdir() if not any(target_dir.iterdir()) else None)
+        fake = target_dir / "bb-recon-test-tool"
+        fake.write_text("#!/bin/sh\necho fake\n", encoding="utf-8")
+        fake.chmod(0o755)
+        self.addCleanup(fake.unlink)
+        self.assertEqual(_binary("bb-recon-test-tool"), str(fake))
+        self.assertIsNone(_binary("bb-recon-test-tool-does-not-exist"))
+
+
+class StageDisplayStatusTest(unittest.TestCase):
+    """A crashed tool (`completed_with_errors`) must render distinctly from a
+    clean run and from a merely-blocked stage — this is what tells an operator
+    "Failed" from "Skipped" in the pipeline grid.
+    """
+
+    def test_errored_stage_is_distinct_from_clean_and_blocked(self):
+        self.assertEqual(stage_display_status("completed"), "Done")
+        self.assertEqual(stage_display_status("completed_with_errors"), "Failed")
+        self.assertEqual(stage_display_status("failed"), "Failed")
+        self.assertEqual(stage_display_status("blocked_scope"), "Skipped")
+        self.assertEqual(stage_display_status("blocked_drift"), "Skipped")
+        self.assertNotEqual(stage_display_status("completed_with_errors"), stage_display_status("completed"))
+        self.assertNotEqual(stage_display_status("completed_with_errors"), stage_display_status("blocked_scope"))
 
 
 if __name__ == "__main__":

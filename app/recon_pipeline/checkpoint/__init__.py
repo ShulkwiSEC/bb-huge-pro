@@ -27,6 +27,7 @@ from .state import (
     parse_scope_entries,
     scope_entries,
     scope_targets,
+    stage_display_status,
 )
 from .executor import STAGE_EXECUTE, STAGE_TOOLS, SystemExecutor, execute_run
 
@@ -61,4 +62,5 @@ __all__ = [
     "parse_scope_entries",
     "scope_entries",
     "scope_targets",
+    "stage_display_status",
 ]

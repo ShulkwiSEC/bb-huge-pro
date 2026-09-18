@@ -208,7 +208,7 @@ def detail(pid):
     scoped_targets = scope_targets(scope_entries(program.scope_in, workspace))
     endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
     active_state = next((pipeline_states.get(job.run_id) for job in recon_jobs if job.run_id and pipeline_states.get(job.run_id)), None)
-    from ..recon_pipeline.checkpoint import STAGE_TOOLS
+    from ..recon_pipeline.checkpoint import STAGE_TOOLS, stage_display_status
     phase_labels = {
         "discovery": "Passive Recon", "liveness": "Active Discovery",
         "historical_urls": "URL Collection", "js_secret_mining": "JS Analysis",
@@ -219,7 +219,7 @@ def detail(pid):
         stage = active_state["stages"][stage_name] if active_state else {"status": "pending", "tools": []}
         tool_versions = {tool["name"]: tool.get("version") for tool in stage.get("tools", [])}
         status = stage["status"]
-        display = "Done" if status in {"completed", "completed_with_errors"} else "Live" if status in {"running", "waiting_rate_limit"} else "Skipped" if status in {"failed", "blocked_scope", "blocked_drift"} else "Pending"
+        display = stage_display_status(status)
         phases.append({"name": stage_name, "label": phase_labels[stage_name], "status": status, "output_file": stage.get("output_file"), "count": stage.get("count", 0), "modules": [
             {"name": tool, "status": "Skipped" if tool_versions.get(tool) == "missing" else display}
             for tool in tools
