@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -208,6 +210,42 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.assertTrue(detect_dual_edit("base", "workspace", "portal"))
         self.assertFalse(detect_dual_edit("base", "base", "portal"))
         self.assertFalse(detect_dual_edit("base", "same", "same"))
+
+    def test_generated_index_md_gives_each_subdomain_a_heading_node(self):
+        # graphify's own .json/.jsonl extractor skips data-shaped rows (see
+        # the _INDEX_GROUP_KEY comment in app/recon_pipeline/sync), so the
+        # only thing that can make `bb recon query <host>` find anything is a
+        # Markdown heading with that exact host as its text. This test fails
+        # if that mirror regresses to jsonl-only.
+        pid, workspace, state_path = self._start_run()
+        with self.app.app_context():
+            program = db.session.get(Program, pid)
+            execute_run(
+                state_path, ["example.test", "*.example.test"],
+                executor=FakeExecutor(), on_progress=self._on_progress(program, state_path),
+            )
+        recon_dir = workspace / "recon"
+        index_path = recon_dir / "RECON_INDEX.generated.md"
+        self.assertTrue(index_path.is_file())
+        text = index_path.read_text(encoding="utf-8")
+        self.assertIn("### api.example.test", text)
+
+        graphify = shutil.which("graphify")
+        if not graphify:
+            self.skipTest("graphify is not installed")
+        # workspace/graphify-out is a symlink to the shared repo-wide graph
+        # (app/workspaces.py ensure_program_workspace); the auto-reindex must
+        # target recon/graphify-out instead, which has no such symlink, or it
+        # would silently overwrite shared, all-programs graph data.
+        self.assertFalse((workspace / "graphify-out" / "graph.json").is_file())
+        result = subprocess.run(
+            [graphify, "update", str(recon_dir), "--no-cluster", "--force"],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        graph = json.loads((recon_dir / "graphify-out" / "graph.json").read_text())
+        labels = {node.get("label") for node in graph["nodes"]}
+        self.assertIn("api.example.test", labels)
 
 
 if __name__ == "__main__":
