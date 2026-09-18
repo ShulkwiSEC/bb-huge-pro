@@ -73,6 +73,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("## Evaluation and reporting pipeline", (workspace / "CLAUDE.md").read_text())
         self.assertIn("`vulnerability-evaluator` as the Triage Specialist", (workspace / "CLAUDE.md").read_text())
         self.assertIn("`bb_get_executive_report`", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("Persist newly discovered attack surface", (workspace / "CLAUDE.md").read_text())
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
         self.assertTrue((workspace / ".bb-continuity" / "HEAD").is_file())
         self.assertTrue((workspace / ".git").is_dir())

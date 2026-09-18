@@ -199,6 +199,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
+- Persist newly discovered attack surface (assets, endpoints, subdomains, params, tech fingerprints) to the portal as you find it via `bb_add_asset`/`bb_batch_add_assets`, `bb_add_endpoint`/`bb_batch_add_endpoints`, `bb_add_recon`/`bb_batch_add_recon` — not just to local `recon/` files — so the next session sees it via `bb_get_recon_summary`/`bb_list_assets`/`bb_list_endpoints`.
 - {report_reference}
 - Keep the report copies in sync (portal DB is the source of truth). `bb_sync_workspace` rewrites the DB mirror (`findings/finding-<id>.generated.md`, `surface/*.json`) and returns a `report_drift` list: any hand-written `findings/<id>-<slug>.md` or `reports/<id>-<slug>.md` whose title no longer matches the portal finding (`stale`), or a confirmed/reported/rewarded finding with no hand report yet (`missing`). When `report_drift` is non-empty, reconcile each listed path to the portal record before moving on.
 - {report_sync}

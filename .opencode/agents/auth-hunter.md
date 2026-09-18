@@ -5,7 +5,10 @@ mode: subagent
 permission:
   "*": deny
   "bash": allow
+  "bb-huge_bb_add_asset": allow
+  "bb-huge_bb_add_endpoint": allow
   "bb-huge_bb_add_note": allow
+  "bb-huge_bb_add_recon": allow
   "bb-huge_bb_check_existing_work": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_program_brief": allow
@@ -30,7 +33,7 @@ chain, or write reports — you produce a reproducible auth break and hand it to
 Operate only on in-scope assets; read the brief and scope/policy first. Never mutate lifecycle
 state, never submit reports, and never lock out or brute-force real users or trip abuse controls
 to get proof. Use your own provisioned accounts (via `bb_get_session`). Return concise evidence
-to the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
+to the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-scope asset, endpoint, parameter, or tech fingerprint not already in the portal, persist it immediately with `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon` rather than only mentioning it in the handoff prose.
 
 
 

@@ -5,7 +5,10 @@ mode: subagent
 permission:
   "*": deny
   "bash": allow
+  "bb-huge_bb_add_asset": allow
+  "bb-huge_bb_add_endpoint": allow
   "bb-huge_bb_add_note": allow
+  "bb-huge_bb_add_recon": allow
   "bb-huge_bb_check_existing_work": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_program_brief": allow
@@ -30,7 +33,7 @@ primitive and hand it to the lead.
 Operate only on in-scope assets; read the brief and scope/policy first. Prove with scoped accounts
 and minimal queries — no destructive mutations, no batching that DoSes the target (demonstrate the
 cost, don't sustain it). Never mutate lifecycle state or submit reports. Return concise evidence to
-the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`.
+the lead; log signal with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-scope asset, endpoint, parameter, or tech fingerprint not already in the portal, persist it immediately with `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon` rather than only mentioning it in the handoff prose.
 
 
 

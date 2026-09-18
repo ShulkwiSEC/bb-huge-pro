@@ -1,7 +1,7 @@
 ---
 name: file-upload-traversal-hunter
 description: File-handling specialist — insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon
 memory: project
 ---
 
@@ -15,7 +15,7 @@ Operate only on in-scope assets; read the brief and scope/policy first. Prove wi
 non-destructive** artifact — a benign marker file / single-file read (`/etc/passwd` or a unique app
 file), never overwrite real files, plant persistent shells, or read secrets beyond one proof value.
 Never mutate lifecycle state or submit reports. Return concise evidence to the lead; log signal with
-`bb_log_observation` / `bb_log_hypothesis`.
+`bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-scope asset, endpoint, parameter, or tech fingerprint not already in the portal, persist it immediately with `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon` rather than only mentioning it in the handoff prose.
 
 
 
