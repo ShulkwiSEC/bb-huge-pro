@@ -38,6 +38,20 @@ plus two new coverage gaps I found (blocked_scope, blocked_drift — see
 See [[reference_graphify_ignores_gitignored_memory]] for a gap found while
 building the `graph/` package's required self-check.
 
+**2026-09-18/19 follow-up (bb recon query fix):** the operator-reported "No
+matching nodes found" bug was not the ingestion-path-hardcoding they
+suspected; root cause was two levels deeper in the installed `graphify` tool
+itself — see [[reference_graphify_json_extractor_skips_data_json]] (no
+`.jsonl` extractor, `.json` extractor skips data-shaped rows) and
+[[reference_graphify_out_symlink_hazard]] (a costly one: `graphify update`
+against a program workspace root writes through a symlink into the ONE shared
+repo-wide graph, not an isolated one — caught and recovered from a same-day
+backup, then redesigned to index `recon/` instead). Fix: `write_agent_mirror`
+also writes `programs/<slug>/recon/RECON_INDEX.generated.md` (one Markdown
+heading per host/URL/bundle) and auto-reindexes `recon/graphify-out/graph.json`;
+`bb recon query --program <id>` reads it. Full detail:
+`documentations/system/20-recon-engine.md` "Graphify / Obsidian mapping".
+
 **2026-09-18 follow-up (zero-touch auto-sync + agent mirror tree):** the
 operator's two asks composed cleanly onto the existing shape without touching
 the boundary. `execute_run` (checkpoint/executor.py) took one new optional
