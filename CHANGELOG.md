@@ -11,3 +11,9 @@
   OpenCode behavioral contracts from the canonical `.claude` source.
 - Added native `vulnerability-evaluator` agents/skills for all three providers,
   drift/parity fixtures, lifecycle activity UI, and separate platform/bounty outcome records.
+- Fixed recon/hunter agents losing discovered attack surface between sessions: granted
+  `recon-agent` the `bb_batch_add_assets`/`bb_batch_add_endpoints`/`bb_batch_add_recon` MCP
+  tools and every hunter agent `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon`, added
+  matching persistence instructions to the agent bodies and to the portal-managed
+  `CLAUDE.md` (`app/workspaces.py`) and `AGENTS.md` (`bb-init-workspace.py`) templates,
+  synced `.codex`/`.opencode`, and regenerated all 21 existing program workspaces.

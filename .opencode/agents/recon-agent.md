@@ -5,6 +5,10 @@ mode: subagent
 permission:
   "*": deny
   "bash": allow
+  "bb-huge_bb_batch_add_assets": allow
+  "bb-huge_bb_batch_add_endpoints": allow
+  "bb-huge_bb_batch_add_recon": allow
+  "bb-huge_bb_get_program_brief": allow
   "edit": allow
   "grep": allow
   "read": allow
@@ -26,8 +30,10 @@ accepting the surface is complete. If the surface seems thin, output `[LOW_CONFI
 — missing assets mean missed attack surface.
 
 Operate only on assets explicitly listed in the active program workspace. Read its
-scope and policy before every active phase. Never submit reports or write portal,
-progress, or continuity state; return concise evidence to the owning agent.
+scope and policy before every active phase. Never submit reports or write findings,
+progress, or continuity state; return concise evidence to the owning agent. Discovered
+attack surface (assets, endpoints, recon data) is the exception — persist it directly
+to the portal per step 7 below, not just to local files.
 
 ## Instructions
 
@@ -37,7 +43,11 @@ progress, or continuity state; return concise evidence to the owning agent.
 4. Crawl URLs (katana + waybackurls + gau)
 5. Classify URLs by bug class (gf patterns + grep)
 6. Run nuclei for known CVEs
-7. Output a summary with priority attack surface
+7. Persist discovered surface to the portal (so the next session sees it without
+   re-running recon): `bb_batch_add_recon` for subdomains.txt/tech-detect output,
+   `bb_batch_add_assets` for live-hosts.txt, `bb_batch_add_endpoints` for
+   urls.txt/api-endpoints.txt, all against the active `program_id`.
+8. Output a summary with priority attack surface
 
 ## Recon Pipeline
 

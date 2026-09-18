@@ -90,6 +90,12 @@ Rules that bind this: `.claude/rules/{orchestration,handoffs,operator-questions,
 Ownership invariants: one item → one primary owner; helpers can't spawn children, claim work, mutate
 lifecycle, or submit; external submission always needs the operator. Full detail in [03-workflows.md](03-workflows.md).
 
+`recon-agent` and every vuln-class hunter agent hold `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon`
+(`recon-agent` also holds the batch variants) so newly discovered attack surface — subdomains, live
+hosts, endpoints, params, tech fingerprints — survives across sessions/providers in the portal DB
+instead of only local `recon/*.txt` files. This does not widen `recon-agent`'s lifecycle boundary:
+it still never touches findings, progress, or continuity state.
+
 ## Source-of-truth rule (load-bearing)
 Structured facts live in the **portal DB**; durable knowledge lives in the **memory vault**;
 per-program continuity lives in versioned `programs/<slug>/.bb-continuity/` checkpoints, with

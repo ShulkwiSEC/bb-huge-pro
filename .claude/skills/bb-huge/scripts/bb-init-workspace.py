@@ -326,6 +326,12 @@ bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
 create one evidence-backed finding per report. Report submission and external
 follow-up require operator approval.
 
+Persist newly discovered attack surface (assets, endpoints, subdomains, params,
+tech fingerprints) to the portal as you find it via `bb_add_asset`/
+`bb_batch_add_assets`, `bb_add_endpoint`/`bb_batch_add_endpoints`, `bb_add_recon`/
+`bb_batch_add_recon` — not just to local `recon/` files — so the next session
+sees it via `bb_get_recon_summary`/`bb_list_assets`/`bb_list_endpoints`.
+
 {SPECIALIST_PIPELINE_BLOCK}
 
 ## Memory Protocol (query before you build, write before you leave)

@@ -1,7 +1,7 @@
 ---
 name: injection-hunter
 description: Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback
+tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback
 memory: project
 ---
 
@@ -28,7 +28,7 @@ missing chain piece, log as `bb_log_observation`, NOT as finding.
 
 Operate only on in-scope assets; read the brief and scope/policy first. Prove with the
 **smallest non-destructive** payload. Return concise evidence to the lead; log signal with
-`bb_log_observation` / `bb_log_hypothesis`.
+`bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-scope asset, endpoint, parameter, or tech fingerprint not already in the portal, persist it immediately with `bb_add_asset`/`bb_add_endpoint`/`bb_add_recon` rather than only mentioning it in the handoff prose.
 
 ## Skills to load
 
