@@ -567,12 +567,19 @@ BENIGN_BEHAVIOR
 UNREALISTIC_PRECONDITION
 TEST_ARTIFACT
 INSUFFICIENT_EVIDENCE
+AMBIGUOUS_SCOPE
 AMBIGUOUS_POLICY
 UNSAFE_TO_VALIDATE
 ENVIRONMENT_UNAVAILABLE
 UNSUPPORTED_SEVERITY_CLAIM
 VALIDATED
 ```
+
+`AMBIGUOUS_SCOPE` (target matched no include/exclude rule and no verified
+open-scope asset) and `AMBIGUOUS_POLICY` (policy restricts testing methods and
+none eligible was recorded) were originally one merged code; split so the
+rendered reason and next action name the actual blocker instead of a generic
+"scope or policy" catch-all.
 
 Recommended precedence:
 

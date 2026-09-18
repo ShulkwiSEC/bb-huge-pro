@@ -68,7 +68,7 @@ DECISION_CODES = (
     "POLICY_REJECT", "OUT_OF_SCOPE", "DUPLICATE", "NOT_REPRODUCIBLE",
     "NO_SECURITY_BOUNDARY", "NO_SECURITY_IMPACT", "BENIGN_BEHAVIOR",
     "UNREALISTIC_PRECONDITION", "TEST_ARTIFACT", "INSUFFICIENT_EVIDENCE",
-    "AMBIGUOUS_POLICY", "UNSAFE_TO_VALIDATE", "ENVIRONMENT_UNAVAILABLE",
+    "AMBIGUOUS_SCOPE", "AMBIGUOUS_POLICY", "UNSAFE_TO_VALIDATE", "ENVIRONMENT_UNAVAILABLE",
     "UNSUPPORTED_SEVERITY_CLAIM", "VALIDATED",
 )
 ASSET_TYPES = (
@@ -839,6 +839,9 @@ def evaluate(finding, data, actor="manual", origin="api"):
     profile_ok, profile_missing = _profile_result(profile, runs, facts_by_name)
     scope_status, scope_rules = evaluate_scope(finding)
     policy_status, policy_reason = evaluate_policy(finding, vulnerability_class, data.get("testing_method"))
+    policy_context = TargetContext.query.filter_by(program_id=finding.program_id).first()
+    allowed_test_methods = ((policy_context.data.get("policy", {}) if policy_context else {}).get("allowed_test_methods") or [])
+    canonical_asset = _canonical_asset(finding.target, _finding_asset_type(finding))
     duplicate_id, root_cause, root_problem = _duplicate(finding, data)
     severity, severity_problems = _severity(data, evidence_refs)
     report_ok, report_missing = validate_report(draft, severity, finding.target)
@@ -891,7 +894,7 @@ def evaluate(finding, data, actor="manual", origin="api"):
     if scope_status == "OUT_OF_SCOPE":
         decision, reason_codes = "OUT_OF_SCOPE", ["OUT_OF_SCOPE"]
     elif scope_status == "AMBIGUOUS":
-        decision, reason_codes = "NOT_APPLICABLE", ["AMBIGUOUS_POLICY"]
+        decision, reason_codes = "NOT_APPLICABLE", ["AMBIGUOUS_SCOPE"]
     elif policy_status in {"EXCLUDED", "AMBIGUOUS"}:
         decision, reason_codes = "NOT_APPLICABLE", ["POLICY_REJECT" if policy_status == "EXCLUDED" else "AMBIGUOUS_POLICY"]
     elif duplicate_id:
@@ -927,9 +930,23 @@ def evaluate(finding, data, actor="manual", origin="api"):
     from .evaluation import _fingerprints
     fingerprints = _fingerprints(finding, draft)
     report_hash = draft.content_hash if draft else None
+    reported_severity = draft.canonical.get("severity") if draft else None
+    severity_adjustment = None
+    if severity and isinstance(reported_severity, dict) and any(
+            reported_severity.get(key) not in (None, severity.get(key)) for key in ("label", "score", "vector")):
+        severity_adjustment = {"reported": reported_severity, "calculated": severity}
+    missing_breakdown = _missing_breakdown(missing)
+    next_action_ctx = {
+        "profile": profile, "canonical_asset": canonical_asset,
+        "allowed_test_methods": allowed_test_methods, "duplicate_id": duplicate_id,
+    }
     triage_decision = {
         "decision": decision, "resulting_state": DECISION_STATE[decision],
         "summary": _triage_summary(decision, reason_codes, missing),
+        "reason": _reason_sentence(decision, reason_codes[0], data.get("testing_method"), scope_rules, duplicate_id),
+        "severity_justification": _severity_narrative(severity, severity_adjustment, severity_problems),
+        "missing_breakdown": missing_breakdown,
+        "next_action": _next_action(reason_codes[0], missing_breakdown, next_action_ctx),
         "reproduction_conclusion": "proven" if profile_ok else "not_proven",
         "impact_conclusion": impact, "classification": vulnerability_class,
         "cwe": draft.canonical.get("cwe") if draft else finding.cwe,
@@ -939,18 +956,13 @@ def evaluate(finding, data, actor="manual", origin="api"):
         "evaluation_id": None, "policy_hash": fingerprints["policy"], "report_hash": report_hash,
         "created_at": now, "originating_harness": origin,
     }
-    reported_severity = draft.canonical.get("severity") if draft else None
-    severity_adjustment = None
-    if severity and isinstance(reported_severity, dict) and any(
-            reported_severity.get(key) not in (None, severity.get(key)) for key in ("label", "score", "vector")):
-        severity_adjustment = {"reported": reported_severity, "calculated": severity}
     result = {
         "schema_version": SCHEMA_VERSION, "decision": decision, "reason_codes": reason_codes,
         "ruleset_version": RULESET_VERSION, "evaluator_version": EVALUATOR_VERSION,
         "lifecycle_version": LIFECYCLE_VERSION,
         "evidence_profile_version": EVIDENCE_PROFILE_VERSION,
         "profile": profile, "scope": {"status": scope_status, "matched_rules": scope_rules,
-                                        "canonical_asset": _canonical_asset(finding.target, _finding_asset_type(finding)),
+                                        "canonical_asset": canonical_asset,
                                         "asset_type": _finding_asset_type(finding),
                                         "matched_inclusion": next((rule for rule in scope_rules if rule.get("disposition") == "include"), None),
                                         "matched_exclusion": next((rule for rule in scope_rules if rule.get("disposition") == "exclude"), None),
@@ -1027,6 +1039,152 @@ def evaluate(finding, data, actor="manual", origin="api"):
 def _triage_summary(decision, reasons, missing):
     suffix = f" Missing: {', '.join(missing)}." if missing else ""
     return f"{decision}: {', '.join(reasons)}.{suffix}"[:1000]
+
+
+# Human-readable triage prose, keyed by reason_codes[0] — the same vocabulary as the
+# decision branches above (app/vuln_eval.py:891-920 and _impact_assessment's blockers).
+# Mirrors what a real platform triager writes: why the call was made and what changes it.
+REASON_TEXT = {
+    "OUT_OF_SCOPE": "the target does not match any in-scope asset in the program's scope rules",
+    "AMBIGUOUS_SCOPE": "the target matched no include/exclude rule in the program's scope and no verified open-scope asset record covers it",
+    "AMBIGUOUS_POLICY": "the program's policy restricts testing methods and no eligible method was recorded for this evaluation",
+    "POLICY_REJECT": "the program's policy explicitly excludes this vulnerability class or testing method",
+    "DUPLICATE": "an earlier TRIAGED finding already covers the same root cause, security control, and remediation unit",
+    "BENIGN_BEHAVIOR": "the adversarial defense pass found a decisive benign explanation that rules out a security bug",
+    "NO_SECURITY_BOUNDARY": "no test run demonstrates the request crossed a real security boundary (a different principal, tenant, or privilege level)",
+    "NO_SECURITY_IMPACT": "no test run demonstrates a concrete security consequence against a protected object",
+    "NOT_REPRODUCIBLE": "the test runs required by this evidence profile were never recorded, so reproduction is unproven",
+    "INSUFFICIENT_EVIDENCE": "required derived facts or report fields are missing or unproven",
+    "UNSUPPORTED_SEVERITY_CLAIM": "the claimed severity is not backed by an evidence-referenced reason for every CVSS metric",
+    "UNREALISTIC_PRECONDITION": "the preconditions needed to exploit this are not realistic for an actual attacker",
+    "VALIDATED": "every hard gate passed: scope, policy, reproduction, impact, severity, report completeness, and duplicate check",
+}
+
+
+def _next_action(code, missing_breakdown, ctx):
+    """A context-derived hint, same shape a platform triager gives back: reproduce from the
+    finding's own recon/scope/evidence instead of pinging the operator for facts the agent
+    can resolve itself (rules/operator-questions.md). Only VALIDATED names the operator, and
+    only because external submission approval is a hard rule, not a missing fact."""
+    tests = missing_breakdown.get("Test runs not recorded")
+    facts = missing_breakdown.get("Facts not proven")
+    report = missing_breakdown.get("Report draft incomplete")
+    severity_gaps = missing_breakdown.get("Severity evidence gaps")
+
+    if code == "OUT_OF_SCOPE":
+        return "No further action — the asset is excluded from scope; do not retest unless the program scope changes."
+    if code == "AMBIGUOUS_SCOPE":
+        return (f"'{ctx['canonical_asset']}' didn't match any scope.yaml include/exclude rule or a verified "
+                f"open-scope asset. Re-read the program brief's scope section for the exact pattern that should "
+                f"cover it (wildcard depth, IP vs hostname, casing) — recon may have the canonical host under a "
+                f"different form. If it is genuinely in-scope, register it with bb_add_asset(active=True) and rerun.")
+    if code == "AMBIGUOUS_POLICY":
+        if ctx["allowed_test_methods"]:
+            return (f"Program policy only allows these testing methods: {', '.join(sorted(ctx['allowed_test_methods']))}. "
+                     f"Rerun with testing_method set to one of them instead of leaving it unset.")
+        return "Re-check the program's policy document for its allowed_test_methods list, set an explicit testing_method matching it, then rerun."
+    if code == "POLICY_REJECT":
+        return "No further action on this target/method — the exclusion is explicit policy; pick a different in-scope class or method instead."
+    if code == "DUPLICATE":
+        return f"Link this finding to finding #{ctx['duplicate_id']} and stop independent report-writing on it."
+    if code == "BENIGN_BEHAVIOR":
+        return "Reopen only with new evidence that rules out the confirmed benign explanation from the defense pass."
+    if code in ("NO_SECURITY_BOUNDARY", "NO_SECURITY_IMPACT", "UNREALISTIC_PRECONDITION"):
+        need = ", ".join(tests) if tests else f"the missing {ctx['profile']} test runs"
+        return f"Record {need} with bb_record_test_run, proving a real boundary crossing and a concrete consequence against a protected object, then rerun."
+    if code == "NOT_REPRODUCIBLE":
+        need = ", ".join(tests) if tests else f"the required {ctx['profile']} test runs"
+        return f"Record {need} with bb_record_test_run, then rerun."
+    if code == "INSUFFICIENT_EVIDENCE":
+        parts = []
+        if facts:
+            parts.append(f"prove {', '.join(facts)}")
+        if report:
+            parts.append(f"complete the report draft ({', '.join(report)})")
+        return (", and ".join(parts).capitalize() + ", then rerun.") if parts else "Fill the specific gaps below, then rerun."
+    if code == "UNSUPPORTED_SEVERITY_CLAIM":
+        metrics = sorted({item.split(":", 1)[1] for item in (severity_gaps or []) if ":" in item})
+        need = ", ".join(metrics) if metrics else "every CVSS metric"
+        return f"Recompute CVSS: supply a value plus an evidence-referenced reason for {need}, then rerun."
+    if code == "VALIDATED":
+        return "Submission-ready. Prepare the platform draft per rules/reporting.md and route through operator approval before any external submission."
+    return "Review the blockers below and rerun once resolved."
+
+
+_METRIC_NAMES = {"AV": "Attack Vector", "AC": "Attack Complexity", "PR": "Privileges Required",
+                  "UI": "User Interaction", "S": "Scope", "C": "Confidentiality",
+                  "I": "Integrity", "A": "Availability"}
+
+_REPORT_FIELDS = {"title", "vulnerability_class", "cwe", "canonical_asset", "feature_context",
+                   "endpoint_location", "method_trigger", "attacker_model", "prerequisites",
+                   "reproduction_steps", "expected_behavior", "actual_behavior", "technical_impact",
+                   "business_impact", "severity", "evidence_refs", "test_run_refs", "remediation"}
+
+
+def _reason_sentence(decision, code, testing_method, scope_rules, duplicate_id):
+    clause = REASON_TEXT.get(code, code.replace("_", " ").lower())
+    if code == "OUT_OF_SCOPE" and scope_rules:
+        clause += f" (matched exclusion: {scope_rules[0].get('value')})"
+    if code in ("POLICY_REJECT", "AMBIGUOUS_POLICY") and testing_method:
+        clause += f" (recorded testing method: {testing_method})"
+    if code == "DUPLICATE" and duplicate_id:
+        clause += f" (finding #{duplicate_id})"
+    return f"{decision.replace('_', ' ').title()}: {clause}."
+
+
+def _severity_narrative(severity, severity_adjustment, severity_problems):
+    if severity:
+        lines = [f"Severity is {severity['label'].title()} ({severity['score']}, {severity['vector']})."]
+        for metric in ("AV", "AC", "PR", "UI", "S", "C", "I", "A"):
+            item = (severity.get("metrics") or {}).get(metric) or {}
+            if item.get("reason"):
+                lines.append(f"{_METRIC_NAMES[metric]} = {item.get('value')}: {item['reason']}")
+        if severity_adjustment:
+            reported = severity_adjustment["reported"]
+            lines.append(
+                f"Note: the draft claimed {reported.get('label') or reported.get('score') or reported.get('vector')}; "
+                "the evaluator recalculated independently from recorded evidence and that value governs."
+            )
+        return lines
+    if severity_problems:
+        return [f"Severity is not yet calculated — every CVSS metric needs a value plus an evidence-referenced "
+                f"reason; still missing/unbacked: {', '.join(sorted(set(severity_problems)))}."]
+    return []
+
+
+# Missing-evidence tokens that don't carry a bucket-able prefix (impact blockers, profile-specific
+# checks, duplicate root-cause fields) — named explicitly so they read as English, not raw codes.
+_EXTRA_MISSING_LABELS = {
+    "NO_SECURITY_BOUNDARY": ("Facts not proven", "security boundary (no request shown crossing a real trust boundary)"),
+    "NO_SECURITY_IMPACT": ("Facts not proven", "security impact (no concrete consequence against a protected object)"),
+    "UNREALISTIC_PRECONDITION": ("Facts not proven", "realistic preconditions (the required setup is not realistic for an attacker)"),
+    "distinct_principal_labels": ("Test runs not recorded", "a second identity — record test runs under two distinct principal labels (attacker + victim)"),
+    "shared_permission_false_idor": ("Facts not proven", "shared-permission check (the two principals may share legitimate access, ruling out IDOR)"),
+    "repeatable_binary_execution": ("Test runs not recorded", "a second binary_execution test run (repeatability not yet proven)"),
+    "root_cause_fingerprint": ("Report draft incomplete", "root cause fingerprint (weakness_class, security_control, root_cause, sink_or_boundary, affected_feature, remediation_unit)"),
+}
+
+
+def _missing_breakdown(missing):
+    buckets = {"Test runs not recorded": [], "Facts not proven": [], "Report draft incomplete": [],
+               "Severity evidence gaps": [], "Other blockers": []}
+    for item in missing:
+        if item in _EXTRA_MISSING_LABELS:
+            bucket, label = _EXTRA_MISSING_LABELS[item]
+            buckets[bucket].append(label)
+            continue
+        prefix, _, rest = item.partition(":")
+        if prefix == "test_run":
+            buckets["Test runs not recorded"].append(rest.replace("_", " "))
+        elif prefix == "derived_fact":
+            buckets["Facts not proven"].append(rest.replace("_", " "))
+        elif prefix in ("severity_metric", "severity_metric_value", "severity_evidence", "severity_vector"):
+            buckets["Severity evidence gaps"].append(item)
+        elif prefix in ("report", "placeholder", "semantic") or item in _REPORT_FIELDS:
+            buckets["Report draft incomplete"].append((rest or item).replace("_", " "))
+        else:
+            buckets["Other blockers"].append(item.replace("_", " "))
+    return {name: items for name, items in buckets.items() if items}
 
 
 def create_remediation(finding, data):
