@@ -272,9 +272,9 @@ def _generate() -> dict[Path, bytes]:
         # Platform report MCPs — third-party, READ-ONLY intel; enabled by default.
         # Run scripts/setup_platform_mcps.sh once, then set the token(s) in .env or your
         # shell rc. Comment out any server you do not use to avoid startup errors.
-        b"[mcp_servers.hackerone]\n"
-        b'command = "/usr/bin/python3"\n'
-        + f'args = [{json.dumps(str(REPO_ROOT / "scripts" / "run_platform_mcp.py"))}, "hackerone"]\n\n'.encode()
+        b"[mcp_servers.h1-brain]\n"
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps("set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 " + str(REPO_ROOT / "scripts" / "run_platform_mcp.py") + " h1-brain")}]\n\n'.encode()
         + b"[mcp_servers.bugcrowd]\n"
         b'command = "/usr/bin/zsh"\n'
         + f'args = ["-fc", {json.dumps(platform_commands["bugcrowd"])}]\n\n'.encode()

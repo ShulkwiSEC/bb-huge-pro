@@ -3,10 +3,10 @@
 loaded, so all three harnesses (Claude/Codex/OpenCode) start it the same way and
 tokens never live in a tracked config file.
 
-Usage: run_platform_mcp.py <hackerone|bugcrowd|yeswehack|intigriti>
+Usage: run_platform_mcp.py <h1-brain|bugcrowd|yeswehack|intigriti>
 
-Clone the servers first with scripts/setup_platform_mcps.sh. These are third-party,
-read-only intel servers — bb-huge never auto-submits externally.
+Download/clone the servers first with scripts/setup_platform_mcps.sh. These are
+third-party, read-only intel servers — bb-huge never auto-submits externally.
 """
 
 import os
@@ -22,8 +22,9 @@ load_dotenv(ROOT / ".env", override=False)
 # but imports the mcp-v1 bundled path, so we run it with `mcp<2` and no project deps;
 # YesWeHack ships a uv.lock, so we run it --locked.
 SERVERS = {
-    "hackerone": [
-        "python3", str(ROOT / "mcp_servers" / "hackerone-mcp" / "h1_mcp_server.py"),
+    "h1-brain": [
+        "uv", "run", "--directory", str(ROOT / "mcp_servers" / "h1-brain"),
+        "--no-project", "--with", "mcp<2", "--with", "httpx", "python", "server.py",
     ],
     "yeswehack": [
         "uv", "run", "--directory", str(ROOT / "mcp_servers" / "yeswehack-mcp"),
@@ -46,7 +47,7 @@ def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in SERVERS:
         sys.exit(f"usage: {Path(sys.argv[0]).name} <{'|'.join(SERVERS)}>")
     name = sys.argv[1]
-    server_dir = ROOT / "mcp_servers" / f"{name}-mcp"
+    server_dir = ROOT / "mcp_servers" / name
     if not server_dir.is_dir():
         sys.exit(
             f"error: {server_dir} not found — run scripts/setup_platform_mcps.sh first."

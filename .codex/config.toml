@@ -37,9 +37,9 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 command = "npx"
 args = ["-y", "cloakbrowser-mcp@latest"]
 
-[mcp_servers.hackerone]
-command = "/usr/bin/python3"
-args = ["/data/Work/bb-huge/scripts/run_platform_mcp.py", "hackerone"]
+[mcp_servers.h1-brain]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"]
 
 [mcp_servers.bugcrowd]
 command = "/usr/bin/zsh"

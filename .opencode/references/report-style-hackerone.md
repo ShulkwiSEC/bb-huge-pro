@@ -70,7 +70,8 @@ unjustified score gets downgraded.
 ## Tooling (read-only intel; never auto-submit)
 - **Official API:** REST `https://api.hackerone.com/v1/` (HTTP Basic: token id + token
   value, from hackerone.com/settings/api_token/edit) and GraphQL `hackerone.com/graphql`.
-- **Public MCP:** `lordx64/hackerone-mcp` (Python stdlib, no credentials). It is wired
-  read-only for program discovery, public scope, and disclosed-report intelligence.
+- **HackerOne MCP:** `h1-brain` (Python, local SQLite + HackerOne API). It is wired
+  for scopes, personal report history, and disclosed-report intelligence; it requires
+  `H1_USERNAME` and `H1_API_TOKEN`.
 - Community submit-capable MCPs exist (`alpernae/hackerone-mcp`, `Sicks3c/hackerone-mcp-server`)
   but any create/submit tool stays behind the operator gate — never auto-file.

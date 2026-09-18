@@ -230,15 +230,15 @@ fetch_programs()
 
 ---
 
-## Complementary to `hackerone-mcp` (Node.js)
+## Replacement for the previous HackerOne MCP
 
-h1-brain is **read-only research-focused** — use alongside the existing `hackerone-mcp` Node.js server for report submission.
+h1-brain is the single active HackerOne MCP and is **read-only research-focused**.
 
-| Capability | `hackerone-mcp` (Node.js) | `h1-brain` (Python) |
+| Capability | `h1-brain` (Python) |
 |------------|--------------------------|---------------------|
-| Submit reports | ✅ Create, submit | ❌ |
-| `hack()` attack briefing | ❌ | ✅ Auto-generated attack plan |
-| Disclosed reports search | ❌ | ✅ 3,600+ FTS5 full-text |
-| Personal analytics | ❌ | ✅ Summary, earnings, patterns |
-| Attachment download | ❌ | ✅ Expiring URLs |
-| Cross-program scope search | ❌ | ✅ |
+| Submit reports | ❌ |
+| `hack()` attack briefing | ✅ Auto-generated attack plan |
+| Disclosed reports search | ✅ 3,600+ FTS5 full-text |
+| Personal analytics | ✅ Summary, earnings, patterns |
+| Attachment download | ✅ Expiring URLs |
+| Cross-program scope search | ✅ |
