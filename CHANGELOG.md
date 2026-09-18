@@ -2,6 +2,22 @@
 
 ## 2026-09-18
 
+- Program detail page UX: moved the recon pipeline's Start/Pause/Resume
+  controls out of the Pipeline tab and into the global program header
+  (`.prog-banner-actions` in `detail.html`), so the operator can act on a
+  running/paused scan from any tab, not just Pipeline (state-aware, same
+  `active_pipeline_state`/`scoped_targets` logic, disabled Start when no scoped
+  targets). Split the former monolithic `_recon_pipeline.html` into a thin
+  composer plus `_pipeline_grid.html` (execution map, progress, live log, run
+  history, Force resync) and a new consolidated recon data browser:
+  `_recon_nav.html` (one pill sub-nav across asset kinds, `Asset.endpoints`,
+  and `ReconEntry` categories, grouped "Assets"/"Recon" to disambiguate
+  identically-named categories like `subdomain`) backed by a reusable
+  `_category_table.html` macro (`category_table(columns, entries, row_macro)`).
+  Elevated the pipeline execution-map cards and added color-coded
+  Done/Live/Pending/Skipped module status labels. No backend/API changes;
+  `_assets.html`/`_recon.html` tabs are untouched.
+
 - Recon pipeline: added zero-touch auto-sync and an agent-facing mirror tree.
   `checkpoint/executor.py::execute_run` gained an optional `on_progress(stage,
   event)` callback fired on every unit commit and stage materialize;

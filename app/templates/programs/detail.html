@@ -23,8 +23,16 @@
   }
   .prog-banner-nav:hover { color: rgba(255,255,255,0.85); }
   .prog-banner-actions {
-    position: absolute; top: 10px; right: 12px;
+    position: absolute; top: 10px; right: 12px; left: 130px;
     display: flex; gap: 6px; z-index: 1;
+    align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  }
+  .prog-banner-actions form { display: contents; }
+  .prog-banner-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+  @media (max-width: 640px) {
+    .prog-hero-banner { height: auto; padding: 34px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+    .prog-banner-nav { position: static; }
+    .prog-banner-actions { position: static; left: auto; right: auto; justify-content: flex-start; }
   }
   .prog-identity {
     padding: 0 16px 16px;
@@ -390,11 +398,7 @@
   .log-error { color:#ff8ba0; border-color:rgba(255,77,109,.2); background:rgba(255,77,109,.05); }
   .compact-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .pipeline-dashboard { display:grid; gap:22px; }
-  .pipeline-control-row { display:flex; justify-content:space-between; gap:16px; align-items:center; padding-bottom:14px; border-bottom:1px solid var(--border); }
-  .pipeline-control-row>div { display:flex; align-items:center; gap:9px; min-width:0; }
-  .pipeline-control-row code { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .pipeline-section-heading>div>span { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; }
-  .pipeline-header-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
   .pipeline-progress-head { display:flex; justify-content:space-between; margin-bottom:-14px; color:var(--muted); font-size:11px; }
   .pipeline-progress-head strong { color:var(--accent2); font-family:var(--mono); }
   .pipeline-progress { height:7px; border-radius:99px; background:var(--bg3); border:1px solid var(--border); overflow:hidden; }
@@ -409,9 +413,14 @@
   .state-running,.state-completed { color:#06d6a0; border-color:rgba(6,214,160,.35); }
   .state-paused,.state-waiting_rate_limit,.state-completed_with_errors { color:#ffd166; border-color:rgba(255,209,102,.35); }
   .pipeline-grid { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:10px; overflow-x:auto; padding-bottom:3px; }
-  .pipeline-phase { min-width:150px; background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:12px; }
-  .pipeline-phase.phase-running { border-color:rgba(107,188,255,.45); box-shadow:inset 0 2px #6bbcff; }
-  .pipeline-phase.phase-completed { border-color:rgba(6,214,160,.25); }
+  .pipeline-phase { min-width:150px; background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:12px; box-shadow:0 4px 14px -8px rgba(0,0,0,.55); }
+  .pipeline-phase.phase-running { border-color:rgba(107,188,255,.45); box-shadow:inset 0 2px #6bbcff, 0 4px 18px -6px rgba(107,188,255,.25); }
+  .pipeline-phase.phase-completed { border-color:rgba(6,214,160,.25); box-shadow:0 4px 14px -10px rgba(6,214,160,.25); }
+  .pipeline-module-status { font-weight:700; text-transform:uppercase; letter-spacing:.3px; }
+  .pipeline-module-status.status-done { color:#06d6a0; }
+  .pipeline-module-status.status-live { color:#6bbcff; }
+  .pipeline-module-status.status-pending { color:var(--muted); }
+  .pipeline-module-status.status-skipped { color:#ffd166; }
   .pipeline-phase-head { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
   .pipeline-phase-head>span { color:var(--accent2); font:10px var(--mono); }
   .pipeline-phase-head h4 { margin:0; font-size:12px; }
@@ -445,6 +454,22 @@
   .asset-nav-btn span { font:9px var(--mono); background:rgba(124,106,255,.12); padding:1px 5px; border-radius:4px; }
   .asset-view { display:none; gap:6px; }
   .asset-view.active { display:grid; }
+
+  /* Consolidated recon sub-nav (Pipeline tab) — same interaction as .asset-nav, distinct
+     namespace so both can coexist in the DOM without id/selector collisions. */
+  .recon-nav-wrap { margin-top:4px; }
+  .recon-subnav { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid var(--border); margin-bottom:10px; }
+  .recon-subnav-btn { border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); padding:9px 12px; font:600 11px var(--sans); white-space:nowrap; cursor:pointer; }
+  .recon-subnav-btn:hover { color:var(--text); }
+  .recon-subnav-btn.active { color:var(--accent2); border-bottom-color:var(--accent2); }
+  .recon-subnav-btn span { font:9px var(--mono); background:rgba(124,106,255,.12); padding:1px 5px; border-radius:4px; }
+  .recon-subnav-group { align-self:center; font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; padding:0 6px 0 2px; white-space:nowrap; }
+  .recon-subnav-group:not(:first-child) { border-left:1px solid var(--border); margin-left:2px; padding-left:8px; }
+  .recon-subview { display:none; }
+  .recon-subview.active { display:block; }
+  .recon-table th,.recon-table td { padding:7px 10px; font-size:12px; }
+  .recon-table td.mono-tiny { font-family:var(--mono); }
+  .recon-table .truncate-value { max-width:280px; }
   .asset-data-row { display:grid; grid-template-columns:auto minmax(130px,1fr) minmax(130px,2fr) minmax(70px,.5fr); gap:10px; align-items:center; border:1px solid var(--border); border-radius:7px; background:var(--bg3); padding:9px 11px; font-size:11px; min-width:0; }
   .asset-data-row strong,.asset-data-row code,.asset-data-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .truncate-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
@@ -452,8 +477,7 @@
   .compact-form { margin-top:6px; }
   .compact-form input { min-width:120px; flex:1; }
   @media(max-width:700px){
-    .pipeline-control-row { align-items:stretch; flex-direction:column; }
-    .pipeline-header-actions,.pipeline-header-actions form,.pipeline-header-actions button { width:100%; }
+    .pipeline-section-heading { flex-wrap:wrap; }
     .pipeline-stats { grid-template-columns:repeat(2,1fr); }
     .pipeline-lower-grid { grid-template-columns:1fr; }
     .asset-data-row { grid-template-columns:auto minmax(0,1fr); }
@@ -480,6 +504,28 @@
     <div class="prog-hero-banner">
       <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">← Programs</a>
       <div class="prog-banner-actions">
+        {% set state = active_pipeline_state %}
+        {% if state %}
+          <span class="pipeline-run-state state-{{ state.status }}" title="Recon pipeline run {{ state.run_id }}">{{ state.status.replace('_',' ') }}</span>
+        {% endif %}
+        {% if state and state.status not in ['completed','completed_with_errors','failed'] %}
+          {% if state.status == 'paused' or state.pause_requested %}
+            <form method="POST" action="{{ url_for('programs.resume_pipeline', pid=program.id, run_id=state.run_id) }}">
+              <button class="btn btn-primary btn-sm" type="submit" title="Resume the paused recon pipeline">Resume scan</button>
+            </form>
+          {% else %}
+            <form method="POST" action="{{ url_for('programs.pause_pipeline', pid=program.id, run_id=state.run_id) }}">
+              <button class="btn btn-ghost btn-sm" type="submit" title="Pause the running recon pipeline at the next checkpoint">Pause scan</button>
+            </form>
+          {% endif %}
+        {% else %}
+          <form method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
+            <button class="btn btn-primary btn-sm" type="submit"
+              title="{{ 'Start scoped recon against in-scope targets' if scoped_targets else 'No scoped targets found — check the Scope tab' }}"
+              {% if not scoped_targets %}disabled{% endif %}>Start scoped recon</button>
+          </form>
+        {% endif %}
+        <span class="prog-banner-sep" aria-hidden="true"></span>
         <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-ghost btn-sm">+ Finding</a>
         <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit</a>
       </div>
@@ -1345,6 +1391,14 @@
       item.setAttribute('aria-selected', item === button ? 'true' : 'false');
     });
     document.querySelectorAll('.asset-view').forEach(view => view.classList.toggle('active', view.id === `asset-view-${button.dataset.assetView}`));
+  }));
+
+  document.querySelectorAll('.recon-subnav-btn').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('.recon-subnav-btn').forEach(item => {
+      item.classList.toggle('active', item === button);
+      item.setAttribute('aria-selected', item === button ? 'true' : 'false');
+    });
+    document.querySelectorAll('.recon-subview').forEach(view => view.classList.toggle('active', view.id === `recon-view-${button.dataset.reconView}`));
   }));
 
   document.querySelectorAll('.pipeline-run').forEach(run => {
