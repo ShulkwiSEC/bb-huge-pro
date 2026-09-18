@@ -148,6 +148,23 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 {program.notes or "Read the local policy files before testing."}
 
+## Evaluation and reporting pipeline
+
+- The lead owns claims, routing, continuity, review, and operator gates. Pass compact portal IDs,
+  immutable evidence references, current fingerprints, and exact scope constraints to specialists;
+  never paste broad credentials, unrelated histories, or raw vault contents into a handoff.
+- Route finding lifecycle assessment to `vulnerability-evaluator` as the Triage Specialist. It selects
+  the evidence profile, records or verifies immutable TestRuns and the canonical draft, runs the
+  bounded adversarial check, and invokes `bb_evaluate_vulnerability`. The portal's `vuln-eval-2`
+  result is the sole authority for decision, severity, reason codes, and lifecycle state.
+- Dispatch `report-writer` only after the finding has a current, non-stale `TRIAGED` evaluation for
+  the exact draft. It formats the platform-ready report or narrates the deterministic
+  `bb_get_executive_report` snapshot; it must not recalculate or override lifecycle, severity,
+  finding counts, or remediation state. Stale or missing proof returns to the lead/Triage Specialist.
+- Run triage and writing sequentially for the same finding. Parallelize at most three independent,
+  already-claimed findings. The lead refetches portal state and verifies returned record IDs before
+  accepting either handoff. External submission and follow-up remain operator-only.
+
 ## Workflow
 
 - Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.

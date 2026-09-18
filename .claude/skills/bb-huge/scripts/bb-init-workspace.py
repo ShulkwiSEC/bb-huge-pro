@@ -83,6 +83,26 @@ execution. After actually trying a method, record one safe feedback signal with
 feedback with `bb script score <method>`. Never put secrets, PII, tokens, or raw
 target data in feedback.
 {SCRIPT_LIBRARY_END}"""
+SPECIALIST_PIPELINE_START = "<!-- bb-huge:specialist-pipeline:start -->"
+SPECIALIST_PIPELINE_END = "<!-- bb-huge:specialist-pipeline:end -->"
+SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
+## Evaluation and reporting pipeline
+- The lead owns claims, routing, continuity, review, and operator gates. Handoffs
+  contain compact portal IDs, immutable evidence references, current fingerprints,
+  and exact scope constraints—not broad credentials or pasted histories.
+- Route finding lifecycle assessment to `vulnerability-evaluator` as the Triage
+  Specialist. It prepares evidence-profile inputs and invokes
+  `bb_evaluate_vulnerability`; the portal's `vuln-eval-2` result alone owns the
+  decision, severity, reason codes, and lifecycle state.
+- Dispatch `report-writer` only for a current, non-stale `TRIAGED` evaluation and
+  its exact draft. It formats the platform report or narrates the authoritative
+  `bb_get_executive_report` snapshot without recalculating or overriding technical
+  state. Stale or missing proof returns to the lead/Triage Specialist.
+- Triage and writing are sequential for one finding. At most three independent,
+  already-claimed findings may run in parallel. The lead refetches portal state and
+  verifies returned IDs before accepting a handoff. External submission and
+  follow-up remain operator-only.
+{SPECIALIST_PIPELINE_END}"""
 
 
 def api_get(path: str) -> dict:
@@ -306,6 +326,8 @@ bb-huge MCP tools. Capture observations first, promote verified hypotheses, and
 create one evidence-backed finding per report. Report submission and external
 follow-up require operator approval.
 
+{SPECIALIST_PIPELINE_BLOCK}
+
 ## Memory Protocol (query before you build, write before you leave)
 Four modules, gated by where you are in the hunt, not by session boot alone.
 Re-enter a module whenever its trigger recurs (new asset, new tech, new vuln
@@ -393,6 +415,14 @@ def merge_script_library_block(text: str) -> str:
     return text.rstrip() + "\n\n" + SCRIPT_LIBRARY_BLOCK + "\n"
 
 
+def merge_specialist_pipeline_block(text: str) -> str:
+    if SPECIALIST_PIPELINE_START in text and SPECIALIST_PIPELINE_END in text:
+        before, rest = text.split(SPECIALIST_PIPELINE_START, 1)
+        _, after = rest.split(SPECIALIST_PIPELINE_END, 1)
+        return before.rstrip() + "\n\n" + SPECIALIST_PIPELINE_BLOCK + after
+    return text.rstrip() + "\n\n" + SPECIALIST_PIPELINE_BLOCK + "\n"
+
+
 FILES = {
     "AGENTS.md": (render_agents_md, None),
     "CLAUDE.local.md": (render_claude_local, None),
@@ -454,7 +484,9 @@ def main() -> None:
         if dest.exists() and not args.force:
             if filename == "AGENTS.md":
                 original = dest.read_text(encoding="utf-8")
-                merged = merge_script_library_block(merge_continuity_block(original))
+                merged = merge_specialist_pipeline_block(
+                    merge_script_library_block(merge_continuity_block(original))
+                )
                 if merged != original:
                     dest.write_text(merged, encoding="utf-8")
                     updated.append(filename)
@@ -497,12 +529,16 @@ def _selftest() -> None:
     assert "memory/programs/acme/" in agents
     assert "hunt-<class>" in agents
     assert SCRIPT_LIBRARY_START in agents
+    assert SPECIALIST_PIPELINE_START in agents
+    assert "vulnerability-evaluator" in agents
+    assert "bb_get_executive_report" in agents
     assert "bb script rate" in agents
     assert "## Scope Guard" in agents
     assert "## Hard Program Rules" in agents
     assert "## Your identity (tri-harness)" in agents
     assert merge_continuity_block("custom\n").startswith("custom\n")
     assert merge_script_library_block("custom\n").startswith("custom\n")
+    assert merge_specialist_pipeline_block("custom\n").startswith("custom\n")
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
     assert "DoS" in render_out_of_scope_txt(sample)

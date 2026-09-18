@@ -2248,10 +2248,12 @@ def get_evaluation_manifest():
 @api_key_required
 def create_test_run(fid):
     from ..vuln_eval import EvaluationV2Error, record_test_run
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = record_test_run(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+        row = record_test_run(finding, request.get_json(force=True) or {})
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict()), 201
 
 
@@ -2268,11 +2270,12 @@ def list_test_runs(fid):
 def evaluate_finding_v2(fid):
     from ..vuln_eval import EvaluationV2Error, evaluate
     data = request.get_json(force=True) or {}
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = evaluate(Finding.query.get_or_404(fid), data, data.get("actor") or "manual",
-                       data.get("origin") or "api")
+        row = evaluate(finding, data, data.get("actor") or "manual", data.get("origin") or "api")
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict(False)), 201
 
 
@@ -2286,12 +2289,14 @@ def transition_finding_v2(fid):
         return jsonify({"error": {"code": "SPECIALIZED_TRANSITION_REQUIRED",
                                   "message": "Decision, remediation, retest, reopen, and resolution states are applied only by their authoritative service."}}), 409
     evaluation = VulnerabilityEvaluation.query.get(data.get("evaluation_id")) if data.get("evaluation_id") else None
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = transition(Finding.query.get_or_404(fid), to_state,
+        row = transition(finding, to_state,
                          data.get("reason_code") or "OPERATOR_TRANSITION",
                          data.get("actor") or "manual", data.get("origin") or "api", evaluation)
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict()), 201
 
 
@@ -2308,10 +2313,12 @@ def finding_activity(fid):
 @api_key_required
 def add_platform_outcome(fid):
     from ..vuln_eval import EvaluationV2Error, record_platform_outcome
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = record_platform_outcome(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+        row = record_platform_outcome(finding, request.get_json(force=True) or {})
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict()), 201
 
 
@@ -2319,10 +2326,12 @@ def add_platform_outcome(fid):
 @api_key_required
 def add_remediation(fid):
     from ..vuln_eval import EvaluationV2Error, create_remediation
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = create_remediation(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+        row = create_remediation(finding, request.get_json(force=True) or {})
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict()), 201
 
 
@@ -2330,10 +2339,12 @@ def add_remediation(fid):
 @api_key_required
 def add_retest(fid):
     from ..vuln_eval import EvaluationV2Error, create_retest
+    finding = Finding.query.get_or_404(fid)
     try:
-        row = create_retest(Finding.query.get_or_404(fid), request.get_json(force=True) or {})
+        row = create_retest(finding, request.get_json(force=True) or {})
     except EvaluationV2Error as exc:
         return _v2_failure(exc)
+    _refresh_program_workspace(finding.program_id)
     return jsonify(row.to_dict()), 201
 
 

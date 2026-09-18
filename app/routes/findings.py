@@ -240,7 +240,7 @@ def list_findings():
 @login_required
 def detail(fid):
     from ..evaluation import evaluation_is_stale
-    from ..vuln_eval import canonical_report_sections
+    from ..vuln_eval import activity_feed, canonical_report_sections
 
     finding = Finding.query.get_or_404(fid)
     programs = Program.query.order_by(Program.name).all()
@@ -262,6 +262,7 @@ def detail(fid):
         artifacts=artifacts,
         related_work=related_work,
         evaluations=[row.to_dict(evaluation_is_stale(row)) for row in evaluations],
+        evaluation_activity=activity_feed(finding),
         report_drafts=finding.report_drafts,
         report_content=canonical_report_sections(finding),
     )

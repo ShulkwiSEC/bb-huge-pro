@@ -1280,16 +1280,24 @@ class VulnerabilityLifecycleEvent(db.Model):
         self._snapshot = _dump_json(value, {})
 
     def to_dict(self):
+        snapshot = self.snapshot
         if self.event_type == "STATE_TRANSITION":
             before = (self.from_state or "unknown").replace("_", " ").title()
             after = (self.to_state or "unknown").replace("_", " ").title()
-            message = f"Status changed: {before} → {after}"
+            title = f"State changed to {after}"
+            detail = f"{before} → {after} · {self.reason_code.replace('_', ' ').title()}"
         elif self.event_type == "SEVERITY_ADJUSTED":
-            message = "Severity changed"
+            extra = snapshot.get("extra") or {}
+            after = str(extra.get("after") or snapshot.get("severity_after") or "updated").title()
+            before = str(extra.get("before") or snapshot.get("severity_before") or "previous").title()
+            title = f"Severity adjusted to {after}"
+            detail = f"{before} → {after} · Evidence-backed CVSS calculation"
         elif self.event_type == "TEST_RUN_RECORDED":
-            message = "Validation evidence recorded"
+            title, detail = "Validation evidence added", "A reproducible test run was recorded."
         elif self.event_type == "PLATFORM_OUTCOME_RECORDED":
-            message = "Platform outcome recorded"
+            title, detail = "Platform outcome updated", "Submission and bounty tracking were updated."
+        elif self.event_type == "TRIAGE_RESPONSE_POSTED" and self.reason_code == "VALIDATED":
+            title, detail = "Devil's Advocate Check: Passed", "No decisive benign explanation remained."
         else:
             messages = {
                 "REPORT_SUBMITTED": "Report submitted",
@@ -1304,15 +1312,23 @@ class VulnerabilityLifecycleEvent(db.Model):
                 "REPORT_REOPENED": "Report reopened",
                 "REPORT_RESOLVED": "Report resolved",
             }
-            message = messages.get(self.event_type, self.event_type.replace("_", " ").title())
+            title = messages.get(self.event_type, self.event_type.replace("_", " ").title())
+            detail = self.reason_code.replace("_", " ").title()
+            if self.event_type == "DUPLICATE_REVIEW_COMPLETED" and self.reason_code == "NOT_DUPLICATE":
+                detail = "No finding with the same root cause and remediation was found."
+            elif self.event_type == "TRIAGE_RESPONSE_POSTED":
+                decision = str(snapshot.get("decision") or "reviewed").replace("_", " ").title()
+                title, detail = f"Evaluation completed: {decision}", detail
+        message = title
         return {
             "id": self.id, "finding_id": self.finding_id, "event_type": self.event_type,
             "from_state": self.from_state, "to_state": self.to_state,
             "reason_code": self.reason_code, "evaluation_id": self.evaluation_id,
-            "actor": self.actor, "origin": self.origin, "snapshot": self.snapshot,
-            "message": message,
+            "actor": self.actor, "origin": self.origin, "snapshot": snapshot,
+            "message": message, "title": title, "detail": detail,
             "event_hash": self.event_hash,
             "created_at": self.created_at.isoformat() if self.created_at else None,
+            "display_time": self.created_at.strftime("%b %-d, %Y · %H:%M UTC") if self.created_at else "",
         }
 
 

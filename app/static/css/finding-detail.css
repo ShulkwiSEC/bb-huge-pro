@@ -158,7 +158,7 @@
 .empty-state strong { color:var(--text); }
 .empty-state--large { align-items:center; justify-content:center; min-height:210px; text-align:center; }
 .empty-glyph { margin-bottom:5px; color:var(--muted); font:20px var(--mono); }
-.evaluation-verdict { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border:1px solid var(--border); border-radius:8px; }
+.evaluation-verdict { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); border:1px solid var(--border); border-radius:8px; }
 .evaluation-verdict > div { padding:14px; }
 .evaluation-verdict > div + div { border-left:1px solid var(--border); }
 .evaluation-verdict span { display:block; margin-bottom:4px; color:var(--muted); font:700 9px var(--mono); text-transform:uppercase; }
@@ -180,6 +180,17 @@
 .evaluation-review .btn,.evaluation-run .btn { margin-top:12px; }
 .evaluation-history > div { display:grid; grid-template-columns:60px minmax(180px,.6fr) minmax(0,1fr); gap:10px; padding:7px 0; border-top:1px solid var(--border); }
 .evaluation-history span { color:var(--muted); overflow-wrap:anywhere; }
+.evaluation-history summary { cursor:pointer; font-weight:600; }
+.evaluation-activity { margin-top:12px; padding:16px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; }
+.evaluation-activity h3 { margin-bottom:12px; font-size:13px; }
+.activity-stream { margin:0; padding:0; list-style:none; }
+.activity-stream li { position:relative; display:grid; grid-template-columns:14px minmax(0,1fr); gap:10px; padding:0 0 16px; }
+.activity-stream li:not(:last-child)::before { content:""; position:absolute; top:10px; bottom:0; left:5px; width:1px; background:var(--border2); }
+.activity-stream li:last-child { padding-bottom:0; }
+.activity-dot { position:relative; z-index:1; width:11px; height:11px; margin-top:3px; border:2px solid var(--accent2); border-radius:50%; background:var(--bg3); }
+.activity-copy strong { display:block; font-size:13px; }
+.activity-copy p { margin:3px 0 4px; color:var(--muted); font-size:12px; line-height:1.45; }
+.activity-copy small { color:var(--muted); font:10px var(--mono); }
 .hypothesis-card { display:flex; gap:14px; padding:16px; background:var(--bg3); border:1px solid var(--border); border-radius:8px; }
 .hypothesis-card__index { flex:none; color:var(--accent2); font:700 10px var(--mono); }
 .hypothesis-card h3 { font-size:15px; }

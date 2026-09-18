@@ -185,6 +185,12 @@ This script creates: `CLAUDE.local.md`, `README.md`, `Scope.txt`, `Out-of-Scope.
 `Policy.txt`, `Rewards.txt`, `scope.yaml`, `notes.md`, `recon/`, `findings/`, `reports/`.
 It is idempotent — safe to re-run; skips files that already exist unless `--force`.
 
+The portal-managed `CLAUDE.md` and initializer-managed `AGENTS.md` both carry the
+same evaluation/reporting contract: route lifecycle assessment through
+`vulnerability-evaluator` as the Triage Specialist, then dispatch `report-writer`
+only for a current non-stale `TRIAGED` evaluation. Executive prose consumes
+`bb_get_executive_report`; agents never recalculate its authoritative metrics.
+
 ### Step 6 — Attach Recon Sources
 
 ```bash
