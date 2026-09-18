@@ -182,6 +182,22 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(data["counts"]["open_hypotheses"], 1)
         self.assertEqual(data["target_context"]["data"]["auth"], "cookie")
 
+    def test_program_brief_includes_policy_gated_recon_tips(self):
+        program = self._post_json("/api/v1/programs", {"name": "Tips Co", "platform": "private"}).get_json()
+        pid = program["id"]
+        self._put_json(f"/api/v1/programs/{pid}/context", {
+            "data": {"policy": {"prohibited_testing_methods": ["automated_scanners"]}},
+        })
+        recon_dir = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"], "recon", "js_miner")
+        os.makedirs(recon_dir, exist_ok=True)
+        with open(os.path.join(recon_dir, "endpoints.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"path": "/api/v1/user", "bundle_url": "https://tips.test/app.js"}) + "\n")
+
+        data = self._get(f"/api/v1/programs/{pid}/brief").get_json()
+        tips = data["recommended_next_actions"]
+        self.assertTrue(tips)
+        self.assertNotIn("ffuf", tips[0]["tip"].lower())
+
     def test_mcp_save_context_round_trip_preserves_one_data_layer(self):
         program = self._post_json("/api/v1/programs", {"name": "Context Target"}).get_json()
         pid = program["id"]

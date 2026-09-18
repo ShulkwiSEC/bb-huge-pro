@@ -274,6 +274,45 @@ stage; `recon/` has no such symlink, so its `graphify-out/` is a genuinely
 isolated directory. `bb recon query <question>` (no `--program`) is unchanged
 and still reads the shared root graph.
 
+## Smart Tips (recommended next actions)
+
+`app/recon_tips.py::generate_tips(recon_dir, policy)` is a pure function — a
+short fixed list of pattern → tip mappings, not a rule engine — that parses
+the six agent mirror files above and returns concrete, tool-specific
+next-action tips: an `/api/...` path in `js_miner/endpoints.jsonl` yields a
+content-discovery tip, a `?url=`/`?redirect=` path in `historical/urls.jsonl`
+yields an SSRF/open-redirect tip, and (same cost, same data) a row in
+`js_miner/secrets.jsonl` or `misconfigs/cloud_assets.jsonl` yields an
+exposed-secret / cloud-misconfig tip.
+
+Every tip is policy-gated against the program's `TargetContext.data.policy`
+(`prohibited_testing_methods`, e.g. `"automated_scanners"`). `_gate()` fails
+closed like the scope guard: no stored policy at all, or the category is
+explicitly prohibited, both fall back to a manual-equivalent phrasing that
+never names an automated tool (ffuf/gobuster/nuclei/...) — the lead is never
+silently dropped, only reworded to a policy-compliant next step.
+
+Two injection points, both driven by the same `generate_tips()` call:
+
+- `GET /programs/<id>/brief` (`app/routes/api.py::get_program_brief`) adds a
+  `"recommended_next_actions"` field, computed from
+  `ensure_program_workspace(program) / "recon"` and the program's stored
+  policy on every call — this is the standard context-load call every agent
+  already makes at session start. `mcp_server.py`'s `bb_get_program_brief` is
+  a pure `api_get` passthrough, so it needed no dispatch change, only a
+  description update naming the new field.
+- `write_agent_mirror()` also calls `_write_next_actions_md()` (same place it
+  regenerates `RECON_INDEX.generated.md`), writing
+  `programs/<slug>/recon/NEXT_ACTIONS.generated.md` so an agent can `cat` it
+  without an MCP round-trip
+  (`.claude/agent-memory/lead-orchestrator/feedback_agent_file_interface.md`).
+  Only written when there is at least one tip (same "skip if nothing to say"
+  convention as `RECON_INDEX.generated.md`).
+
+Tests: `tests/test_recon_tips.py` (pure detector + policy-gate unit tests) and
+`tests/test_api.py::test_program_brief_includes_policy_gated_recon_tips`
+(API-level, asserts the field is present and never names `ffuf`).
+
 ## Known operational constraints
 
 - `checkpoint/state.py::_binary(name)` is the single choke point every stage

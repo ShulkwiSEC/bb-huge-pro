@@ -78,3 +78,27 @@ scale. Full detail: `documentations/system/20-recon-engine.md` "Auto-sync
 trigger" and "Agent-facing mirror tree" sections; tests in
 `tests/test_recon_sync.py` (auto-sync, mirror dedup-across-resume,
 kill-mid-callback-then-resume).
+
+**2026-09-19 follow-up (Smart Tips / recommended-next-actions engine):** a
+prior agent session was killed mid-task leaving `app/recon_tips.py` +
+`tests/test_recon_tips.py` uncommitted plus a matching diff to
+`api.py`/`sync/__init__.py`/`mcp_server.py`/`tests/test_api.py`/this doc. On
+inspection the leftover work was correct and complete, not half-built: field
+names (`path`/`bundle_url` in `js_miner/endpoints.jsonl`,
+`identifier`/`path`/`protocol` in `historical/urls.jsonl`, `template-id`/`host`
+in `misconfigs/cloud_assets.jsonl`) all traced cleanly to the real per-stage
+`execute()` output schemas (`js_miner/__init__.py`, `historical/__init__.py`
+via `app.recon_runner._parse_url`, raw `nuclei -jsonl` passthrough in
+`misconfig/__init__.py`) — kept verbatim. Verified live against the real
+`bmc` program (id 19, `prohibited_testing_methods` includes
+`automated_scanners`): `GET /programs/19/brief` returned a real
+`ssrf_open_redirect` tip derived from its actual `historical/urls.jsonl` data,
+correctly reworded to the manual-equivalent phrasing with no automated tool
+named. Commit: see CHANGELOG 2026-09-19.
+
+Gotcha for next time a mirror-file consumer is written: `write_agent_mirror()`
+merges each stage's raw `run_dir/OUTPUT_FILES[stage]` rows straight into the
+`programs/<slug>/recon/**/*.jsonl` mirror — it does **not** go through
+`_map_rows()` (that transform only runs in `push_pipeline()`, for the
+portal-entity import path). Read the stage's `execute()` for the real mirror
+row schema, not `_map_rows()`.

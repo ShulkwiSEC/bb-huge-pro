@@ -711,7 +711,7 @@ TOOLS = [
     },
     {
         "name": "bb_get_program_brief",
-        "description": "Get a compact briefing for a program: scope, saved context, recent findings, recent recon, open observations, and open hypotheses.",
+        "description": "Get a compact briefing for a program: scope, saved context, recent findings, recent recon, open observations, open hypotheses, and recommended_next_actions (policy-gated Smart Tips derived from the recon mirror files).",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
