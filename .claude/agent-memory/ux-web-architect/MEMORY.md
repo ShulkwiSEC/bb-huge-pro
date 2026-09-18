@@ -1,0 +1,1 @@
+- [Full-page screenshot scroll quirk](reference_fullpage_screenshot_scroll_quirk.md) — base.html's html/body CSS makes body the real scroller; Playwright full_page + window.scrollTo silently miss content below one viewport, scroll document.body.scrollTop instead.

@@ -1,0 +1,66 @@
+{# Consolidated recon data browser: one pill sub-nav across every category this
+   engine actually produces (asset kinds, endpoints, ReconEntry categories),
+   backed by the shared category_table macro. #}
+{% from "programs/tabs/_category_table.html" import category_table %}
+{% set asset_groups = assets|groupby('kind') %}
+
+{% macro _asset_row(a) -%}
+<tr>
+  <td class="truncate-value" title="{{ a.identifier }}">{{ a.identifier }}</td>
+  <td>{{ a.environment }}</td>
+  <td>{% if a.live and a.last_status_code %}live · {{ a.last_status_code }}{% elif a.live %}live{% elif a.live is sameas false %}offline{% else %}unknown{% endif %}</td>
+</tr>
+{%- endmacro %}
+
+{% macro _endpoint_row(e) -%}
+<tr>
+  <td>{{ e.method }}</td>
+  <td class="truncate-value" title="{{ e.asset.identifier }}">{{ e.asset.identifier }}</td>
+  <td class="truncate-value mono-tiny" title="{{ e.path }}">{{ e.path }}</td>
+  <td>{{ e.discovered_by or '—' }}</td>
+</tr>
+{%- endmacro %}
+
+{% macro _recon_row(entry) -%}
+<tr>
+  <td class="truncate-value" title="{{ entry.value }}">{{ entry.value }}</td>
+  <td>{{ entry.source or '—' }}</td>
+  <td class="truncate-value" title="{{ entry.notes or entry.value }}">{{ entry.notes or '—' }}</td>
+</tr>
+{%- endmacro %}
+
+<div class="recon-nav-wrap">
+  {% if asset_groups or endpoints or recon_grouped %}
+    <nav class="recon-subnav" aria-label="Recon data categories">
+      {% if asset_groups %}<span class="recon-subnav-group">Assets</span>{% endif %}
+      {% for kind, rows in asset_groups %}
+        <button type="button" class="recon-subnav-btn{% if loop.first %} active{% endif %}" data-recon-view="asset-{{ kind }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ kind.replace('_',' ')|title }} <span>{{ rows|length }}</span></button>
+      {% endfor %}
+      {% if endpoints or recon_grouped %}<span class="recon-subnav-group">Recon</span>{% endif %}
+      {% if endpoints %}
+        <button type="button" class="recon-subnav-btn{% if not asset_groups %} active{% endif %}" data-recon-view="endpoints" aria-selected="{{ 'true' if not asset_groups else 'false' }}">Endpoints <span>{{ endpoints|length }}</span></button>
+      {% endif %}
+      {% for category, entries in recon_grouped|dictsort %}
+        <button type="button" class="recon-subnav-btn{% if not asset_groups and not endpoints and loop.first %} active{% endif %}" data-recon-view="recon-{{ category }}" aria-selected="{{ 'true' if (not asset_groups and not endpoints and loop.first) else 'false' }}">{{ category.replace('_',' ')|title }} <span>{{ entries|length }}</span></button>
+      {% endfor %}
+    </nav>
+
+    {% for kind, rows in asset_groups %}
+      <div class="recon-subview{% if loop.first %} active{% endif %}" id="recon-view-asset-{{ kind }}">
+        {{ category_table(['Identifier','Environment','Status'], rows, _asset_row, 'No ' ~ kind ~ ' assets recorded.') }}
+      </div>
+    {% endfor %}
+    {% if endpoints %}
+      <div class="recon-subview{% if not asset_groups %} active{% endif %}" id="recon-view-endpoints">
+        {{ category_table(['Method','Asset','Path','Discovered By'], endpoints, _endpoint_row, 'No endpoints recorded yet.') }}
+      </div>
+    {% endif %}
+    {% for category, entries in recon_grouped|dictsort %}
+      <div class="recon-subview{% if not asset_groups and not endpoints and loop.first %} active{% endif %}" id="recon-view-recon-{{ category }}">
+        {{ category_table(['Value','Source','Notes'], entries, _recon_row, 'No ' ~ category ~ ' entries recorded yet.') }}
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="muted-box">No recon data synchronized yet. Start scoped recon to populate assets, endpoints, and categorized entries here.</div>
+  {% endif %}
+</div>

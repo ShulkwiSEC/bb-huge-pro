@@ -1,0 +1,58 @@
+{% set state = active_pipeline_state %}
+<section class="pipeline-dashboard{% if state %} pipeline-run{% endif %}"
+  {% if state %}data-run-id="{{ state.run_id }}" data-state-seq="{{ state.state_seq }}" data-state-url="{{ url_for('programs.pipeline_state', pid=program.id, run_id=state.run_id) }}"{% endif %}>
+
+  <div class="pipeline-progress-head"><span>Phase {{ pipeline_progress.phase }} of {{ pipeline_progress.total }}</span><strong>{{ pipeline_progress.percent }}%</strong></div>
+  <div class="pipeline-progress" role="progressbar" aria-label="Global scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pipeline_progress.percent }}"><span style="width:{{ pipeline_progress.percent }}%"></span></div>
+
+  {% if pipeline_metrics %}
+    <div class="pipeline-stats" aria-label="Collected recon data">
+      {% for metric in pipeline_metrics %}<div class="pipeline-stat"><strong>{{ metric.value }}</strong><span>{{ metric.label }}</span></div>{% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="pipeline-section-heading">
+    <div><span>Execution map</span><h3>Pipeline modules</h3></div>
+    {% if state %}
+      <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=state.run_id) }}">
+        <input type="hidden" name="direction" value="both">
+        <button class="btn btn-ghost btn-sm" type="submit" title="Recon and assets sync automatically as each unit commits — use this only to force a resync or re-pull the portal mirror">Force resync</button>
+      </form>
+    {% endif %}
+  </div>
+  <div class="pipeline-grid">
+    {% for phase in pipeline_phases %}
+      <article class="pipeline-phase phase-{{ phase.status }}">
+        <div class="pipeline-phase-head"><span>0{{ loop.index }}</span><h4>{{ phase.label }}</h4></div>
+        <div class="pipeline-modules">
+          {% for module in phase.modules %}
+            <div class="pipeline-module">
+              <span class="module-indicator status-{{ module.status|lower }}" aria-hidden="true"></span>
+              <code>{{ module.name }}</code>
+              <span class="pipeline-module-status status-{{ module.status|lower }}">{{ module.status }}</span>
+            </div>
+          {% endfor %}
+        </div>
+        {% if phase.output_file %}<div class="pipeline-output"><code>{{ phase.output_file }}</code><span>{{ phase.count }} rows</span></div>{% endif %}
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="pipeline-lower-grid">
+    <section class="pipeline-terminal-wrap">
+      <div class="pipeline-section-heading"><div><span>Live activity</span><h3>Current module log</h3></div><span class="terminal-live-dot"></span></div>
+      <div class="pipeline-terminal" role="log" aria-live="polite" aria-label="Pipeline activity log">
+        {% if state and state.activity %}
+          {% for event in state.activity[-16:] %}<div><time>{{ event.at[11:19] }}</time><span class="terminal-stage">{{ event.stage }}</span><span>{{ event.message }}</span></div>{% endfor %}
+        {% else %}<div><time>--:--:--</time><span class="terminal-stage">pipeline</span><span>Ready. Start recon to stream activity.</span></div>{% endif %}
+      </div>
+    </section>
+    <aside class="pipeline-runs-panel">
+      <div class="pipeline-section-heading"><div><span>Run history</span><h3>Scope-derived runs</h3></div></div>
+      {% for job in recon_jobs if job.run_id %}
+        {% set run = pipeline_states.get(job.run_id) %}
+        <div class="pipeline-target-row"><span class="module-indicator status-{{ 'live' if run and run.status == 'running' else 'done' if run and run.status in ['completed','completed_with_errors'] else 'pending' }}"></span><div><strong>{{ run.target if run else job.run_id }}</strong><span>{{ (run.status if run else job.status).replace('_',' ') }}</span></div></div>
+      {% else %}<div class="muted-box">No runs yet.</div>{% endfor %}
+    </aside>
+  </div>
+</section>

@@ -1,0 +1,18 @@
+{# Reusable compact data table for one recon category.
+   columns: list[str] header labels.
+   entries: list of model rows.
+   row_macro: a macro (defined by the caller) taking one entry and rendering a <tr>. #}
+{% macro category_table(columns, entries, row_macro, empty_text='No records yet.') %}
+  {% if entries %}
+    <div class="table-wrap">
+      <table class="recon-table">
+        <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for entry in entries %}{{ row_macro(entry) }}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="muted-box">{{ empty_text }}</div>
+  {% endif %}
+{% endmacro %}
