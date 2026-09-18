@@ -2,6 +2,20 @@
 
 ## 2026-09-18
 
+- Recon pipeline: added zero-touch auto-sync and an agent-facing mirror tree.
+  `checkpoint/executor.py::execute_run` gained an optional `on_progress(stage,
+  event)` callback fired on every unit commit and stage materialize;
+  `background.py::run_pipeline_job` wires it to call the existing
+  `push_pipeline` (DB) and a new `write_agent_mirror` (workspace) on every
+  firing, so `POST .../pipeline/<run_id>/sync` / `bb recon sync` become
+  optional forced-resync tools instead of a required step. Added
+  `programs/<slug>/recon/{discovery,liveness,historical,js_miner,misconfigs}/*.jsonl` —
+  a persistent, cumulative, natural-key-deduped mirror across every run for a
+  program (distinct from the existing per-run `recon/<run_id>/*.jsonl` files,
+  which are unchanged), scaffolded eagerly at run creation
+  (`ensure_agent_mirrors`) so an agent grepping right after `bb recon start`
+  never hits a missing file. `checkpoint/` still has zero imports of
+  `app.db`/Flask/`sync`.
 - Added the deterministic, resumable five-stage recon pipeline
   (`app/recon_pipeline/`: `discovery`, `liveness`, `historical`, `js_miner`,
   `misconfig` stage packages plus `checkpoint` for the atomic state manifest,

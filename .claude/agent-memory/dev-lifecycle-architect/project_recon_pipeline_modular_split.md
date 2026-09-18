@@ -37,3 +37,30 @@ plus two new coverage gaps I found (blocked_scope, blocked_drift — see
 
 See [[reference_graphify_ignores_gitignored_memory]] for a gap found while
 building the `graph/` package's required self-check.
+
+**2026-09-18 follow-up (zero-touch auto-sync + agent mirror tree):** the
+operator's two asks composed cleanly onto the existing shape without touching
+the boundary. `execute_run` (checkpoint/executor.py) took one new optional
+`on_progress(stage, event)` callback, called after `_commit_unit` and after
+`_materialize` — still just an opaque callable, so `checkpoint/` still imports
+nothing from `app.db`/Flask/`sync` (verified by grep, not just asserted).
+`background.py::run_pipeline_job` (the one choke point both UI and API/CLI
+funnel through via `_start_pipeline_thread`) builds the actual callback and is
+the only place that needed to know about both `execute_run` and `sync`. Zero
+new cursor/lock machinery was needed for either requirement: push's existing
+per-kind `sync.push.<kind>` cursor is already atomic-per-batch, so firing it
+on every commit for free-riding real-time DB sync required no new
+concurrency reasoning; the new cumulative agent mirror
+(`programs/<slug>/recon/{discovery,liveness,historical,js_miner,misconfigs}/*.jsonl`,
+distinct from the unchanged per-run `recon/<run_id>/*.jsonl`) skipped a
+cursor entirely — `write_agent_mirror` just reads the stage's already-`_materialize`d
+run file, natural-key-merges into the existing cumulative file, and does one
+full atomic rewrite (`_atomic_write`), which is trivially safe under
+interruption because there's no partial-append state to leave behind. Lesson:
+when a stage already computes a deduped, complete-so-far output on every
+materialize, a downstream cumulative mirror rarely needs its own cursor — full
+recompute-and-atomic-rewrite is simpler and just as correct at this data
+scale. Full detail: `documentations/system/20-recon-engine.md` "Auto-sync
+trigger" and "Agent-facing mirror tree" sections; tests in
+`tests/test_recon_sync.py` (auto-sync, mirror dedup-across-resume,
+kill-mid-callback-then-resume).

@@ -21,9 +21,12 @@ from .state import (
     _sha256_file,
     _state_lock_path,
     create_run,
+    create_scope_runs,
     load_state,
     mutate_state,
     parse_scope_entries,
+    scope_entries,
+    scope_targets,
 )
 from .executor import STAGE_EXECUTE, STAGE_TOOLS, SystemExecutor, execute_run
 
@@ -51,8 +54,11 @@ __all__ = [
     "_sha256_file",
     "_state_lock_path",
     "create_run",
+    "create_scope_runs",
     "execute_run",
     "load_state",
     "mutate_state",
     "parse_scope_entries",
+    "scope_entries",
+    "scope_targets",
 ]

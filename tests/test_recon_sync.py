@@ -6,8 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import create_app, db
+from app.models import Asset, Endpoint, Program, ReconEntry
 from app.recon_pipeline import execute_run, mutate_state
-from app.recon_pipeline.sync import detect_dual_edit
+from app.recon_pipeline.checkpoint import SimulatedInterruption
+from app.recon_pipeline.sync import AGENT_MIRROR_FILES, detect_dual_edit, push_pipeline, write_agent_mirror
 from tests.test_api import TestConfig
 from tests.test_recon_pipeline import FakeExecutor
 
@@ -39,6 +41,26 @@ class ReconPipelineSyncTest(unittest.TestCase):
     def post(self, path, payload):
         return self.client.post(path, json=payload, headers=self.headers)
 
+    def _start_run(self, name="Auto Sync Target"):
+        program = self.post(
+            "/api/v1/programs",
+            {"name": name, "scope_in": "example.test\n*.example.test"},
+        ).get_json()
+        pid = program["id"]
+        with patch("app.routes.api._start_pipeline_thread"):
+            started = self.post(f"/api/v1/programs/{pid}/recon/pipeline/start", {})
+        run_id = started.get_json()["run_id"]
+        workspace = Path(self.app.config["PROGRAMS_ROOT"]) / program["workspace_slug"]
+        state_path = workspace / "recon" / ".pipeline" / f"{run_id}.json"
+        return pid, workspace, state_path
+
+    def _on_progress(self, program, state_path):
+        def on_progress(stage, event):
+            push_pipeline(program, state_path)
+            if event == "materialize":
+                write_agent_mirror(program, state_path, stage)
+        return on_progress
+
     def test_push_pull_replay_and_generated_mirror_repair(self):
         program = self.post(
             "/api/v1/programs",
@@ -48,12 +70,18 @@ class ReconPipelineSyncTest(unittest.TestCase):
         with patch("app.routes.api._start_pipeline_thread"):
             started = self.post(
                 f"/api/v1/programs/{pid}/recon/pipeline/start",
-                {"target": "example.test"},
+                {},
             )
         self.assertEqual(started.status_code, 202)
         run_id = started.get_json()["run_id"]
         workspace = Path(self.app.config["PROGRAMS_ROOT"]) / program["workspace_slug"]
         state_path = workspace / "recon" / ".pipeline" / f"{run_id}.json"
+        paused = self.post(f"/api/v1/programs/{pid}/recon/pipeline/{run_id}/pause", {})
+        self.assertEqual(paused.status_code, 202)
+        self.assertTrue(paused.get_json()["state"]["pause_requested"])
+        with patch("app.routes.api._start_pipeline_thread"):
+            resumed = self.post(f"/api/v1/programs/{pid}/recon/pipeline/{run_id}/resume", {})
+        self.assertFalse(resumed.get_json()["state"]["pause_requested"])
         execute_run(state_path, ["example.test", "*.example.test"], executor=FakeExecutor())
 
         first = self.post(
@@ -97,9 +125,84 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.client.post("/login", data={"dev_key": self.app.config["DEV_KEY"]})
         page = self.client.get(f"/programs/{pid}#pipeline")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b"Recon Pipeline", page.data)
+        self.assertIn(b'id="pipeline-tab-btn">Pipeline', page.data)
+        self.assertIn(b'id="assets-tab-btn">Assets', page.data)
+        self.assertIn(b'id="recon-tab-btn">Recon', page.data)
+        self.assertNotIn(b'In-scope target', page.data)
+        self.assertIn(b'id="tab-recon"', page.data)
+        self.assertIn(b'id="tab-assets"', page.data)
         self.assertIn(run_id.encode(), page.data)
-        self.assertIn(b"js secret mining", page.data)
+        self.assertIn(b"JS Analysis", page.data)
+        self.assertIn(b"Live activity", page.data)
+
+    def test_auto_sync_reaches_db_and_mirrors_without_a_manual_sync_call(self):
+        pid, workspace, state_path = self._start_run()
+        for relative in AGENT_MIRROR_FILES:
+            mirror_path = workspace / "recon" / relative
+            self.assertTrue(mirror_path.is_file(), f"{relative} not scaffolded at run start")
+            self.assertEqual(mirror_path.read_text(), "")
+
+        with self.app.app_context():
+            program = db.session.get(Program, pid)
+            execute_run(
+                state_path, ["example.test", "*.example.test"],
+                executor=FakeExecutor(), on_progress=self._on_progress(program, state_path),
+            )
+            # No POST .../sync anywhere in this test -- the callback alone must land these rows.
+            self.assertEqual(ReconEntry.query.filter_by(program_id=pid).count(), 2)
+            self.assertEqual(Asset.query.filter_by(program_id=pid).count(), 2)
+            self.assertGreaterEqual(Endpoint.query.count(), 3)
+
+        subdomains = (workspace / "recon" / "discovery" / "subdomains.jsonl").read_text().splitlines()
+        self.assertEqual({json.loads(line)["value"] for line in subdomains}, {"api.example.test", "static.example.test"})
+        secrets = (workspace / "recon" / "js_miner" / "secrets.jsonl").read_text().splitlines()
+        self.assertTrue(secrets)
+        endpoints = (workspace / "recon" / "js_miner" / "endpoints.jsonl").read_text().splitlines()
+        self.assertTrue(endpoints)
+
+    def test_mirror_tree_dedups_across_a_resumed_run(self):
+        pid, workspace, state_path = self._start_run()
+        with self.app.app_context():
+            program = db.session.get(Program, pid)
+            on_progress = self._on_progress(program, state_path)
+            executor = FakeExecutor()
+            executor.arm("discovery")
+            with self.assertRaises(SimulatedInterruption):
+                execute_run(state_path, ["example.test", "*.example.test"], executor=executor, on_progress=on_progress)
+            executor.crash_stage = None
+            execute_run(state_path, ["example.test", "*.example.test"], executor=executor, on_progress=on_progress)
+
+            # A redundant materialize firing (e.g. a retried callback) must not duplicate lines.
+            write_agent_mirror(program, state_path, "discovery")
+            write_agent_mirror(program, state_path, "discovery")
+
+        subdomains = (workspace / "recon" / "discovery" / "subdomains.jsonl").read_text().splitlines()
+        values = [json.loads(line)["value"] for line in subdomains]
+        self.assertEqual(sorted(values), sorted(set(values)))
+        self.assertEqual(len(values), 2)
+
+    def test_kill_mid_auto_sync_callback_then_resume_produces_no_duplicates(self):
+        pid, workspace, state_path = self._start_run()
+        scope = ["example.test", "*.example.test"]
+        with self.app.app_context():
+            program = db.session.get(Program, pid)
+            calls = {"n": 0}
+
+            def flaky_on_progress(stage, event):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    raise RuntimeError("simulated auto-sync crash mid-callback")
+                push_pipeline(program, state_path)
+                if event == "materialize":
+                    write_agent_mirror(program, state_path, stage)
+
+            with self.assertRaises(RuntimeError):
+                execute_run(state_path, scope, executor=FakeExecutor(), on_progress=flaky_on_progress)
+
+            execute_run(state_path, scope, executor=FakeExecutor(), on_progress=self._on_progress(program, state_path))
+
+            self.assertEqual(ReconEntry.query.filter_by(program_id=pid).count(), 2)
+            self.assertEqual(Asset.query.filter_by(program_id=pid).count(), 2)
 
     def test_dual_edit_detection_is_three_way(self):
         self.assertTrue(detect_dual_edit("base", "workspace", "portal"))

@@ -14,7 +14,7 @@ import signal
 import socket
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 from urllib.parse import urlparse
 
 from .. import discovery, historical, js_miner, liveness, misconfig
@@ -63,6 +63,23 @@ STAGE_TOOLS = {
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
 }
+
+
+def _event(state: dict, stage: str, status: str, message: str) -> None:
+    state.setdefault("activity", []).append({"at": _utcnow(), "stage": stage, "status": status, "message": message})
+    state["activity"] = state["activity"][-100:]
+
+
+def _pause_if_requested(state_path: Path) -> dict | None:
+    if not load_state(state_path).get("pause_requested"):
+        return None
+
+    def pause(state):
+        state["status"] = "paused"
+        state["lease_owner"] = None
+        _event(state, "pipeline", "paused", "Paused after the current work unit")
+
+    return mutate_state(state_path, pause)
 
 
 class SystemExecutor:
@@ -198,6 +215,7 @@ def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, 
             "errors": [],
         })
         current["status"] = "running"
+        _event(current, stage, "running", f"Started {stage.replace('_', ' ')}")
 
     return mutate_state(state_path, update)
 
@@ -298,6 +316,7 @@ def _commit_unit(state_path: Path, stage: str, unit: dict, result) -> None:
             current_stage["units"].append(clone)
         for warning in result.warnings:
             current_stage["errors"].append({"unit": owned["id"], "error": warning, "warning": True, "at": _utcnow()})
+        _event(current, stage, "done", f"Committed {owned['id']} · {count} rows")
 
     mutate_state(state_path, committed)
 
@@ -315,6 +334,7 @@ def _fail_unit(state_path: Path, stage: str, seq: int, failure: UnitFailure) -> 
         owned.update(status=status, error_class=type(failure).__name__, error=str(failure), retry_after=failure.retry_after or None, next_retry_at=next_retry)
         current_stage["errors"].append({"unit": owned["id"], "error": str(failure), "recoverable": retry, "at": _utcnow()})
         current_stage["status"] = status if retry else "running"
+        _event(current, stage, status, f"{owned['id']} · {failure}")
     mutate_state(state_path, update)
     return status
 
@@ -330,6 +350,9 @@ def _allowed_items(items: list, snapshot_guard: ScopeGuard, current_guard: Scope
 
 def _aggregate(state_path: Path) -> dict:
     def update(state):
+        if state.get("pause_requested"):
+            state["status"] = "paused"
+            return
         statuses = [stage["status"] for stage in state["stages"].values()]
         if any(status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"} for status in statuses):
             state["status"] = next(status for status in statuses if status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"})
@@ -347,6 +370,7 @@ def execute_run(
     *,
     executor=None,
     drift_override: bool = False,
+    on_progress: Callable[[str, str], None] | None = None,
 ) -> dict:
     """Run or resume all deterministic stages. It never invokes an AI provider."""
     state_path = Path(state_path)
@@ -358,6 +382,7 @@ def execute_run(
         lease.__enter__()
     except ExecutorBusy:
         state = load_state(state_path)
+        state_loaded = True
         state_loaded = True
         state["attached"] = True
         return state
@@ -376,6 +401,9 @@ def execute_run(
         mutate_state(state_path, lambda current: current.update(lease_owner=owner, status="running"))
 
         for stage in STAGES:
+            paused = _pause_if_requested(state_path)
+            if paused:
+                return paused
             state = load_state(state_path)
             stage_state = state["stages"][stage]
             if stage_state["status"] in TERMINAL_STAGE_STATES:
@@ -390,6 +418,9 @@ def execute_run(
             _reconcile_parts(state_path, stage)
 
             while True:
+                paused = _pause_if_requested(state_path)
+                if paused:
+                    return paused
                 state = load_state(state_path)
                 stage_state = state["stages"][stage]
                 unit = next((item for item in stage_state["units"] if item["status"] not in {"committed", "failed", "skipped_scope"}), None)
@@ -411,6 +442,7 @@ def execute_run(
                     owned["attempt"] += 1
                     current["stages"][stage]["status"] = "running"
                     current["lease_owner"]["heartbeat_at"] = _utcnow()
+                    _event(current, stage, "live", f"Running {owned['id']}")
                 mutate_state(state_path, starting)
                 unit = next(item for item in load_state(state_path)["stages"][stage]["units"] if item["seq"] == unit["seq"])
                 try:
@@ -420,13 +452,21 @@ def execute_run(
                         return _aggregate(state_path)
                     continue
                 _commit_unit(state_path, stage, unit, result)
+                if on_progress:
+                    on_progress(stage, "commit")
 
             _materialize(state_path, stage)
             state = load_state(state_path)
             has_errors = any(unit["status"] == "failed" for unit in state["stages"][stage]["units"]) or any(
                 error.get("warning") for error in state["stages"][stage].get("errors", [])
             )
-            mutate_state(state_path, lambda current: current["stages"][stage].update(status="completed_with_errors" if has_errors else "completed"))
+            def finish_stage(current):
+                status = "completed_with_errors" if has_errors else "completed"
+                current["stages"][stage]["status"] = status
+                _event(current, stage, "done", f"Finished {stage.replace('_', ' ')}")
+            mutate_state(state_path, finish_stage)
+            if on_progress:
+                on_progress(stage, "materialize")
         return _aggregate(state_path)
     finally:
         if "lease" in locals() and state_loaded:

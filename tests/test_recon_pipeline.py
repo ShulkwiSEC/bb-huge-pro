@@ -15,6 +15,7 @@ from app.recon_pipeline.checkpoint import (
     _lock,
     _run_dir,
     create_run,
+    create_scope_runs,
     execute_run,
     load_state,
     mutate_state,
@@ -89,6 +90,15 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         )
         self.assertTrue(created)
         return state_path
+
+    def test_scope_ingestion_creates_every_domain_without_manual_targets(self):
+        (self.workspace / "scope.yaml").write_text(
+            "in_scope:\n  - '*.example.test'\n  - 'https://api.other.test/v1'\n  - '192.0.2.1'\nout_of_scope:\n  - '*.blocked.test'\n",
+            encoding="utf-8",
+        )
+        runs = create_scope_runs(self.workspace, 7, "")
+        self.assertEqual([state["target"] for _, state, _ in runs], ["api.other.test", "example.test"])
+        self.assertTrue(all(created for _, _, created in runs))
 
     def test_every_stage_resumes_without_reinvoking_committed_units(self):
         state_path = self.new_run()
@@ -199,6 +209,14 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         resumed = execute_run(state_path, self.scope, executor=executor, drift_override=True)
         self.assertEqual(resumed["status"], "completed")
         self.assertEqual(len(resumed["drift_overrides"]), 1)
+
+    def test_on_progress_fires_per_commit_and_per_stage_materialize(self):
+        state_path = self.new_run()
+        events = []
+        execute_run(state_path, self.scope, executor=FakeExecutor(), on_progress=lambda stage, event: events.append((stage, event)))
+        for stage in STAGES:
+            self.assertIn((stage, "commit"), events)
+            self.assertEqual(events.count((stage, "materialize")), 1)
 
     def test_no_ai_environment_is_required(self):
         state_path = self.new_run()

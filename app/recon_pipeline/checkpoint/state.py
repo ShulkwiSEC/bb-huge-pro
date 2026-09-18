@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -24,6 +25,8 @@ from typing import Callable, Iterable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
+
+import yaml
 
 from app.workspaces import _atomic_write
 
@@ -43,7 +46,7 @@ OUTPUT_FILES = {
     "misconfig_scan": "misconfig.jsonl",
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed"}
-ACTIVE_RUN_STATES = {"pending", "running", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
+ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
 DEFAULT_CHUNKS = {"liveness": 5000, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
 MAX_ATTEMPTS = 3
 
@@ -115,6 +118,54 @@ def parse_scope_entries(scope_text: str) -> list[str]:
         value = match.group(0).rstrip(".)]}")
         entries.append(value)
     return sorted(set(entries))
+
+
+def scope_entries(scope_text: str, workspace: str | Path) -> list[str]:
+    """Resolve authoritative DB scope, falling back to workspace scope files."""
+    entries = parse_scope_entries(scope_text)
+    if entries:
+        return entries
+    workspace = Path(workspace)
+    for name in ("scope.yaml", "scope.generated.yaml"):
+        path = workspace / name
+        if not path.is_file():
+            continue
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        scoped = data.get("in_scope") or data.get("scope_in") or []
+        entries = parse_scope_entries("\n".join(scoped) if isinstance(scoped, list) else str(scoped))
+        if entries:
+            return entries
+    for name in ("Scope.txt", "scope.txt", "scope", "scope.md"):
+        path = workspace / name
+        if path.is_file() and (entries := parse_scope_entries(path.read_text(encoding="utf-8"))):
+            return entries
+    return []
+
+
+def scope_targets(entries: Iterable[str]) -> list[str]:
+    """Turn in-scope wildcard/domain/URL entries into unique pipeline seed hosts."""
+    targets = []
+    for entry in entries:
+        host = _normalize_host(str(entry).strip().removeprefix("*."))
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            if "." in host:
+                targets.append(host)
+    return sorted(set(targets))
+
+
+def create_scope_runs(
+    workspace: str | Path,
+    program_id: int,
+    scope_text: str,
+) -> list[tuple[Path, dict, bool]]:
+    """Create or attach runs for every domain and URL already authorized by scope."""
+    entries = scope_entries(scope_text, workspace)
+    targets = scope_targets(entries)
+    if not targets:
+        raise ScopeBlocked("No in-scope wildcard domains or URLs are available for recon.")
+    return [create_run(workspace, program_id, target, entries) for target in targets]
 
 
 class ScopeGuard:
@@ -310,6 +361,8 @@ def create_run(
             "updated_at": now,
             "completed_at": None,
             "status": "pending",
+            "pause_requested": False,
+            "activity": [{"at": now, "stage": "pipeline", "status": "pending", "message": f"Queued {target} from program scope"}],
             "lease_owner": None,
             "chunk_sizes": {**DEFAULT_CHUNKS, **(chunks or {})},
             "stages": stage_map,

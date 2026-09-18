@@ -1876,11 +1876,11 @@ TOOLS = [
     },
     {
         "name": "bb_start_recon_pipeline",
-        "description": "Start or attach to the deterministic resumable five-stage recon pipeline for an explicitly in-scope target.",
+        "description": "Start or attach to deterministic resumable recon runs for every domain and URL in the program scope.",
         "inputSchema": {
             "type": "object",
-            "required": ["program_id", "target"],
-            "properties": {"program_id": {"type": "integer"}, "target": {"type": "string"}},
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}},
         },
     },
     {
@@ -2592,7 +2592,7 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_start_recon_pipeline":
         pid = args.pop("program_id")
-        return api_post(f"/programs/{pid}/recon/pipeline/start", args)
+        return api_post(f"/programs/{pid}/recon/pipeline/start", {})
 
     elif name == "bb_resume_recon_pipeline":
         pid = args.pop("program_id")

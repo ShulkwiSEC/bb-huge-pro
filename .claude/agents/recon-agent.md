@@ -53,14 +53,14 @@ manually stop an over-scanning recon agent).
 
 ## Instructions
 
-1. Resolve the active `program_id` and confirm the target is explicitly listed in
-   the program's in-scope entries (`bb_get_program_brief`). The pipeline's own
-   scope guard will also reject an out-of-scope target, but check first.
-2. Start the pipeline and capture its `run_id`, then return control — **do not
+1. Resolve the active `program_id` and review its in-scope entries
+   (`bb_get_program_brief`). The engine derives every run target from that scope;
+   never ask the operator to re-enter a domain.
+2. Start the pipeline and capture the returned `runs`, then return control — **do not
    keep this turn alive polling the run**. The background executor owns stage
    progression, retry sleeps, and checkpointing on its own:
    ```
-   bb_start_recon_pipeline(program_id, target)   # or: bb recon start --program <id> --target <target>
+   bb_start_recon_pipeline(program_id)   # or: bb recon start --program <id>
    ```
    Starting for a `(program, target)` that already has an active run attaches to
    it and returns the existing `run_id` instead of spawning a competing writer.

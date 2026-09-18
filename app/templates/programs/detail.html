@@ -388,22 +388,76 @@
     padding:10px 12px; margin-top:10px;
   }
   .log-error { color:#ff8ba0; border-color:rgba(255,77,109,.2); background:rgba(255,77,109,.05); }
-  .pipeline-controls, .pipeline-actions, .compact-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .pipeline-controls { margin-bottom:14px; }
-  .pipeline-controls input { min-width:220px; }
-  .pipeline-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
-  .pipeline-stages { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
-  .pipeline-stages .recon-chip { font-size:10px; }
-  .stage-running, .stage-waiting_rate_limit { border-color:#6bbcff; }
-  .stage-completed { border-color:#06d6a0; }
-  .stage-failed, .stage-blocked_scope, .stage-blocked_drift { border-color:#ff4d6d; }
+  .compact-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pipeline-dashboard { display:grid; gap:22px; }
+  .pipeline-control-row { display:flex; justify-content:space-between; gap:16px; align-items:center; padding-bottom:14px; border-bottom:1px solid var(--border); }
+  .pipeline-control-row>div { display:flex; align-items:center; gap:9px; min-width:0; }
+  .pipeline-control-row code { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pipeline-section-heading>div>span { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; }
+  .pipeline-header-actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .pipeline-progress-head { display:flex; justify-content:space-between; margin-bottom:-14px; color:var(--muted); font-size:11px; }
+  .pipeline-progress-head strong { color:var(--accent2); font-family:var(--mono); }
+  .pipeline-progress { height:7px; border-radius:99px; background:var(--bg3); border:1px solid var(--border); overflow:hidden; }
+  .pipeline-progress span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--accent),#6bbcff); }
+  .pipeline-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+  .pipeline-stat { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:15px; }
+  .pipeline-stat strong { display:block; font:700 22px var(--mono); color:var(--text); }
+  .pipeline-stat span { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.5px; }
+  .pipeline-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .pipeline-section-heading h3 { margin:3px 0 0; font-size:14px; }
+  .pipeline-run-state { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:3px 8px; }
+  .state-running,.state-completed { color:#06d6a0; border-color:rgba(6,214,160,.35); }
+  .state-paused,.state-waiting_rate_limit,.state-completed_with_errors { color:#ffd166; border-color:rgba(255,209,102,.35); }
+  .pipeline-grid { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:10px; overflow-x:auto; padding-bottom:3px; }
+  .pipeline-phase { min-width:150px; background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:12px; }
+  .pipeline-phase.phase-running { border-color:rgba(107,188,255,.45); box-shadow:inset 0 2px #6bbcff; }
+  .pipeline-phase.phase-completed { border-color:rgba(6,214,160,.25); }
+  .pipeline-phase-head { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+  .pipeline-phase-head>span { color:var(--accent2); font:10px var(--mono); }
+  .pipeline-phase-head h4 { margin:0; font-size:12px; }
+  .pipeline-modules { display:grid; gap:7px; }
+  .pipeline-module { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:center; font-size:10px; color:var(--muted); }
+  .pipeline-module code { color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+  .module-indicator { width:7px; height:7px; border-radius:50%; background:#505064; box-shadow:0 0 0 3px rgba(80,80,100,.12); }
+  .module-indicator.status-done { background:#06d6a0; box-shadow:0 0 0 3px rgba(6,214,160,.12); }
+  .module-indicator.status-live { background:#6bbcff; box-shadow:0 0 0 3px rgba(107,188,255,.13); animation:pipeline-pulse 1.6s infinite; }
+  .module-indicator.status-skipped { background:#ffd166; }
+  .pipeline-output { display:flex; justify-content:space-between; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border); color:var(--muted); font-size:9px; }
+  .pipeline-output code { color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+  @keyframes pipeline-pulse { 50% { opacity:.45; } }
+  @media(prefers-reduced-motion:reduce){ .module-indicator.status-live { animation:none; } }
+  .pipeline-lower-grid { display:grid; grid-template-columns:minmax(0,2fr) minmax(230px,1fr); gap:12px; }
+  .pipeline-terminal-wrap,.pipeline-runs-panel { background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:13px; min-width:0; }
+  .terminal-live-dot { width:7px; height:7px; border-radius:50%; background:#06d6a0; }
+  .pipeline-terminal { margin-top:12px; min-height:170px; max-height:250px; overflow:auto; padding:12px; background:#09090d; border:1px solid #24242e; border-radius:7px; font:10.5px/1.7 var(--mono); color:#c7cad1; }
+  .pipeline-terminal>div { display:grid; grid-template-columns:58px 120px minmax(0,1fr); gap:8px; }
+  .pipeline-terminal time { color:#686b78; }
+  .terminal-stage { color:#8a7aff; overflow:hidden; text-overflow:ellipsis; }
+  .pipeline-target-row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); min-width:0; }
+  .pipeline-target-row:last-child { border-bottom:0; }
+  .pipeline-target-row>div { min-width:0; }
+  .pipeline-target-row strong,.pipeline-target-row span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pipeline-target-row strong { font:11px var(--mono); }
+  .pipeline-target-row>div>span { color:var(--muted); font-size:10px; margin-top:2px; }
+  .asset-nav { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid var(--border); }
+  .asset-nav-btn { border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); padding:9px 12px; font:600 11px var(--sans); white-space:nowrap; cursor:pointer; }
+  .asset-nav-btn.active { color:var(--accent2); border-bottom-color:var(--accent2); }
+  .asset-nav-btn span { font:9px var(--mono); background:rgba(124,106,255,.12); padding:1px 5px; border-radius:4px; }
+  .asset-view { display:none; gap:6px; }
+  .asset-view.active { display:grid; }
+  .asset-data-row { display:grid; grid-template-columns:auto minmax(130px,1fr) minmax(130px,2fr) minmax(70px,.5fr); gap:10px; align-items:center; border:1px solid var(--border); border-radius:7px; background:var(--bg3); padding:9px 11px; font-size:11px; min-width:0; }
+  .asset-data-row strong,.asset-data-row code,.asset-data-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .truncate-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
   .endpoint-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:8px; background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; font-family:var(--mono); }
   .compact-form { margin-top:6px; }
   .compact-form input { min-width:120px; flex:1; }
   @media(max-width:700px){
-    .pipeline-controls { align-items:stretch; }
-    .pipeline-controls input, .pipeline-controls button { width:100%; }
+    .pipeline-control-row { align-items:stretch; flex-direction:column; }
+    .pipeline-header-actions,.pipeline-header-actions form,.pipeline-header-actions button { width:100%; }
+    .pipeline-stats { grid-template-columns:repeat(2,1fr); }
+    .pipeline-lower-grid { grid-template-columns:1fr; }
+    .asset-data-row { grid-template-columns:auto minmax(0,1fr); }
+    .asset-data-row>*:nth-child(n+3) { grid-column:2; }
     .endpoint-row { grid-template-columns:auto minmax(0,1fr) auto; }
     .endpoint-row .tiny { display:none; }
   }
@@ -468,13 +522,13 @@
     <div class="tabs">
       <button class="tab-btn active" onclick="showTab('brief',this)" id="brief-tab-btn">Brief</button>
       <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count">{{ findings|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('pipeline',this)" id="pipeline-tab-btn">Pipeline<span class="tab-count">{{ recon_jobs|selectattr('run_id')|list|length }}</span></button>
       <button class="tab-btn" onclick="showTab('assets',this)" id="assets-tab-btn">Assets<span class="tab-count">{{ assets|length }}</span></button>
       <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count">{{ identities|length }}</span></button>
       <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count">{{ observations|length }}</span></button>
       <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
       <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
       <button class="tab-btn" onclick="showTab('recon',this)" id="recon-tab-btn">Recon<span class="tab-count">{{ program.recon|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('pipeline',this)" id="pipeline-tab-btn">Recon Pipeline<span class="tab-count">{{ recon_jobs|selectattr('run_id')|list|length }}</span></button>
       <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
       <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
@@ -704,8 +758,6 @@
       {% endif %}
     </div>
 
-
-    {% include "programs/tabs/_assets.html" %}
 
     <!-- ═══════════════════════════════════════════════════════
          IDENTITIES TAB — self-managed target accounts
@@ -1026,7 +1078,7 @@
 
 
     {% include "programs/tabs/_recon.html" %}
-
+    {% include "programs/tabs/_assets.html" %}
     {% include "programs/tabs/_recon_pipeline.html" %}
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1286,6 +1338,14 @@
   if (btnId) {
     document.getElementById(btnId)?.click();
   }
+
+  document.querySelectorAll('.asset-nav-btn').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('.asset-nav-btn').forEach(item => {
+      item.classList.toggle('active', item === button);
+      item.setAttribute('aria-selected', item === button ? 'true' : 'false');
+    });
+    document.querySelectorAll('.asset-view').forEach(view => view.classList.toggle('active', view.id === `asset-view-${button.dataset.assetView}`));
+  }));
 
   document.querySelectorAll('.pipeline-run').forEach(run => {
     const refresh = () => fetch(run.dataset.stateUrl, {headers:{'Accept':'application/json'}})

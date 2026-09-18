@@ -213,8 +213,8 @@ def _recent_pipeline_runs(program_id):
 
 def cmd_recon(args):
     if args.action == "start":
-        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/start", {"target": args.target},
-               f"Started recon pipeline for {args.target}.",
+        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/start", {},
+               "Started recon pipelines for all in-scope targets.",
                [f"bb recon status --program {args.program_id} --run-id <run_id>"])
     elif args.action == "resume":
         mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}/resume", {},
@@ -419,7 +419,7 @@ def build_parser():
   bb observation create --program 7 --title "Unexpected role field" --priority hot
   bb hypothesis promote 8 --program 7 --json --dry-run
   bb workspace sync --program 7 --json
-  bb recon start --program 7 --target example.com
+  bb recon start --program 7
   bb recon status --program 7 --run-id example-com-20260918-120301-97a7d10e
   bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --direction both
   bb script query idor
@@ -451,9 +451,9 @@ def build_parser():
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
     recon = sub.add_parser("recon", help="drive the deterministic five-stage recon pipeline")
     recon_actions = recon.add_subparsers(dest="action", required=True)
-    recon_start = recon_actions.add_parser("start", help="start or attach to a pipeline run for an in-scope target")
+    recon_start = recon_actions.add_parser("start", help="start or attach to pipeline runs for all in-scope targets")
     recon_start.add_argument("--program", dest="program_id", type=int, required=True)
-    recon_start.add_argument("--target", required=True); output_flags(recon_start, dry_run=True)
+    output_flags(recon_start, dry_run=True)
     recon_resume = recon_actions.add_parser("resume", help="resume an interrupted run from its last committed unit")
     recon_resume.add_argument("--program", dest="program_id", type=int, required=True)
     recon_resume.add_argument("--run-id", dest="run_id", required=True); output_flags(recon_resume, dry_run=True)

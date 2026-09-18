@@ -10,8 +10,7 @@ touching `app/recon_pipeline/`, the `/recon/pipeline/*` routes, or `bb recon`.
 with no checkpointing — a crash or restart meant starting over. This pipeline
 replaces that gap with five checkpointed stages while keeping `recon_runner.py`
 itself as the "quick/legacy" restart path for programs that don't need the full
-pipeline (both still exist; see `app/templates/programs/tabs/_recon_pipeline.html`'s
-"Quick / legacy runs" section).
+pipeline. Legacy job records remain visible inside the unified pipeline log view.
 
 ## The 90/10 split (non-negotiable)
 
@@ -97,7 +96,7 @@ hashed into `scope_snapshot_sha256`). Every resume intersects that frozen
 snapshot with the *current* program scope — scope can only narrow a running
 pipeline, never widen it back to something the operator removed.
 
-## Portal sync (bidirectional, idempotent)
+## Portal sync (bidirectional, idempotent, zero-touch)
 
 `app/recon_pipeline/sync/__init__.py`:
 
@@ -120,6 +119,57 @@ pipeline, never widen it back to something the operator removed.
   caller runs `memory/rebuild.sh` — the write itself never shells out or calls
   an LLM.
 
+**Auto-sync trigger (no manual `bb recon sync` needed for normal operation):**
+`checkpoint/executor.py::execute_run` takes an optional `on_progress(stage, event)`
+callback, fired right after `_commit_unit` (`event="commit"`) and right after a
+stage's `_materialize` (`event="materialize"`). `checkpoint/` stays
+infrastructure-agnostic — it only invokes the opaque callback, never imports
+`app.db`/Flask/`sync` itself (verify with
+`grep -rn "app\.db\|from flask\|sync" app/recon_pipeline/checkpoint/*.py`).
+`background.py::run_pipeline_job` — the single choke point both the UI and the
+API/CLI funnel into via `_start_pipeline_thread` — builds the real callback: it
+calls `push_pipeline` on every `commit` (cheap and cursor-based, so calling it
+often just pushes whatever is newly available and no-ops otherwise) and
+`write_agent_mirror` on every `materialize`. `POST .../pipeline/<run_id>/sync`
+and `bb recon sync` still work for an explicit forced resync or a `pull`, but
+are optional for normal operation now — the dashboard's sync button is labeled
+"Force resync" for this reason.
+
+Both callback effects are safe under interruption without extra plumbing: push's
+per-kind cursor already only advances after its DB batch commits, and the agent
+mirror is always a full atomic rewrite of the merged, deduped file (never a
+partial append) — so a crash or an operator pause mid-callback leaves at most a
+*stale* mirror/cursor, never a corrupt or duplicated one. Resuming just re-fires
+the same idempotent operations from wherever they left off
+(`tests/test_recon_sync.py::test_kill_mid_auto_sync_callback_then_resume_produces_no_duplicates`).
+`pause_requested` is checked between units, not inside a callback, so a pause
+during an in-flight auto-sync call simply lets that call finish before the next
+`_pause_if_requested` check stops the run.
+
+**Agent-facing mirror tree (`write_agent_mirror`, `ensure_agent_mirrors`):**
+alongside the run-scoped `programs/<slug>/recon/<run_id>/{discovery,liveness,urls,js-findings,misconfig}.jsonl`
+(unchanged — that layout is the resumability/drift source of truth), sync also
+maintains a second, **cumulative, cross-run** mirror at `programs/<slug>/recon/`:
+
+```
+discovery/subdomains.jsonl      <- discovery stage rows, keyed by value
+liveness/live_hosts.jsonl       <- liveness stage rows, keyed by identifier
+historical/urls.jsonl           <- historical_urls stage rows, keyed by (identifier, path, protocol)
+js_miner/endpoints.jsonl        <- js_secret_mining rows where kind == endpoint_candidate, keyed by (bundle_url, path)
+js_miner/secrets.jsonl          <- js_secret_mining rows where kind == secret_candidate, keyed by (bundle_url, pattern, excerpt_redacted)
+misconfigs/cloud_assets.jsonl   <- misconfig_scan rows, keyed by (template-id, host)
+```
+
+`ensure_agent_mirrors` scaffolds all six files (empty) the moment a run is
+prepared (`background.py::prepare_pipeline_jobs`), so an agent that greps
+`js_miner/secrets.jsonl` right after `bb recon start` never hits "no such file".
+`write_agent_mirror(program, state_path, stage)` reads the stage's just-`_materialize`d
+run-scoped output file, merges each row into the existing cumulative mirror file
+by natural key (`dict.setdefault` — first write for a key wins, re-running the
+same target or re-firing the callback never duplicates a line), and atomically
+rewrites the whole mirror file with `_atomic_write`
+(`tests/test_recon_sync.py::test_mirror_tree_dedups_across_a_resumed_run`).
+
 `ReconJob` (existing model) gained `run_id`, `stage`, `resumable`, `state_seq`,
 `state_sha256`, `artifact_manifest_json` via the additive migration
 `20260918_recon_pipeline` in `app/migrations.py`. `Asset` gained `live`,
@@ -128,22 +178,21 @@ migration, populated by `_import_assets`.
 
 ## REST + MCP surface
 
-Four routes under `/api/v1/programs/<pid>/recon/pipeline/...` (`start`,
-`<run_id>/resume`, `<run_id>` GET, `<run_id>/sync`), all behind the existing
+Five routes under `/api/v1/programs/<pid>/recon/pipeline/...` (`start`,
+`<run_id>/pause`, `<run_id>/resume`, `<run_id>` GET, `<run_id>/sync`), all behind the existing
 `@api_key_required` gate — see `app/routes/api.py`. Matching thin MCP wrappers in
 `mcp_server.py`: `bb_start_recon_pipeline`, `bb_resume_recon_pipeline`,
 `bb_get_recon_pipeline`, `bb_sync_recon_pipeline`. Session-authed UI equivalents
 live in `app/routes/programs.py` (`start_pipeline`, `resume_pipeline`,
-`sync_pipeline_run`, `pipeline_state`) for the dashboard tab below.
+`pause_pipeline`, `sync_pipeline_run`, `pipeline_state`) for the dashboard tab below.
 
 ## Dashboard
 
-`app/templates/programs/detail.html` now includes three focused tab partials
-under `app/templates/programs/tabs/`: `_recon.html` (legacy recon-entry chips,
-unchanged), `_assets.html` (adds live/tech/last-seen columns the pipeline
-populates), and `_recon_pipeline.html` (new "Recon Pipeline" tab — five-stage
-status chips per run, Start/Resume/Sync controls, and a collapsed "Quick / legacy
-runs" section for `ReconJob` rows that predate the pipeline). The tab polls its
+`app/templates/programs/detail.html` keeps the established tab hierarchy with
+three focused partials: `_recon_pipeline.html` owns scope-derived controls,
+execution columns, live activity, and run history; `_assets.html` groups the
+actual `Asset.kind` values and `Endpoint` rows; `_recon.html` groups the real
+`ReconEntry.category` values. The pipeline view polls its
 own `GET .../pipeline/<run_id>/state` endpoint and only redraws on a **higher**
 `state_seq` than what's displayed — a stale response can never roll the UI
 backward.
@@ -160,7 +209,7 @@ quick per-program run list (no new route). `query "<question>"` shells out to
 footprint, matching the 90/10 split.
 
 ```
-$ bb recon start --program 7 --target example.com
+$ bb recon start --program 7
 $ bb recon status --program 7 --run-id example-com-20260918-120301-97a7d10e
 run example-com-20260918-120301-97a7d10e  status=running  state_seq=20  target=example.com
   discovery          completed            3/3 units
