@@ -198,13 +198,17 @@ def _format_pipeline_state(state):
     return "\n".join(lines)
 
 
-def _recent_pipeline_runs(program_id):
+def _workspace_slug(program_id):
     programs = req("GET", "/programs")
     programs = programs if isinstance(programs, list) else programs.get("programs", programs)
     program = next((entry for entry in programs if entry["id"] == program_id), None)
     if not program:
         raise ValueError(f"no program with id {program_id}")
-    status_path = PROGRAMS_ROOT / program["workspace_slug"] / "recon" / "pipeline-status.generated.md"
+    return program["workspace_slug"]
+
+
+def _recent_pipeline_runs(program_id):
+    status_path = PROGRAMS_ROOT / _workspace_slug(program_id) / "recon" / "pipeline-status.generated.md"
     if not status_path.is_file():
         return {"program_id": program_id, "runs": [], "note": "no recon pipeline runs yet"}
     runs = [line[2:] for line in status_path.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
@@ -229,24 +233,41 @@ def cmd_recon(args):
         else:
             emit(_recent_pipeline_runs(args.program_id), args)
     elif args.action == "query":
-        data = graph_query(args.question, args.budget)
+        graph_path = _recon_graph_path(args.program_id) if args.program_id else GRAPH_PATH
+        fix = f"Run: graphify update {_recon_dir(args.program_id)} --no-cluster" if args.program_id else "Run: memory/rebuild.sh"
+        data = graph_query(args.question, args.budget, graph_path=graph_path, fix=fix)
         emit(data, args, data["result"], ["Query results are retrieval leads — verify against the cited note or JSONL."])
 
 
-def graph_query(question, budget):
-    if not GRAPH_PATH.is_file():
-        raise CliError("GRAPH_NOT_FOUND", f"knowledge graph not found at {GRAPH_PATH}",
-                       "Run: memory/rebuild.sh", 3)
+def _recon_dir(program_id):
+    return PROGRAMS_ROOT / _workspace_slug(program_id) / "recon"
+
+
+def _recon_graph_path(program_id):
+    """Per-program graph, populated automatically as the pipeline runs
+    (app/recon_pipeline/sync writes it after each stage materializes).
+
+    Scoped to recon/graphify-out, NOT the workspace-root graphify-out: the
+    latter is a symlink back to the single shared repo-wide graph (see
+    .claude/rules/memory.md), so indexing there would silently overwrite it
+    with a one-program view. recon/ has no such symlink."""
+    return _recon_dir(program_id) / "graphify-out" / "graph.json"
+
+
+def graph_query(question, budget, graph_path=None, fix=None):
+    graph_path = graph_path or GRAPH_PATH
+    fix = fix or "Run: memory/rebuild.sh"
+    if not graph_path.is_file():
+        raise CliError("GRAPH_NOT_FOUND", f"knowledge graph not found at {graph_path}", fix, 3)
     command = graphify_command()
     result = subprocess.run(
-        [*command, "query", question, "--graph", str(GRAPH_PATH), "--budget", str(budget)],
+        [*command, "query", question, "--graph", str(graph_path), "--budget", str(budget)],
         cwd=REPO_ROOT, capture_output=True, text=True,
     )
     if result.returncode:
         detail = (result.stderr or result.stdout).strip() or f"graphify exited {result.returncode}"
-        raise CliError("GRAPH_QUERY_FAILED", detail,
-                       "Run: memory/rebuild.sh, then retry the query")
-    return {"query": question, "graph": str(GRAPH_PATH), "result": result.stdout.strip()}
+        raise CliError("GRAPH_QUERY_FAILED", detail, f"{fix}, then retry the query")
+    return {"query": question, "graph": str(graph_path), "result": result.stdout.strip()}
 
 
 def graphify_command():
@@ -467,6 +488,8 @@ def build_parser():
     recon_status.add_argument("--run-id", dest="run_id"); output_flags(recon_status)
     recon_query = recon_actions.add_parser("query", help="on-demand Graphify query over recon-derived knowledge")
     recon_query.add_argument("question")
+    recon_query.add_argument("--program", dest="program_id", type=int,
+                              help="query this program's own recon graph instead of the shared repo-wide one")
     recon_query.add_argument("--budget", type=int, default=2000); output_flags(recon_query)
     script = sub.add_parser("script", help="query the shared script repository")
     script_actions = script.add_subparsers(dest="action", required=True)

@@ -115,6 +115,43 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(error["code"], "GRAPH_NOT_FOUND")
         self.assertEqual(error["fix"], "Run: memory/rebuild.sh")
 
+    def test_recon_query_with_program_reads_that_programs_own_graph(self):
+        # Regression guard: `bb recon query` used to always hit the shared
+        # repo-wide graph, so per-program recon data (which never lands in
+        # that graph — see app/recon_pipeline/sync) was unreachable by ID.
+        # Must resolve under recon/graphify-out, NOT the workspace-root
+        # graphify-out (a symlink to the shared graph — see
+        # app.recon_pipeline.sync._reindex_program_graph); regressing to the
+        # workspace root would silently point queries at shared, all-programs
+        # data instead of this program's own recon graph.
+        completed = Mock(returncode=0, stdout="NODE www.bmc.nl", stderr="")
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            root_graph = Path(directory) / "root-graph.json"
+            root_graph.touch()
+            program_graph = Path(directory) / "programs" / "bmc" / "recon" / "graphify-out" / "graph.json"
+            program_graph.parent.mkdir(parents=True)
+            program_graph.touch()
+
+            def request(method, path, body=None):
+                self.assertEqual(path, "/programs")
+                return [{"id": 7, "workspace_slug": "bmc"}]
+
+            with patch.object(bb, "req", side_effect=request), \
+                    patch.object(bb, "GRAPH_PATH", root_graph), \
+                    patch.object(bb, "PROGRAMS_ROOT", Path(directory) / "programs"), \
+                    patch.object(bb, "GRAPH_PYTHON", Path(directory) / ".graphify_python"), \
+                    patch.object(bb.shutil, "which", return_value="/usr/bin/graphify"), \
+                    patch.object(bb.subprocess, "run", return_value=completed) as run, \
+                    patch.object(sys, "argv", ["bb", "recon", "query", "www.bmc.nl", "--program", "7", "--json"]), \
+                    redirect_stdout(output):
+                code = bb.main()
+
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())["data"]
+        self.assertEqual(data["graph"], str(program_graph))
+        self.assertIn(str(program_graph), run.call_args.args[0])
+
     def test_script_rate_maps_like_to_graphify_useful(self):
         completed = Mock(returncode=0, stdout="Saved feedback.md\n", stderr="")
         output = io.StringIO()

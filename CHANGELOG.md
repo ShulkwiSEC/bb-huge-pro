@@ -2,6 +2,60 @@
 
 ## 2026-09-18
 
+- Recon pipeline: fixed the tool dependency/capture/exit-code bugs behind the
+  "SKIPPED"/"DONE BUT 0 ROWS" pipeline symptoms. `checkpoint/state.py::_binary`
+  (the single choke point every stage resolves tools through) only searched the
+  inherited `PATH`, which excludes the go/pipx/cargo install dirs on this host
+  under the systemd unit's stripped PATH (`.venv/bin` + base `/usr/...` dirs
+  only, confirmed via `/proc/<pid>/environ`) — subfinder/dnsx/katana/gau/
+  waybackurls/assetfinder live in `~/.go/bin`, trufflehog3 in `~/.local/bin`,
+  neither on that PATH. `_binary` now also searches a small fixed list of known
+  install dirs (`~/go/bin`, `~/.go/bin`, `/root/go/bin`, `/usr/local/go/bin`,
+  `~/.cargo/bin`, `~/.local/bin` + base system dirs) via `shutil.which(name,
+  path=...)`. Kept (did not drop) the pre-existing `httpx` special case: Kali's
+  `/usr/bin/httpx` is an unrelated Python HTTP client CLI that would otherwise
+  shadow ProjectDiscovery's go-installed `httpx` in a plain PATH-ordered search.
+  Also closed the silent-skip gap: `_initialize_stage` now logs an
+  `"ERROR: Binary not found: <tool>"` activity event for every missing tool at
+  stage-init time, so a tool that never gets a unit to run (e.g. downstream of
+  an empty input) still surfaces instead of vanishing.
+  Separately, a runtime crash (e.g. a real invocation of `amass` failing because
+  the Kali package wrapper's first-run `sudo libpostal_data download` has no TTY
+  under systemd — confirmed live, non-retryable, exit 1) leaves a stage
+  `completed_with_errors`, not `failed` — no code path actually sets a stage's
+  status to the literal `"failed"` today. `completed_with_errors` used to render
+  as "Done" in the pipeline grid (`app/routes/programs.py`), identical to a
+  fully clean run, hiding the crash. Added `stage_display_status()` (pure,
+  tested) to `checkpoint/state.py`: `completed`→Done, `completed_with_errors`/
+  `failed`→Failed, `blocked_scope`/`blocked_drift`→Skipped — distinct from the
+  existing per-tool "Skipped" label for a genuinely missing binary.
+  What was NOT a bug: `_run_command`'s stdout capture (`process.communicate()`
+  → `.parts/<stage>/<seq>.jsonl` → `_materialize`) already worked correctly;
+  confirmed with real subfinder (37,622 rows), dnsx+httpx (114+ real committed
+  chunks), and katana (real captured URL) runs against a live target after the
+  PATH fix. "DONE BUT 0 ROWS" on httpx/nuclei was liveness/historical/misconfig
+  correctly reporting zero input, cascading from a genuinely empty upstream
+  stage — not a lost-buffer bug. Tests:
+  `tests/test_recon_pipeline.py::BinaryResolutionTest`,
+  `::StageDisplayStatusTest`.
+
+- Fixed `bb recon query` returning "No matching nodes found" for real recon
+  data: graphify's `.json` extractor skips data-shaped JSON and there is no
+  `.jsonl` extractor at all, so the agent JSONL mirrors never produced graph
+  nodes in any directory layout. `write_agent_mirror` (`app/recon_pipeline/sync`)
+  now also regenerates `programs/<slug>/recon/RECON_INDEX.generated.md` — one
+  Markdown heading per discovered host/URL/bundle, which graphify's markdown
+  extractor does turn into real nodes — and best-effort auto-reindexes it into
+  an isolated `programs/<slug>/recon/graphify-out/graph.json` after every
+  stage materializes (fails open if `graphify` isn't installed). Added
+  `bb recon query "<q>" --program <id>` to read that per-program graph instead
+  of the shared repo-wide one. Deliberately scoped the auto-index to `recon/`,
+  not the workspace root: `programs/<slug>/graphify-out` is a symlink back to
+  the single shared `graphify-out/` (`ensure_program_workspace`), and indexing
+  the workspace root would have silently overwritten that shared, all-programs
+  graph with a one-program view on every pipeline stage. See
+  `documentations/system/20-recon-engine.md` "Graphify / Obsidian mapping".
+
 - Program detail page UX: moved the recon pipeline's Start/Pause/Resume
   controls out of the Pipeline tab and into the global program header
   (`.prog-banner-actions` in `detail.html`), so the operator can act on a

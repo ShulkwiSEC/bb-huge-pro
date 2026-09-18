@@ -208,6 +208,11 @@ quick per-program run list (no new route). `query "<question>"` shells out to
 `graphify query` directly — it is the one command with zero pipeline-state
 footprint, matching the 90/10 split.
 
+`query` also takes an optional `--program <id>`, which points it at that
+program's own recon graph (`programs/<slug>/recon/graphify-out/graph.json`)
+instead of the shared repo-wide one — see "Graphify / Obsidian mapping" below
+for why recon data needs a graph of its own.
+
 ```
 $ bb recon start --program 7
 $ bb recon status --program 7 --run-id example-com-20260918-120301-97a7d10e
@@ -226,23 +231,72 @@ $ bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --dire
 
 Raw per-run JSONL never becomes individual vault notes (that would be exactly
 the "dumping the vault" anti-pattern `.claude/rules/memory.md` warns against).
-Instead, `app/recon_pipeline/graph/write_run_summary` writes one deterministic,
-zero-AI Markdown note per run to `memory/programs/<slug>/recon/<run_id>-summary.md`
+`app/recon_pipeline/graph/write_run_summary` writes one deterministic, zero-AI
+Markdown note per run to `memory/programs/<slug>/recon/<run_id>-summary.md`
 with stable frontmatter (`id: recon-run:<slug>:<run_id>`) and `[[wikilinks]]` to
 any detected technologies. `tests/test_recon_graph.py` proves the note is
 deterministic and idempotent (re-running produces byte-identical output).
 
-**Known gap:** `memory/programs/` is git-ignored (private per-program notes), and
-this box's installed `graphify` only indexes tracked files — a written
-run-summary note does not currently surface in `graphify query`/`explain` until
-that indexing gap is fixed. This predates and is independent of this feature:
-verified during this work that `memory/technologies/` (tracked) indexes fine
-while `memory/programs/<existing-slug>/*.md` (git-ignored) does not, for
-programs that had nothing to do with recon. Flagged to the operator; the note
-writer itself is correct and un-blocked by this.
+**Known gap (unchanged by this feature):** `memory/programs/` is git-ignored
+(private per-program notes), and `graphify update .` (`memory/rebuild.sh`)
+walks the repo respecting `.gitignore`, so the run-summary note above does not
+surface in the shared, repo-wide `graphify query` — verified during this work
+that `memory/technologies/` (tracked) indexes fine while
+`memory/programs/<slug>/*.md` (git-ignored) does not. This is a deliberate
+scope boundary (`.claude/rules/memory.md`: "Private program workspaces remain
+excluded"), not a bug to fix by widening the shared graph to private data.
+
+**Per-program recon graph (`bb recon query --program <id>`):** the six agent
+JSONL mirrors (`AGENT_MIRROR_FILES` in `app/recon_pipeline/sync`) are
+data-shaped JSON arrays — graphify's own `.json` extractor deliberately skips
+those (`graphify/extractors/json_config.py`, config/manifest files only), and
+there is no `.jsonl` extractor at all (`graphify/detect.py` `CODE_EXTENSIONS`).
+So `write_agent_mirror()` also regenerates
+`programs/<slug>/recon/RECON_INDEX.generated.md`: one `##` heading per JSONL
+category and one `###` heading per unique host/URL/bundle inside it (capped at
+500 headings/category, 10 detail bullets/heading). Markdown headings *are*
+real graphify nodes (`graphify/extractors/markdown.py`), so this turns every
+discovered subdomain/live host/URL/JS-endpoint/secret-bundle/misconfig host
+into something `graphify query "<host>"` can actually find.
+
+That index is then auto-reindexed (`_reindex_program_graph`, best-effort,
+fails open if `graphify` isn't on PATH) into
+`programs/<slug>/recon/graphify-out/graph.json` after every stage
+materializes — no manual `graphify update`/`memory/rebuild.sh` step needed.
+This is scoped to `recon/`, not the program workspace root, on purpose:
+`bb-init-workspace.py`/`ensure_program_workspace` symlinks
+`programs/<slug>/graphify-out` back to the single shared root
+`graphify-out/` (so `graphify query` resolves the same file whether run from
+the repo root or from inside a program — see `.claude/rules/memory.md`).
+Running `graphify update` against the workspace root would silently overwrite
+that shared, all-programs graph with a one-program view on every pipeline
+stage; `recon/` has no such symlink, so its `graphify-out/` is a genuinely
+isolated directory. `bb recon query <question>` (no `--program`) is unchanged
+and still reads the shared root graph.
 
 ## Known operational constraints
 
+- `checkpoint/state.py::_binary(name)` is the single choke point every stage
+  resolves a tool binary through. It searches the inherited `PATH` plus a
+  small fixed list of known install dirs (`~/go/bin`, `~/.go/bin`,
+  `/root/go/bin`, `/usr/local/go/bin`, `~/.cargo/bin`, `~/.local/bin`, base
+  system dirs) — a service-manager PATH commonly excludes the per-user
+  go/pipx/cargo dirs these tools install to. `httpx` keeps an explicit
+  `~/.go/bin/httpx` preference: on Kali, `/usr/bin/httpx` is an unrelated
+  Python HTTP client CLI, not ProjectDiscovery's, and would otherwise shadow
+  it in a plain PATH-ordered search. A tool that fingerprints as missing at
+  stage-init logs `"ERROR: Binary not found: <tool>"` to the activity feed
+  immediately, even if the stage never gets a unit to run it (e.g. empty
+  upstream input) — it no longer silently renders as "Skipped" with no trace.
+- A crashed/erroring tool run (non-retryable `UnitFailure`, e.g. a wrapped
+  binary exiting non-zero) leaves its stage `completed_with_errors` — no
+  runtime path sets a stage's status to the literal `"failed"` today, since
+  `_fail_unit` keeps the stage `"running"` for the remaining units on a
+  non-retryable failure. `stage_display_status()` maps both
+  `completed_with_errors` and `failed` to a "Failed" UI label, distinct from a
+  clean "Done" (`completed`) and from a blocked stage ("Skipped":
+  `blocked_scope`/`blocked_drift`) — the real stderr is already recorded in
+  `stage["errors"]`/`state["activity"]` per unit.
 - Nuclei runs exactly one severity-filtered pass (`critical,high,medium`,
   `-c 15 -rl 100`) per run; there is no "rerun with higher intensity" — start a
   new run instead. This is deliberate (see
