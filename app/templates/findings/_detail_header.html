@@ -41,19 +41,20 @@
     </form>
   </div>
 
-  {% set status_class = finding.status.replace('/','').replace('-','') %}
+  {% set status_class = finding.lifecycle_state.lower().replace('_','-') %}
   <div class="finding-summary" aria-label="Finding summary">
-    <div><span>Status</span><strong class="badge badge-{{ status_class }}">{{ finding.status }}</strong></div>
+    <div><span>Lifecycle</span><strong class="badge badge-{{ status_class }}">{{ finding.lifecycle_state.replace('_', ' ').title() }}</strong></div>
     <div><span>Confidence</span><strong>{{ finding.confidence }}</strong></div>
     <div><span>CVSS</span><strong>{{ '%.1f'|format(finding.cvss) if finding.cvss is not none else '—' }}</strong></div>
     <div><span>Artifacts</span><strong>{{ artifacts|length }}</strong></div>
     <div><span>Evaluation</span><strong>{{ evaluations[0].decision if evaluations else 'Not evaluated' }}</strong></div>
+    <div><span>Platform</span><strong>{{ finding.platform_status or 'Not submitted' }}</strong></div>
     <div><span>Updated</span><strong>{{ finding.updated_at.strftime('%Y-%m-%d %H:%M') if finding.updated_at else '—' }}</strong></div>
   </div>
 
   <div class="finding-controls">
     <form method="POST" action="{{ url_for('findings.update_status', fid=finding.id) }}">
-      <label for="finding-status">Status</label>
+      <label for="finding-status">Compatibility action</label>
       <div class="control-row">
         <select name="status" id="finding-status">{% for status in statuses %}<option value="{{ status }}" {{ 'selected' if finding.status == status }}>{{ status }}</option>{% endfor %}</select>
         <button type="submit" class="btn btn-primary btn-sm">Update</button>

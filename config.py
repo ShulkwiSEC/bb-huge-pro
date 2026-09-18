@@ -61,9 +61,9 @@ class Config:
     PREFERRED_URL_SCHEME       = "https" if SESSION_COOKIE_SECURE else "http"
 
     # ── Evaluation gate ───────────────────────────────────────────────────────
-    # off | advisory | validation | submission | full. Advisory records advice
-    # but never blocks promotion/submission.
-    EVALUATION_ENFORCEMENT = os.environ.get("EVALUATION_ENFORCEMENT", "advisory")
+    # Legacy intake evaluator only: off | advisory | validation | submission | full.
+    # The authoritative vuln-eval-2 lifecycle remains mandatory in every mode.
+    EVALUATION_ENFORCEMENT = os.environ.get("EVALUATION_ENFORCEMENT", "full")
 
     # ── MCP / Flask ports ─────────────────────────────────────────────────────
     MCP_HOST   = os.environ.get("MCP_HOST",   "127.0.0.1")

@@ -1,5 +1,9 @@
 # bb-huge Developer Agent Prompt
 
+> **Archived prompt — do not execute Task 2.** Its vulnerability-evaluation
+> removal guidance was superseded on 2026-09-18 by the mandatory shared
+> `vuln-eval-2` lifecycle documented in `.claude/references/vulnerability-evaluation.md`.
+
 Use this prompt when delegating infrastructure/tooling work to Claude Code, Codex, or similar agents. This covers fixing, upgrading, and maintaining the bb-huge tooling and agentic system — not bug bounty hunting.
 
 ---
@@ -96,6 +100,9 @@ rg "pattern_intelligence|PatternIntelligence" --type py
 ---
 
 ## Task 2: Remove Vulnerability Evaluation (Hard Gates)
+
+**SUPERSEDED:** Retain this section only as incident history. Do not remove,
+disable, or downgrade the active `vuln-eval-2` lifecycle.
 
 ### What it is
 An evaluation engine in `app/evaluation.py` that runs deterministic hard gates against every finding before allowing promotion/submission. Gates require baseline/modified artifact pairs, attacker-controlled input, security boundary crossing, etc.

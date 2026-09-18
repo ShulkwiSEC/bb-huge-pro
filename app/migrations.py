@@ -34,6 +34,8 @@ MIGRATION_FINDING_RESOLUTION = "20260914_finding_resolution"
 MIGRATION_EVALUATION_COLUMNS_BACKFILL = "20260914_evaluation_columns_backfill"
 MIGRATION_PATTERN_REGISTRY = "20260915_pattern_registry"
 MIGRATION_PATTERN_OPERATIONS = "20260915_pattern_operations"
+MIGRATION_AUTONOMOUS_VULN_EVAL = "20260918_autonomous_vuln_eval"
+MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL = "20260918_autonomous_vuln_eval_final"
 
 
 def run_migrations():
@@ -91,7 +93,102 @@ def _migrations():
         (MIGRATION_EVALUATION_COLUMNS_BACKFILL, _migration_evaluation_columns_backfill),
         (MIGRATION_PATTERN_REGISTRY, _migration_pattern_registry),
         (MIGRATION_PATTERN_OPERATIONS, _migration_pattern_operations),
+        (MIGRATION_AUTONOMOUS_VULN_EVAL, _migration_autonomous_vuln_eval),
+        (MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL, _migration_autonomous_vuln_eval_final),
     ]
+
+
+def _migration_autonomous_vuln_eval_final(conn):
+    """Complete remediation/retest provenance without rewriting v2 history."""
+    remediation_columns = {column["name"] for column in inspect(conn).get_columns("remediation_records")}
+    for name, definition in {
+        "owner": "VARCHAR(100)",
+        "fix_reference": "VARCHAR(1000)",
+        "fixed_version_or_commit": "VARCHAR(300)",
+        "status": "VARCHAR(30) NOT NULL DEFAULT 'recorded'",
+    }.items():
+        if name not in remediation_columns:
+            conn.execute(text(f"ALTER TABLE remediation_records ADD COLUMN {name} {definition}"))
+
+    retest_columns = {column["name"] for column in inspect(conn).get_columns("retest_records")}
+    for name, definition in {
+        "original_evaluation_id": "INTEGER REFERENCES vulnerability_evaluations(id)",
+        "original_reproducer_refs_json": "TEXT NOT NULL DEFAULT '[]'",
+        "verdict": "VARCHAR(30) NOT NULL DEFAULT 'inconclusive'",
+        "residual_impact": "TEXT NOT NULL DEFAULT ''",
+    }.items():
+        if name not in retest_columns:
+            conn.execute(text(f"ALTER TABLE retest_records ADD COLUMN {name} {definition}"))
+
+
+def _migration_autonomous_vuln_eval(conn):
+    """Add the v2 lifecycle without rewriting or deleting legacy history."""
+    columns = {column["name"] for column in inspect(conn).get_columns("findings")}
+    finding_columns = {
+        "lifecycle_state": "VARCHAR(24) NOT NULL DEFAULT 'DRAFT'",
+        "external_report_id": "VARCHAR(200)", "platform_url": "VARCHAR(1000)",
+        "platform_status": "VARCHAR(100)", "submitted_at": "DATETIME",
+        "bounty_amount": "FLOAT", "bounty_currency": "VARCHAR(12)", "awarded_at": "DATETIME",
+    }
+    for name, definition in finding_columns.items():
+        if name not in columns:
+            conn.execute(text(f"ALTER TABLE findings ADD COLUMN {name} {definition}"))
+    conn.execute(text("""
+        UPDATE findings SET lifecycle_state = CASE status
+            WHEN 'debugging' THEN 'UNDER_REVIEW'
+            WHEN 'confirmed' THEN 'TRIAGED'
+            WHEN 'reported' THEN 'TRIAGED'
+            WHEN 'rewarded' THEN 'RESOLVED'
+            WHEN 'duplicate' THEN 'DUPLICATE'
+            WHEN 'denied' THEN 'NOT_APPLICABLE'
+            WHEN 'n/a' THEN 'NOT_APPLICABLE'
+            ELSE 'DRAFT' END
+        WHERE lifecycle_state = 'DRAFT' AND status != 'discovered'
+    """))
+    conn.execute(text("""
+        UPDATE findings SET platform_status = status
+        WHERE platform_status IS NULL AND status IN ('reported', 'rewarded', 'denied')
+    """))
+
+    columns = {column["name"] for column in inspect(conn).get_columns("report_drafts")}
+    draft_columns = {
+        "canonical_json": "TEXT NOT NULL DEFAULT '{}'", "content_hash": "VARCHAR(71)",
+        "ruleset_version": "VARCHAR(50) NOT NULL DEFAULT 'vuln-eval-2'",
+        "evaluator_version": "VARCHAR(50) NOT NULL DEFAULT 'vuln-eval-core/2'",
+        "evidence_snapshot_hash": "VARCHAR(71)", "policy_snapshot_hash": "VARCHAR(71)",
+    }
+    for name, definition in draft_columns.items():
+        if name not in columns:
+            conn.execute(text(f"ALTER TABLE report_drafts ADD COLUMN {name} {definition}"))
+
+    for statement in (
+        """CREATE TABLE IF NOT EXISTS evaluation_test_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id),
+            profile VARCHAR(30) NOT NULL, run_kind VARCHAR(50) NOT NULL,
+            outcome VARCHAR(30) NOT NULL, principal_label VARCHAR(100),
+            record_json TEXT NOT NULL DEFAULT '{}', record_hash VARCHAR(71) NOT NULL,
+            actor VARCHAR(50) NOT NULL DEFAULT 'manual', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+        "CREATE INDEX IF NOT EXISTS ix_test_runs_finding_profile ON evaluation_test_runs (finding_id, profile, created_at)",
+        """CREATE TABLE IF NOT EXISTS vulnerability_lifecycle_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id),
+            event_type VARCHAR(50) NOT NULL, from_state VARCHAR(24), to_state VARCHAR(24),
+            reason_code VARCHAR(80) NOT NULL, evaluation_id INTEGER REFERENCES vulnerability_evaluations(id),
+            actor VARCHAR(50) NOT NULL, origin VARCHAR(30) NOT NULL,
+            snapshot_json TEXT NOT NULL DEFAULT '{}', event_hash VARCHAR(71) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+        "CREATE INDEX IF NOT EXISTS ix_lifecycle_finding_created ON vulnerability_lifecycle_events (finding_id, created_at)",
+        """CREATE TABLE IF NOT EXISTS remediation_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id),
+            summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL DEFAULT '[]',
+            actor VARCHAR(50) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+        """CREATE TABLE IF NOT EXISTS retest_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, finding_id INTEGER NOT NULL REFERENCES findings(id),
+            remediation_id INTEGER NOT NULL REFERENCES remediation_records(id),
+            successful BOOLEAN NOT NULL, test_run_ids_json TEXT NOT NULL DEFAULT '[]',
+            notes TEXT NOT NULL DEFAULT '', actor VARCHAR(50) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)""",
+    ):
+        conn.execute(text(statement))
 
 
 def _migration_pattern_operations(conn):

@@ -240,6 +240,7 @@ def list_findings():
 @login_required
 def detail(fid):
     from ..evaluation import evaluation_is_stale
+    from ..vuln_eval import canonical_report_sections
 
     finding = Finding.query.get_or_404(fid)
     programs = Program.query.order_by(Program.name).all()
@@ -262,18 +263,21 @@ def detail(fid):
         related_work=related_work,
         evaluations=[row.to_dict(evaluation_is_stale(row)) for row in evaluations],
         report_drafts=finding.report_drafts,
+        report_content=canonical_report_sections(finding),
     )
 
 
 @findings_bp.route("/findings/<int:fid>/report.html")
 @login_required
 def download_report(fid):
+    from ..vuln_eval import canonical_report_sections
     finding = Finding.query.get_or_404(fid)
     with open(os.path.join(current_app.static_folder, "brand", "bb-huge-mark.webp"), "rb") as logo:
         logo_data = base64.b64encode(logo.read()).decode()
     rendered = render_template(
         "findings/report/report.html",
         finding=finding,
+        report_content=canonical_report_sections(finding),
         logo_data=logo_data,
         generated_at=datetime.now(timezone.utc),
     )
@@ -288,15 +292,17 @@ def download_report(fid):
 @findings_bp.route("/findings/<int:fid>/share", methods=["POST"])
 @login_required
 def share_finding(fid):
+    from ..vuln_eval import canonical_report_sections
     finding = Finding.query.get_or_404(fid)
 
     passphrase = request.form.get("passphrase", "").strip() or None
     expiration = request.form.get("expiration", "1week")
     burn_after_reading = request.form.get("burn_after_reading") == "true"
 
-    raw_content = f"# Security Research Report — {finding.title}\n\n{finding.description or ''}"
-    if finding.poc:
-        raw_content += f"\n\n{finding.poc}"
+    report_content = canonical_report_sections(finding)
+    raw_content = f"# Security Research Report — {report_content['title']}\n\n{report_content['description']}"
+    if report_content["poc"]:
+        raw_content += f"\n\n{report_content['poc']}"
 
     markdown_content = raw_content + "\n\n> **→ [bb-huge GitHub](https://github.com/ShulkwiSEC/bb-huge)** · Built by [@ShulkwiSEC](https://github.com/ShulkwiSEC)"
 
@@ -335,12 +341,14 @@ def share_finding(fid):
 def add_finding():
     if request.method == "POST":
         pid = request.form.get("program_id", type=int) or None
+        requested_status = request.form.get("status", "discovered")
         finding = Finding(
             title=request.form["title"].strip(),
             target=request.form["target"].strip(),
             platform=request.form.get("platform", "private").strip(),
             severity=request.form["severity"],
-            status=request.form.get("status", "discovered"),
+            status="discovered",
+            lifecycle_state="DRAFT",
             agent=request.form.get("agent", "manual"),
             field=request.form.get("field", "web"),
             cwe=request.form.get("cwe", "").strip() or None,
@@ -353,6 +361,10 @@ def add_finding():
         )
         db.session.add(finding)
         db.session.flush()
+
+        if requested_status == "debugging":
+            from ..vuln_eval import apply_legacy_status
+            apply_legacy_status(finding, "debugging", "manual", "web", commit=False)
 
         _handle_artifacts(finding)
 
@@ -482,19 +494,19 @@ def edit_finding(fid):
     finding = Finding.query.get_or_404(fid)
 
     if request.method == "POST":
-        from ..evaluation import finding_transition_problem
+        from ..vuln_eval import EvaluationV2Error, apply_legacy_status
 
         new_status = request.form.get("status", finding.status)
-        draft = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
-        problem = finding_transition_problem(finding, new_status, draft)
-        if problem:
-            flash(problem["error"]["message"], "error")
+        try:
+            apply_legacy_status(finding, new_status, "manual", "web", commit=False)
+        except EvaluationV2Error as exc:
+            flash(str(exc), "error")
             return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
         finding.title = request.form["title"].strip()
         finding.target = request.form["target"].strip()
         finding.platform = request.form.get("platform", "private").strip()
-        finding.severity = request.form["severity"]
-        finding.status = request.form.get("status", finding.status)
+        if finding.lifecycle_state == "DRAFT":
+            finding.severity = request.form["severity"]
         finding.agent = request.form.get("agent", finding.agent)
         finding.field = request.form.get("field", finding.field)
         finding.cwe = request.form.get("cwe", "").strip() or None
@@ -545,17 +557,16 @@ def update_program(fid):
 @findings_bp.route("/findings/<int:fid>/status", methods=["POST"])
 @login_required
 def update_status(fid):
-    from ..evaluation import finding_transition_problem
+    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
 
     finding = Finding.query.get_or_404(fid)
     new_status = request.form.get("status")
     if new_status in STATUSES:
-        draft = ReportDraft.query.filter_by(finding_id=fid).order_by(ReportDraft.version.desc()).first()
-        problem = finding_transition_problem(finding, new_status, draft)
-        if problem:
-            flash(problem["error"]["message"], "error")
+        try:
+            apply_legacy_status(finding, new_status, "manual", "web", commit=False)
+        except EvaluationV2Error as exc:
+            flash(str(exc), "error")
             return redirect(url_for("findings.detail", fid=fid) + "#evaluation")
-        finding.status = new_status
         finding.updated_at = datetime.now(timezone.utc)
         db.session.commit()
         flash(f"Status updated to '{new_status}' ✓", "success")
@@ -618,17 +629,18 @@ def bulk_action():
     elif action.startswith("status_"):
         new_status = action.replace("status_", "")
         if new_status in STATUSES:
-            from ..evaluation import finding_transition_problem
+            from ..vuln_eval import EvaluationV2Error, apply_legacy_status
             blocked = []
             for finding in findings:
-                draft = ReportDraft.query.filter_by(finding_id=finding.id).order_by(ReportDraft.version.desc()).first()
-                if finding_transition_problem(finding, new_status, draft):
+                try:
+                    apply_legacy_status(finding, new_status, "manual", "web_bulk", commit=False)
+                except EvaluationV2Error:
                     blocked.append(finding.id)
             if blocked:
+                db.session.rollback()
                 flash(f"No findings changed. Evaluation blocks finding IDs: {', '.join(map(str, blocked))}.", "error")
                 return redirect(request.referrer or url_for("findings.list_findings"))
             for finding in findings:
-                finding.status = new_status
                 finding.updated_at = datetime.now(timezone.utc)
                 count += 1
             flash(f"Updated status to '{new_status}' for {count} findings.", "success")
@@ -637,6 +649,9 @@ def bulk_action():
     elif action.startswith("severity_"):
         new_severity = action.replace("severity_", "")
         if new_severity in SEVERITIES:
+            if any(finding.lifecycle_state != "DRAFT" for finding in findings):
+                flash("Severity changes after submission require a vuln-eval-2 evaluation.", "error")
+                return redirect(request.referrer or url_for("findings.list_findings"))
             for finding in findings:
                 finding.severity = new_severity
                 finding.updated_at = datetime.now(timezone.utc)

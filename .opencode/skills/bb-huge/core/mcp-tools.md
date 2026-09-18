@@ -25,7 +25,9 @@ header automatically — no extra setup needed.
 | `bb_bulk_update_status` | Update status of multiple findings at once |
 | `bb_search_similar` | Check for duplicates before creating |
 
-`status` is a single lifecycle stage (discovered→debugging→confirmed→reported→{rewarded,denied,duplicate,n/a}) and always reflects only the current stage. For facts that need to survive a status change — e.g. a platform triaged a report as `duplicate` but you had already independently confirmed the underlying bug was real — set `status` to the platform's verdict and add a tag such as `confirmed-valid` instead of trying to hold two statuses at once. Use `bb_update_finding(id, add_tags=["confirmed-valid"])` to add without touching existing tags, `remove_tags=[...]` to drop one, or `tags=[...]` only when you intend to replace the whole list.
+`lifecycle_state` is authoritative and advances only through the protected v2 engine.
+Legacy `status` remains a compatibility view; platform and financial outcomes are
+stored separately and never erase technical validity.
 
 When supplied, `victory_message` is a first-person,
 technically specific account of how you proved the issue and its impact. Name
@@ -61,6 +63,13 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_promote_observation` | Convert observation → linked hypothesis |
 | `bb_promote_hypothesis` | Convert hypothesis → linked finding |
 | `bb_run_evaluation` | Run deterministic intake, validation, or submission evaluation |
+| `bb_get_evaluation_manifest` | Resolve authoritative versions, states, profiles, reason codes, and limits |
+| `bb_record_test_run` | Persist one immutable field-aware execution record |
+| `bb_evaluate_vulnerability` | Run the shared v2 core and atomically apply its decision |
+| `bb_transition_vulnerability` | Request a protected non-evaluation lifecycle edge |
+| `bb_record_remediation` / `bb_record_retest` | Track fix verification; pass resolves, failure reopens |
+| `bb_get_executive_report` | Aggregate lifecycle, severity, class, assets, and remediation |
+| `bb_record_platform_outcome` | Store external report/bounty outcomes without overwriting technical validity |
 | `bb_get_evaluation` / `bb_list_evaluations` | Read immutable results and stale state |
 | `bb_check_existing_work` | **BEFORE creating any record** — check duplicates |
 | `bb_upload_attachment` | Screenshots, Burp exports, scripts |

@@ -248,7 +248,6 @@ def _finding_embed(event: str, payload: dict) -> dict:
     sev = _SEVERITY_META.get(severity, _SEVERITY_META["medium"])
     status = payload.get("status", "discovered").lower()
     st = _STATUS_META.get(status, _STATUS_META["discovered"])
-    title = payload.get("title", "Untitled finding")
     message = payload.get("message", "")
     program = payload.get("program", payload.get("target", "Unknown"))
     finding_id = payload.get("finding_id")
@@ -260,8 +259,13 @@ def _finding_embed(event: str, payload: dict) -> dict:
     target = payload.get("target", "")
 
     # ── Event headline ──
+    created_headline = {
+        "critical": f"{sev['emoji']} **CRITICAL VICTORY** — {sev['label']}",
+        "low": f"{sev['emoji']} **Small win** — {sev['label']}",
+        "informational": f"{sev['emoji']} **Signal logged** — {sev['label']}",
+    }.get(severity, f"{sev['emoji']} **NEW FINDING** — {sev['label']}")
     event_headlines = {
-        "finding.created":      f"{sev['emoji']} **NEW FINDING** — {sev['label']}",
+        "finding.created":      created_headline,
         "finding.confirmed":    f"✅ **CONFIRMED** — {sev['emoji']} {sev['label']}",
         "finding.updated":      "📝 **REPORT REWRITTEN**",
         "finding.status_changed": f"🔄 **STATUS CHANGE** — {st['emoji']} {st['label']}",
@@ -289,8 +293,7 @@ def _finding_embed(event: str, payload: dict) -> dict:
     if target:
         fields.append({"name": "Target", "value": f"`{target}`", "inline": True})
 
-    # Row 2: Program · Category · Agent
-    fields.append({"name": "Program", "value": f"**{program}**", "inline": True})
+    # Row 2: Category · Agent · finding ID
     if category:
         fields.append({"name": "Category", "value": category, "inline": True})
     if agent:
@@ -302,10 +305,7 @@ def _finding_embed(event: str, payload: dict) -> dict:
     if cvss is not None:
         fields.append({"name": "CVSS", "value": _cvss_bar(cvss), "inline": True})
     if finding_id:
-        fields.append({"name": "ID", "value": f"`#{finding_id}`", "inline": True})
-
-    # ── Separator ──
-    fields.append({"name": "━━━━━━━━━━━━━━━━━━━━━━", "value": "\u200b", "inline": False})
+        fields.append({"name": "Finding Id", "value": f"`#{finding_id}`", "inline": True})
 
     # ── Updated fields detail ──
     if event == "finding.updated" and payload.get("updated_fields"):
@@ -319,7 +319,7 @@ def _finding_embed(event: str, payload: dict) -> dict:
             "name": sev["author_name"],
             "icon_url": sev["avatar"],
         },
-        "title": f"#{finding_id} — {title}" if finding_id else title,
+        "title": f"bb-huge · {program}",
         "description": desc,
         "color": sev["color"],
         "fields": fields,

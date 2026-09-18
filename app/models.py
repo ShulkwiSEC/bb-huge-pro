@@ -127,6 +127,18 @@ EVALUATION_REJECTION_REASONS = [
     "UNSUPPORTED_SEVERITY_CLAIM",
 ]
 
+VULNERABILITY_STATES = [
+    "DRAFT", "SUBMITTED", "UNDER_REVIEW", "OUT_OF_SCOPE", "DUPLICATE",
+    "INFORMATIVE", "NOT_APPLICABLE", "TRIAGED", "REMEDIATION", "RETEST",
+    "REOPENED", "RESOLVED",
+]
+
+EVIDENCE_PROVENANCE = ["ASSERTED", "OBSERVED", "DERIVED", "CORROBORATED"]
+EVIDENCE_PROFILES = [
+    "HTTP_DIFFERENTIAL", "AUTHORIZATION", "PASSIVE_EXPOSURE", "CLIENT_SIDE",
+    "MOBILE", "BINARY", "SOURCE_CODE",
+]
+
 OBSERVATION_CATEGORIES = [
     "behavior",
     "auth",
@@ -699,6 +711,14 @@ class Finding(db.Model):
     field = db.Column(db.String(20), nullable=False, default="web")
     severity = db.Column(db.String(20), nullable=False, default="medium")
     status = db.Column(db.String(20), nullable=False, default="discovered")
+    lifecycle_state = db.Column(db.String(24), nullable=False, default="DRAFT")
+    external_report_id = db.Column(db.String(200), nullable=True)
+    platform_url = db.Column(db.String(1000), nullable=True)
+    platform_status = db.Column(db.String(100), nullable=True)
+    submitted_at = db.Column(db.DateTime, nullable=True)
+    bounty_amount = db.Column(db.Float, nullable=True)
+    bounty_currency = db.Column(db.String(12), nullable=True)
+    awarded_at = db.Column(db.DateTime, nullable=True)
     agent = db.Column(db.String(50), nullable=False, default="manual")
     cwe = db.Column(db.String(50), nullable=True)
     cvss = db.Column(db.Float, nullable=True)
@@ -760,6 +780,16 @@ class Finding(db.Model):
             "field": self.field,
             "severity": self.severity,
             "status": self.status,
+            "lifecycle_state": self.lifecycle_state,
+            "platform_outcome": {
+                "external_report_id": self.external_report_id,
+                "platform_url": self.platform_url,
+                "status": self.platform_status,
+                "submitted_at": self.submitted_at.isoformat() if self.submitted_at else None,
+                "bounty_amount": self.bounty_amount,
+                "currency": self.bounty_currency,
+                "awarded_at": self.awarded_at.isoformat() if self.awarded_at else None,
+            },
             "agent": self.agent,
             "cwe": self.cwe,
             "cvss": self.cvss,
@@ -1143,13 +1173,27 @@ class ReportDraft(db.Model):
     impact = db.Column(db.Text, nullable=False, default="")
     cwe = db.Column(db.String(50), nullable=True)
     cvss = db.Column(db.Float, nullable=True)
+    _canonical = db.Column("canonical_json", db.Text, nullable=False, default="{}")
+    content_hash = db.Column(db.String(71), nullable=True)
+    ruleset_version = db.Column(db.String(50), nullable=False, default="vuln-eval-2")
+    evaluator_version = db.Column(db.String(50), nullable=False, default="vuln-eval-core/2")
+    evidence_snapshot_hash = db.Column(db.String(71), nullable=True)
+    policy_snapshot_hash = db.Column(db.String(71), nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
 
     finding = db.relationship("Finding", backref=db.backref("report_drafts", lazy=True, cascade="all, delete-orphan",
                                                             order_by="ReportDraft.version.desc()"))
 
+    @property
+    def canonical(self):
+        return _load_json(self._canonical, {})
+
+    @canonical.setter
+    def canonical(self, value):
+        self._canonical = _dump_json(value, {})
+
     def to_dict(self):
-        return {
+        data = {
             "id": self.id,
             "finding_id": self.finding_id,
             "version": self.version,
@@ -1160,8 +1204,175 @@ class ReportDraft(db.Model):
             "impact": self.impact,
             "cwe": self.cwe,
             "cvss": self.cvss,
+            "content_hash": self.content_hash,
+            "ruleset_version": self.ruleset_version,
+            "evaluator_version": self.evaluator_version,
+            "evidence_snapshot_hash": self.evidence_snapshot_hash,
+            "policy_snapshot_hash": self.policy_snapshot_hash,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+        data["canonical"] = self.canonical
+        return data
+
+
+class EvaluationTestRun(db.Model):
+    """Immutable observed execution input to the evaluator."""
+
+    __tablename__ = "evaluation_test_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=False)
+    profile = db.Column(db.String(30), nullable=False)
+    run_kind = db.Column(db.String(50), nullable=False)
+    outcome = db.Column(db.String(30), nullable=False)
+    principal_label = db.Column(db.String(100), nullable=True)
+    _record = db.Column("record_json", db.Text, nullable=False, default="{}")
+    record_hash = db.Column(db.String(71), nullable=False)
+    actor = db.Column(db.String(50), nullable=False, default="manual")
+    created_at = db.Column(db.DateTime, default=_now, nullable=False)
+
+    finding = db.relationship("Finding", backref=db.backref("test_runs", lazy=True, cascade="all, delete-orphan"))
+
+    @property
+    def record(self):
+        return _load_json(self._record, {})
+
+    @record.setter
+    def record(self, value):
+        self._record = _dump_json(value, {})
+
+    def to_dict(self):
+        return {
+            "id": self.id, "finding_id": self.finding_id, "profile": self.profile,
+            "run_kind": self.run_kind, "outcome": self.outcome,
+            "principal_label": self.principal_label, "record": self.record,
+            "record_hash": self.record_hash, "actor": self.actor,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class VulnerabilityLifecycleEvent(db.Model):
+    """Append-only state/audit event. No update or delete endpoint exists."""
+
+    __tablename__ = "vulnerability_lifecycle_events"
+
+    id = db.Column(db.Integer, primary_key=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=False)
+    event_type = db.Column(db.String(50), nullable=False)
+    from_state = db.Column(db.String(24), nullable=True)
+    to_state = db.Column(db.String(24), nullable=True)
+    reason_code = db.Column(db.String(80), nullable=False)
+    evaluation_id = db.Column(db.Integer, db.ForeignKey("vulnerability_evaluations.id"), nullable=True)
+    actor = db.Column(db.String(50), nullable=False)
+    origin = db.Column(db.String(30), nullable=False)
+    _snapshot = db.Column("snapshot_json", db.Text, nullable=False, default="{}")
+    event_hash = db.Column(db.String(71), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now, nullable=False)
+
+    finding = db.relationship("Finding", backref=db.backref("lifecycle_events", lazy=True, cascade="all, delete-orphan"))
+
+    @property
+    def snapshot(self):
+        return _load_json(self._snapshot, {})
+
+    @snapshot.setter
+    def snapshot(self, value):
+        self._snapshot = _dump_json(value, {})
+
+    def to_dict(self):
+        if self.event_type == "STATE_TRANSITION":
+            before = (self.from_state or "unknown").replace("_", " ").title()
+            after = (self.to_state or "unknown").replace("_", " ").title()
+            message = f"Status changed: {before} → {after}"
+        elif self.event_type == "SEVERITY_ADJUSTED":
+            message = "Severity changed"
+        elif self.event_type == "TEST_RUN_RECORDED":
+            message = "Validation evidence recorded"
+        elif self.event_type == "PLATFORM_OUTCOME_RECORDED":
+            message = "Platform outcome recorded"
+        else:
+            messages = {
+                "REPORT_SUBMITTED": "Report submitted",
+                "VALIDATION_STARTED": "Validation started",
+                "VULNERABILITY_REPRODUCED": "Vulnerability reproduced",
+                "IMPACT_VERIFIED": "Impact verified",
+                "DUPLICATE_REVIEW_COMPLETED": "Duplicate review completed",
+                "TRIAGE_RESPONSE_POSTED": "Triage response posted",
+                "REMEDIATION_STARTED": "Remediation started",
+                "RETEST_STARTED": "Retest started",
+                "RETEST_COMPLETED": "Retest completed",
+                "REPORT_REOPENED": "Report reopened",
+                "REPORT_RESOLVED": "Report resolved",
+            }
+            message = messages.get(self.event_type, self.event_type.replace("_", " ").title())
+        return {
+            "id": self.id, "finding_id": self.finding_id, "event_type": self.event_type,
+            "from_state": self.from_state, "to_state": self.to_state,
+            "reason_code": self.reason_code, "evaluation_id": self.evaluation_id,
+            "actor": self.actor, "origin": self.origin, "snapshot": self.snapshot,
+            "message": message,
+            "event_hash": self.event_hash,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class RemediationRecord(db.Model):
+    __tablename__ = "remediation_records"
+    id = db.Column(db.Integer, primary_key=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=False)
+    summary = db.Column(db.Text, nullable=False)
+    owner = db.Column(db.String(100), nullable=True)
+    fix_reference = db.Column(db.String(1000), nullable=True)
+    fixed_version_or_commit = db.Column(db.String(300), nullable=True)
+    status = db.Column(db.String(30), nullable=False, default="recorded")
+    artifact_refs_json = db.Column(db.Text, nullable=False, default="[]")
+    actor = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now, nullable=False)
+
+    @property
+    def artifact_refs(self):
+        return _load_json(self.artifact_refs_json, [])
+
+    def to_dict(self):
+        return {"id": self.id, "finding_id": self.finding_id, "summary": self.summary,
+                "owner": self.owner, "fix_reference": self.fix_reference,
+                "fixed_version_or_commit": self.fixed_version_or_commit, "status": self.status,
+                "artifact_refs": self.artifact_refs, "actor": self.actor,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
+
+
+class RetestRecord(db.Model):
+    __tablename__ = "retest_records"
+    id = db.Column(db.Integer, primary_key=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id"), nullable=False)
+    remediation_id = db.Column(db.Integer, db.ForeignKey("remediation_records.id"), nullable=False)
+    original_evaluation_id = db.Column(db.Integer, db.ForeignKey("vulnerability_evaluations.id"), nullable=True)
+    successful = db.Column(db.Boolean, nullable=False)
+    test_run_ids_json = db.Column(db.Text, nullable=False, default="[]")
+    original_reproducer_refs_json = db.Column(db.Text, nullable=False, default="[]")
+    verdict = db.Column(db.String(30), nullable=False, default="inconclusive")
+    residual_impact = db.Column(db.Text, nullable=False, default="")
+    notes = db.Column(db.Text, nullable=False, default="")
+    actor = db.Column(db.String(50), nullable=False)
+    created_at = db.Column(db.DateTime, default=_now, nullable=False)
+
+    @property
+    def test_run_ids(self):
+        return _load_json(self.test_run_ids_json, [])
+
+    @property
+    def original_reproducer_refs(self):
+        return _load_json(self.original_reproducer_refs_json, [])
+
+    def to_dict(self):
+        return {"id": self.id, "finding_id": self.finding_id,
+                "remediation_id": self.remediation_id, "successful": self.successful,
+                "original_evaluation_id": self.original_evaluation_id,
+                "original_reproducer_refs": self.original_reproducer_refs,
+                "test_run_ids": self.test_run_ids, "verdict": self.verdict,
+                "residual_impact": self.residual_impact,
+                "notes": self.notes, "actor": self.actor,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
 
 
 class VulnerabilityEvaluation(db.Model):

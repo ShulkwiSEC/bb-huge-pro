@@ -102,6 +102,9 @@ def _fingerprints(subject, draft=None):
         }
         for row in sorted(artifacts.values(), key=lambda item: item.id)
     ]
+    if isinstance(subject, Finding):
+        evidence.extend({"test_run_id": row.id, "record_hash": row.record_hash}
+                        for row in sorted(subject.test_runs, key=lambda item: item.id))
     context = TargetContext.query.filter_by(program_id=subject.program_id).first()
     program = subject.program
     policy = {
@@ -120,12 +123,15 @@ def _fingerprints(subject, draft=None):
         "draft": _fingerprint(draft.to_dict()) if draft else None,
     }
 
-
 def evaluation_is_stale(evaluation):
     subject = evaluation.observation or evaluation.hypothesis or evaluation.finding
     if not subject:
         return True
     current = _fingerprints(subject, evaluation.report_draft)
+    if evaluation.result.get("schema_version") == "2.0":
+        from .vuln_eval import RULESET_VERSION as current_ruleset
+        if evaluation.ruleset_version != current_ruleset:
+            return True
     return any(
         current[key] != getattr(evaluation, f"{key}_fingerprint")
         for key in ("subject", "evidence", "policy", "draft")
@@ -670,15 +676,17 @@ ENFORCEMENT_MODES = {"off", "advisory", "validation", "submission", "full"}
 
 
 def enforcement_mode():
-    """Rollout control (slice 7). `advisory` (default) records advice but blocks
-    neither gate; `validation` / `submission` enable one gate at a time; `full`
-    blocks both; `off` disables evaluation. Advisory default keeps enforcement
-    opt-in without deleting evaluation history."""
+    """Legacy intake-gate rollout control.
+
+    `full` (default) blocks both legacy promotion gates; `validation` and
+    `submission` enable one, `advisory` blocks neither, and `off` disables the
+    legacy evaluator. This setting never disables the v2 lifecycle core.
+    """
     from flask import current_app, has_app_context
     if not has_app_context():
-        return "advisory"
-    mode = (current_app.config.get("EVALUATION_ENFORCEMENT") or "advisory").lower()
-    return mode if mode in ENFORCEMENT_MODES else "advisory"
+        return "full"
+    mode = (current_app.config.get("EVALUATION_ENFORCEMENT") or "full").lower()
+    return mode if mode in ENFORCEMENT_MODES else "full"
 
 
 def validation_gate_enforced():
@@ -703,27 +711,5 @@ def hypothesis_promotion_problem(hypothesis):
             "transient": False,
         },
         "required_decision": "APPROVE",
-        "current_evaluation": evaluation.to_summary(evaluation_is_stale(evaluation)) if evaluation else None,
-    }
-
-
-def finding_transition_problem(finding, new_status, draft=None):
-    if finding.status == "rewarded" and new_status != "rewarded":
-        return {"error": {"code": "TERMINAL_FINDING", "message": "Rewarded findings are immutable.", "fix": "Add a note instead of changing lifecycle status.", "transient": False}}
-    if new_status != "confirmed":
-        return None
-    if not submission_gate_enforced():
-        return None
-    evaluation = latest_evaluation(finding, "submission", current_only=True, draft=draft)
-    if evaluation and evaluation.decision == "READY_FOR_SUBMISSION":
-        return None
-    return {
-        "error": {
-            "code": "EVALUATION_REQUIRED",
-            "message": "Confirmation requires READY_FOR_SUBMISSION for the exact current report draft.",
-            "fix": f"Create a report draft, then run: bb evaluation run --finding {finding.id} --draft <id> --phase submission --facts-file <path>",
-            "transient": False,
-        },
-        "required_decision": "READY_FOR_SUBMISSION",
         "current_evaluation": evaluation.to_summary(evaluation_is_stale(evaluation)) if evaluation else None,
     }

@@ -27,6 +27,9 @@ to `mcp_server.log` only; never add logic here. One tool ↔ one endpoint. Updat
 (System-build agents — dev/deploy/UX — are **not** in `coordinators.json`; they're referenced from
 this doc set.)
 
+Lifecycle decision specialists must remain thin adapters to `app/vuln_eval.py`;
+never duplicate scope, evidence-profile, severity, or transition rules in a provider prompt.
+
 ## Add a memory purpose folder
 Extend the taxonomy in `memory/` per [05-memory.md](05-memory.md) — **never a second root**.
 Add notes, `memory/rebuild.sh`, confirm retrieval with `graphify query`. Update `.claude/rules/memory.md`.

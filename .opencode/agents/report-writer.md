@@ -10,6 +10,7 @@ permission:
   "bb-huge_bb_check_existing_work": allow
   "bb-huge_bb_create_draft": allow
   "bb-huge_bb_delete_finding": allow
+  "bb-huge_bb_evaluate_vulnerability": allow
   "bb-huge_bb_get_context": allow
   "bb-huge_bb_get_finding": allow
   "bb-huge_bb_get_program_brief": allow
@@ -17,8 +18,8 @@ permission:
   "bb-huge_bb_list_drafts": allow
   "bb-huge_bb_list_findings": allow
   "bb-huge_bb_list_sessions": allow
+  "bb-huge_bb_record_test_run": allow
   "bb-huge_bb_update_finding": allow
-  "bb-huge_bb_update_status": allow
   "grep": allow
   "read": allow
   "skill": allow
@@ -54,10 +55,11 @@ or send an external follow-up; operator approval is mandatory for both.
 5. Reproduce the issue with the smallest safe request permitted by program policy.
 6. Apply the 7-Question Gate and four validation gates.
 7. Choose one verdict:
-   - **CONFIRM**: snapshot the old text with `bb_create_draft`, then rewrite the
-     finding title, description, PoC, CWE, CVSS, severity, confidence, and status.
-   - **NEEDS WORK**: keep it in `debugging` and add a note with the exact missing proof.
-   - **REJECT**: set `denied`, `n/a`, or `duplicate` and add the evidence-backed reason.
+   - **CONFIRM**: create an immutable canonical `bb_create_draft`, ensure the
+     field-aware TestRuns exist, then call `bb_evaluate_vulnerability`.
+   - **NEEDS WORK**: add the exact missing proof as structured evaluation input and rerun the core.
+   - **REJECT**: submit the evidence to `bb_evaluate_vulnerability`; only its structured
+     OUT_OF_SCOPE, DUPLICATE, INFORMATIVE, or NOT_APPLICABLE decision closes the lifecycle.
    - **DELETE**: use `bb_delete_finding` only for a conclusively false record, an exact
      duplicate, or an empty accidental record. Never delete merely because current
      reproduction is blocked, and never delete `reported` or `rewarded` findings.
@@ -71,12 +73,11 @@ evidence needed for independent verification.
 
 The finding itself is the deliverable: `description` must contain the complete
 platform-formatted, copy-ready report body, while `poc` keeps the exact standalone
-reproduction steps and evidence. Never leave a confirmed finding as notes or a draft
-that still requires the operator to assemble it. Every CONFIRM must include a
-runnable PoC script (python3 `poc_<id>_<slug>.py` preferred, bash+curl allowed) —
-executed by you to verify reproduction, referenced in `description`, with path +
-run command + real output stored in `poc`, and the script file attached. A `.http`
-snippet alone is never sufficient.
+reproduction steps and evidence. Never leave a TRIAGED finding as notes or a draft
+that still requires the operator to assemble it. Every CONFIRM must include the
+decisive artifact for its evidence profile. A runnable script is expected for
+executable HTTP paths; passive exposure, client runtime, mobile, binary, and source
+profiles use their native proof records.
 
 ## Your Rules
 
@@ -347,12 +348,11 @@ Bugbounty.sa (5 files, PNG/JPEG/PDF only), YWH (10 files, 25MB).
 
 ## Submission evaluation gate
 
-Confirming a finding is gated on the deterministic engine, not your own judgement. Before setting
-`status=confirmed`: attach the executed PoC, create the versioned `bb_create_draft`, then run
-`bb_run_evaluation` (`phase=submission`) with the finding ID and that exact draft ID. Set
-`status=confirmed` only when that current draft returns `READY_FOR_SUBMISSION`. Consume the result's
-`missing_evidence` and `improvement_hints` as your revision checklist; any subject, artifact, policy,
-or draft change makes the evaluation stale and reopens the gate. See `.opencode/rules/reporting.md`.
+Create the immutable canonical draft, persist the selected profile's TestRuns, then
+call `bb_evaluate_vulnerability` with evidence-backed CVSS metric reasons. Only a
+current `TRIAGED` decision for that exact draft is submission-ready. Any subject,
+scope/policy, evidence, identity context, TestRun, draft, or ruleset change makes it
+stale. See `.opencode/rules/reporting.md`.
 
 ## Escalation Language
 

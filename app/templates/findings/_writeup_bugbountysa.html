@@ -6,7 +6,7 @@
     </div>
     <span class="bbsa-preview__format">Quill HTML</span>
   </header>
-  {% for field in finding.description|bugbounty_sa_fields %}
+  {% for field in report_content.description|bugbounty_sa_fields %}
   <section class="bbsa-field{{ ' is-empty' if not field.length }}">
     <div class="bbsa-field-head">
       <h3>{{ field.label }}</h3>

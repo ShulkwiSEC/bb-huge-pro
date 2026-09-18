@@ -4,7 +4,7 @@ import unittest
 
 from sqlalchemy import create_engine, inspect, text
 
-from app.migrations import _migration_evaluation_columns_backfill
+from app.migrations import _migration_autonomous_vuln_eval, _migration_evaluation_columns_backfill
 
 
 class EvaluationColumnsBackfillTest(unittest.TestCase):
@@ -47,6 +47,24 @@ class EvaluationColumnsBackfillTest(unittest.TestCase):
         with engine.begin() as conn:
             _migration_evaluation_columns_backfill(conn)
         self.assertIn("asset_id", self._columns(engine, "findings"))
+
+
+class AutonomousVulnerabilityEvaluationMigrationTest(unittest.TestCase):
+    def test_additive_migration_backfills_legacy_state_and_outcome(self):
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        self.addCleanup(os.unlink, tmp.name)
+        engine = create_engine(f"sqlite:///{tmp.name}")
+        self.addCleanup(engine.dispose)
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE findings (id INTEGER PRIMARY KEY, status VARCHAR(20))"))
+            conn.execute(text("CREATE TABLE report_drafts (id INTEGER PRIMARY KEY)"))
+            conn.execute(text("INSERT INTO findings (id, status) VALUES (1, 'reported'), (2, 'duplicate')"))
+            _migration_autonomous_vuln_eval(conn)
+            rows = conn.execute(text(
+                "SELECT id, lifecycle_state, platform_status FROM findings ORDER BY id"
+            )).fetchall()
+        self.assertEqual(rows, [(1, "TRIAGED", "reported"), (2, "DUPLICATE", None)])
 
 
 if __name__ == "__main__":

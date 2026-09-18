@@ -169,10 +169,14 @@ Weak Signal / Odd Behavior
   bb_promote_hypothesis()   ← only after current APPROVE; creates debugging finding
       │
       ▼
-  report-writer triage      ← snapshot, verify, and rewrite the finding
+  bb_get_evaluation_manifest() ← authoritative versions/profiles/limits
+  bb_record_test_run()      ← immutable field-aware observation
+  bb_create_draft()         ← immutable canonical report version
+  bb_evaluate_vulnerability() ← sole finding lifecycle decision
 ```
 
-**At every stage**, attach evidence with `bb_attach_http_pair()` immediately.
+**At every stage**, attach the evidence native to the selected profile immediately;
+use `bb_attach_http_pair()` for HTTP evidence, not as a universal requirement.
 Evidence follows the record through promotion — never lose it.
 
 Rule: **Use the lightest useful record.** A resolved `observation` is cleaner

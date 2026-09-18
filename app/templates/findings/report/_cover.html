@@ -9,8 +9,8 @@
     <span class="chip">{{ finding.field | replace('_', ' ') }}</span>
     {% if finding.cwe %}<span class="chip">{{ finding.cwe }}</span>{% endif %}
   </div>
-  <h1>{{ finding.title }}</h1>
-  <p class="cover-target"><span aria-hidden="true">▸</span>{{ finding.target }}</p>
+  <h1>{{ report_content.title }}</h1>
+  <p class="cover-target"><span aria-hidden="true">▸</span>{{ report_content.body.canonical_asset if report_content.canonical else finding.target }}</p>
   {% set score = [finding.cvss or 0, 10] | min %}
   <div class="cvss">
     <div class="cvss-score"><span>CVSS 3.1</span><b>{{ '%.1f' | format(finding.cvss) if finding.cvss is not none else '—' }}</b></div>
