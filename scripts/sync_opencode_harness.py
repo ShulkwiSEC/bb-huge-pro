@@ -183,6 +183,18 @@ def _update_required_config() -> None:
     if not path.is_file():
         return
     config = json.loads(path.read_text())
+    if "hackerone" in config.get("mcp", {}):
+        config["mcp"]["h1-brain"] = config["mcp"].pop("hackerone")
+    if "h1-brain" in config.get("mcp", {}):
+        config["mcp"]["h1-brain"]["comment"] = (
+            "HackerOne research MCP with scopes, personal history, and disclosed reports. "
+            "Requires H1_USERNAME and H1_API_TOKEN."
+        )
+        config["mcp"]["h1-brain"]["command"] = [
+            "/usr/bin/zsh", "-fc",
+            "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 "
+            + str(REPO_ROOT / "scripts" / "run_platform_mcp.py") + " h1-brain",
+        ]
     task = config["agent"]["build"]["permission"]["task"]
     for role in REQUIRED_TASK_ROLES:
         task[role] = "allow"

@@ -27,16 +27,6 @@
       ],
       "enabled": true
     },
-    "hackerone": {
-      "type": "local",
-      "comment": "Read-only public HackerOne GraphQL MCP. Run scripts/setup_platform_mcps.sh once; no token required.",
-      "command": [
-        "python3",
-        "/data/Work/bb-huge/scripts/run_platform_mcp.py",
-        "hackerone"
-      ],
-      "enabled": true
-    },
     "bugcrowd": {
       "type": "local",
       "comment": "Community read-only Bugcrowd MCP. Run scripts/setup_platform_mcps.sh; needs BUGCROWD_API_USERNAME/PASSWORD.",
@@ -98,6 +88,16 @@
       "type": "sse",
       "comment": "Burp Suite MCP via SSE.",
       "url": "http://127.0.0.1:9876",
+      "enabled": true
+    },
+    "h1-brain": {
+      "type": "local",
+      "comment": "HackerOne research MCP with scopes, personal history, and disclosed reports. Requires H1_USERNAME and H1_API_TOKEN.",
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"
+      ],
       "enabled": true
     }
   },

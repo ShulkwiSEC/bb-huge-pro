@@ -1,7 +1,7 @@
 .env
 .mcp.json
 .mcp.json.*
-mcp_servers/hackerone-mcp/
+mcp_servers/h1-brain/
 instance/
 __pycache__/
 *.pyc

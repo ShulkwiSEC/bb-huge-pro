@@ -144,16 +144,19 @@ class HarnessParityTests(unittest.TestCase):
         self.assertIn("source ~/.zshrc", bb_huge["args"][1])
         self.assertIn("scripts/run_bb_huge_mcp.py", bb_huge["args"][1])
         self.assertEqual(codex_config["mcp_servers"]["cloakbrowser"]["command"], "npx")
-        hackerone = codex_config["mcp_servers"]["hackerone"]
-        self.assertEqual(hackerone["command"], "/usr/bin/python3")
-        self.assertEqual(hackerone["args"][-1], "hackerone")
+        h1_brain = codex_config["mcp_servers"]["h1-brain"]
+        self.assertEqual(h1_brain["command"], "/usr/bin/zsh")
+        self.assertEqual(h1_brain["args"][0], "-fc")
+        self.assertIn("source ~/.zshrc", h1_brain["args"][1])
         config = json.loads((REPO / ".opencode" / "opencode.json").read_text())
         server = config["mcp"]["bb-huge"]
         self.assertEqual(server["type"], "local")
         self.assertEqual(server["command"][:2], ["/usr/bin/zsh", "-fc"])
         self.assertIn("source ~/.zshrc", server["command"][2])
         self.assertTrue((REPO / ".opencode" / "run-bb-huge-mcp.py").is_file())
-        self.assertEqual(config["mcp"]["hackerone"]["command"][-1], "hackerone")
+        self.assertEqual(config["mcp"]["h1-brain"]["command"][0], "/usr/bin/zsh")
+        self.assertEqual(config["mcp"]["h1-brain"]["command"][1], "-fc")
+        self.assertIn("source ~/.zshrc", config["mcp"]["h1-brain"]["command"][2])
         opencode_context = (REPO / ".opencode/context.md").read_text()
         # OpenCode loads its OWN skill, never Claude's (harness-integrity).
         self.assertIn(".opencode/skills/bb-huge/SKILL.md", opencode_context)
