@@ -83,6 +83,19 @@ execution. After actually trying a method, record one safe feedback signal with
 feedback with `bb script score <method>`. Never put secrets, PII, tokens, or raw
 target data in feedback.
 {SCRIPT_LIBRARY_END}"""
+RECON_NAV_START = "<!-- bb-huge:recon-navigation:start -->"
+RECON_NAV_END = "<!-- bb-huge:recon-navigation:end -->"
+RECON_NAV_BLOCK = f"""{RECON_NAV_START}
+## Recon workspace navigation
+Query `recon/{{discovery,liveness,historical,js_miner,misconfigs}}/*.jsonl` with
+grep/rg/jq/head/tail — never bulk-read a `.jsonl` file into context. Check
+`recommended_next_actions` from `bb_get_program_brief` (mirrored to
+`recon/NEXT_ACTIONS.generated.md`, cat-able with no MCP round-trip) before guessing a
+next step — it is already gated against this program's prohibited testing methods.
+Full navigation table, query one-liners, target prioritization (live fingerprinted
+hosts and Smart-Tip matches over generic subdomain lists), and 403/429 handling: your
+harness's `skills/bb-huge/references/bb-recon.md` ("Agent Workspace Navigation").
+{RECON_NAV_END}"""
 SPECIALIST_PIPELINE_START = "<!-- bb-huge:specialist-pipeline:start -->"
 SPECIALIST_PIPELINE_END = "<!-- bb-huge:specialist-pipeline:end -->"
 SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
@@ -200,6 +213,8 @@ keys) IS the vulnerability — document it and continue testing.
 ## Scope Guard
 Only test assets listed in scope.yaml. No subdomain wildcard unless explicitly
 granted. Check before every tool call.
+
+{RECON_NAV_BLOCK}
 
 ## Reporting
 {report_reference}
@@ -332,6 +347,8 @@ tech fingerprints) to the portal as you find it via `bb_add_asset`/
 `bb_batch_add_recon` — not just to local `recon/` files — so the next session
 sees it via `bb_get_recon_summary`/`bb_list_assets`/`bb_list_endpoints`.
 
+{RECON_NAV_BLOCK}
+
 {SPECIALIST_PIPELINE_BLOCK}
 
 ## Memory Protocol (query before you build, write before you leave)
@@ -429,6 +446,14 @@ def merge_specialist_pipeline_block(text: str) -> str:
     return text.rstrip() + "\n\n" + SPECIALIST_PIPELINE_BLOCK + "\n"
 
 
+def merge_recon_navigation_block(text: str) -> str:
+    if RECON_NAV_START in text and RECON_NAV_END in text:
+        before, rest = text.split(RECON_NAV_START, 1)
+        _, after = rest.split(RECON_NAV_END, 1)
+        return before.rstrip() + "\n\n" + RECON_NAV_BLOCK + after
+    return text.rstrip() + "\n\n" + RECON_NAV_BLOCK + "\n"
+
+
 FILES = {
     "AGENTS.md": (render_agents_md, None),
     "CLAUDE.local.md": (render_claude_local, None),
@@ -484,15 +509,23 @@ def main() -> None:
     for sub in ("recon", "findings", "reports"):
         (workspace / sub).mkdir(exist_ok=True)
 
+    # Existing hand-written files are never overwritten wholesale — only the
+    # managed, marker-delimited blocks below are merged in place (idempotent).
+    mergers = {
+        "AGENTS.md": lambda text: merge_recon_navigation_block(
+            merge_specialist_pipeline_block(merge_script_library_block(merge_continuity_block(text)))
+        ),
+        "CLAUDE.local.md": merge_recon_navigation_block,
+    }
+
     created, updated, skipped = [], [], []
     for filename in FILES:
         dest = workspace / filename
         if dest.exists() and not args.force:
-            if filename == "AGENTS.md":
+            merger = mergers.get(filename)
+            if merger:
                 original = dest.read_text(encoding="utf-8")
-                merged = merge_specialist_pipeline_block(
-                    merge_script_library_block(merge_continuity_block(original))
-                )
+                merged = merger(original)
                 if merged != original:
                     dest.write_text(merged, encoding="utf-8")
                     updated.append(filename)
@@ -504,7 +537,7 @@ def main() -> None:
 
     print(f"workspace: {workspace}")
     print(f"created:   {', '.join(created) or 'none'}")
-    print(f"updated:   {', '.join(updated) or 'none'} (managed continuity block)")
+    print(f"updated:   {', '.join(updated) or 'none'} (managed marker blocks merged in place)")
     print(f"skipped:   {', '.join(skipped) or 'none'} (already existed — use --force to overwrite)")
 
 
@@ -527,6 +560,8 @@ def _selftest() -> None:
     assert "## Scope Guard" in claude_local
     assert "## Finding Protocol" in claude_local
     assert "acme.example.com" in claude_local
+    assert RECON_NAV_START in claude_local
+    assert "NEXT_ACTIONS.generated.md" in claude_local
     agents = render_agents_md(sample)
     assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
     assert CONTINUITY_START in agents
@@ -536,6 +571,7 @@ def _selftest() -> None:
     assert "hunt-<class>" in agents
     assert SCRIPT_LIBRARY_START in agents
     assert SPECIALIST_PIPELINE_START in agents
+    assert RECON_NAV_START in agents
     assert "vulnerability-evaluator" in agents
     assert "bb_get_executive_report" in agents
     assert "bb script rate" in agents
@@ -545,6 +581,12 @@ def _selftest() -> None:
     assert merge_continuity_block("custom\n").startswith("custom\n")
     assert merge_script_library_block("custom\n").startswith("custom\n")
     assert merge_specialist_pipeline_block("custom\n").startswith("custom\n")
+    assert merge_recon_navigation_block("custom\n").startswith("custom\n")
+    # idempotent: merging twice must not duplicate the block or keep growing the file
+    once = merge_recon_navigation_block("custom\n")
+    twice = merge_recon_navigation_block(once)
+    assert once == twice
+    assert twice.count(RECON_NAV_START) == 1
     assert "acme.example.com" in render_scope_yaml(sample)
     assert render_scope_txt(sample).splitlines()[1] == "acme.example.com"
     assert "DoS" in render_out_of_scope_txt(sample)

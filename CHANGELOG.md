@@ -2,6 +2,31 @@
 
 ## 2026-09-19
 
+- Closed a recon-workspace navigation gap for autonomous hunting agents: extended
+  `.claude/skills/bb-huge/references/bb-recon.md` with an "Agent Workspace
+  Navigation" section — the six agent recon mirror files
+  (`discovery/subdomains.jsonl`, `liveness/live_hosts.jsonl`,
+  `historical/urls.jsonl`, `js_miner/endpoints.jsonl`, `js_miner/secrets.jsonl`,
+  `misconfigs/cloud_assets.jsonl`), grep/rg/jq/head/tail one-liners in place of
+  bulk-reading a `.jsonl` file, how to consume `recommended_next_actions` /
+  `recon/NEXT_ACTIONS.generated.md` (the Smart Tips feature from the previous
+  entry), target prioritization (live fingerprinted hosts + Smart-Tip matches
+  over generic subdomain lists), and 403/429 handling — all pointing back to
+  existing `.claude/rules/dynamic-prompts.md`/`orchestration.md`/`scriptkid.md`
+  rather than restating them. Added a matching short pointer to
+  `programs/CLAUDE.md`/`programs/AGENTS.md`, and a new idempotent
+  `merge_recon_navigation_block` in `bb-init-workspace.py` (same pattern as the
+  existing continuity/script-library/specialist-pipeline blocks) wired into
+  `render_agents_md`/`render_claude_local` for new workspaces and into the
+  existing-file update path for `AGENTS.md`/`CLAUDE.local.md` so a re-run picks
+  it up without touching hand-written content. Synced to `.codex/`/`.opencode/`
+  and bulk-applied to all 22 real program workspaces under `programs/<slug>/`
+  (their own per-workspace git repos, not this repo's git — left uncommitted
+  pending operator authorization per `.claude/rules/memory.md`). New test:
+  `tests/test_init_workspace.py` (idempotency + selftest subprocess check).
+
+## 2026-09-19
+
 - Added a Smart Tips / recommended-next-actions engine for the recon pipeline
   (`app/recon_tips.py::generate_tips`): a short fixed list of pattern → tip
   detectors over the six agent recon mirror files (`/api/...` route in
