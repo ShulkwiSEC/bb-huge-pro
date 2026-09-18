@@ -216,6 +216,9 @@ def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, 
         })
         current["status"] = "running"
         _event(current, stage, "running", f"Started {stage.replace('_', ' ')}")
+        for tool in tools:
+            if tool.get("version") == "missing":
+                _event(current, stage, "missing", f"ERROR: Binary not found: {tool['name']}")
 
     return mutate_state(state_path, update)
 
