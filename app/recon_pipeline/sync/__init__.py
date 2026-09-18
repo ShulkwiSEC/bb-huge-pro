@@ -14,11 +14,41 @@ from app import db
 from app.models import Asset, Endpoint, Program, ReconEntry, ReconJob
 from app.workspaces import _atomic_write, _atomic_writer, ensure_program_workspace
 
-from ..checkpoint import TERMINAL_STAGE_STATES, _run_dir, _sha256_file, load_state, mutate_state
+from ..checkpoint import OUTPUT_FILES, TERMINAL_STAGE_STATES, _run_dir, _sha256_file, load_state, mutate_state
 from ..graph import write_run_summary
 
 BATCH_SIZE = 500
 PUSH_STAGES = {"recon": "discovery", "assets": "liveness", "endpoints": "historical_urls"}
+
+# Agent-facing cumulative mirror: one relative path + natural-key + optional
+# js_secret_mining row-kind filter per file. Cumulative across every run for a
+# program (unlike the run-scoped OUTPUT_FILES), so re-running the same target
+# never produces duplicate lines.
+AGENT_MIRROR_FILES = (
+    "discovery/subdomains.jsonl",
+    "liveness/live_hosts.jsonl",
+    "historical/urls.jsonl",
+    "js_miner/endpoints.jsonl",
+    "js_miner/secrets.jsonl",
+    "misconfigs/cloud_assets.jsonl",
+)
+
+
+def _mirror_specs(stage: str) -> list[tuple]:
+    if stage == "discovery":
+        return [("discovery/subdomains.jsonl", lambda row: row.get("value"), None)]
+    if stage == "liveness":
+        return [("liveness/live_hosts.jsonl", lambda row: row.get("identifier"), None)]
+    if stage == "historical_urls":
+        return [("historical/urls.jsonl", lambda row: (row.get("identifier"), row.get("path"), row.get("protocol")), None)]
+    if stage == "js_secret_mining":
+        return [
+            ("js_miner/endpoints.jsonl", lambda row: (row.get("bundle_url"), row.get("path")), "endpoint_candidate"),
+            ("js_miner/secrets.jsonl", lambda row: (row.get("bundle_url"), row.get("pattern"), row.get("excerpt_redacted")), "secret_candidate"),
+        ]
+    if stage == "misconfig_scan":
+        return [("misconfigs/cloud_assets.jsonl", lambda row: (row.get("template-id"), row.get("host")), None)]
+    return []
 
 
 def _rows(path: Path):
@@ -126,6 +156,44 @@ def _write_jsonl(path: Path, records) -> str:
         for record in records:
             handle.write(json.dumps(record, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
     return _sha256_file(path)
+
+
+def ensure_agent_mirrors(program: Program) -> None:
+    """Scaffold the six agent-facing mirror files so an agent grepping right
+    after `bb recon start` never hits `No such file`."""
+    recon_dir = ensure_program_workspace(program) / "recon"
+    for relative in AGENT_MIRROR_FILES:
+        path = recon_dir / relative
+        if not path.is_file():
+            _atomic_write(path, "")
+
+
+def write_agent_mirror(program: Program, state_path: Path, stage: str) -> None:
+    """Merge one stage's freshly materialized rows into the program's
+    cumulative, deduped, agent-facing mirror (natural-key merge, not append —
+    re-running the same target must not duplicate lines)."""
+    specs = _mirror_specs(stage)
+    if not specs:
+        return
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    output = run_dir / OUTPUT_FILES[stage]
+    if not output.is_file():
+        return
+    rows = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines() if line.strip()]
+    recon_dir = ensure_program_workspace(program) / "recon"
+    for relative, key_fn, want_kind in specs:
+        matched = rows if want_kind is None else [row for row in rows if row.get("kind") == want_kind]
+        path = recon_dir / relative
+        seen = {}
+        if path.is_file():
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    existing = json.loads(line)
+                    seen[key_fn(existing)] = existing
+        for row in matched:
+            seen.setdefault(key_fn(row), row)
+        _write_jsonl(path, [seen[key] for key in sorted(seen, key=str)])
 
 
 def _pipeline_status(program: Program) -> str:

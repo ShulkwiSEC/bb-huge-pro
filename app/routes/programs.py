@@ -200,6 +200,34 @@ def detail(pid):
             pipeline_states[job.run_id] = load_state(pipeline_dir / f"{job.run_id}.json")
         except Exception:
             pipeline_states[job.run_id] = None
+    recon_grouped = {}
+    for entry in recon:
+        recon_grouped.setdefault(entry.category, []).append(entry)
+    from ..recon_pipeline import scope_entries, scope_targets
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    scoped_targets = scope_targets(scope_entries(program.scope_in, workspace))
+    endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
+    active_state = next((pipeline_states.get(job.run_id) for job in recon_jobs if job.run_id and pipeline_states.get(job.run_id)), None)
+    from ..recon_pipeline.checkpoint import STAGE_TOOLS
+    phase_labels = {
+        "discovery": "Passive Recon", "liveness": "Active Discovery",
+        "historical_urls": "URL Collection", "js_secret_mining": "JS Analysis",
+        "misconfig_scan": "Misconfiguration",
+    }
+    phases = []
+    for stage_name, tools in STAGE_TOOLS.items():
+        stage = active_state["stages"][stage_name] if active_state else {"status": "pending", "tools": []}
+        tool_versions = {tool["name"]: tool.get("version") for tool in stage.get("tools", [])}
+        status = stage["status"]
+        display = "Done" if status in {"completed", "completed_with_errors"} else "Live" if status in {"running", "waiting_rate_limit"} else "Skipped" if status in {"failed", "blocked_scope", "blocked_drift"} else "Pending"
+        phases.append({"name": stage_name, "label": phase_labels[stage_name], "status": status, "output_file": stage.get("output_file"), "count": stage.get("count", 0), "modules": [
+            {"name": tool, "status": "Skipped" if tool_versions.get(tool) == "missing" else display}
+            for tool in tools
+        ]})
+    completed_phases = sum(phase["status"] in {"completed", "completed_with_errors", "failed"} for phase in phases)
+    current_phase = min(completed_phases + 1, len(phases)) if phases else 0
+    pipeline_metrics = ([{"label": "Assets", "value": len(assets)}, {"label": "Endpoints", "value": len(endpoints)}]
+                        + [{"label": category.replace("_", " ").title(), "value": len(entries)} for category, entries in sorted(recon_grouped.items())])
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
         .order_by(ProgramWebhook.created_at.desc())
@@ -212,11 +240,6 @@ def detail(pid):
         .limit(50)
         .all()
     )
-
-    # Group recon by category
-    recon_grouped = {}
-    for r in recon:
-        recon_grouped.setdefault(r.category, []).append(r)
 
     duplicate_hotspots = {
         "by_cwe": (
@@ -252,6 +275,12 @@ def detail(pid):
         recon_job=recon_job,
         recon_jobs=recon_jobs,
         pipeline_states=pipeline_states,
+        active_pipeline_state=active_state,
+        scoped_targets=scoped_targets,
+        pipeline_phases=phases,
+        pipeline_metrics=pipeline_metrics,
+        pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": current_phase * 20 if active_state else 0},
+        endpoints=endpoints,
         webhooks=webhooks,
         webhook_callbacks=webhook_callbacks,
         duplicate_hotspots=duplicate_hotspots,
@@ -475,41 +504,45 @@ def _ui_start_pipeline_thread(job, state_path):
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/start")
 @login_required
 def start_pipeline(pid):
-    from ..recon_pipeline import create_run, parse_scope_entries
-    from ..workspaces import ensure_program_workspace
+    from ..recon_pipeline.background import prepare_pipeline_jobs
     program = Program.query.get_or_404(pid)
-    target = request.form.get("target", "").strip()
     try:
-        state_path, state, created = create_run(
-            ensure_program_workspace(program), pid, target, parse_scope_entries(program.scope_in)
-        )
+        prepared = prepare_pipeline_jobs(program, "web-ui")
     except (ValueError, RuntimeError) as exc:
         flash(str(exc), "error")
         return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
-    job = ReconJob.query.filter_by(program_id=pid, run_id=state["run_id"]).first()
-    if job is None:
-        job = ReconJob(
-            program_id=pid, status=state["status"], triggered_by="web-ui",
-            run_id=state["run_id"], stage="discovery", resumable=True, state_seq=state["state_seq"],
-        )
-        db.session.add(job)
-        db.session.commit()
-    _ui_start_pipeline_thread(job, state_path)
-    flash("Recon pipeline started." if created else "Attached to the active recon pipeline.", "info")
+    for job, state_path, _, _ in prepared:
+        _ui_start_pipeline_thread(job, state_path)
+    created = sum(item[3] for item in prepared)
+    flash(f"Recon started for {len(prepared)} scope target{'s' if len(prepared) != 1 else ''}." if created else "Attached to all active scope runs.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
 @login_required
 def resume_pipeline(pid, run_id):
+    from ..recon_pipeline import mutate_state
     program = Program.query.get_or_404(pid)
     job = ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
     state_path = _ui_pipeline_path(program, run_id)
     if not state_path.is_file():
         flash("Pipeline state file is missing.", "error")
     else:
+        mutate_state(state_path, lambda state: state.update(pause_requested=False, status="running"))
         _ui_start_pipeline_thread(job, state_path)
         flash("Resume requested from the last committed work unit.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/pause")
+@login_required
+def pause_pipeline(pid, run_id):
+    from ..recon_pipeline import mutate_state
+    program = Program.query.get_or_404(pid)
+    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    state_path = _ui_pipeline_path(program, run_id)
+    mutate_state(state_path, lambda state: state.update(pause_requested=True, status="paused"))
+    flash("Pause requested; the current work unit will finish safely.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
 
 

@@ -1682,48 +1682,44 @@ def _start_pipeline_thread(job, state_path):
 @api_bp.post("/programs/<int:pid>/recon/pipeline/start")
 @api_key_required
 def start_recon_pipeline(pid):
-    from ..recon_pipeline import create_run, parse_scope_entries
-    from ..workspaces import ensure_program_workspace
+    from ..recon_pipeline.background import prepare_pipeline_jobs
 
     program = Program.query.get_or_404(pid)
-    data = request.get_json(force=True) or {}
-    target = (data.get("target") or "").strip()
-    if not target:
-        return jsonify({"error": "target is required"}), 400
     try:
-        state_path, state, created = create_run(
-            ensure_program_workspace(program), pid, target, parse_scope_entries(program.scope_in)
-        )
+        prepared = prepare_pipeline_jobs(program, "api")
     except (ValueError, RuntimeError) as exc:
         return jsonify({"error": str(exc)}), 400
-    job = ReconJob.query.filter_by(program_id=pid, run_id=state["run_id"]).first()
-    if job is None:
-        job = ReconJob(
-            program_id=pid,
-            status=state["status"],
-            triggered_by="api",
-            run_id=state["run_id"],
-            stage="discovery",
-            resumable=True,
-            state_seq=state["state_seq"],
-        )
-        db.session.add(job)
-        db.session.commit()
-    _start_pipeline_thread(job, state_path)
-    return jsonify({"created": created, "run_id": state["run_id"], "state_seq": state["state_seq"], "state": state}), 202 if created else 200
+    for job, state_path, _, _ in prepared:
+        _start_pipeline_thread(job, state_path)
+    runs = [{"created": created, "run_id": state["run_id"], "state_seq": state["state_seq"], "state": state} for _, _, state, created in prepared]
+    response = {"runs": runs, **runs[0]}
+    return jsonify(response), 202 if any(run["created"] for run in runs) else 200
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
 @api_key_required
 def resume_recon_pipeline(pid, run_id):
-    from ..recon_pipeline import load_state
+    from ..recon_pipeline import load_state, mutate_state
     program = Program.query.get_or_404(pid)
     job = _pipeline_job(pid, run_id)
     state_path = _pipeline_state_path(program, run_id)
     if not state_path.is_file():
         return jsonify({"error": "pipeline state file is missing"}), 409
-    state = load_state(state_path)
+    state = mutate_state(state_path, lambda current: current.update(pause_requested=False, status="running"))
     _start_pipeline_thread(job, state_path)
+    return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
+
+
+@api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/pause")
+@api_key_required
+def pause_recon_pipeline(pid, run_id):
+    from ..recon_pipeline import mutate_state
+    program = Program.query.get_or_404(pid)
+    _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file():
+        return jsonify({"error": "pipeline state file is missing"}), 409
+    state = mutate_state(state_path, lambda current: current.update(pause_requested=True, status="paused"))
     return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
 
 
