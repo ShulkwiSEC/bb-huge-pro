@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 from ..checkpoint.state import (
     OUTPUT_FILES,
+    UnitFailure,
     UnitResult,
     _binary,
     _chunk_units,
@@ -100,7 +101,12 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                 os.fchmod(fd, 0o600)
                 with os.fdopen(fd, "w", encoding="utf-8") as handle:
                     handle.write(body)
-                for line in _run_command(state_path, "js_secret_mining", unit, [tool, "--format", "json", str(raw)]):
+                try:
+                    lines = _run_command(state_path, "js_secret_mining", unit, [tool, "--format", "json", str(raw)])
+                except UnitFailure as failure:
+                    warnings.append(f"trufflehog3 failed on {bundle_url}: {str(failure)[:300]}")
+                    continue
+                for line in lines:
                     try:
                         finding = json.loads(line)
                     except json.JSONDecodeError:

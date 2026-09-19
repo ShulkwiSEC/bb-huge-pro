@@ -354,6 +354,12 @@ Tests: `tests/test_recon_tips.py` (pure detector + policy-gate unit tests) and
   clean "Done" (`completed`) and from a blocked stage ("Skipped":
   `blocked_scope`/`blocked_drift`) — the real stderr is already recorded in
   `stage["errors"]`/`state["activity"]` per unit.
+- `js_miner/__init__.py::execute()` isolates the per-item `trufflehog3`
+  subprocess call: a crash on one JS bundle (e.g. `trufflehog3`'s PyYAML
+  parser choking on a leading `!function(...)` IIFE) is caught as `UnitFailure`
+  and recorded as a unit warning, not raised — it does not discard the regex
+  (`ENDPOINT_RE`/`SECRET_PATTERNS`) rows already collected for every other item
+  in the chunk, and does not fail the whole unit non-retryably for one bad file.
 - Nuclei runs exactly one severity-filtered pass (`critical,high,medium`,
   `-c 15 -rl 100`) per run; there is no "rerun with higher intensity" — start a
   new run instead. This is deliberate (see

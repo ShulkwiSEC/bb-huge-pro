@@ -2,6 +2,16 @@
 
 ## 2026-09-19
 
+- Fixed a `js_secret_mining` unit crash: `trufflehog3` (the Python secrets
+  scanner, not the Go tool) misparses a leading `!function(...)` jQuery-style
+  IIFE as a YAML tag and raises `yaml.scanner.ScannerError`, which `_run_command`
+  turns into a non-retryable `UnitFailure`. `js_miner/__init__.py::execute()`
+  used to let that propagate out of the whole `for item in items:` loop,
+  discarding every regex-based finding already collected for other items in
+  the chunk and failing the unit for one bad file. The trufflehog3 subprocess
+  call is now wrapped per item: a failure is recorded as a warning and the loop
+  continues. See `documentations/system/20-recon-engine.md`.
+
 - Fixed an unhandled `IntegrityError` (500) when two near-simultaneous
   "Start Pipeline" requests raced on the same `run_id`:
   `prepare_pipeline_jobs` (`app/recon_pipeline/background.py`) now commits the
