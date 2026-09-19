@@ -13,12 +13,22 @@
 
   <div class="pipeline-section-heading">
     <div><span>Execution map</span><h3>Pipeline modules</h3></div>
-    {% if state %}
-      <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=state.run_id) }}">
-        <input type="hidden" name="direction" value="both">
-        <button class="btn btn-ghost btn-sm" type="submit" title="Recon and assets sync automatically as each unit commits — use this only to force a resync or re-pull the portal mirror">Force resync</button>
-      </form>
-    {% endif %}
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      {% if recon_job %}
+        <span class="log-status-badge {{ recon_job.status }}" title="Automatic scripts (subfinder/gau) — {{ 'running since ' ~ recon_job.started_at.strftime('%Y-%m-%d %H:%M') if recon_job.status == 'running' and recon_job.started_at else 'last run ' ~ recon_job.finished_at.strftime('%Y-%m-%d %H:%M') if recon_job.finished_at else '' }}">{{ recon_job.status.replace('_',' ') }}</span>
+        <a href="#logs" onclick="document.getElementById('logs-tab-btn').click()" class="tiny" style="color:var(--accent2)">logs →</a>
+      {% endif %}
+      <button type="button" class="btn btn-ghost btn-sm" title="Restart automatic scripts (subfinder/gau) — separate from the scoped pipeline run above, safe to re-run" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-1px;margin-right:3px" aria-hidden="true"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+        Restart scripts
+      </button>
+      {% if state %}
+        <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=state.run_id) }}">
+          <input type="hidden" name="direction" value="both">
+          <button class="btn btn-ghost btn-sm" type="submit" title="Recon and assets sync automatically as each unit commits — use this only to force a resync or re-pull the portal mirror">Force resync</button>
+        </form>
+      {% endif %}
+    </div>
   </div>
   <div class="pipeline-grid">
     {% for phase in pipeline_phases %}
@@ -36,23 +46,5 @@
         {% if phase.output_file %}<div class="pipeline-output"><code>{{ phase.output_file }}</code><span>{{ phase.count }} rows</span></div>{% endif %}
       </article>
     {% endfor %}
-  </div>
-
-  <div class="pipeline-lower-grid">
-    <section class="pipeline-terminal-wrap">
-      <div class="pipeline-section-heading"><div><span>Live activity</span><h3>Current module log</h3></div><span class="terminal-live-dot"></span></div>
-      <div class="pipeline-terminal" role="log" aria-live="polite" aria-label="Pipeline activity log">
-        {% if state and state.activity %}
-          {% for event in state.activity[-16:] %}<div><time>{{ event.at[11:19] }}</time><span class="terminal-stage">{{ event.stage }}</span><span>{{ event.message }}</span></div>{% endfor %}
-        {% else %}<div><time>--:--:--</time><span class="terminal-stage">pipeline</span><span>Ready. Start recon to stream activity.</span></div>{% endif %}
-      </div>
-    </section>
-    <aside class="pipeline-runs-panel">
-      <div class="pipeline-section-heading"><div><span>Run history</span><h3>Scope-derived runs</h3></div></div>
-      {% for job in recon_jobs if job.run_id %}
-        {% set run = pipeline_states.get(job.run_id) %}
-        <div class="pipeline-target-row"><span class="module-indicator status-{{ 'live' if run and run.status == 'running' else 'done' if run and run.status in ['completed','completed_with_errors'] else 'pending' }}"></span><div><strong>{{ run.target if run else job.run_id }}</strong><span>{{ (run.status if run else job.status).replace('_',' ') }}</span></div></div>
-      {% else %}<div class="muted-box">No runs yet.</div>{% endfor %}
-    </aside>
   </div>
 </section>

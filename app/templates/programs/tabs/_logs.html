@@ -1,0 +1,32 @@
+<div id="tab-logs" class="tab-panel">
+  {% if recon_jobs %}
+    {% for job in recon_jobs %}
+      {% set run = pipeline_states.get(job.run_id) if job.run_id else None %}
+      <details class="log-card status-{{ job.status }}" {% if loop.first %}open{% endif %}>
+        <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>
+            <strong>{{ run.target if run else (job.triggered_by or 'automatic scripts') }}</strong>
+            {% if job.run_id %}<span class="mono-tiny" style="margin-left:8px" title="{{ job.run_id }}">{{ job.run_id }}</span>{% endif %}
+          </span>
+          <span style="display:flex;align-items:center;gap:8px">
+            <span class="tiny">{{ job.started_at.strftime('%Y-%m-%d %H:%M') if job.started_at }}</span>
+            <span class="log-status-badge {{ job.status }}">{{ job.status.replace('_',' ') }}</span>
+          </span>
+        </summary>
+
+        {% if run %}
+          <div class="pipeline-terminal" role="log" aria-label="Activity log for run {{ job.run_id }}">
+            {% if run.activity %}
+              {% for event in run.activity %}<div><time>{{ event.at[11:19] }}</time><span class="terminal-stage">{{ event.stage }}</span><span>{{ event.message }}</span></div>{% endfor %}
+            {% else %}<div><time>--:--:--</time><span class="terminal-stage">pipeline</span><span>No recorded activity for this run.</span></div>{% endif %}
+          </div>
+        {% elif job.summary %}
+          <div class="log-summary">{{ job.summary }}</div>
+        {% endif %}
+        {% if job.error %}<div class="log-error">{{ job.error }}</div>{% endif %}
+      </details>
+    {% endfor %}
+  {% else %}
+    <div class="muted-box">No recon runs yet. Start scoped recon or restart automatic scripts from the Reconnaissance tab.</div>
+  {% endif %}
+</div>

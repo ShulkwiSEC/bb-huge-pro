@@ -220,7 +220,7 @@ def detail(pid):
         tool_versions = {tool["name"]: tool.get("version") for tool in stage.get("tools", [])}
         status = stage["status"]
         display = stage_display_status(status)
-        phases.append({"name": stage_name, "label": phase_labels[stage_name], "status": status, "output_file": stage.get("output_file"), "count": stage.get("count", 0), "modules": [
+        phases.append({"name": stage_name, "label": phase_labels[stage_name], "status": status, "display": display.lower(), "output_file": stage.get("output_file"), "count": stage.get("count", 0), "modules": [
             {"name": tool, "status": "Skipped" if tool_versions.get(tool) == "missing" else display}
             for tool in tools
         ]})
