@@ -1,4 +1,5 @@
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,12 @@ class WorkspaceTests(unittest.TestCase):
         self.tmpdir = tempfile.TemporaryDirectory()
         root = Path(self.tmpdir.name)
         (root / ".claude").mkdir()
+        project = Path(__file__).resolve().parents[1]
+        shutil.copytree(
+            project / ".claude" / "skills" / "bb-huge" / "context",
+            root / ".claude" / "skills" / "bb-huge" / "context",
+            dirs_exist_ok=True,
+        )
         (root / ".codex").mkdir()
         (root / ".opencode").mkdir()
         (root / ".mcp.json").write_text("{}")
@@ -59,21 +66,25 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((workspace / "memory").resolve(), self.root / "memory")
         self.assertEqual((workspace / "memory" / "snippets").resolve(), self.root / "memory" / "snippets")
         self.assertEqual((workspace / "graphify-out").resolve(), self.root / "graphify-out")
-        self.assertIn("https://acme.test", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("lead orchestrator", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("graphify query", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("memory/kb/manifest.json", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("hunt-<class>", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("bb_ask_operator", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("interactive-session-resume.md", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("Do not declare the hunt blocked", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("harness-feedback.md", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("bb script rate", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("script-library", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("## Evaluation and reporting pipeline", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("`vulnerability-evaluator` as the Triage Specialist", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("`bb_get_executive_report`", (workspace / "CLAUDE.md").read_text())
-        self.assertIn("Persist newly discovered attack surface", (workspace / "CLAUDE.md").read_text())
+        self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+        context = (workspace / "CONTEXT.md").read_text()
+        self.assertIn("https://acme.test", context)
+        self.assertIn("lead orchestrator", context)
+        self.assertIn("interactive-session-resume.md", context)
+        self.assertIn("# Hunting Core", context)
+        self.assertIn("agent-modules/PORTAL.md", context)
+        self.assertIn("agent-modules/MEMORY.md", context)
+        self.assertIn("Persist decision-relevant attack surface", context)
+        self.assertIn("bb-huge:managed-agent-bootstrap", (workspace / "AGENTS.md").read_text())
+        self.assertTrue((workspace / "agent-modules").is_symlink())
+        self.assertEqual(
+            (workspace / "agent-modules").resolve(),
+            self.root / ".claude" / "skills" / "bb-huge" / "context",
+        )
+        manifest = json.loads((workspace / ".agent-context-manifest.json").read_text())
+        self.assertEqual(manifest["version"], "2.1")
+        self.assertIn("CONTEXT.md", manifest["files"])
+        self.assertIn("agent-modules/PORTAL.md", manifest["files"])
         self.assertTrue((workspace / ".bb-hunt-progress").is_file())
         self.assertTrue((workspace / ".bb-continuity" / "HEAD").is_file())
         self.assertTrue((workspace / ".git").is_dir())
@@ -99,7 +110,33 @@ class WorkspaceTests(unittest.TestCase):
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(local.read_text(), "keep me")
-        self.assertIn("https://new.acme.test", (workspace / "CLAUDE.md").read_text())
+        self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+        self.assertIn("https://new.acme.test", (workspace / "CONTEXT.md").read_text())
+
+    def test_existing_legacy_workspace_is_not_auto_migrated(self):
+        created = self.client.post(
+            "/api/v1/programs",
+            json={"name": "Legacy Keep", "scope_in": "https://legacy.test"},
+            headers=self.headers,
+        ).get_json()
+        workspace = self.root / "programs" / "legacy-keep"
+
+        # Simulate a pre-v2 workspace before the general harness upgrade.
+        (workspace / ".agent-context-manifest.json").unlink()
+        (workspace / "CONTEXT.md").unlink()
+        (workspace / "AGENTS.md").unlink()
+        (workspace / "agent-modules").unlink()
+        (workspace / "CLAUDE.md").write_text("legacy managed prompt\n")
+
+        response = self.client.patch(
+            f"/api/v1/programs/{created['id']}",
+            json={"scope_in": "https://legacy-new.test"},
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse((workspace / "CONTEXT.md").exists())
+        self.assertFalse((workspace / ".agent-context-manifest.json").exists())
+        self.assertIn("https://legacy-new.test", (workspace / "CLAUDE.md").read_text())
 
     def test_workspace_slug_is_valid_unique_and_immutable(self):
         invalid = self.client.post(

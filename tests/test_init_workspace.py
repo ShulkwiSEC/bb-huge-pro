@@ -6,6 +6,7 @@ merge-block pattern depends on and runs the script's offline self-check end to e
 import importlib.util
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,31 @@ class MergeBlockIdempotencyTests(unittest.TestCase):
         }
         self.assertIn(initws.RECON_NAV_START, initws.render_agents_md(sample))
         self.assertIn(initws.RECON_NAV_START, initws.render_claude_local(sample))
+
+    def test_context_migration_and_read_only_check(self):
+        sample = {
+            "id": 7, "name": "Acme", "platform": "intigriti",
+            "program_url": "https://example.test", "workspace_slug": "acme",
+            "field": "web", "scope_in": "https://acme.test",
+            "scope_out": "DoS", "notes": "Safe harbour.", "summary": "",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            workspace = Path(td) / "acme"
+            workspace.mkdir()
+            (workspace / "CLAUDE.md").write_text("legacy\n")
+            initws.migrate_context(sample, workspace)
+            self.assertEqual(initws.check_workspace(workspace), [])
+            self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+            self.assertTrue((workspace / "agent-modules").is_symlink())
+            self.assertIn(initws.AGENT_BOOTSTRAP_MARKER, (workspace / "AGENTS.md").read_text())
+
+            # Drift must be detected without repairing or rewriting the file.
+            context = workspace / "CONTEXT.md"
+            before = context.read_text()
+            context.write_text(before + "\nmanual drift\n")
+            problems = initws.check_workspace(workspace)
+            self.assertIn("hash drift: CONTEXT.md", problems)
+            self.assertTrue(context.read_text().endswith("manual drift\n"))
 
     def test_script_selftest(self):
         result = subprocess.run(

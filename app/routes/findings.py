@@ -84,7 +84,25 @@ def dashboard():
             "STALE" if row["stale"] else row["decision"], 0
         ) + 1
 
+    # Timeline series (monthly/weekly counts)
+    from sqlalchemy import func
+    timeline_rows = db.session.query(
+        func.strftime('%Y-%m-%d', Finding.created_at).label('date_str'),
+        func.count(Finding.id).label('cnt')
+    ).group_by('date_str').order_by('date_str').all()
+    timeline_data = [{'date': r.date_str, 'count': r.cnt} for r in timeline_rows if r.date_str]
+
+    # Quick 7-day trends for KPI cards
+    from datetime import timedelta
+    seven_days_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    recent_total = Finding.query.filter(Finding.created_at >= seven_days_ago).count()
+    recent_critical = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.severity == 'critical').count()
+    recent_high = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.severity == 'high').count()
+    recent_confirmed = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.status == 'confirmed').count()
+    recent_rewarded = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.status == 'rewarded').count()
+
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
+    program_counts = {p.id: len(p.findings) for p in programs}
 
     return render_template(
         "dashboard.html",
@@ -99,8 +117,18 @@ def dashboard():
         agent_counts=agent_counts,
         recent=recent,
         programs=programs,
+        program_counts=program_counts,
         evaluation_counts=evaluation_counts,
+        timeline_data=timeline_data,
+        recent_trends={
+            'total': recent_total,
+            'critical': recent_critical,
+            'high': recent_high,
+            'confirmed': recent_confirmed,
+            'rewarded': recent_rewarded,
+        }
     )
+
 
 
 # ── List ─────────────────────────────────────────────────────────────────────

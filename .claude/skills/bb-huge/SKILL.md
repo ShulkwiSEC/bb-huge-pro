@@ -217,7 +217,7 @@ Load **only what you need** when the task requires it — never preload:
 |--------|-----------|---------|
 | `bb-orchestrator-list-skills.py` | `python <skill-base-path>/scripts/bb-orchestrator-list-skills.py` | Lists all skills available |
 | `bb-dump-attachments.py` | `python <skill-base-path>/scripts/bb-dump-attachments.py <id>` | Downloads all attachments for finding `<id>` |
-| `bb-init-workspace.py` | `python <skill-base-path>/scripts/bb-init-workspace.py <program_id>` | Scaffolds hand-written workspace files — idempotent, never overwrites without `--force` |
+| `bb-init-workspace.py` | `python <skill-base-path>/scripts/bb-init-workspace.py <program_id>` | Scaffolds local files; `--migrate-context` explicitly upgrades legacy workspaces and `--workspace <path> --check` validates v2 read-only |
 
 Environment variables:
 - `BB_HUGE_URL` — defaults to `http://127.0.0.1:5000`
