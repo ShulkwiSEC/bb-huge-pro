@@ -102,3 +102,20 @@ merges each stage's raw `run_dir/OUTPUT_FILES[stage]` rows straight into the
 `_map_rows()` (that transform only runs in `push_pipeline()`, for the
 portal-entity import path). Read the stage's `execute()` for the real mirror
 row schema, not `_map_rows()`.
+
+**2026-09-19 fix (double-click "Start Pipeline" race → 500):** `create_run`
+(checkpoint/state.py) is genuinely idempotent per `(program_id, target)` while
+status is in `ACTIVE_RUN_STATES` — it holds a file lock and returns the
+existing on-disk `run_id`, so two concurrent requests really do compute the
+*same* `run_id`, not two different ones. But `background.py::prepare_pipeline_jobs`
+queried `ReconJob.filter_by(run_id=...).first()` and only committed once at the
+end of its loop over all scope targets — two concurrent Flask requests can both
+see `job is None` before either commits, and the second's INSERT hits sqlite's
+`UNIQUE` constraint on `recon_jobs.run_id` unhandled (500). Fix: commit the
+`ReconJob` insert immediately (per run, not batched), and on `IntegrityError`
+roll back and re-query — the other request's now-committed row is what gets
+attached. `start_pipeline`/`start_recon_pipeline` needed zero changes since both
+already treat `prepared` generically. Regression test forces the exact race
+deterministically by making `db.session.add` insert a conflicting row via a raw
+second sqlite3 connection right before the real add/commit:
+`tests/test_recon_sync.py::ReconPipelineJobRaceTest`.

@@ -3,6 +3,8 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sqlalchemy.exc import IntegrityError
+
 from app import db
 from app.models import Program, ReconJob
 
@@ -27,7 +29,13 @@ def prepare_pipeline_jobs(program: Program, triggered_by: str):
                 run_id=state["run_id"], stage="discovery", resumable=True, state_seq=state["state_seq"],
             )
             db.session.add(job)
-            db.session.flush()
+            try:
+                # ponytail: a concurrent duplicate start request can insert the
+                # same run_id first; re-query and attach instead of erroring.
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                job = ReconJob.query.filter_by(program_id=program.id, run_id=state["run_id"]).first()
         prepared.append((job, state_path, state, created))
     db.session.commit()
     return prepared
