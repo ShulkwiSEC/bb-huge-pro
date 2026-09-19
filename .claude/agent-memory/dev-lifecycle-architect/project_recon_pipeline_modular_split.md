@@ -119,3 +119,31 @@ already treat `prepared` generically. Regression test forces the exact race
 deterministically by making `db.session.add` insert a conflicting row via a raw
 second sqlite3 connection right before the real add/commit:
 `tests/test_recon_sync.py::ReconPipelineJobRaceTest`.
+
+**2026-09-19 fix (trufflehog3 crash discards a whole `js_secret_mining` unit):**
+`js_miner/__init__.py::execute()`'s `for item in items:` loop called
+`_run_command(...)` (the `trufflehog3` subprocess) unguarded per item; a
+non-zero exit raises `UnitFailure` from `checkpoint/state.py`, which propagated
+straight out of `execute()`. `checkpoint/executor.py`'s `execute_run` loop
+catches `UnitFailure` at the *unit* level (`_fail_unit`) — it never calls
+`_commit_unit`, so the whole unit's `rows` list (every regex-based
+`ENDPOINT_RE`/`SECRET_PATTERNS` finding for every OTHER item in the same
+chunk) was discarded, and the unit was marked `failed` (non-retryable, since
+the message has no rate-limit signal). Concretely: `trufflehog3` (the Python
+secrets scanner, not the Go tool — it shells out via PyYAML) misparses a
+leading `!function(...)` jQuery-IIFE — extremely common minified-JS shape — as
+a YAML tag directive and throws unhandled. Fix: wrap just the
+`_run_command(...)` call + its `for line in ...:` parse loop in
+`try/except UnitFailure`, `warnings.append(f"trufflehog3 failed on
+{bundle_url}: {failure}"[:300 chars])`, `continue` to the next item — matches
+the existing "tool is not installed" warning pattern already in this function,
+no new pattern invented. No other stage in `discovery/liveness/historical/misconfig`
+had a comparable per-item external-tool wrapper to copy from (checked via
+grep for `except UnitFailure` — none existed before this fix). Regression test
+`tests/test_js_miner.py` calls `execute()` directly with `_run_command` mocked
+to always raise `UnitFailure`, and `_http_text` returning bodies with a
+distinct `api_key` per item; asserts both items' regex rows still return and no
+exception propagates. Verified test fails (propagates) on the pre-fix code via
+`git stash` before confirming the fix. `_fail_unit`/`execute_run` themselves
+were correct and untouched — this was purely a missing containment boundary
+inside one stage's `execute()`, not an executor bug.
