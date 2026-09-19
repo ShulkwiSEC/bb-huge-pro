@@ -2,6 +2,13 @@
 
 ## 2026-09-19
 
+- Fixed an unhandled `IntegrityError` (500) when two near-simultaneous
+  "Start Pipeline" requests raced on the same `run_id`:
+  `prepare_pipeline_jobs` (`app/recon_pipeline/background.py`) now commits the
+  `ReconJob` insert per run and, on a `UNIQUE constraint failed: recon_jobs.run_id`
+  collision, rolls back and re-queries the row the other request just
+  committed instead of raising. See `documentations/system/20-recon-engine.md`.
+
 - Added client-side search, click-to-sort, and pagination to every recon-data
   table (assets, endpoints, and each `ReconEntry` category), all rendered through
   the shared `category_table` macro

@@ -170,6 +170,14 @@ same target or re-firing the callback never duplicates a line), and atomically
 rewrites the whole mirror file with `_atomic_write`
 (`tests/test_recon_sync.py::test_mirror_tree_dedups_across_a_resumed_run`).
 
+`prepare_pipeline_jobs` commits the `ReconJob` insert per run instead of once at
+the end of the loop, so a duplicate "Start Pipeline" click racing on the same
+`run_id` (the on-disk state file makes `create_scope_runs` idempotent per
+target — see `create_run` in `checkpoint/state.py`) catches the resulting
+sqlite `IntegrityError`, rolls back, and re-queries the row the other request
+just committed instead of raising a 500
+(`tests/test_recon_sync.py::ReconPipelineJobRaceTest`).
+
 `ReconJob` (existing model) gained `run_id`, `stage`, `resumable`, `state_seq`,
 `state_sha256`, `artifact_manifest_json` via the additive migration
 `20260918_recon_pipeline` in `app/migrations.py`. `Asset` gained `live`,

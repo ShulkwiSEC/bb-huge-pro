@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -8,8 +9,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app import create_app, db
-from app.models import Asset, Endpoint, Program, ReconEntry
+from app.models import Asset, Endpoint, Program, ReconEntry, ReconJob
 from app.recon_pipeline import execute_run, mutate_state
+from app.recon_pipeline.background import prepare_pipeline_jobs
 from app.recon_pipeline.checkpoint import SimulatedInterruption
 from app.recon_pipeline.sync import AGENT_MIRROR_FILES, detect_dual_edit, push_pipeline, write_agent_mirror
 from tests.test_api import TestConfig
@@ -246,6 +248,72 @@ class ReconPipelineSyncTest(unittest.TestCase):
         graph = json.loads((recon_dir / "graphify-out" / "graph.json").read_text())
         labels = {node.get("label") for node in graph["nodes"]}
         self.assertIn("api.example.test", labels)
+
+
+class ReconPipelineJobRaceTest(unittest.TestCase):
+    """A double-click on "Start Pipeline" runs `prepare_pipeline_jobs` twice for
+    the same run_id; the second request's INSERT used to raise an unhandled
+    sqlite3.IntegrityError instead of attaching to the job the first request
+    just committed."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = self.temp.name
+
+        class Config(TestConfig):
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
+            UPLOAD_FOLDER = f"{root}/uploads"
+            PROGRAMS_ROOT = f"{root}/programs"
+            HARNESS_ROOT = f"{root}/.claude"
+            MEMORY_VAULT_ROOT = f"{root}/vault"
+
+        os.makedirs(Config.UPLOAD_FOLDER)
+        os.makedirs(Config.HARNESS_ROOT)
+        self.db_path = f"{root}/test.db"
+        self.app = create_app(Config)
+        self.client = self.app.test_client()
+        self.headers = {"X-Dev-Key": Config.DEV_KEY, "Content-Type": "application/json"}
+
+    def tearDown(self):
+        with self.app.app_context():
+            db.session.remove()
+            db.engine.dispose()
+
+    def test_concurrent_prepare_attaches_instead_of_raising(self):
+        program = self.client.post(
+            "/api/v1/programs", json={"name": "Race Target", "scope_in": "example.test\n*.example.test"},
+            headers=self.headers,
+        ).get_json()
+        pid = program["id"]
+
+        with self.app.app_context():
+            prog = db.session.get(Program, pid)
+            original_add = db.session.add
+            raced = {"fired": False}
+
+            def racing_add(instance):
+                if isinstance(instance, ReconJob) and not raced["fired"]:
+                    raced["fired"] = True
+                    conn = sqlite3.connect(self.db_path)
+                    conn.execute(
+                        "INSERT INTO recon_jobs (program_id, status, summary, run_id, resumable, state_seq) "
+                        "VALUES (?, ?, '', ?, 0, 0)",
+                        (instance.program_id, instance.status, instance.run_id),
+                    )
+                    conn.commit()
+                    conn.close()
+                return original_add(instance)
+
+            with patch.object(db.session, "add", side_effect=racing_add):
+                prepared = prepare_pipeline_jobs(prog, "web-ui")
+
+            self.assertTrue(raced["fired"])
+            self.assertEqual(len(prepared), 1)
+            job, _, state, _ = prepared[0]
+            self.assertIsNotNone(job.id)
+            self.assertEqual(job.run_id, state["run_id"])
+            self.assertEqual(ReconJob.query.filter_by(program_id=pid, run_id=state["run_id"]).count(), 1)
 
 
 if __name__ == "__main__":
