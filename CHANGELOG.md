@@ -2,6 +2,16 @@
 
 ## 2026-09-19
 
+- Added client-side search, click-to-sort, and pagination to every recon-data
+  table (assets, endpoints, and each `ReconEntry` category), all rendered through
+  the shared `category_table` macro
+  (`app/templates/programs/tabs/_category_table.html`): new
+  `app/static/js/data-table.js` (vanilla, dependency-free, drives any
+  `[data-table]` wrapper), matching compact styles in
+  `app/templates/programs/detail.html`. Also fixed a pre-existing layout bug
+  where `.truncate-value` on a `<td>` forced `display:block`, breaking table-cell
+  layout (columns stacked instead of sitting side by side) at narrow widths.
+
 - Added opt-in NVD CVE lookup for fingerprinted recon tech: `app/cve_lookup.py`
   (ported/adapted from a sibling project, using `requests` + an in-process 6h
   cache, no new dependency), `POST /api/v1/programs/<pid>/recon/cve-lookup`,

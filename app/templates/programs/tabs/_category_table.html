@@ -1,16 +1,29 @@
 {# Reusable compact data table for one recon category.
    columns: list[str] header labels.
    entries: list of model rows.
-   row_macro: a macro (defined by the caller) taking one entry and rendering a <tr>. #}
+   row_macro: a macro (defined by the caller) taking one entry and rendering a <tr>.
+   Rendered rows are enhanced client-side by static/js/data-table.js (search,
+   click-to-sort headers, pagination) — see the `data-table` wrapper below. #}
 {% macro category_table(columns, entries, row_macro, empty_text='No records yet.') %}
   {% if entries %}
-    <div class="table-wrap">
-      <table class="recon-table">
-        <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
-        <tbody>
-          {% for entry in entries %}{{ row_macro(entry) }}{% endfor %}
-        </tbody>
-      </table>
+    <div class="data-table" data-table>
+      <div class="data-table-controls">
+        <input type="search" class="data-table-search" placeholder="Filter…" aria-label="Filter table rows">
+        <span class="data-table-count" aria-live="polite"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="recon-table">
+          <thead><tr>{% for c in columns %}<th data-sort="{{ loop.index0 }}" tabindex="0" role="button" aria-label="Sort by {{ c }}">{{ c }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for entry in entries %}{{ row_macro(entry) }}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="data-table-pager">
+        <button type="button" class="btn btn-ghost btn-sm data-table-prev" aria-label="Previous page">‹ Prev</button>
+        <span class="data-table-pageinfo"></span>
+        <button type="button" class="btn btn-ghost btn-sm data-table-next" aria-label="Next page">Next ›</button>
+      </div>
     </div>
   {% else %}
     <div class="muted-box">{{ empty_text }}</div>
