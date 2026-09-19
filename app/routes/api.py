@@ -13,6 +13,7 @@ from werkzeug.utils import secure_filename
 
 from .. import db
 from .. import mailclient
+from .. import cve_lookup
 from ..models import (
     AGENTS,
     ASSET_ENVIRONMENTS,
@@ -1900,6 +1901,30 @@ def get_recon_summary(pid):
         "endpoints_by_method": endpoints_by_method,
         "endpoints_total": sum(endpoints_by_method.values()),
     })
+
+
+@api_bp.post("/programs/<int:pid>/recon/cve-lookup")
+@api_key_required
+def recon_cve_lookup(pid):
+    """On-demand NVD CVE lookup for a fingerprinted tech+version — a manual
+    tool for the recon agent to call, not an automatic background scan."""
+    _require_program(pid)
+    data = request.get_json(force=True) or {}
+    tech = (data.get("tech") or "").strip()
+    version = (data.get("version") or "").strip()
+
+    recon_id = data.get("recon_entry_id")
+    if recon_id:
+        entry = ReconEntry.query.filter_by(id=recon_id, program_id=pid).first()
+        if not entry:
+            return jsonify({"error": "recon entry not found"}), 404
+        tech = tech or entry.value
+
+    if not tech:
+        return jsonify({"error": "tech or recon_entry_id is required"}), 400
+
+    cves = cve_lookup.lookup_cves(tech, version)
+    return jsonify({"tech": tech, "version": version, "cves": cves})
 
 
 @api_bp.delete("/recon/<int:rid>")

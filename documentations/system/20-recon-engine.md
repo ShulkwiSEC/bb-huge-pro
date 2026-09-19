@@ -186,6 +186,16 @@ Five routes under `/api/v1/programs/<pid>/recon/pipeline/...` (`start`,
 live in `app/routes/programs.py` (`start_pipeline`, `resume_pipeline`,
 `pause_pipeline`, `sync_pipeline_run`, `pipeline_state`) for the dashboard tab below.
 
+## CVE lookup (opt-in, manual)
+
+`POST /api/v1/programs/<pid>/recon/cve-lookup` (`app/routes/api.py`,
+`app/cve_lookup.py`) takes `{"tech": "nginx", "version": "1.18.0"}` or
+`{"recon_entry_id": <id>}` and returns NVD CVEs (score >= 7.0 or HIGH/CRITICAL)
+matching that tech/version, via the NVD CVE 2.0 API with a 6h in-process cache.
+MCP wrapper: `bb_recon_cve_lookup`. This is a lookup tool the recon agent calls
+per fingerprinted hit — never an automatic background scan, per
+`.claude/rules/scriptkid.md`. Results are not persisted; call it again to refresh.
+
 ## Dashboard
 
 `app/templates/programs/detail.html` keeps the established tab hierarchy with
