@@ -2,465 +2,1617 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
-  /* ── STAT CARDS ── */
-  .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 10px;
-    margin-bottom: 24px;
-  }
-  .stat-card {
-    position: relative;
-    overflow: hidden;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px 18px;
-    transition: border-color 0.2s, transform 0.15s;
-    animation: fadeIn 0.4s ease-out;
-  }
-  .stat-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 2px;
-    border-radius: 10px 10px 0 0;
-  }
-  .stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
-  .stat-card:nth-child(1) { animation-delay: 0s; }
-  .stat-card:nth-child(2) { animation-delay: 0.04s; }
-  .stat-card:nth-child(3) { animation-delay: 0.08s; }
-  .stat-card:nth-child(4) { animation-delay: 0.12s; }
-  .stat-card:nth-child(5) { animation-delay: 0.16s; }
-  .stat-card.stat-total::before  { background: linear-gradient(90deg, #8a7aff, #b39dfa); }
-  .stat-card.stat-critical::before { background: linear-gradient(90deg, #ff4d6d, #ff708d); }
-  .stat-card.stat-high::before   { background: linear-gradient(90deg, #ff9a3c, #ffb347); }
-  .stat-card.stat-confirmed::before { background: linear-gradient(90deg, #06d6a0, #06d6c0); }
-  .stat-card.stat-rewarded::before { background: linear-gradient(90deg, #00ffb3, #00ffd5); }
-  .stat-label {
-    font-size: 10px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .6px;
-    font-weight: 600;
-    margin-bottom: 6px;
-  }
-  .stat-value {
-    font-family: var(--mono);
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.1;
-  }
-  .stat-value.stat-total    { color: var(--accent2); }
-  .stat-value.stat-critical { color: var(--critical); }
-  .stat-value.stat-high     { color: var(--high); }
-  .stat-value.stat-confirmed { color: #06d6a0; }
-  .stat-value.stat-rewarded { color: #00ffb3; }
-
-  /* ── QUICK ACTIONS ── */
-  .quick-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 10px;
-    margin-bottom: 24px;
-  }
-  .quick-action {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px 18px;
-    text-decoration: none;
-    color: var(--text);
-    transition: all 0.2s;
-    overflow: hidden;
-  }
-  .quick-action::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    border-radius: 3px 0 0 3px;
-    transition: width 0.2s;
-  }
-  .quick-action:hover { border-color: var(--border2); transform: translateY(-2px); }
-  .quick-action:hover::before { width: 4px; }
-  .quick-action:active { transform: translateY(0); }
-  .qa-purple::before { background: var(--accent); }
-  .qa-blue::before   { background: var(--low); }
-  .qa-red::before    { background: var(--critical); }
-  .qa-green::before  { background: #06d6a0; }
-  .qa-purple:hover { background: rgba(138,122,255,0.06); border-color: rgba(138,122,255,0.3); }
-  .qa-blue:hover   { background: rgba(107,188,255,0.06); border-color: rgba(107,188,255,0.3); }
-  .qa-red:hover    { background: rgba(255,77,109,0.06); border-color: rgba(255,77,109,0.3); }
-  .qa-green:hover  { background: rgba(6,214,160,0.06); border-color: rgba(6,214,160,0.3); }
-  .qa-icon {
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    flex-shrink: 0;
-  }
-  .qa-purple .qa-icon { background: rgba(138,122,255,0.12); }
-  .qa-blue .qa-icon   { background: rgba(107,188,255,0.12); }
-  .qa-red .qa-icon    { background: rgba(255,77,109,0.12); }
-  .qa-green .qa-icon  { background: rgba(6,214,160,0.12); }
-  .qa-body { flex: 1; min-width: 0; }
-  .qa-title {
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 1px;
-  }
-  .qa-desc {
-    font-size: 11px;
-    color: var(--muted);
-    line-height: 1.3;
-  }
-  .qa-kbd {
-    flex-shrink: 0;
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--muted);
-    background: var(--bg3);
-    padding: 2px 6px;
-    border-radius: 3px;
-    border: 1px solid var(--border);
-  }
-
-  /* ── CHARTS ── */
-  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
-  @media(max-width:700px){ .two-col { grid-template-columns: 1fr; } }
-  .mini-chart { display: flex; flex-direction: column; gap: 6px; }
-  .bar-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-  .bar-label { width: 90px; color: var(--muted); font-family: var(--mono); font-size: 11px; flex-shrink: 0; }
-  .bar-track { flex: 1; background: var(--bg3); border-radius: 3px; height: 6px; overflow: hidden; }
-  .bar-fill  { height: 100%; border-radius: 3px; transition: width .6s ease-out; }
-  .bar-count { color: var(--muted); font-family: var(--mono); font-size: 11px; min-width: 24px; text-align: right; }
-  .section-title {
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: .6px;
-    margin-bottom: 12px;
-  }
-  .section-header {
+  /* ── DASHBOARD HEADER & NAV BAR ── */
+  .dash-top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
   }
-  .section-header .section-title { margin-bottom: 0; }
+  .dash-title-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .dash-title {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+  }
+  .dash-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
 
-  /* ── PROGRAMS MINI ── */
-  .program-mini-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 8px;
+  .dash-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
   }
-  .program-mini {
-    background: var(--bg3);
+
+  .search-input-wrap {
+    position: relative;
+    width: 260px;
+  }
+  .search-input-wrap input {
+    width: 100%;
+    background: var(--bg2);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 12px 14px;
-    text-decoration: none;
+    padding: 8px 36px 8px 32px;
+    font-size: 13px;
     color: var(--text);
-    transition: 0.2s;
+    outline: none;
+    transition: all 0.15s;
   }
-  .program-mini:hover { border-color: var(--accent); }
-  .program-mini-name { font-size: 13px; font-weight: 600; }
-  .program-mini-stats { display: flex; gap: 8px; margin-top: 5px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
-  .program-mini-stats .crit { color: var(--critical); }
-  .program-mini-stats .hi   { color: var(--high); }
-  .program-mini-stats .rwd  { color: #00ffb3; }
-
-  /* ── TABLE ── */
-  .finding-row td:first-child a {
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 500;
+  .search-input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
   }
-  .finding-row td:first-child a:hover { color: var(--accent2); }
-  .target-tag {
+  .search-input-wrap .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-shortcut {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 10px;
     color: var(--muted);
     background: var(--bg3);
-    padding: 2px 7px;
+    border: 1px solid var(--border);
     border-radius: 4px;
+    padding: 2px 5px;
+    pointer-events: none;
   }
 
-  /* ── EMPTY STATE ── */
-  .empty-state {
-    text-align: center;
-    padding: 48px 24px;
+  .btn-cta-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 10px var(--glow);
+    transition: all 0.2s;
+  }
+  .btn-cta-primary:hover {
+    background: var(--accent2);
+    color: #07070d;
+    box-shadow: 0 4px 16px var(--glow);
+    transform: translateY(-1px);
+  }
+
+  .date-sync-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
     color: var(--muted);
   }
-  .empty-state-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
-  .empty-state-text { font-size: 14px; margin-bottom: 16px; }
-  .empty-state .btn { display: inline-flex; }
-
-  @media (max-width: 480px) {
-    .quick-actions { grid-template-columns: 1fr; }
-    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .date-filter-select {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    padding: 0;
   }
+  .sync-indicator {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    border-left: 1px solid var(--border);
+    padding-left: 10px;
+  }
+  .sync-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #06d6a0;
+    box-shadow: 0 0 6px #06d6a0;
+  }
+
+  /* ── MODERNIZED KPI CARD GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  @media (min-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (min-width: 1024px) {
+    .kpi-grid { grid-template-columns: repeat(6, 1fr); }
+  }
+
+  .kpi-card {
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    overflow: hidden;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 14px 14px 0 0;
+  }
+  .kpi-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  }
+
+  .kpi-card.kpi-total::before     { background: linear-gradient(90deg, #8a7aff, #b39dfa); }
+  .kpi-card.kpi-critical::before  { background: linear-gradient(90deg, #ff4060, #ff708d); }
+  .kpi-card.kpi-high::before      { background: linear-gradient(90deg, #ff8c38, #ffb347); }
+  .kpi-card.kpi-confirmed::before { background: linear-gradient(90deg, #06d6a0, #06d6c0); }
+  .kpi-card.kpi-rewarded::before  { background: linear-gradient(90deg, #00ffb3, #00ffd5); }
+  .kpi-card.kpi-eval::before      { background: linear-gradient(90deg, #5ab4ff, #8a7aff); }
+
+  .kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .kpi-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+  }
+  .kpi-trend {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 9999px;
+    background: rgba(255,255,255,0.06);
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .kpi-trend.positive {
+    background: rgba(6, 214, 160, 0.12);
+    color: #06d6a0;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .kpi-value.kpi-total     { color: var(--accent2); }
+  .kpi-value.kpi-critical  { color: var(--critical); }
+  .kpi-value.kpi-high      { color: var(--high); }
+  .kpi-value.kpi-confirmed { color: #06d6a0; }
+  .kpi-value.kpi-rewarded  { color: #00ffb3; }
+  .kpi-value.kpi-eval       { color: var(--low); }
+
+  .kpi-footer {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── CHARTS UPGRADE ── */
+  .charts-row-1 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (min-width: 900px) {
+    .charts-row-1 { grid-template-columns: 1fr 1.6fr; }
+  }
+
+  .charts-row-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (min-width: 900px) {
+    .charts-row-2 { grid-template-columns: 1fr 1fr; }
+  }
+
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .chart-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+  }
+
+  .donut-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .donut-wrapper {
+    position: relative;
+    width: 170px;
+    height: 170px;
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .donut-center-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .donut-center-num {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .donut-center-sub {
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 130px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 6px;
+    transition: background 0.15s;
+  }
+  .legend-item:hover {
+    background: rgba(255,255,255,0.04);
+  }
+  .legend-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .legend-color {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+  .legend-label {
+    color: var(--text);
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .legend-val {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 220px;
+  }
+
+  /* ── VIEWPORT FOUNDATION ── */
+  body {
+    overflow: hidden !important;
+  }
+  .main-content {
+    height: 100vh !important;
+    max-height: 100vh !important;
+    overflow: hidden !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .dash-container-viewport {
+    max-width: 95%;
+    width: 100%;
+    margin: 0 auto;
+    padding: 16px 24px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* ── DASHBOARD HEADER & NAV BAR ── */
+  .dash-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .dash-title-wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  .dash-title {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+    line-height: 1.2;
+  }
+  .dash-subtitle {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  .dash-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .search-input-wrap {
+    position: relative;
+    width: 220px;
+  }
+  .search-input-wrap input {
+    width: 100%;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 30px 6px 28px;
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: all 0.15s;
+  }
+  .search-input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+  }
+  .search-input-wrap .search-icon {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search-shortcut {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 4px;
+    pointer-events: none;
+  }
+
+  .btn-cta-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--accent);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 2px 10px var(--glow);
+    transition: all 0.2s;
+  }
+  .btn-cta-primary:hover {
+    background: var(--accent2);
+    color: #07070d;
+    box-shadow: 0 4px 16px var(--glow);
+    transform: translateY(-1px);
+  }
+
+  .date-sync-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .date-filter-select {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    padding: 0;
+  }
+  .sync-indicator {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--muted);
+    border-left: 1px solid var(--border);
+    padding-left: 8px;
+  }
+  .sync-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #06d6a0;
+    box-shadow: 0 0 6px #06d6a0;
+  }
+
+  /* ── MINIMIZED KPI CARD GRID ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  @media (min-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (min-width: 1024px) {
+    .kpi-grid { grid-template-columns: repeat(6, 1fr); }
+  }
+
+  .kpi-card {
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    overflow: hidden;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 12px 12px 0 0;
+  }
+  .kpi-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+  }
+
+  .kpi-card.kpi-total::before     { background: linear-gradient(90deg, #8a7aff, #b39dfa); }
+  .kpi-card.kpi-critical::before  { background: linear-gradient(90deg, #ff4060, #ff708d); }
+  .kpi-card.kpi-high::before      { background: linear-gradient(90deg, #ff8c38, #ffb347); }
+  .kpi-card.kpi-confirmed::before { background: linear-gradient(90deg, #06d6a0, #06d6c0); }
+  .kpi-card.kpi-rewarded::before  { background: linear-gradient(90deg, #00ffb3, #00ffd5); }
+  .kpi-card.kpi-eval::before      { background: linear-gradient(90deg, #5ab4ff, #8a7aff); }
+
+  .kpi-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .kpi-name {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+  .kpi-trend {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 9999px;
+    background: rgba(255,255,255,0.06);
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .kpi-trend.positive {
+    background: rgba(6, 214, 160, 0.12);
+    color: #06d6a0;
+  }
+
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin-bottom: 2px;
+  }
+  .kpi-value.kpi-total     { color: var(--accent2); }
+  .kpi-value.kpi-critical  { color: var(--critical); }
+  .kpi-value.kpi-high      { color: var(--high); }
+  .kpi-value.kpi-confirmed { color: #06d6a0; }
+  .kpi-value.kpi-rewarded  { color: #00ffb3; }
+  .kpi-value.kpi-eval       { color: var(--low); }
+
+  .kpi-footer {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ── CHARTS ROW ── */
+  .charts-row-1 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  @media (min-width: 900px) {
+    .charts-row-1 { grid-template-columns: 1fr 1.6fr; }
+  }
+
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .chart-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .donut-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .donut-wrapper {
+    position: relative;
+    width: 130px;
+    height: 130px;
+    margin: 0 auto;
+    flex-shrink: 0;
+  }
+  .donut-center-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .donut-center-num {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .donut-center-sub {
+    font-size: 9px;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+    min-width: 110px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  .legend-item:hover {
+    background: rgba(255,255,255,0.04);
+  }
+  .legend-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-color {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .legend-label {
+    color: var(--text);
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+  .legend-val {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 130px;
+    max-height: 130px;
+  }
+
+  /* ── UNIFIED SECTION GRID (LOCALIZED SCROLLING) ── */
+  .dashboard-section-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 0;
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  @media (min-width: 1024px) {
+    .dashboard-section-grid {
+      grid-template-columns: minmax(0, 65%) minmax(0, 35%);
+    }
+  }
+
+  .dashboard-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .dashboard-card-header-clean {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    flex-shrink: 0;
+  }
+
+  .dashboard-card-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin: 0;
+  }
+
+  /* ── CUSTOM DARK SCROLLBAR & SCROLLABLE LIST CONTAINERS ── */
+  .scrollable-list-container {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+    padding: 8px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+  }
+  .scrollable-list-container::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scrollable-list-container::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollable-list-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 9999px;
+  }
+  .scrollable-list-container::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* ── COMPACT LIST ITEMS ── */
+  .findings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .finding-list-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: var(--text);
+    background: transparent;
+    transition: background 0.15s ease;
+  }
+  .finding-list-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .finding-row-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .finding-row-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .finding-row-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+  .finding-list-row:hover .finding-row-title {
+    color: var(--accent2);
+  }
+
+  .finding-row-subtext {
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .finding-row-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .finding-row-date {
+    font-family: var(--code);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* Severity Pills */
+  .badge-pill-sev {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    text-transform: lowercase;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+  .badge-pill-sev.sev-critical {
+    background: rgba(255, 64, 96, 0.16);
+    color: var(--critical);
+    border: 1px solid rgba(255, 64, 96, 0.3);
+  }
+  .badge-pill-sev.sev-high {
+    background: rgba(255, 140, 56, 0.16);
+    color: var(--high);
+    border: 1px solid rgba(255, 140, 56, 0.3);
+  }
+  .badge-pill-sev.sev-medium {
+    background: rgba(255, 201, 66, 0.16);
+    color: var(--medium);
+    border: 1px solid rgba(255, 201, 66, 0.3);
+  }
+  .badge-pill-sev.sev-low {
+    background: rgba(90, 180, 255, 0.16);
+    color: var(--low);
+    border: 1px solid rgba(90, 180, 255, 0.3);
+  }
+  .badge-pill-sev.sev-informational, .badge-pill-sev.sev-info {
+    background: rgba(102, 102, 128, 0.16);
+    color: var(--info);
+    border: 1px solid rgba(102, 102, 128, 0.3);
+  }
+
+  /* Status Pills */
+  .badge-pill-sta {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    text-transform: lowercase;
+    line-height: 1.4;
+  }
+  .badge-pill-sta.sta-confirmed {
+    background: rgba(6, 214, 160, 0.16);
+    color: #06d6a0;
+    border: 1px solid rgba(6, 214, 160, 0.3);
+  }
+  .badge-pill-sta.sta-rewarded {
+    background: rgba(0, 255, 179, 0.16);
+    color: #00ffb3;
+    border: 1px solid rgba(0, 255, 179, 0.3);
+  }
+  .badge-pill-sta.sta-discovered {
+    background: rgba(136, 136, 136, 0.16);
+    color: #a0a0b0;
+    border: 1px solid rgba(136, 136, 136, 0.25);
+  }
+  .badge-pill-sta.sta-debugging {
+    background: rgba(255, 140, 56, 0.16);
+    color: var(--high);
+    border: 1px solid rgba(255, 140, 56, 0.3);
+  }
+  .badge-pill-sta.sta-reported {
+    background: rgba(168, 152, 255, 0.16);
+    color: var(--accent2);
+    border: 1px solid rgba(168, 152, 255, 0.3);
+  }
+  .badge-pill-sta.sta-denied {
+    background: rgba(255, 64, 96, 0.16);
+    color: var(--critical);
+    border: 1px solid rgba(255, 64, 96, 0.3);
+  }
+  .badge-pill-sta.sta-duplicate, .badge-pill-sta.sta-na {
+    background: rgba(100, 100, 100, 0.16);
+    color: #888888;
+    border: 1px solid rgba(100, 100, 100, 0.25);
+  }
+
+  /* ── COMPACT PROGRAMS LIST ── */
+  .compact-programs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .compact-program-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    text-decoration: none;
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+  .compact-program-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(124, 106, 245, 0.3);
+  }
+
+  .compact-program-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .program-logo {
+    width: 20px;
+    height: 20px;
+    max-width: 20px;
+    max-height: 20px;
+    border-radius: 5px;
+    object-fit: contain;
+    flex-shrink: 0;
+    background: var(--bg3);
+  }
+  .program-fallback-icon {
+    width: 20px;
+    height: 20px;
+    max-width: 20px;
+    max-height: 20px;
+    border-radius: 5px;
+    background: var(--bg3);
+    color: var(--accent2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--code);
+    font-size: 10px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .compact-program-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .compact-program-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .pill-badge {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .pill-total { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--border); }
+  .pill-crit  { background: rgba(255,64,96,0.14); color: var(--critical); border: 1px solid rgba(255,64,96,0.28); }
+  .pill-high  { background: rgba(255,140,56,0.14); color: var(--high); border: 1px solid rgba(255,140,56,0.28); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="dash-container-viewport">
 
-  <!-- Header -->
-  <div class="page-header">
-    <div>
-      <div class="page-title">Dashboard</div>
-      <div class="text-muted" style="font-size:13px;margin-top:1px">bug bounty — huge 🤗</div>
+  <!-- 1. HEADER & NAVIGATION BAR -->
+  <div class="dash-top-bar">
+    <div class="dash-title-wrap">
+      <div class="dash-title">Dashboard</div>
+      <div class="dash-subtitle">bug bounty — huge 🤗</div>
     </div>
-  </div>
 
-  <div class="card" style="margin-bottom:24px;padding:16px 18px">
-    <div class="section-title">Evaluation queue</div>
-    <div class="program-mini-grid">
-      {% for decision, count in evaluation_counts.items() %}
-      <a class="program-mini" href="{{ url_for('findings.list_findings', stale='true') if decision == 'STALE' else url_for('findings.list_findings', decision=decision) }}">
-        <div class="program-mini-name">{{ decision.replace('_', ' ').title() }}</div>
-        <div class="program-mini-stats"><span>{{ count }} findings</span></div>
+    <div class="dash-actions">
+      <!-- Search Input Bar with Cmd+K shortcut -->
+      <div class="search-input-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="dash-global-search" placeholder="Search findings, targets..." autocomplete="off">
+        <span class="search-shortcut">⌘K</span>
+      </div>
+
+      <!-- Styled Top CTAs -->
+      <a href="{{ url_for('findings.add_finding') }}" class="btn-cta-primary">
+        <span>+</span>
+        <span>New Finding</span>
       </a>
-      {% endfor %}
-    </div>
-  </div>
-
-  <!-- Stats -->
-  <div class="stats-grid">
-    <div class="stat-card stat-total">
-      <div class="stat-label">Total</div>
-      <div class="stat-value stat-total">{{ total }}</div>
-    </div>
-    <div class="stat-card stat-critical">
-      <div class="stat-label">Critical</div>
-      <div class="stat-value stat-critical">{{ sev_counts.critical }}</div>
-    </div>
-    <div class="stat-card stat-high">
-      <div class="stat-label">High</div>
-      <div class="stat-value stat-high">{{ sev_counts.high }}</div>
-    </div>
-    <div class="stat-card stat-confirmed">
-      <div class="stat-label">Confirmed</div>
-      <div class="stat-value stat-confirmed">{{ confirmed }}</div>
-    </div>
-    <div class="stat-card stat-rewarded">
-      <div class="stat-label">Rewarded</div>
-      <div class="stat-value stat-rewarded">{{ rewarded }}</div>
-    </div>
-  </div>
-
-  <!-- Quick actions -->
-  <div class="quick-actions">
-    <a href="{{ url_for('findings.add_finding') }}" class="quick-action qa-purple">
-      <div class="qa-icon">📝</div>
-      <div class="qa-body">
-        <div class="qa-title">New Finding</div>
-        <div class="qa-desc">Log a vulnerability or recon note</div>
-      </div>
-      <span class="qa-kbd">N</span>
-    </a>
-    <a href="{{ url_for('programs.add_program') }}" class="quick-action qa-blue">
-      <div class="qa-icon">📋</div>
-      <div class="qa-body">
-        <div class="qa-title">New Program</div>
-        <div class="qa-desc">Create a target program with scope</div>
-      </div>
-      <span class="qa-kbd"></span>
-    </a>
-    <a href="{{ url_for('findings.list_findings', severity='critical') }}" class="quick-action qa-red">
-      <div class="qa-icon">🔴</div>
-      <div class="qa-body">
-        <div class="qa-title">Critical</div>
-        <div class="qa-desc">{{ sev_counts.critical }} high-severity findings</div>
-      </div>
-      <span class="qa-kbd"></span>
-    </a>
-    <a href="{{ url_for('findings.list_findings', status='confirmed') }}" class="quick-action qa-green">
-      <div class="qa-icon">✅</div>
-      <div class="qa-body">
-        <div class="qa-title">Confirmed</div>
-        <div class="qa-desc">{{ confirmed }} findings ready to report</div>
-      </div>
-      <span class="qa-kbd"></span>
-    </a>
-  </div>
-
-  <!-- Charts -->
-  <div class="two-col">
-    <div class="card">
-      <div class="section-title">By Severity</div>
-      {% set sev_colors = {'critical':'#ff4d6d','high':'#ff9a3c','medium':'#ffd166','low':'#6bbcff','informational':'#555'} %}
-      {% set sev_max = [sev_counts.values()|list|max, 1]|max %}
-      <div class="mini-chart">
-        {% for s in ['critical','high','medium','low','informational'] %}
-        <div class="bar-row">
-          <span class="bar-label">{{ s }}</span>
-          <div class="bar-track">
-            <div class="bar-fill" style="width:{{ ((sev_counts[s] / sev_max) * 100)|round }}%;background:{{ sev_colors[s] }}"></div>
-          </div>
-          <span class="bar-count">{{ sev_counts[s] }}</span>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    <div class="card">
-      <div class="section-title">By Status</div>
-      {% set sta_colors = {'discovered':'#666','debugging':'#ff9a3c','confirmed':'#06d6a0','reported':'#a78bfa','rewarded':'#00ffb3','denied':'#ff4d6d','duplicate':'#444','n/a':'#333'} %}
-      {% set sta_max = [sta_counts.values()|list|max, 1]|max %}
-      <div class="mini-chart">
-        {% for s in ['discovered','debugging','confirmed','reported','rewarded','denied','duplicate','n/a'] %}
-        <div class="bar-row">
-          <span class="bar-label">{{ s }}</span>
-          <div class="bar-track">
-            <div class="bar-fill" style="width:{{ ((sta_counts[s] / sta_max) * 100)|round }}%;background:{{ sta_colors[s] }}"></div>
-          </div>
-          <span class="bar-count">{{ sta_counts[s] }}</span>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-bottom:24px">
-    <div class="section-title">By Field</div>
-    {% set field_max = [field_counts.values()|list|max, 1]|max %}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
-      {% for f in ['web','mobile','binary','source_code'] %}
-      <div class="bar-row">
-        <span class="bar-label">{{ f.replace('_', ' ') }}</span>
-        <div class="bar-track">
-          <div class="bar-fill" style="width:{{ ((field_counts[f] / field_max) * 100)|round }}%;background:var(--accent2)"></div>
-        </div>
-        <span class="bar-count">{{ field_counts[f] }}</span>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-
-  <!-- Agent breakdown -->
-  {% set agt_total = agent_counts.values()|sum %}
-  {% if agt_total > 0 %}
-  <div class="card" style="margin-bottom:24px">
-    <div class="section-title">By Agent</div>
-    {% set agt_colors = {'gemini-cli':'#4285f4','claude-code':'#a78bfa','codex':'#00c853','claude':'#7c6aff','opencode':'#00bfa5','emmu':'#ff9a3c','manual':'#888','other':'#555'} %}
-    {% set agt_max = [agent_counts.values()|list|max, 1]|max %}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
-      {% for a in ['gemini-cli','claude-code','claude','codex','opencode','emmu','manual','other'] %}
-      {% if agent_counts[a] > 0 %}
-      <div class="bar-row">
-        <span class="bar-label">{{ a }}</span>
-        <div class="bar-track">
-          <div class="bar-fill" style="width:{{ ((agent_counts[a] / agt_max) * 100)|round }}%;background:{{ agt_colors.get(a, '#555') }}"></div>
-        </div>
-        <span class="bar-count">{{ agent_counts[a] }}</span>
-      </div>
-      {% endif %}
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Active programs -->
-  {% if programs %}
-  <div class="card" style="margin-bottom:24px">
-    <div class="section-header">
-      <div class="section-title">Active Programs</div>
-      <a href="{{ url_for('programs.list_programs') }}" class="btn btn-ghost btn-sm">All →</a>
-    </div>
-    <div class="program-mini-grid">
-      {% for p in programs if p.active %}
-      {% set s = p.stats() %}
-      <a href="{{ url_for('programs.detail', pid=p.id) }}" class="program-mini">
-        <div class="program-mini-name">
-          {% if p.logo_url %}
-            <img src="{{ p.logo_url }}" alt="{{ p.name }} logo" style="width:16px;height:16px;border-radius:4px;vertical-align:middle;margin-right:6px;object-fit:contain" onerror="this.style.display='none'">
-          {% elif p.company_url or p.program_url %}
-            <img 
-              src="https://www.google.com/s2/favicons?domain={{ p.company_url or p.program_url }}&sz=16"
-              style="width:14px;height:14px;border-radius:3px;vertical-align:middle;margin-right:5px"
-              onerror="this.style.display='none'"
-            >
-          {% endif %}
-          {{ p.name }}
-        </div>
-        <div class="program-mini-stats">
-          <span>{{ s.total }} total</span>
-          {% if s.by_severity.critical > 0 %}<span class="crit">{{ s.by_severity.critical }} crit</span>{% endif %}
-          {% if s.by_severity.high > 0 %}<span class="hi">{{ s.by_severity.high }} high</span>{% endif %}
-          {% if s.by_status.rewarded > 0 %}<span class="rwd">{{ s.by_status.rewarded }}💰</span>{% endif %}
-        </div>
+      <a href="{{ url_for('programs.add_program') }}" class="btn btn-ghost btn-sm" style="border-radius:8px">
+        <span>+</span>
+        <span>New Program</span>
       </a>
-      {% endfor %}
+
+      <!-- Date/Time Range Filter & Last Sync Indicator -->
+      <div class="date-sync-wrap">
+        <select class="date-filter-select" id="date-range-filter">
+          <option value="all">All Time</option>
+          <option value="30d">Last 30 Days</option>
+          <option value="7d" selected>Last 7 Days</option>
+          <option value="24h">Last 24 Hours</option>
+        </select>
+        <div class="sync-indicator" title="Portal operational truth active">
+          <span class="sync-dot"></span>
+          <span>Synced</span>
+        </div>
+      </div>
     </div>
   </div>
-  {% endif %}
 
-  <!-- Recent findings -->
-  <div class="card">
-    <div class="section-header">
-      <div class="section-title">Recent Findings</div>
-      <a href="{{ url_for('findings.list_findings') }}" class="btn btn-ghost btn-sm">View all →</a>
+  <!-- 2. MODERNIZED METRIC CARDS (KPI GRID) -->
+  <div class="kpi-grid">
+    <!-- Total -->
+    <div class="kpi-card kpi-total">
+      <div class="kpi-header">
+        <span class="kpi-name">Total Findings</span>
+        {% if recent_trends.total > 0 %}
+          <span class="kpi-trend positive">+{{ recent_trends.total }} 7d</span>
+        {% else %}
+          <span class="kpi-trend">—</span>
+        {% endif %}
+      </div>
+      <div class="kpi-value kpi-total">{{ total }}</div>
+      <div class="kpi-footer">Across {{ programs|length }} programs</div>
     </div>
-    {% if recent %}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Title</th>
-            <th>Target</th>
-            <th>Program</th>
-            <th>Sev</th>
-            <th>Status</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
+
+    <!-- Critical -->
+    <div class="kpi-card kpi-critical">
+      <div class="kpi-header">
+        <span class="kpi-name">Critical</span>
+        {% if recent_trends.critical > 0 %}
+          <span class="kpi-trend positive">+{{ recent_trends.critical }} 7d</span>
+        {% else %}
+          <span class="kpi-trend">—</span>
+        {% endif %}
+      </div>
+      <div class="kpi-value kpi-critical">{{ sev_counts.critical }}</div>
+      <div class="kpi-footer">High severity impact</div>
+    </div>
+
+    <!-- High -->
+    <div class="kpi-card kpi-high">
+      <div class="kpi-header">
+        <span class="kpi-name">High</span>
+        {% if recent_trends.high > 0 %}
+          <span class="kpi-trend positive">+{{ recent_trends.high }} 7d</span>
+        {% else %}
+          <span class="kpi-trend">—</span>
+        {% endif %}
+      </div>
+      <div class="kpi-value kpi-high">{{ sev_counts.high }}</div>
+      <div class="kpi-footer">Significant risk</div>
+    </div>
+
+    <!-- Confirmed -->
+    <div class="kpi-card kpi-confirmed">
+      <div class="kpi-header">
+        <span class="kpi-name">Confirmed</span>
+        {% if recent_trends.confirmed > 0 %}
+          <span class="kpi-trend positive">+{{ recent_trends.confirmed }} 7d</span>
+        {% else %}
+          <span class="kpi-trend">—</span>
+        {% endif %}
+      </div>
+      <div class="kpi-value kpi-confirmed">{{ confirmed }}</div>
+      <div class="kpi-footer">Validated & ready</div>
+    </div>
+
+    <!-- Rewarded -->
+    <div class="kpi-card kpi-rewarded">
+      <div class="kpi-header">
+        <span class="kpi-name">Rewarded</span>
+        {% if recent_trends.rewarded > 0 %}
+          <span class="kpi-trend positive">+{{ recent_trends.rewarded }} 7d</span>
+        {% else %}
+          <span class="kpi-trend">—</span>
+        {% endif %}
+      </div>
+      <div class="kpi-value kpi-rewarded">{{ rewarded }}</div>
+      <div class="kpi-footer">Bounty paid out</div>
+    </div>
+
+    <!-- Evaluation / Ready -->
+    <a href="{{ url_for('findings.list_findings', decision='READY_FOR_SUBMISSION') }}" class="kpi-card kpi-eval" style="text-decoration:none">
+      <div class="kpi-header">
+        <span class="kpi-name">Ready To Submit</span>
+        <span class="kpi-trend">Eval</span>
+      </div>
+      <div class="kpi-value kpi-eval">{{ evaluation_counts.get('READY_FOR_SUBMISSION', 0) }}</div>
+      <div class="kpi-footer">Passed evaluation</div>
+    </a>
+  </div>
+
+  <!-- 3. INTERACTIVE CHARTING UPGRADES -->
+  <div class="charts-row-1">
+    <!-- Card A: Severity & Status Distribution (Donut Chart) -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div class="chart-title">Severity Distribution</div>
+        <select id="donut-mode-toggle" class="grid-select" style="font-size:10px;padding:2px 6px">
+          <option value="severity">By Severity</option>
+          <option value="status">By Status</option>
+        </select>
+      </div>
+      <div class="donut-container">
+        <div class="donut-wrapper">
+          <canvas id="donutChart"></canvas>
+          <div class="donut-center-label">
+            <div class="donut-center-num" id="donut-total-num">{{ total }}</div>
+            <div class="donut-center-sub">Total</div>
+          </div>
+        </div>
+        <div class="chart-legend" id="donut-legend">
+          <!-- Populated via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Card B: Discovery Timeline (Smooth Spline Area Chart) -->
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <div class="chart-title">Discovery Timeline</div>
+        <span class="text-muted" style="font-size:10px;font-family:var(--mono)">Time-series trend</span>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="timelineChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. UNIFIED GRID: RECENT FINDINGS (65%) & ACTIVE PROGRAMS (35%) WITH LOCALIZED SCROLLING -->
+  <div class="dashboard-section-grid">
+
+    <!-- FINDINGS SECTION CARD -->
+    <div class="dashboard-card">
+      <div class="dashboard-card-header-clean">
+        <h2 class="dashboard-card-title">RECENT FINDINGS</h2>
+      </div>
+
+      <div class="scrollable-list-container">
+        {% if recent %}
+        <div class="findings-list" id="recent-findings-container">
           {% for f in recent %}
-          <tr class="finding-row">
-            <td class="mono text-muted" style="font-size:11px">{{ f.id }}</td>
-            <td><a href="{{ url_for('findings.detail', fid=f.id) }}">{{ f.title }}</a></td>
-            <td><span class="target-tag">{{ f.target }}</span></td>
-            <td>
-              {% if f.program %}
-                <a href="{{ url_for('programs.detail', pid=f.program.id) }}" class="text-muted" style="font-size:11px;text-decoration:none;font-family:var(--mono)">{{ f.program.name }}</a>
-              {% else %}
-                <span class="text-muted" style="font-size:11px">—</span>
-              {% endif %}
-            </td>
-            <td><span class="badge badge-{{ f.severity }}">{{ f.severity[:4] }}</span></td>
-            <td>
+          <a href="{{ url_for('findings.detail', fid=f.id) }}" class="finding-list-row finding-row-item" data-sev="{{ f.severity }}" data-title="{{ f.title|lower }}" data-target="{{ f.target|lower }}">
+            <!-- Left: Severity Badge + Title & Subtext -->
+            <div class="finding-row-left">
+              <span class="badge-pill-sev sev-{{ f.severity }}">{{ f.severity }}</span>
+              <div class="finding-row-info">
+                <div class="finding-row-title">{{ f.title }}</div>
+                <div class="finding-row-subtext">
+                  <span>{{ f.target }}</span>
+                  {% if f.program %}
+                    <span style="opacity:0.4">•</span>
+                    <span>{{ f.program.name }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Status Pill + Date -->
+            <div class="finding-row-right">
               {% set sc = f.status.replace('/','').replace('-','') %}
-              <span class="badge badge-{{ sc }}" style="font-size:10px">{{ f.status[:6] }}</span>
-            </td>
-            <td class="text-muted" style="font-size:12px">
-              {{ f.created_at.strftime('%m/%d') if f.created_at else '—' }}
-            </td>
-          </tr>
+              <span class="badge-pill-sta sta-{{ sc }}">{{ f.status }}</span>
+              <span class="finding-row-date">{{ f.created_at.strftime('%Y-%m-%d') if f.created_at else '—' }}</span>
+            </div>
+          </a>
           {% endfor %}
-        </tbody>
-      </table>
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding: 24px 12px">
+          <div class="empty-state-icon">🔍</div>
+          <div class="empty-state-text">No findings yet. Start logging vulnerabilities.</div>
+          <a href="{{ url_for('findings.add_finding') }}" class="btn-cta-primary" style="margin-top:8px">+ Add Your First Finding</a>
+        </div>
+        {% endif %}
+      </div>
     </div>
-    {% else %}
-    <div class="empty-state">
-      <div class="empty-state-icon">🔍</div>
-      <div class="empty-state-text">No findings yet. Start logging vulnerabilities.</div>
-      <a href="{{ url_for('findings.add_finding') }}" class="btn btn-primary">+ Add Your First Finding</a>
+
+    <!-- PROGRAMS SECTION CARD -->
+    <div class="dashboard-card">
+      <div class="dashboard-card-header-clean">
+        <h2 class="dashboard-card-title">ACTIVE PROGRAMS</h2>
+        <a href="{{ url_for('programs.list_programs') }}" class="btn btn-ghost btn-sm" style="font-size:10px;padding:2px 6px">All →</a>
+      </div>
+
+      <div class="scrollable-list-container">
+        {% set active_programs = programs | selectattr('active') | list %}
+        {% if active_programs %}
+        <div class="compact-programs-list">
+          {% for p in active_programs %}
+          {% set s = p.stats() %}
+          <a href="{{ url_for('programs.detail', pid=p.id) }}" class="compact-program-item">
+            <div class="compact-program-left">
+              {% if p.logo_url %}
+                <img src="{{ p.logo_url }}" alt="{{ p.name }}" class="program-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="program-fallback-icon" style="display:none">{{ p.name[:1] }}</div>
+              {% elif p.company_url or p.program_url %}
+                <img src="https://www.google.com/s2/favicons?domain={{ p.company_url or p.program_url }}&sz=32" alt="{{ p.name }}" class="program-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <div class="program-fallback-icon" style="display:none">{{ p.name[:1] }}</div>
+              {% else %}
+                <div class="program-fallback-icon">{{ p.name[:1] }}</div>
+              {% endif %}
+              <span class="compact-program-name">{{ p.name }}</span>
+            </div>
+
+            <div class="compact-program-pills">
+              <span class="pill-badge pill-total">{{ s.total }} total</span>
+              {% if s.by_severity.critical > 0 %}
+                <span class="pill-badge pill-crit">{{ s.by_severity.critical }} crit</span>
+              {% endif %}
+              {% if s.by_severity.high > 0 %}
+                <span class="pill-badge pill-high">{{ s.by_severity.high }} high</span>
+              {% endif %}
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state" style="padding: 24px 12px">
+          <div class="empty-state-text" style="font-size:11px;color:var(--muted)">No active programs found.</div>
+        </div>
+        {% endif %}
+      </div>
     </div>
-    {% endif %}
+
   </div>
 
 </div>
+
+<!-- Interactive Charting JavaScript -->
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // ── Keyboard shortcut Cmd+K / Ctrl+K / '/' ──
+    const searchInput = document.getElementById('dash-global-search');
+    document.addEventListener('keydown', function(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === '/' && document.activeElement !== searchInput && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        searchInput.focus();
+      }
+    });
+
+    if (searchInput) {
+      searchInput.addEventListener('input', function() {
+        const val = this.value.trim().toLowerCase();
+        if (val.length > 0) {
+          const tableSearch = document.getElementById('grid-table-search');
+          if (tableSearch) {
+            tableSearch.value = val;
+            tableSearch.dispatchEvent(new Event('input'));
+          }
+        }
+      });
+    }
+
+    // ── Severity & Status exact colors from CSS variables ──
+    const colors = {
+      critical: '#ff4060',
+      high: '#ff8c38',
+      medium: '#ffc942',
+      low: '#5ab4ff',
+      informational: '#666680',
+      discovered: '#888888',
+      debugging: '#ff8c38',
+      confirmed: '#06d6a0',
+      reported: '#a898ff',
+      rewarded: '#00ffb3',
+      denied: '#ff4060',
+      duplicate: '#666666',
+      'n/a': '#555555',
+      accent: '#7c6af5',
+      accent2: '#a898ff'
+    };
+
+    // Data passed from Flask template
+    const sevData = {{ sev_counts|tojson }};
+    const staData = {{ sta_counts|tojson }};
+    const agentData = {{ agent_counts|tojson }};
+    const fieldData = {{ field_counts|tojson }};
+    const rawTimeline = {{ timeline_data|tojson }};
+
+    // ── CARD A: DONUT CHART (Severity & Status Distribution) ──
+    const donutCtx = document.getElementById('donutChart').getContext('2d');
+    let donutChart;
+
+    function renderDonut(mode) {
+      const dataObj = mode === 'severity' ? sevData : staData;
+      const labels = Object.keys(dataObj);
+      const values = Object.values(dataObj);
+      const bgColors = labels.map(l => colors[l] || '#555555');
+      const currentTotal = values.reduce((a, b) => a + b, 0);
+
+      document.getElementById('donut-total-num').innerText = currentTotal;
+
+      // Build Legend
+      const legendContainer = document.getElementById('donut-legend');
+      legendContainer.innerHTML = '';
+      labels.forEach((label, idx) => {
+        if (values[idx] >= 0) {
+          const item = document.createElement('div');
+          item.className = 'legend-item';
+          item.innerHTML = `
+            <div class="legend-left">
+              <span class="legend-color" style="background:${bgColors[idx]}"></span>
+              <span class="legend-label">${label}</span>
+            </div>
+            <span class="legend-val">${values[idx]}</span>
+          `;
+          item.addEventListener('click', () => {
+            const meta = donutChart.getDatasetMeta(0);
+            meta.data[idx].hidden = !meta.data[idx].hidden;
+            donutChart.update();
+          });
+          legendContainer.appendChild(item);
+        }
+      });
+
+      if (donutChart) donutChart.destroy();
+
+      donutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: bgColors,
+            borderColor: '#0d0d18',
+            borderWidth: 3,
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '76%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#14141f',
+              titleColor: '#e8e8f2',
+              bodyColor: '#e8e8f2',
+              borderColor: '#282838',
+              borderWidth: 1
+            }
+          }
+        }
+      });
+    }
+
+    renderDonut('severity');
+
+    document.getElementById('donut-mode-toggle').addEventListener('change', function() {
+      renderDonut(this.value);
+    });
+
+    // ── CARD B: DISCOVERY TIMELINE (Smooth Spline Area Chart) ──
+    const timelineCtx = document.getElementById('timelineChart').getContext('2d');
+    
+    // Sort and format timeline data
+    let timelineLabels = [];
+    let timelineValues = [];
+
+    if (rawTimeline && rawTimeline.length > 0) {
+      timelineLabels = rawTimeline.map(item => item.date);
+      timelineValues = rawTimeline.map(item => item.count);
+    } else {
+      timelineLabels = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5'];
+      timelineValues = [0, 0, 0, 0, 0];
+    }
+
+    const gradientFill = timelineCtx.createLinearGradient(0, 0, 0, 200);
+    gradientFill.addColorStop(0, 'rgba(124, 106, 245, 0.35)');
+    gradientFill.addColorStop(1, 'rgba(124, 106, 245, 0.0)');
+
+    new Chart(timelineCtx, {
+      type: 'line',
+      data: {
+        labels: timelineLabels,
+        datasets: [{
+          label: 'Findings Logged',
+          data: timelineValues,
+          borderColor: colors.accent,
+          borderWidth: 2,
+          tension: 0.4, // Smooth spline
+          fill: true,
+          backgroundColor: gradientFill,
+          pointBackgroundColor: colors.accent2,
+          pointBorderColor: '#07070d',
+          pointHoverRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#14141f',
+            titleColor: '#e8e8f2',
+            bodyColor: '#e8e8f2',
+            borderColor: '#282838',
+            borderWidth: 1
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255,255,255,0.03)' },
+            ticks: { color: '#6b6b8a', font: { size: 10, family: 'sans-serif' } }
+          },
+          y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(255,255,255,0.03)' },
+            ticks: { color: '#6b6b8a', precision: 0, font: { size: 10, family: 'sans-serif' } }
+          }
+        }
+      }
+    });
+
+    // ── CARD C: PROGRAM & AGENT ACTIVITY (Vertical Bar Chart) ──
+    const activityCtx = document.getElementById('activityBarChart').getContext('2d');
+    let activityChart;
+
+    const agentColors = {
+      'gemini-cli': '#4285f4',
+      'claude-code': '#a78bfa',
+      'codex': '#00c853',
+      'claude': '#7c6aff',
+      'opencode': '#00bfa5',
+      'emmu': '#ff9a3c',
+      'manual': '#888888',
+      'other': '#555555'
+    };
+
+    function renderActivityBar(mode) {
+      const dataObj = mode === 'agent' ? agentData : fieldData;
+      const labels = Object.keys(dataObj).filter(k => dataObj[k] >= 0);
+      const values = labels.map(k => dataObj[k]);
+      const bgColors = labels.map(l => agentColors[l] || colors.accent);
+
+      if (activityChart) activityChart.destroy();
+
+      activityChart = new Chart(activityCtx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: mode === 'agent' ? 'Findings by Agent' : 'Findings by Field',
+            data: values,
+            backgroundColor: bgColors,
+            borderRadius: 6,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#14141f',
+              titleColor: '#e8e8f2',
+              bodyColor: '#e8e8f2',
+              borderColor: '#282838',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#6b6b8a', font: { size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: 'rgba(255,255,255,0.03)' },
+              ticks: { color: '#6b6b8a', precision: 0, font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    renderActivityBar('agent');
+
+    const btnAgent = document.getElementById('bar-mode-agent');
+    const btnField = document.getElementById('bar-mode-field');
+
+    if (btnAgent && btnField) {
+      btnAgent.addEventListener('click', function() {
+        btnAgent.style.background = 'var(--bg3)';
+        btnField.style.background = 'transparent';
+        renderActivityBar('agent');
+      });
+      btnField.addEventListener('click', function() {
+        btnField.style.background = 'var(--bg3)';
+        btnAgent.style.background = 'transparent';
+        renderActivityBar('field');
+      });
+    }
+
+    // ── DYNAMIC LIST INLINE SEARCH & SEVERITY FILTERING ──
+    const gridSearch = document.getElementById('grid-table-search');
+    const gridSevFilter = document.getElementById('grid-sev-filter');
+    const listRows = document.querySelectorAll('#recent-findings-container .finding-row-item');
+
+    function filterGrid() {
+      const q = gridSearch ? gridSearch.value.trim().toLowerCase() : '';
+      const sev = gridSevFilter ? gridSevFilter.value.toLowerCase() : '';
+
+      listRows.forEach(row => {
+        const rowSev = row.getAttribute('data-sev') || '';
+        const rowTitle = row.getAttribute('data-title') || '';
+        const rowTarget = row.getAttribute('data-target') || '';
+
+        const matchesSev = !sev || rowSev === sev;
+        const matchesQ = !q || rowTitle.includes(q) || rowTarget.includes(q);
+
+        if (matchesSev && matchesQ) {
+          row.style.display = 'flex';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    }
+
+    if (gridSearch) gridSearch.addEventListener('input', filterGrid);
+    if (gridSevFilter) gridSevFilter.addEventListener('change', filterGrid);
+  });
+</script>
 {% endblock %}

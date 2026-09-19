@@ -6,13 +6,14 @@ The bb-huge portal already auto-creates the workspace directory directly at
 PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
 moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
-files: CLAUDE.md, `.bb-continuity/`, legacy progress views, and symlinks to
-.claude/.mcp.json/memory/graphify-out/.agents. Never recreate or move those.
+files: either legacy `CLAUDE.md` or (for v2 workspaces) `CONTEXT.md`, thin
+`CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, shared `agent-modules`,
+`.bb-continuity/`, legacy progress views, and harness/data symlinks. Never recreate
+or move those by hand.
 
-This script only adds the *hand-written* layer that the portal does not
-generate: AGENTS.md (Codex/OpenCode harness context), CLAUDE.local.md, README.md,
-Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and
-recon/findings/reports/ — matching the
+This script adds the *hand-written* layer that the portal does not generate:
+CLAUDE.local.md, README.md,
+Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and recon/findings/reports/ — matching the
 layout of every existing program workspace (e.g. programs/nournet/). It is
 idempotent: existing hand-written files are left untouched unless --force is
 passed.
@@ -24,7 +25,13 @@ Usage:
         --scope-file scope.txt --out-of-scope-file oos.txt \
         --policy-file policy.txt --rewards-file rewards.txt
 
+    python bb-init-workspace.py --workspace programs/example --check
+    python bb-init-workspace.py <program_id> --migrate-context
     python bb-init-workspace.py --selftest
+
+`--check` is read-only and validates an already migrated/new v2 workspace.
+`--migrate-context` explicitly upgrades a legacy workspace; existing workspaces are
+never migrated merely because the general harness was updated.
 
 Each --*-file flag points at a plain text file whose contents are copied
 verbatim (e.g. text pulled from bugbounty.sa/h1-brain by the calling agent).
@@ -35,6 +42,7 @@ Env: BB_HUGE_URL (default http://127.0.0.1:5500), DEV_KEY, PROGRAMS_ROOT
 """
 
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -116,6 +124,173 @@ SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
   verifies returned IDs before accepting a handoff. External submission and
   follow-up remain operator-only.
 {SPECIALIST_PIPELINE_END}"""
+
+AGENT_CONTEXT_VERSION = "2.1"
+AGENT_CONTEXT_MANIFEST = ".agent-context-manifest.json"
+AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:managed-agent-bootstrap -->"
+REQUIRED_CONTEXT_MODULES = (
+    "HUNTING_CORE.md", "MEMORY.md", "PORTAL.md", "RECON.md",
+    "CONTINUITY.md", "REPORTING.md", "SWARM.md",
+)
+
+
+def context_source_dir() -> Path:
+    # The script is copied into .codex/.opencode by the harness generators.
+    # Workspace `agent-modules` must still point at the single hand-authored
+    # canonical source under .claude, otherwise the next portal refresh would
+    # see a different symlink target. Build the name dynamically so provider
+    # sync path-rewriting cannot rewrite this canonical-source decision.
+    repo_root = Path(__file__).resolve().parents[4]
+    canonical = repo_root / ("." + "claude") / "skills" / "bb-huge" / "context"
+    if canonical.is_dir():
+        return canonical
+    return Path(__file__).resolve().parents[1] / "context"
+
+
+def agent_bootstrap() -> str:
+    return f"""{AGENT_BOOTSTRAP_MARKER}
+# Agent bootstrap gate
+Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
+`CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
+Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
+Use the actual runtime provider identity (`codex` or `opencode`) for provider-authored portal mutations.
+"""
+
+
+def _read_context_source(name: str) -> str:
+    path = context_source_dir() / name
+    if not path.is_file():
+        raise RuntimeError(f"missing bb-huge context source: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def render_context_md(p: dict) -> str:
+    template = _read_context_source("CONTEXT.template.md")
+    hunting_core = _read_context_source("HUNTING_CORE.md").strip()
+    report_reference, report_sync = platform_report_guidance(p.get("platform"))
+    replacements = {
+        "{{PROGRAM_NAME}}": str(p["name"]),
+        "{{PLATFORM}}": str(p.get("platform") or "unknown"),
+        "{{PROGRAM_URL}}": str(p.get("program_url") or "not set"),
+        "{{PORTAL_ID}}": str(p["id"]),
+        "{{SLUG}}": str(p["workspace_slug"]),
+        "{{FIELD}}": str(p.get("field") or "web"),
+        "{{SCOPE_IN}}": str(p.get("scope_in") or "No scope has been recorded. Stop and ask the operator before testing."),
+        "{{SCOPE_OUT}}": str(p.get("scope_out") or "No exclusions have been recorded; still follow platform policy and avoid destructive testing."),
+        "{{PROGRAM_POLICY}}": str(p.get("notes") or "Read the local policy files before testing."),
+        "{{REPORT_REFERENCE}}": report_reference,
+        "{{REPORT_SYNC}}": report_sync,
+        "{{HUNTING_CORE}}": hunting_core,
+    }
+    for token, value in replacements.items():
+        template = template.replace(token, value)
+    unresolved = __import__("re").findall(r"{{[A-Z0-9_]+}}", template)
+    if unresolved:
+        raise RuntimeError(f"unresolved context template tokens: {sorted(set(unresolved))}")
+    return template.rstrip() + "\n"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_context_manifest(workspace: Path, p: dict) -> None:
+    files = {}
+    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+        path = workspace / rel
+        if path.is_file():
+            files[rel] = _sha256(path)
+    for name in REQUIRED_CONTEXT_MODULES:
+        path = context_source_dir() / name
+        if path.is_file():
+            files[f"agent-modules/{name}"] = _sha256(path)
+    manifest = {
+        "schema": 1,
+        "architecture": "bb-huge-program-context",
+        "version": AGENT_CONTEXT_VERSION,
+        "program_id": p["id"],
+        "workspace_slug": p["workspace_slug"],
+        "managed_by": "bb-init-workspace.py --migrate-context",
+        "files": files,
+    }
+    temporary = workspace / ".agent-context-manifest.json.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(workspace / AGENT_CONTEXT_MANIFEST)
+
+
+def migrate_context(p: dict, workspace: Path) -> None:
+    context_dir = context_source_dir()
+    for name in ("CONTEXT.template.md",) + REQUIRED_CONTEXT_MODULES:
+        _read_context_source(name)
+
+    modules = workspace / "agent-modules"
+    if modules.is_symlink():
+        if modules.resolve() != context_dir.resolve():
+            raise RuntimeError(f"{modules} points to the wrong target")
+    elif modules.exists():
+        raise RuntimeError(f"{modules} exists and is not a symlink; move it aside before migration")
+    else:
+        modules.symlink_to(Path(os.path.relpath(context_dir, workspace)), target_is_directory=True)
+
+    for filename, content in (
+        ("CONTEXT.md", render_context_md(p)),
+        ("CLAUDE.md", "@CONTEXT.md\n"),
+        ("AGENTS.md", agent_bootstrap()),
+    ):
+        temporary = workspace / f".{filename}.tmp"
+        temporary.write_text(content, encoding="utf-8")
+        temporary.replace(workspace / filename)
+    _write_context_manifest(workspace, p)
+
+
+def check_workspace(workspace: Path) -> list[str]:
+    """Return validation problems without mutating workspace or requiring portal metadata."""
+    problems = []
+    if not workspace.is_dir():
+        return [f"workspace does not exist: {workspace}"]
+    manifest_path = workspace / AGENT_CONTEXT_MANIFEST
+    if not manifest_path.is_file():
+        problems.append(f"missing {AGENT_CONTEXT_MANIFEST} (legacy/unmigrated workspace)")
+        return problems
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"invalid {AGENT_CONTEXT_MANIFEST}: {exc}"]
+    if manifest.get("architecture") != "bb-huge-program-context":
+        problems.append("manifest architecture is not bb-huge-program-context")
+    if str(manifest.get("version")) != AGENT_CONTEXT_VERSION:
+        problems.append(f"manifest version {manifest.get('version')!r} != {AGENT_CONTEXT_VERSION!r}")
+
+    modules = workspace / "agent-modules"
+    if not modules.is_symlink():
+        problems.append("agent-modules is missing or is not the shared context symlink")
+    elif modules.resolve() != context_source_dir().resolve():
+        problems.append(f"agent-modules points to {modules.resolve()}, expected {context_source_dir().resolve()}")
+
+    claude = workspace / "CLAUDE.md"
+    if not claude.is_file() or claude.read_text(encoding="utf-8") != "@CONTEXT.md\n":
+        problems.append("CLAUDE.md is not the thin @CONTEXT.md bootstrap")
+    agents = workspace / "AGENTS.md"
+    if not agents.is_file() or AGENT_BOOTSTRAP_MARKER not in agents.read_text(encoding="utf-8", errors="replace"):
+        problems.append("AGENTS.md is not the managed v2 bootstrap")
+    context = workspace / "CONTEXT.md"
+    if not context.is_file():
+        problems.append("missing CONTEXT.md")
+
+    expected = manifest.get("files") or {}
+    for rel, digest in sorted(expected.items()):
+        path = workspace / rel
+        if not path.is_file():
+            problems.append(f"missing manifest file: {rel}")
+            continue
+        actual = _sha256(path)
+        if actual != digest:
+            problems.append(f"hash drift: {rel}")
+    for name in REQUIRED_CONTEXT_MODULES:
+        rel = f"agent-modules/{name}"
+        if rel not in expected:
+            problems.append(f"manifest missing hash: {rel}")
+    return problems
 
 
 def api_get(path: str) -> dict:
@@ -478,6 +653,9 @@ def build_content(filename: str, program: dict, args: argparse.Namespace) -> str
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("program_id", type=int, nargs="?")
+    parser.add_argument("--workspace", help="workspace path for read-only --check")
+    parser.add_argument("--check", action="store_true", help="read-only validation of a v2 workspace")
+    parser.add_argument("--migrate-context", action="store_true", help="explicitly migrate a legacy workspace to context v2")
     parser.add_argument("--force", action="store_true", help="overwrite existing hand-written files")
     parser.add_argument("--scope-file")
     parser.add_argument("--out-of-scope-file")
@@ -491,8 +669,20 @@ def main() -> None:
         _selftest()
         return
 
+    if args.check:
+        if not args.workspace:
+            parser.error("--workspace is required with --check")
+        problems = check_workspace(Path(args.workspace).resolve())
+        if problems:
+            print("workspace check: FAIL")
+            for problem in problems:
+                print(f"- {problem}")
+            raise SystemExit(1)
+        print("workspace check: OK")
+        return
+
     if args.program_id is None:
-        parser.error("program_id is required unless --selftest")
+        parser.error("program_id is required unless --selftest or --check")
 
     program = api_get(f"/programs/{args.program_id}")
     slug = program["workspace_slug"]
@@ -506,20 +696,24 @@ def main() -> None:
             "instead of scaffolding this script's output by hand."
         )
 
+    if args.migrate_context:
+        migrate_context(program, workspace)
+
     for sub in ("recon", "findings", "reports"):
         (workspace / sub).mkdir(exist_ok=True)
 
     # Existing hand-written files are never overwritten wholesale — only the
     # managed, marker-delimited blocks below are merged in place (idempotent).
-    mergers = {
-        "AGENTS.md": lambda text: merge_recon_navigation_block(
+    context_v2 = (workspace / AGENT_CONTEXT_MANIFEST).is_file() and (workspace / "CONTEXT.md").is_file()
+    mergers = {"CLAUDE.local.md": merge_recon_navigation_block}
+    if not context_v2:
+        mergers["AGENTS.md"] = lambda text: merge_recon_navigation_block(
             merge_specialist_pipeline_block(merge_script_library_block(merge_continuity_block(text)))
-        ),
-        "CLAUDE.local.md": merge_recon_navigation_block,
-    }
+        )
 
     created, updated, skipped = [], [], []
-    for filename in FILES:
+    filenames = [name for name in FILES if not (context_v2 and name == "AGENTS.md")]
+    for filename in filenames:
         dest = workspace / filename
         if dest.exists() and not args.force:
             merger = mergers.get(filename)
@@ -534,6 +728,9 @@ def main() -> None:
             continue
         dest.write_text(build_content(filename, program, args), encoding="utf-8")
         created.append(filename)
+
+    if context_v2:
+        _write_context_manifest(workspace, program)
 
     print(f"workspace: {workspace}")
     print(f"created:   {', '.join(created) or 'none'}")
@@ -593,6 +790,12 @@ def _selftest() -> None:
     assert "PoC mandatory." in render_policy_txt(sample)
     assert str(sample["id"]) in render_notes(sample)
     assert programs_root().name == "programs"
+    context = render_context_md(sample)
+    assert "Authorized Bug Bounty Agent Context" in context
+    assert "acme.example.com" in context
+    assert "Hunting Core" in context
+    assert "agent-modules/PORTAL.md" in context
+    assert AGENT_BOOTSTRAP_MARKER in agent_bootstrap()
     print("selftest OK")
 
 

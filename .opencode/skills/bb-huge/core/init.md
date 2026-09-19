@@ -171,10 +171,12 @@ Then autofill everything else as "unknown" and save context.
 `bb_create_program` (`POST /api/v1/programs`) runs, `ensure_program_workspace`
 (`app/workspaces.py`) creates it **directly at `programs/<workspace_slug>/`
 — never nested under a `workspaces/` subfolder** — and writes the *managed*
-files: `CLAUDE.md`, `.git/`, `.gitignore`, `.bb-continuity/`, `.bb-hunt-progress`,
-`.bb-hunt-progress.jsonl`, and symlinks to `bb-continuity`, every provider harness,
-`.mcp.json`, `memory/`, and `graphify-out/`. Never hand-write or `cp` these files —
-they are portal-managed and already present after Step 2.
+files. New v2 workspaces receive canonical `CONTEXT.md`, thin
+`CLAUDE.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, the shared
+`agent-modules` symlink, `.git/`, `.gitignore`, continuity/progress files, and
+symlinks to `bb-continuity`, every provider harness, `.mcp.json`, `memory/`, and
+`graphify-out/`. Never hand-write or `cp` these managed files. Existing legacy
+workspaces remain legacy until explicitly migrated.
 
 **Hand-written files** (create only if missing — never overwrite existing):
 ```bash
@@ -185,11 +187,16 @@ This script creates: `CLAUDE.local.md`, `README.md`, `Scope.txt`, `Out-of-Scope.
 `Policy.txt`, `Rewards.txt`, `scope.yaml`, `notes.md`, `recon/`, `findings/`, `reports/`.
 It is idempotent — safe to re-run; skips files that already exist unless `--force`.
 
-The portal-managed `CLAUDE.md` and initializer-managed `AGENTS.md` both carry the
-same evaluation/reporting contract: route lifecycle assessment through
-`vulnerability-evaluator` as the Triage Specialist, then dispatch `report-writer`
-only for a current non-stale `TRIAGED` evaluation. Executive prose consumes
-`bb_get_executive_report`; agents never recalculate its authoritative metrics.
+In v2, `CONTEXT.md` carries the always-on program contract and hunting kernel.
+`CLAUDE.md` and `AGENTS.md` only bootstrap that canonical file; shared support
+modules under `agent-modules/` are lazy-loaded on trigger. Lifecycle assessment
+still routes through `vulnerability-evaluator`, and `report-writer` only runs for
+a current non-stale `TRIAGED` evaluation. Executive prose consumes
+`bb_get_executive_report`; agents never recalculate authoritative metrics.
+
+To migrate a pre-v2 workspace, run the initializer once with
+`<program_id> --migrate-context`. To verify without mutation, run
+`bb-init-workspace.py --workspace programs/<slug> --check`.
 
 ### Step 6 — Attach Recon Sources
 

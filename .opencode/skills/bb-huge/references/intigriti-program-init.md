@@ -115,8 +115,8 @@ clobber `.bb-hunt-progress`, so set the logo while the progress file is still th
 fresh managed default.
 
 ## 9. Scaffold the hand-written workspace layer
-`bb-init-workspace.py` defaults to `:5000` and 404s — **pass the portal URL and
-key in the subprocess env**, and feed the richer RoE text through the file flags
+`bb-init-workspace.py` defaults to `http://127.0.0.1:5500`. **Pass the portal URL and
+key explicitly when your instance differs**, and feed the richer RoE text through the file flags
 (don't accept the thin scope-derived default):
 ```bash
 BB_HUGE_URL=http://127.0.0.1:5500 DEV_KEY=<key> \
@@ -135,7 +135,10 @@ operator says they have filed reports on the program, mirror them by hand into
 ## 11. Verify
 - `programs/<handle>/scope.yaml` has the in-scope entries.
 - Workspace tree present (`findings/`, `recon/`, `reports/`, `scope.yaml`,
-  `CLAUDE.local.md`, `Scope/Policy/Rewards.txt`, `AGENTS.md`).
+  `CLAUDE.local.md`, `Scope/Policy/Rewards.txt`). New v2 workspaces also have
+  `CONTEXT.md`, thin `CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, and
+  the shared `agent-modules` symlink. Validate with
+  `bb-init-workspace.py --workspace programs/<handle> --check`.
 - `bb_get_program_brief(program_id)` shows scope + assets + context + logo.
 
 ## Scaling to another platform

@@ -1,5 +1,6 @@
 """Program workspace creation and continuity file contracts."""
 
+import hashlib
 import json
 import os
 import re
@@ -15,6 +16,14 @@ import yaml
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GITIGNORE_START = "# bb-huge managed ignores: start"
 GITIGNORE_END = "# bb-huge managed ignores: end"
+AGENT_CONTEXT_VERSION = "2.1"
+AGENT_CONTEXT_MANIFEST = ".agent-context-manifest.json"
+AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:managed-agent-bootstrap -->"
+AGENT_CONTEXT_MARKER = "> bb-huge context architecture v2."
+REQUIRED_CONTEXT_MODULES = (
+    "HUNTING_CORE.md", "MEMORY.md", "PORTAL.md", "RECON.md",
+    "CONTINUITY.md", "REPORTING.md", "SWARM.md",
+)
 GITIGNORE_BLOCK = f"""{GITIGNORE_START}
 .bb-continuity
 .env*
@@ -32,6 +41,7 @@ __pycache__/
 .bb-worktree.json
 .bb-console-history.jsonl
 .bb-hunt-progress*
+agent-modules
 {GITIGNORE_END}"""
 
 
@@ -212,6 +222,118 @@ Put hand-written program instructions in `CLAUDE.local.md`; this managed file is
 """
 
 
+def _context_source_dir(harness_root: Path) -> Path:
+    return harness_root / "skills" / "bb-huge" / "context"
+
+
+def _context_v2_enabled(workspace: Path) -> bool:
+    """New workspaces use v2; existing legacy workspaces stay legacy until migrated.
+
+    A manifest or CONTEXT.md marks an explicitly migrated workspace. Merely updating
+    the general harness therefore cannot rewrite an existing program such as BMC.
+    """
+    if (workspace / AGENT_CONTEXT_MANIFEST).is_file():
+        return True
+    context = workspace / "CONTEXT.md"
+    if context.is_file() and AGENT_CONTEXT_MARKER in context.read_text(encoding="utf-8", errors="replace"):
+        return True
+    return not (workspace / "CLAUDE.md").exists()
+
+
+def _read_context_source(context_dir: Path, name: str) -> str:
+    path = context_dir / name
+    if not path.is_file():
+        raise RuntimeError(f"missing bb-huge context source: {path}")
+    return path.read_text(encoding="utf-8")
+
+
+def _render_context(program, context_dir: Path) -> str:
+    template = _read_context_source(context_dir, "CONTEXT.template.md")
+    hunting_core = _read_context_source(context_dir, "HUNTING_CORE.md").strip()
+    report_reference, report_sync = platform_report_guidance(program.platform)
+    replacements = {
+        "{{PROGRAM_NAME}}": str(program.name),
+        "{{PLATFORM}}": str(program.platform or "unknown"),
+        "{{PROGRAM_URL}}": str(program.program_url or "not set"),
+        "{{PORTAL_ID}}": str(program.id),
+        "{{SLUG}}": str(program.workspace_slug),
+        "{{FIELD}}": str(program.field or "web"),
+        "{{SCOPE_IN}}": str(program.scope_in or "No scope has been recorded. Stop and ask the operator before testing."),
+        "{{SCOPE_OUT}}": str(program.scope_out or "No exclusions have been recorded; still follow platform policy and avoid destructive testing."),
+        "{{PROGRAM_POLICY}}": str(program.notes or "Read the local policy files before testing."),
+        "{{REPORT_REFERENCE}}": report_reference,
+        "{{REPORT_SYNC}}": report_sync,
+        "{{HUNTING_CORE}}": hunting_core,
+    }
+    for token, value in replacements.items():
+        template = template.replace(token, value)
+    unresolved = re.findall(r"{{[A-Z0-9_]+}}", template)
+    if unresolved:
+        raise RuntimeError(f"unresolved context template tokens: {sorted(set(unresolved))}")
+    return template.rstrip() + "\n"
+
+
+def _agent_bootstrap() -> str:
+    return f"""{AGENT_BOOTSTRAP_MARKER}
+# Agent bootstrap gate
+Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
+`CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
+Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
+Use the actual runtime provider identity (`codex` or `opencode`) for provider-authored portal mutations.
+"""
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_context_manifest(workspace: Path, program, context_dir: Path) -> None:
+    files = {}
+    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+        path = workspace / rel
+        if path.is_file():
+            files[rel] = _sha256(path)
+    for name in REQUIRED_CONTEXT_MODULES:
+        path = context_dir / name
+        if path.is_file():
+            files[f"agent-modules/{name}"] = _sha256(path)
+    manifest = {
+        "schema": 1,
+        "architecture": "bb-huge-program-context",
+        "version": AGENT_CONTEXT_VERSION,
+        "program_id": program.id,
+        "workspace_slug": program.workspace_slug,
+        "managed_by": "app/workspaces.py::ensure_program_workspace",
+        "files": files,
+    }
+    temporary = workspace / ".agent-context-manifest.json.tmp"
+    temporary.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(workspace / AGENT_CONTEXT_MANIFEST)
+
+
+def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
+    context_dir = _context_source_dir(harness_root)
+    for name in ("CONTEXT.template.md",) + REQUIRED_CONTEXT_MODULES:
+        _read_context_source(context_dir, name)
+    _ensure_symlink(workspace / "agent-modules", context_dir, directory=True)
+
+    context_tmp = workspace / ".CONTEXT.md.tmp"
+    context_tmp.write_text(_render_context(program, context_dir), encoding="utf-8")
+    context_tmp.replace(workspace / "CONTEXT.md")
+
+    claude_tmp = workspace / ".CLAUDE.md.tmp"
+    claude_tmp.write_text("@CONTEXT.md\n", encoding="utf-8")
+    claude_tmp.replace(workspace / "CLAUDE.md")
+
+    agents = workspace / "AGENTS.md"
+    if not agents.exists() or AGENT_BOOTSTRAP_MARKER in agents.read_text(encoding="utf-8", errors="replace"):
+        agents_tmp = workspace / ".AGENTS.md.tmp"
+        agents_tmp.write_text(_agent_bootstrap(), encoding="utf-8")
+        agents_tmp.replace(agents)
+
+    _write_context_manifest(workspace, program, context_dir)
+
+
 def append_continuity_event(workspace: Path, program, event: str, result: str) -> None:
     record = {
         "schema": 1,
@@ -282,10 +404,16 @@ def ensure_program_workspace(program) -> Path:
     _ensure_symlink(workspace / "bb-continuity", repo_root / "scripts" / "bb-continuity")
     _ensure_program_git(workspace)
 
-    prompt = workspace / "CLAUDE.md"
-    temporary = workspace / ".CLAUDE.md.tmp"
-    temporary.write_text(_managed_prompt(program), encoding="utf-8")
-    temporary.replace(prompt)
+    if _context_v2_enabled(workspace):
+        _write_context_v2(workspace, program, harness_root)
+    else:
+        # Backward compatibility: updating the general harness must not silently
+        # migrate an existing program workspace. Legacy programs keep their managed
+        # CLAUDE.md until bb-init-workspace.py --migrate-context is run explicitly.
+        prompt = workspace / "CLAUDE.md"
+        temporary = workspace / ".CLAUDE.md.tmp"
+        temporary.write_text(_managed_prompt(program), encoding="utf-8")
+        temporary.replace(prompt)
 
     progress = workspace / ".bb-hunt-progress"
     ledger = workspace / ".bb-hunt-progress.jsonl"
