@@ -69,7 +69,7 @@ def run_recon_job(app, job_id):
         ]
         if not domains:
             job.status = "failed"
-            job.error = "No domain assets configured — add one on the Assets tab first."
+            job.error = "No domain assets configured — add one on the Reconnaissance tab first."
             job.finished_at = datetime.now(timezone.utc)
             db.session.commit()
             return
