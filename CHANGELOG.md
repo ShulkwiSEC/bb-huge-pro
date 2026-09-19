@@ -2,6 +2,12 @@
 
 ## 2026-09-19
 
+- Added opt-in NVD CVE lookup for fingerprinted recon tech: `app/cve_lookup.py`
+  (ported/adapted from a sibling project, using `requests` + an in-process 6h
+  cache, no new dependency), `POST /api/v1/programs/<pid>/recon/cve-lookup`,
+  and MCP tool `bb_recon_cve_lookup`. Manual per-hit lookup only, not an
+  automatic scanner. See `documentations/system/20-recon-engine.md`.
+
 - Closed a recon-workspace navigation gap for autonomous hunting agents: extended
   `.claude/skills/bb-huge/references/bb-recon.md` with an "Agent Workspace
   Navigation" section — the six agent recon mirror files

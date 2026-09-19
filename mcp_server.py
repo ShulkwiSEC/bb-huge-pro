@@ -1971,6 +1971,20 @@ TOOLS = [
             "properties": {"program_id": {"type": "integer"}},
         },
     },
+    {
+        "name": "bb_recon_cve_lookup",
+        "description": "On-demand NVD CVE lookup for a fingerprinted technology + version (or an existing recon entry). A manual tool for the agent to run per hit, not an automatic scanner.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "tech": {"type": "string", "description": "e.g. 'nginx'"},
+                "version": {"type": "string", "description": "e.g. '1.18.0'"},
+                "recon_entry_id": {"type": "integer", "description": "Use an existing technology recon entry's value instead of tech"},
+            },
+        },
+    },
     # ── Webhook.site OOB tools ──────────────────────────────────────────────
     {
         "name": "bb_create_webhook",
@@ -2618,6 +2632,10 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_get_recon_summary":
         return api_get(f"/programs/{args['program_id']}/recon/summary")
+
+    elif name == "bb_recon_cve_lookup":
+        pid = args.pop("program_id")
+        return api_post(f"/programs/{pid}/recon/cve-lookup", args)
 
     elif name == "bb_create_webhook":
         pid = args["program_id"]

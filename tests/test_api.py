@@ -965,6 +965,41 @@ class V2ApiTests(unittest.TestCase):
         self.assertTrue(summary["exhausted"])
         self.assertEqual(summary["by_status"]["passed"], 1)
 
+    @patch("app.cve_lookup._query_nvd")
+    def test_recon_cve_lookup_by_tech_and_by_recon_entry(self, query_nvd):
+        query_nvd.return_value = [{
+            "cve": {
+                "id": "CVE-2021-41773",
+                "descriptions": [{"lang": "en", "value": "Path traversal in nginx config"}],
+                "metrics": {"cvssMetricV31": [{"cvssData": {
+                    "baseScore": 9.8, "baseSeverity": "CRITICAL", "vectorString": "AV:N",
+                }}]},
+                "published": "2021-01-01T00:00:00",
+            }
+        }]
+        program = self._post_json("/api/v1/programs", {"name": "CVE Co"}).get_json()
+        pid = program["id"]
+
+        by_tech = self._post_json(
+            f"/api/v1/programs/{pid}/recon/cve-lookup", {"tech": "nginx", "version": "1.18.0"}
+        )
+        self.assertEqual(by_tech.status_code, 200)
+        cves = by_tech.get_json()["cves"]
+        self.assertEqual(cves[0]["id"], "CVE-2021-41773")
+        self.assertEqual(cves[0]["severity"], "CRITICAL")
+
+        recon = self._post_json(
+            f"/api/v1/programs/{pid}/recon", {"category": "technology", "value": "nginx 1.18.0"}
+        ).get_json()
+        by_entry = self._post_json(
+            f"/api/v1/programs/{pid}/recon/cve-lookup", {"recon_entry_id": recon["id"]}
+        )
+        self.assertEqual(by_entry.status_code, 200)
+        self.assertEqual(by_entry.get_json()["tech"], "nginx 1.18.0")
+
+        missing = self._post_json(f"/api/v1/programs/{pid}/recon/cve-lookup", {})
+        self.assertEqual(missing.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
