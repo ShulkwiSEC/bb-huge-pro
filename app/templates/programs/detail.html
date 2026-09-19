@@ -479,6 +479,16 @@
   .data-table-pager { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:8px; }
   .data-table-pager[hidden] { display:none; }
   .data-table-pageinfo { font-size:10px; color:var(--muted); }
+  .cve-cell { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:150px; }
+  .cve-status { font-size:10px; color:var(--muted); }
+  .cve-status:empty { display:none; }
+  .cve-status-hit { color:var(--high); font-weight:600; }
+  .cve-status-error { color:var(--critical); font-weight:600; cursor:help; }
+  .cve-results[hidden] { display:none; }
+  .cve-results { display:flex; flex-direction:column; gap:4px; max-width:340px; }
+  .cve-result { display:flex; align-items:center; gap:6px; font-size:11px; min-width:0; }
+  .cve-result a { color:var(--accent2); font-family:var(--mono); flex-shrink:0; }
+  .cve-summary { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .endpoint-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:8px; background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; font-family:var(--mono); }
   .compact-form { margin-top:6px; }
   .compact-form input { min-width:120px; flex:1; }
@@ -1389,6 +1399,48 @@
       item.setAttribute('aria-selected', item === button ? 'true' : 'false');
     });
     document.querySelectorAll('.recon-subview').forEach(view => view.classList.toggle('active', view.id === `recon-view-${button.dataset.reconView}`));
+  }));
+
+  document.querySelectorAll('.cve-lookup-btn').forEach(button => button.addEventListener('click', async () => {
+    const cell = button.closest('.cve-cell');
+    const status = cell.querySelector('.cve-status');
+    const results = cell.querySelector('.cve-results');
+    const url = document.querySelector('[data-cve-lookup-url]').dataset.cveLookupUrl;
+    button.disabled = true;
+    status.className = 'cve-status';
+    status.textContent = 'Checking…';
+    results.hidden = true;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({recon_entry_id: Number(button.dataset.reconId)})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Lookup failed (${response.status})`);
+      const cves = data.cves || [];
+      if (cves.length) {
+        status.className = 'cve-status cve-status-hit';
+        status.textContent = `${cves.length} found`;
+        results.hidden = false;
+        results.replaceChildren(...cves.map(cve => {
+          const row = document.createElement('div'); row.className = 'cve-result';
+          const badge = document.createElement('span'); badge.className = `badge badge-${(cve.severity || 'informational').toLowerCase()}`; badge.textContent = cve.severity || '—';
+          const link = document.createElement('a'); link.href = cve.nvd_url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = cve.id;
+          const summary = document.createElement('span'); summary.className = 'cve-summary'; summary.title = cve.summary || ''; summary.textContent = cve.summary || '';
+          row.append(badge, link, summary);
+          return row;
+        }));
+      } else {
+        status.textContent = 'None known';
+      }
+    } catch (error) {
+      status.className = 'cve-status cve-status-error';
+      status.textContent = 'Error';
+      status.title = error.message;
+    } finally {
+      button.disabled = false;
+    }
   }));
 
   document.querySelectorAll('.pipeline-run').forEach(run => {

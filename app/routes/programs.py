@@ -569,6 +569,32 @@ def pipeline_state(pid, run_id):
     return jsonify(load_state(_ui_pipeline_path(program, run_id)))
 
 
+@programs_bp.post("/programs/<int:pid>/recon/cve-lookup")
+@login_required
+def recon_cve_lookup(pid):
+    # Session-authed twin of api.recon_cve_lookup (dev-key gated) for the
+    # Reconnaissance tab's "Check CVEs" button — same underlying lookup, no
+    # DEV_KEY exposed to the browser.
+    from .. import cve_lookup
+    Program.query.get_or_404(pid)
+    data = request.get_json(force=True) or {}
+    tech = (data.get("tech") or "").strip()
+    version = (data.get("version") or "").strip()
+
+    recon_id = data.get("recon_entry_id")
+    if recon_id:
+        entry = ReconEntry.query.filter_by(id=recon_id, program_id=pid).first()
+        if not entry:
+            return jsonify({"error": "recon entry not found"}), 404
+        tech = tech or entry.value
+
+    if not tech:
+        return jsonify({"error": "tech or recon_entry_id is required"}), 400
+
+    cves = cve_lookup.lookup_cves(tech, version)
+    return jsonify({"tech": tech, "version": version, "cves": cves})
+
+
 # ── Recon: Add ────────────────────────────────────────────────────────────────
 
 @programs_bp.route("/programs/<int:pid>/recon/add", methods=["POST"])

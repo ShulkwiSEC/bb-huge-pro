@@ -29,7 +29,20 @@
 </tr>
 {%- endmacro %}
 
-<div class="recon-nav-wrap">
+{% macro _tech_row(entry) -%}
+<tr>
+  <td class="truncate-value" title="{{ entry.value }}">{{ entry.value }}</td>
+  <td>{{ entry.source or '—' }}</td>
+  <td class="truncate-value" title="{{ entry.notes or entry.value }}">{{ entry.notes or '—' }}</td>
+  <td class="cve-cell">
+    <button type="button" class="btn btn-ghost btn-sm cve-lookup-btn" data-recon-id="{{ entry.id }}" aria-label="Check {{ entry.value }} for known CVEs">Check CVEs</button>
+    <span class="cve-status" aria-live="polite"></span>
+    <div class="cve-results" hidden></div>
+  </td>
+</tr>
+{%- endmacro %}
+
+<div class="recon-nav-wrap" data-cve-lookup-url="{{ url_for('programs.recon_cve_lookup', pid=program.id) }}">
   {% if asset_groups or endpoints or recon_grouped %}
     <nav class="recon-subnav" aria-label="Recon data categories">
       {% if asset_groups %}<span class="recon-subnav-group">Assets</span>{% endif %}
@@ -57,7 +70,11 @@
     {% endif %}
     {% for category, entries in recon_grouped|dictsort %}
       <div class="recon-subview{% if not asset_groups and not endpoints and loop.first %} active{% endif %}" id="recon-view-recon-{{ category }}">
-        {{ category_table(['Value','Source','Notes'], entries, _recon_row, 'No ' ~ category ~ ' entries recorded yet.') }}
+        {% if category == 'technology' %}
+          {{ category_table(['Value','Source','Notes','CVEs'], entries, _tech_row, 'No technology entries recorded yet.') }}
+        {% else %}
+          {{ category_table(['Value','Source','Notes'], entries, _recon_row, 'No ' ~ category ~ ' entries recorded yet.') }}
+        {% endif %}
       </div>
     {% endfor %}
   {% else %}
