@@ -465,7 +465,20 @@
   .recon-table th,.recon-table td { padding:7px 10px; font-size:12px; }
   .recon-table td.mono-tiny { font-family:var(--mono); }
   .recon-table .truncate-value { max-width:280px; }
-  .truncate-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+  .truncate-value { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .data-table-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+  .data-table-search { max-width:220px; padding:5px 9px; font-size:12px; background:var(--bg3); border:1px solid var(--border); color:var(--text); border-radius:6px; }
+  .data-table-search:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--glow); }
+  .data-table-count { font-size:10px; color:var(--muted); white-space:nowrap; }
+  .recon-table th[data-sort] { cursor:pointer; user-select:none; padding-right:16px; position:relative; }
+  .recon-table th[data-sort]:hover { color:var(--text); }
+  .recon-table th[data-sort]:focus-visible { box-shadow:inset 0 0 0 2px var(--accent); }
+  .recon-table th[data-sort]::after { content:'▲▼'; position:absolute; right:5px; font-size:8px; opacity:.3; letter-spacing:-2px; }
+  .recon-table th.sort-asc::after { content:'▲'; opacity:1; color:var(--accent2); }
+  .recon-table th.sort-desc::after { content:'▼'; opacity:1; color:var(--accent2); }
+  .data-table-pager { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:8px; }
+  .data-table-pager[hidden] { display:none; }
+  .data-table-pageinfo { font-size:10px; color:var(--muted); }
   .endpoint-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:8px; background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; font-family:var(--mono); }
   .compact-form { margin-top:6px; }
   .compact-form input { min-width:120px; flex:1; }
@@ -474,6 +487,7 @@
     .pipeline-stats { grid-template-columns:repeat(2,1fr); }
     .endpoint-row { grid-template-columns:auto minmax(0,1fr) auto; }
     .endpoint-row .tiny { display:none; }
+    .data-table-search { max-width:none; flex:1; }
   }
 
   /* ─── Confirm modal (shared with restart-scripts) ───────── */
@@ -1218,6 +1232,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/data-table.js') }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
