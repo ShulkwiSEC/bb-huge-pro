@@ -35,3 +35,18 @@ credentials). Never put a password, token, or verification code in a message.
 
 Never put passwords, tokens, cookies, webhook URLs, unrelated PII, or raw
 private responses in an Inbox message.
+
+## Global tester-account preference
+
+Across all programs, do not ask the operator to provide a unique tester account
+when one was not received. For an in-scope target:
+
+1. If public self-registration is available, create a test account and sign in
+   using safe, manual, non-destructive steps.
+2. If self-registration or sign-in is unavailable, continue unauthenticated
+   testing directly.
+3. Treat missing operator credentials as a branch constraint, not a global
+   blocker. If registration requires human-only SMS, phone verification, or
+   CAPTCHA, skip that authenticated branch and continue with public testing.
+4. Do not repeat the tester-account question. Keep any identity provider,
+   callback, or API host inside the program's explicit scope.

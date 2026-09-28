@@ -1,12 +1,5 @@
 {
-  "autoMemoryDirectory": "/data/Work/bb-huge/.claude/agent-memory/lead-orchestrator",
-  "enableWorkflows": true,
   "enableAllProjectMcpServers": true,
-  "enabledPlugins": {
-    "zeroize-audit@trailofbits": true,
-    "claude-bughunter@elementalsouls": true,
-    "ywh@yeswehack": true
-  },
   "hooks": {
     "SessionStart": [
       {
@@ -33,5 +26,13 @@
         ]
       }
     ]
-  }
+  },
+  "enableWorkflows": true,
+  "enabledPlugins": {
+    "zeroize-audit@trailofbits": true,
+    "claude-bughunter@elementalsouls": true,
+    "ywh@yeswehack": true,
+    "superpowers@claude-plugins-official": true
+  },
+  "autoMemoryDirectory": "/data/Work/bb-huge/.claude/agent-memory/lead-orchestrator"
 }
