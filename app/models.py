@@ -630,7 +630,7 @@ class Observation(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
-        from .evaluation import current_evaluation_summary
+        from .services.evaluation import current_evaluation_summary
         data["current_evaluation"] = current_evaluation_summary(self)
         return data
 
@@ -691,7 +691,7 @@ class Hypothesis(db.Model):
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
-        from .evaluation import current_evaluation_summary
+        from .services.evaluation import current_evaluation_summary
         data["current_evaluation"] = current_evaluation_summary(self)
         return data
 
@@ -809,7 +809,7 @@ class Finding(db.Model):
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "notes": [note.to_dict() for note in self.notes],
         }
-        from .evaluation import current_evaluation_summary
+        from .services.evaluation import current_evaluation_summary
         data["current_evaluation"] = current_evaluation_summary(self)
         return data
 
@@ -1139,11 +1139,8 @@ class Identity(db.Model):
 RECON_JOB_STATUSES = ["running", "completed", "completed_with_errors", "failed"]
 
 
-class ReconJob(db.Model):
-    """One row per 'Restart Automatic Scripts' run — tracks the background
-    subfinder/gau pipeline triggered from the program Danger Zone. Only one
-    running job per program is allowed at a time (enforced in the route,
-    not here)."""
+class PipelineJob(db.Model):
+    """Durable status for pipeline runs and legacy automatic-script jobs."""
 
     __tablename__ = "recon_jobs"
 
@@ -1162,7 +1159,7 @@ class ReconJob(db.Model):
     started_at = db.Column(db.DateTime, default=_now)
     finished_at = db.Column(db.DateTime, nullable=True)
 
-    program = db.relationship("Program", backref=db.backref("recon_jobs", lazy=True, cascade="all, delete-orphan"))
+    program = db.relationship("Program", backref=db.backref("pipeline_jobs", lazy=True, cascade="all, delete-orphan"))
 
     def to_dict(self):
         return {
@@ -1181,6 +1178,9 @@ class ReconJob(db.Model):
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "finished_at": self.finished_at.isoformat() if self.finished_at else None,
         }
+
+
+ReconJob = PipelineJob  # Legacy import for automatic-script code and stored recon_jobs rows.
 
 
 class ReportDraft(db.Model):

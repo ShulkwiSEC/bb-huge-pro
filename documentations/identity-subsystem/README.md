@@ -70,7 +70,7 @@ From an agent, the same flow is `bb_provision_identity` → `bb_read_inbox` →
 ## Component map (files)
 
 ```
-app/mailclient.py                 disposable-email client (mail.tm / mail.gw)
+app/services/mailclient.py                 disposable-email client (mail.tm / mail.gw)
 app/models.py                     Identity model, IDENTITY_STATUSES/PROVIDERS, Program.self_registration_allowed
 app/migrations.py                 _migration_identities (table + program flag)
 app/routes/api.py                 REST endpoints + brief/config wiring

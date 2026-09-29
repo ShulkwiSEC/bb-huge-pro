@@ -17,6 +17,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -45,8 +46,8 @@ OUTPUT_FILES = {
     "js_secret_mining": "js-findings.jsonl",
     "misconfig_scan": "misconfig.jsonl",
 }
-TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed"}
-ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
+TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
+ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
 DEFAULT_CHUNKS = {"liveness": 5000, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
 MAX_ATTEMPTS = 3
 
@@ -159,13 +160,16 @@ def create_scope_runs(
     workspace: str | Path,
     program_id: int,
     scope_text: str,
+    workflow: list[dict] | None = None,
+    force_new: bool = False,
+    selected_tool: str | None = None,
 ) -> list[tuple[Path, dict, bool]]:
     """Create or attach runs for every domain and URL already authorized by scope."""
     entries = scope_entries(scope_text, workspace)
     targets = scope_targets(entries)
     if not targets:
-        raise ScopeBlocked("No in-scope wildcard domains or URLs are available for recon.")
-    return [create_run(workspace, program_id, target, entries) for target in targets]
+        raise ScopeBlocked("No in-scope wildcard domains or URLs are available for this pipeline.")
+    return [create_run(workspace, program_id, target, entries, workflow=workflow, force_new=force_new, selected_tool=selected_tool) for target in targets]
 
 
 class ScopeGuard:
@@ -231,7 +235,7 @@ def load_state(state_path: str | Path) -> dict:
         raise PipelineError(f"cannot load pipeline state {path}: {exc}") from exc
     if state.get("schema_version") != SCHEMA_VERSION or state.get("run_id") != path.stem:
         raise PipelineError(f"invalid pipeline state schema or run id: {path}")
-    if set(state.get("stages", {})) != set(STAGES):
+    if not state.get("stages") or set(state.get("stages", {})) != set(state.get("stage_order", STAGES)):
         raise PipelineError(f"pipeline state has an invalid stage map: {path}")
     return state
 
@@ -245,6 +249,87 @@ def mutate_state(state_path: str | Path, mutation: Callable[[dict], None]) -> di
         state["updated_at"] = _utcnow()
         _atomic_write(path, _json(state) + "\n")
         return state
+
+
+def control_run(state_path: str | Path, action: str, stage: str | None = None, *, single_stage: bool = False) -> dict:
+    """Apply a pipeline control to the durable manifest before touching a child."""
+    if action not in {"run", "skip", "stop", "kill", "resume"}:
+        raise ValueError("invalid pipeline action")
+
+    def change(state):
+        if action in {"run", "skip"}:
+            if state["status"] not in {"waiting_input", "paused", "pending"} or state.get("lease_owner"):
+                raise ValueError("stop the pipeline before changing a stage")
+            if single_stage and state.get("target_stage") and not state.get("pause_requested") and not (state["status"] == "waiting_input" and stage == state["target_stage"]):
+                raise ValueError("a stage is already queued")
+            next_stage = next((name for name in state.get("stage_order", STAGES)
+                               if state["stages"][name]["status"] not in TERMINAL_STAGE_STATES), None)
+            if not stage or stage not in state["stages"] or state["stages"][stage]["status"] != "pending" or (not single_stage and stage != next_stage):
+                raise ValueError("only a pending stage can be run or skipped")
+            if action == "run" and stage in STAGES and not single_stage:
+                raise ValueError("registered stages run through the executor")
+            if action == "skip" and stage in OUTPUT_FILES:
+                output = _run_dir(Path(state_path), state) / OUTPUT_FILES[stage]
+                if not output.exists():
+                    _atomic_write(output, "")
+            if action == "run" and stage in STAGES:
+                state["target_stage"] = stage
+                state["status"] = "pending"
+                state["pause_requested"] = False
+            else:
+                state["stages"][stage]["status"] = "completed" if action == "run" else "skipped"
+                finished = all(item["status"] in TERMINAL_STAGE_STATES for item in state["stages"].values())
+                if finished:
+                    state["status"] = "completed" if all(item["status"] in {"completed", "skipped"} for item in state["stages"].values()) else "completed_with_errors"
+                else:
+                    state["status"] = "paused" if single_stage else "pending"
+                state["pause_requested"] = single_stage and not finished
+                if single_stage:
+                    state["target_stage"] = None
+                if finished:
+                    state["completed_at"] = _utcnow()
+            _message = f"{action.title()} {stage}"
+        elif action == "stop":
+            if state["status"] in {"completed", "completed_with_errors", "failed", "killed"}:
+                raise ValueError("pipeline is already terminal")
+            state["pause_requested"] = True
+            if not state.get("lease_owner"):
+                state["status"] = "paused"
+            _message = "Stop requested after current work unit"
+        elif action == "kill":
+            if state["status"] in {"completed", "completed_with_errors", "failed", "killed"}:
+                raise ValueError("pipeline is already terminal")
+            state["kill_requested"] = True
+            state["status"] = "killed"
+            _message = "Kill requested"
+        else:
+            if state["status"] not in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"}:
+                raise ValueError("pipeline is not resumable in its current state")
+            state["pause_requested"] = False
+            state["kill_requested"] = False
+            state["status"] = "pending"
+            if single_stage:
+                if not stage or stage not in state["stages"] or state["stages"][stage]["status"] in TERMINAL_STAGE_STATES:
+                    raise ValueError("only an unfinished stage can be resumed")
+                state["target_stage"] = stage
+            else:
+                state["target_stage"] = None
+            _message = "Resume requested"
+        state.setdefault("activity", []).append({"at": _utcnow(), "stage": stage or "pipeline", "status": state["status"], "message": _message})
+        state["activity"] = state["activity"][-100:]
+
+    updated = mutate_state(state_path, change)
+    if action == "kill" and (updated.get("lease_owner") or {}).get("host") == socket.gethostname():
+        for detail in updated["stages"].values():
+            for unit in detail.get("units", []):
+                pid, pgid = unit.get("pid"), unit.get("pgid")
+                if unit.get("status") == "running" and unit.get("lease_generation") == updated["lease_owner"].get("generation") and pid and pgid:
+                    try:
+                        if os.getpgid(pid) == pgid:
+                            os.killpg(pgid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+    return updated
 
 
 def _write_snapshot(path: Path, rows: Iterable[dict | str]) -> tuple[str, int]:
@@ -308,25 +393,56 @@ def create_run(
     scope_entries: Iterable[str],
     *,
     chunks: dict[str, int] | None = None,
+    workflow: list[dict] | None = None,
+    force_new: bool = False,
+    selected_tool: str | None = None,
 ) -> tuple[Path, dict, bool]:
-    """Create one active run per (program, target), returning an existing run when present."""
+    """Create a scoped run, attaching to an active one unless a fresh run is requested."""
     workspace = Path(workspace).resolve()
     target = _normalize_host(target)
     guard = ScopeGuard(scope_entries)
     if not guard.allows(target):
         raise ScopeBlocked(f"target is not explicitly in scope: {target}")
-    pipeline_dir = workspace / "recon" / ".pipeline"
+    if workflow is None:
+        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]
+    if not isinstance(workflow, list):
+        raise ValueError("workflow must be a list of stages")
+    names = [item.get("name") for item in workflow if isinstance(item, dict)]
+    if len(names) != len(workflow) or any(not isinstance(name, str) for name in names) or len(set(names)) != len(names) or not names or len(names) > 20:
+        raise ValueError("workflow must contain 1 to 20 unique stages")
+    for item in workflow:
+        if set(item) != {"name", "phase", "kind"}:
+            raise ValueError("each stage needs only name, phase, and kind")
+        name, phase, kind = item["name"], item.get("phase"), item.get("kind")
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", name):
+            raise ValueError("stage names must be lowercase identifiers up to 40 characters")
+        if not isinstance(phase, str) or not isinstance(kind, str):
+            raise ValueError("stage phase and kind must be strings")
+        if phase not in {"pre_recon", "recon", "post_recon", "custom"} or kind not in {"recon", "manual"}:
+            raise ValueError("invalid stage phase or kind")
+        if (kind == "recon") != (name in STAGES and phase == "recon"):
+            raise ValueError("built-in recon stages must use their registered names and phase")
+    recon_names = [name for name in names if name in STAGES]
+    if selected_tool:
+        from .executor import RUNNABLE_TOOLS
+        if len(names) != 1 or selected_tool not in RUNNABLE_TOOLS.get(names[0], ()):
+            raise ValueError("tool must belong to its single registered stage")
+    elif recon_names and recon_names != list(STAGES):
+        raise ValueError("recon stages must appear together in their registered order")
+    pipeline_dir = workspace / "pipelines" / ".state"
     pipeline_dir.mkdir(parents=True, exist_ok=True)
     start_lock = pipeline_dir / f".start-{program_id}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.lock"
     with _lock(start_lock):
-        for candidate in sorted(pipeline_dir.glob("*.json")):
+        for candidate in [] if force_new and not selected_tool else [*sorted(pipeline_dir.glob("*.json")), *sorted((workspace / "recon" / ".pipeline").glob("*.json"))]:
             existing = load_state(candidate)
-            if (
-                existing["program_id"] == program_id
-                and existing["target"] == target
-                and existing["status"] in ACTIVE_RUN_STATES
-            ):
-                return candidate, existing, False
+            if existing["program_id"] == program_id and existing["target"] == target and existing["status"] in ACTIVE_RUN_STATES:
+                if selected_tool:
+                    if existing.get("selected_tool") == selected_tool:
+                        return candidate, existing, False
+                    continue
+                if existing.get("workflow", [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]) == workflow:
+                    return candidate, existing, False
+                raise PipelineError(f"active pipeline for {target} uses a different workflow")
 
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
         run_id = f"{_safe_slug(target)}-{stamp}-{secrets.token_hex(4)}"
@@ -344,11 +460,11 @@ def create_run(
                 "input_snapshot": None,
                 "last_committed_seq": 0,
                 "units": [],
-                "output_file": OUTPUT_FILES[name],
+                "output_file": OUTPUT_FILES.get(name),
                 "output_sha256": None,
                 "count": 0,
             }
-            for name in STAGES
+            for name in names
         }
         state = {
             "schema_version": SCHEMA_VERSION,
@@ -356,12 +472,16 @@ def create_run(
             "run_id": run_id,
             "program_id": int(program_id),
             "target": target,
+            "selected_tool": selected_tool,
+            "workflow": workflow,
+            "stage_order": names,
             "scope_snapshot_sha256": _sha256_file(scope_path),
             "started_at": now,
             "updated_at": now,
             "completed_at": None,
             "status": "pending",
             "pause_requested": False,
+            "kill_requested": False,
             "activity": [{"at": now, "stage": "pipeline", "status": "pending", "message": f"Queued {target} from program scope"}],
             "lease_owner": None,
             "chunk_sizes": {**DEFAULT_CHUNKS, **(chunks or {})},
@@ -428,7 +548,7 @@ def stage_display_status(status: str) -> str:
         return "Live"
     if status in {"completed_with_errors", "failed"}:
         return "Failed"
-    if status in {"blocked_scope", "blocked_drift"}:
+    if status in {"blocked_scope", "blocked_drift", "skipped"}:
         return "Skipped"
     return "Pending"
 

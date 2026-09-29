@@ -196,7 +196,7 @@ collection, remote replication, automatic semantic merge, worktree auto-commit, 
 `fcntl` makes locking Unix-only; the current deployment is Linux. The store uses one short global
 lock for ref CAS updates; move to per-ref locks only if measured contention warrants it.
 
-- `app/continuity.py`: objects, integrity, CAS checkpoints, reflog, task refs, legacy parser.
+- `app/services/continuity.py`: objects, integrity, CAS checkpoints, reflog, task refs, legacy parser.
 - `app/workspaces.py`: program initialization/migration.
 - `.claude/hooks/provider_write_guard.py`: canonical structured-write guard for generated harnesses.
 - `.claude/provider-contexts/opencode-plugin.js`: canonical OpenCode plugin source, generated as

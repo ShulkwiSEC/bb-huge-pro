@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.continuity import (
+from app.services.continuity import (
     ConcurrentCheckpointError,
     checkpoint,
     history,

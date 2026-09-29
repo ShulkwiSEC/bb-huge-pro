@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
-from .. import discovery, historical, js_miner, liveness, misconfig
+from ..recon import discovery, historical, js_miner, liveness, misconfig
 from .state import (
     OUTPUT_FILES,
     STAGES,
@@ -63,6 +63,11 @@ STAGE_TOOLS = {
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
 }
+RUNNABLE_TOOLS = {
+    **STAGE_TOOLS,
+    "discovery": (*discovery.TOOLS, *(("chaos",) if os.getenv("CHAOS_API_KEY") else ())),
+    "historical_urls": (*historical.TOOLS, "cdx"),
+}
 
 
 def _event(state: dict, stage: str, status: str, message: str) -> None:
@@ -71,7 +76,10 @@ def _event(state: dict, stage: str, status: str, message: str) -> None:
 
 
 def _pause_if_requested(state_path: Path) -> dict | None:
-    if not load_state(state_path).get("pause_requested"):
+    current = load_state(state_path)
+    if current.get("kill_requested"):
+        return mutate_state(state_path, lambda state: state.update(status="killed", lease_owner=None))
+    if not current.get("pause_requested"):
         return None
 
     def pause(state):
@@ -89,11 +97,17 @@ class SystemExecutor:
         return STAGE_EXECUTE[stage](state_path, unit, items)
 
 
-def _toolchain(stage: str, executor) -> tuple[list[dict], str]:
-    if hasattr(executor, "fingerprints"):
+def _toolchain(stage: str, executor, selected_tool: str | None = None) -> tuple[list[dict], str]:
+    if selected_tool and selected_tool not in STAGE_TOOLS[stage]:
+        details = [{"name": selected_tool, "version": "api"}]
+    elif selected_tool and not hasattr(executor, "fingerprints"):
+        details = [_binary_fingerprint(selected_tool)]
+    elif hasattr(executor, "fingerprints"):
         details = executor.fingerprints(stage)
     else:
         details = [_binary_fingerprint(name) for name in STAGE_TOOLS[stage]]
+    if selected_tool:
+        details = [item for item in details if item["name"] == selected_tool]
     return details, _sha256_bytes(_json({"stage": stage, "chunking": 1, "tools": details}).encode())
 
 
@@ -156,7 +170,7 @@ def _merge_js_endpoints(state_path: Path, findings: list[dict | str]) -> None:
     state = load_state(state_path)
     run_dir = _run_dir(state_path, state)
     url_path = run_dir / OUTPUT_FILES["historical_urls"]
-    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"])
+    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"]) if url_path.exists() else []
     merged = {_natural_key("historical_urls", row): row for row in urls if isinstance(row, dict)}
     for finding in findings:
         if not isinstance(finding, dict) or finding.get("kind") != "endpoint_candidate":
@@ -191,8 +205,11 @@ def _stage_input(state_path: Path, stage: str, snapshot_guard: ScopeGuard) -> tu
 def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, executor) -> dict:
     relative, _, units = _stage_input(state_path, stage, snapshot_guard)
     state = load_state(state_path)
+    selected_tool = state.get("selected_tool")
+    if selected_tool and stage in {"discovery", "historical_urls"}:
+        units = [unit for unit in units if unit.get("source") == selected_tool]
     run_dir = _run_dir(state_path, state)
-    tools, toolchain_hash = _toolchain(stage, executor)
+    tools, toolchain_hash = _toolchain(stage, executor, selected_tool)
     input_hash = _sha256_file(run_dir / relative)
     parts = run_dir / ".parts" / stage
     parts.mkdir(parents=True, exist_ok=True)
@@ -212,7 +229,7 @@ def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, 
             "toolchain_hash": toolchain_hash,
             "units": units,
             "last_committed_seq": 0,
-            "errors": [],
+            "errors": [{"warning": "No in-scope JavaScript URLs available; add a JS endpoint or run URL Collection"}] if stage == "js_secret_mining" and not units else [],
         })
         current["status"] = "running"
         _event(current, stage, "running", f"Started {stage.replace('_', ' ')}")
@@ -277,7 +294,7 @@ def _check_drift(state_path: Path, stage: str, executor, *, override: bool) -> b
     if _sha256_file(run_dir / stage_state["input_snapshot"]) != stage_state["input_sha256"]:
         reason = "input snapshot hash changed"
     else:
-        _, current_hash = _toolchain(stage, executor)
+        _, current_hash = _toolchain(stage, executor, state.get("selected_tool"))
         reason = "toolchain fingerprint changed" if current_hash != stage_state["toolchain_hash"] else ""
     if not reason or override:
         if reason:
@@ -353,6 +370,9 @@ def _allowed_items(items: list, snapshot_guard: ScopeGuard, current_guard: Scope
 
 def _aggregate(state_path: Path) -> dict:
     def update(state):
+        if state.get("kill_requested"):
+            state["status"] = "killed"
+            return
         if state.get("pause_requested"):
             state["status"] = "paused"
             return
@@ -360,7 +380,7 @@ def _aggregate(state_path: Path) -> dict:
         if any(status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"} for status in statuses):
             state["status"] = next(status for status in statuses if status in {"blocked_scope", "blocked_drift", "waiting_rate_limit"})
         elif all(status in TERMINAL_STAGE_STATES for status in statuses):
-            state["status"] = "completed" if all(status == "completed" for status in statuses) else "completed_with_errors"
+            state["status"] = "completed" if all(status in {"completed", "skipped"} for status in statuses) else "completed_with_errors"
             state["completed_at"] = _utcnow()
         else:
             state["status"] = "running"
@@ -386,24 +406,27 @@ def execute_run(
     except ExecutorBusy:
         state = load_state(state_path)
         state_loaded = True
-        state_loaded = True
         state["attached"] = True
         return state
     try:
         state = load_state(state_path)
+        state_loaded = True
         run_dir = _run_dir(state_path, state)
         scope_path = run_dir / "inputs" / "scope.snapshot.json"
         if _sha256_file(scope_path) != state["scope_snapshot_sha256"]:
             raise PipelineError("scope snapshot hash changed")
         snapshot_guard = ScopeGuard(json.loads(scope_path.read_text(encoding="utf-8"))["entries"])
         if not snapshot_guard.allows(state["target"]) or not current_guard.allows(state["target"]):
-            mutate_state(state_path, lambda current: current["stages"][next(name for name in STAGES if current["stages"][name]["status"] not in TERMINAL_STAGE_STATES)].update(status="blocked_scope"))
+            mutate_state(state_path, lambda current: current["stages"][current.get("target_stage") or next(name for name in current.get("stage_order", STAGES) if current["stages"][name]["status"] not in TERMINAL_STAGE_STATES)].update(status="blocked_scope"))
             return _aggregate(state_path)
         previous_generation = (state.get("lease_owner") or {}).get("generation", 0)
         owner = {"host": socket.gethostname(), "pid": os.getpid(), "started_at": _utcnow(), "heartbeat_at": _utcnow(), "generation": previous_generation + 1}
         mutate_state(state_path, lambda current: current.update(lease_owner=owner, status="running"))
 
-        for stage in STAGES:
+        stage_kinds = {item["name"]: item["kind"] for item in state.get("workflow", ())}
+        for stage in state.get("stage_order", STAGES):
+            if state.get("target_stage") and stage != state["target_stage"]:
+                continue
             paused = _pause_if_requested(state_path)
             if paused:
                 return paused
@@ -411,6 +434,13 @@ def execute_run(
             stage_state = state["stages"][stage]
             if stage_state["status"] in TERMINAL_STAGE_STATES:
                 continue
+            if stage_kinds.get(stage) == "manual":
+                def wait_for_operator(current):
+                    current["status"] = "waiting_input"
+                    _event(current, stage, "waiting_input", "Waiting for operator to run or skip checkpoint")
+                return mutate_state(state_path, wait_for_operator)
+            if stage not in STAGE_BUILDERS:
+                raise PipelineError(f"no executor registered for stage {stage}")
             if stage_state["status"] == "blocked_drift" and not drift_override:
                 return _aggregate(state_path)
             if stage_state["status"] == "pending":
@@ -470,6 +500,18 @@ def execute_run(
             mutate_state(state_path, finish_stage)
             if on_progress:
                 on_progress(stage, "materialize")
+            if state.get("target_stage") == stage:
+                def pause_after_stage(current):
+                    if current.get("kill_requested"):
+                        current["status"] = "killed"
+                        return
+                    current["target_stage"] = None
+                    current["status"] = "paused"
+                    current["pause_requested"] = True
+                    _event(current, stage, "paused", "Stage finished; waiting for the next node")
+                latest = load_state(state_path)
+                if any(latest["stages"][name]["status"] not in TERMINAL_STAGE_STATES for name in latest.get("stage_order", STAGES)):
+                    return mutate_state(state_path, pause_after_stage)
         return _aggregate(state_path)
     finally:
         if "lease" in locals() and state_loaded:

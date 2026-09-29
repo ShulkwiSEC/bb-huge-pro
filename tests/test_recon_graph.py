@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.recon_pipeline.checkpoint import create_run, execute_run
-from app.recon_pipeline.graph import write_run_summary
+from app.pipelines.checkpoint import create_run, execute_run
+from app.pipelines.recon.graph import write_run_summary
 from tests.test_recon_pipeline import FakeExecutor
 
 

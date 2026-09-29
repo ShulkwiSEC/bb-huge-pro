@@ -12,8 +12,8 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from .. import db
-from .. import mailclient
-from .. import cve_lookup
+from ..services import mailclient
+from ..services import cve_lookup
 from ..models import (
     AGENTS,
     ASSET_ENVIRONMENTS,
@@ -53,7 +53,7 @@ from ..models import (
     Program,
     ProgramWebhook,
     ReconEntry,
-    ReconJob,
+    PipelineJob,
     TargetContext,
     Credential,
     CoverageCheck,
@@ -237,7 +237,7 @@ def _refresh_program_workspace(pid):
 
 
 def _finding_summary(finding):
-    from ..evaluation import current_evaluation_summary
+    from ..services.evaluation import current_evaluation_summary
     return {
         "id": finding.id,
         "title": finding.title,
@@ -254,7 +254,7 @@ def _finding_summary(finding):
 
 
 def _observation_summary(observation):
-    from ..evaluation import current_evaluation_summary
+    from ..services.evaluation import current_evaluation_summary
     return {
         "id": observation.id,
         "title": observation.title,
@@ -274,7 +274,7 @@ def _observation_summary(observation):
 
 
 def _hypothesis_summary(hypothesis):
-    from ..evaluation import current_evaluation_summary
+    from ..services.evaluation import current_evaluation_summary
     return {
         "id": hypothesis.id,
         "title": hypothesis.title,
@@ -599,7 +599,7 @@ def create_finding():
     db.session.add(finding)
     db.session.flush()
     if status == "debugging":
-        from ..vuln_eval import apply_legacy_status
+        from ..services.vuln_eval import apply_legacy_status
         apply_legacy_status(finding, "debugging", agent, "api", commit=False)
     _save()
     from ..utils import notify_finding_created
@@ -655,7 +655,7 @@ def update_finding(fid):
             if err:
                 return err
             if field == "status":
-                from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+                from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
                 try:
                     apply_legacy_status(finding, data[field], data.get("actor") or "manual", "api", commit=False)
                 except EvaluationV2Error as exc:
@@ -731,7 +731,7 @@ def _apply_resolution(finding, new_status, data):
 @api_bp.patch("/findings/<int:fid>/status")
 @api_key_required
 def update_status(fid):
-    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+    from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
@@ -1178,7 +1178,7 @@ def delete_session(sid):
 # ── Identities (self-managed target accounts: email + login + lifecycle) ──────
 #
 # The layer that lets a hunter self-register instead of stopping to ask the
-# operator for an account. `provision` mints a disposable inbox (app/mailclient.py);
+# operator for an account. `provision` mints a disposable inbox (app/services/mailclient.py);
 # self-registration must be enabled for the program. The hunter then drives
 # the target's signup via browser/curl, reads the OTP/magic
 # link from GET .../inbox, stores the login secret via PATCH, captures the
@@ -1434,7 +1434,7 @@ def list_report_drafts(fid):
 def create_report_draft(fid):
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
-    from ..vuln_eval import (EVALUATOR_VERSION, RULESET_VERSION, EvaluationV2Error,
+    from ..services.vuln_eval import (EVALUATOR_VERSION, RULESET_VERSION, EvaluationV2Error,
                              _check_versions, _policy_hash, digest)
     try:
         _check_versions(data)
@@ -1593,7 +1593,7 @@ def bump_asset_version(pid):
 @api_bp.get("/programs/<int:pid>/brief")
 @api_key_required
 def get_program_brief(pid):
-    from ..recon_tips import generate_tips
+    from ..pipelines.recon.tips import generate_tips
     from ..workspaces import ensure_program_workspace
 
     program = Program.query.get_or_404(pid)
@@ -1673,28 +1673,34 @@ def get_program_brief(pid):
 
 
 def _pipeline_job(pid, run_id):
-    return ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    return PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
 
 
 def _pipeline_state_path(program, run_id):
     from ..workspaces import ensure_program_workspace
-    return ensure_program_workspace(program) / "recon" / ".pipeline" / f"{run_id}.json"
+    workspace = ensure_program_workspace(program)
+    current = workspace / "pipelines" / ".state" / f"{run_id}.json"
+    return current if current.is_file() else workspace / "recon" / ".pipeline" / f"{run_id}.json"
 
 
 def _start_pipeline_thread(job, state_path):
-    from ..recon_pipeline.background import run_pipeline_job
+    from ..pipelines.background import run_pipeline_job
     app = current_app._get_current_object()
     threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/start")
+@api_bp.post("/programs/<int:pid>/pipelines/start")
 @api_key_required
-def start_recon_pipeline(pid):
-    from ..recon_pipeline.background import prepare_pipeline_jobs
+def start_pipeline(pid):
+    from ..pipelines.background import prepare_pipeline_jobs
 
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "request body must be an object"}), 400
     program = Program.query.get_or_404(pid)
     try:
-        prepared = prepare_pipeline_jobs(program, "api")
+        prepared = prepare_pipeline_jobs(program, "api", payload.get("workflow"))
     except (ValueError, RuntimeError) as exc:
         return jsonify({"error": str(exc)}), 400
     for job, state_path, _, _ in prepared:
@@ -1705,36 +1711,69 @@ def start_recon_pipeline(pid):
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
+@api_bp.post("/programs/<int:pid>/pipelines/<run_id>/resume")
 @api_key_required
-def resume_recon_pipeline(pid, run_id):
-    from ..recon_pipeline import load_state, mutate_state
+def resume_pipeline(pid, run_id):
+    from ..pipelines.checkpoint.state import control_run
     program = Program.query.get_or_404(pid)
     job = _pipeline_job(pid, run_id)
     state_path = _pipeline_state_path(program, run_id)
     if not state_path.is_file():
         return jsonify({"error": "pipeline state file is missing"}), 409
-    state = mutate_state(state_path, lambda current: current.update(pause_requested=False, status="running"))
+    try:
+        state = control_run(state_path, "resume")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
     _start_pipeline_thread(job, state_path)
     return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/pause")
+@api_bp.post("/programs/<int:pid>/pipelines/<run_id>/stop")
 @api_key_required
-def pause_recon_pipeline(pid, run_id):
-    from ..recon_pipeline import mutate_state
+def stop_pipeline(pid, run_id):
+    from ..pipelines.checkpoint.state import control_run
     program = Program.query.get_or_404(pid)
     _pipeline_job(pid, run_id)
     state_path = _pipeline_state_path(program, run_id)
     if not state_path.is_file():
         return jsonify({"error": "pipeline state file is missing"}), 409
-    state = mutate_state(state_path, lambda current: current.update(pause_requested=True, status="paused"))
+    try:
+        state = control_run(state_path, "stop")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
     return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
 
 
-@api_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>")
+@api_bp.post("/programs/<int:pid>/pipelines/<run_id>/<action>")
 @api_key_required
-def get_recon_pipeline(pid, run_id):
-    from ..recon_pipeline import load_state
+def control_pipeline(pid, run_id, action):
+    from ..pipelines.checkpoint.state import control_run
+    payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        return jsonify({"error": "request body must be an object"}), 400
+    program = Program.query.get_or_404(pid)
+    job = _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file():
+        return jsonify({"error": "pipeline state file is missing"}), 404
+    try:
+        state = control_run(state_path, action, payload.get("stage"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
+    job.status = state["status"]
+    job.state_seq = state["state_seq"]
+    db.session.commit()
+    if action in {"run", "skip"}:
+        _start_pipeline_thread(job, state_path)
+    return jsonify(state), 202
+
+
+@api_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>")
+@api_bp.get("/programs/<int:pid>/pipelines/<run_id>")
+@api_key_required
+def get_pipeline(pid, run_id):
+    from ..pipelines import load_state
     program = Program.query.get_or_404(pid)
     _pipeline_job(pid, run_id)
     state_path = _pipeline_state_path(program, run_id)
@@ -1744,9 +1783,10 @@ def get_recon_pipeline(pid, run_id):
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/sync")
+@api_bp.post("/programs/<int:pid>/pipelines/<run_id>/sync")
 @api_key_required
-def sync_recon_pipeline(pid, run_id):
-    from ..recon_pipeline.sync import sync_pipeline
+def sync_pipeline_run(pid, run_id):
+    from ..pipelines.recon.sync import sync_pipeline
     program = Program.query.get_or_404(pid)
     _pipeline_job(pid, run_id)
     state_path = _pipeline_state_path(program, run_id)
@@ -1800,7 +1840,7 @@ def add_recon(pid):
 
 def _import_recon_entries(program_id, entries_data):
     """Shared by the /recon/batch route and the background recon runner
-    (app/recon_runner.py) — same dedup/creation logic either way."""
+    (app/pipelines/recon/automatic_scripts.py) — same dedup/creation logic either way."""
     existing = {
         (category, value)
         for category, value in db.session.query(ReconEntry.category, ReconEntry.value).filter_by(program_id=program_id)
@@ -2235,7 +2275,7 @@ def delete_hypothesis(hid):
 @api_bp.post("/hypotheses/<int:hid>/promote")
 @api_key_required
 def promote_hypothesis(hid):
-    from ..evaluation import hypothesis_promotion_problem
+    from ..services.evaluation import hypothesis_promotion_problem
 
     hypothesis = Hypothesis.query.get_or_404(hid)
     data = request.get_json(force=True) or {}
@@ -2284,7 +2324,7 @@ def promote_hypothesis(hid):
 
     db.session.add(finding)
     db.session.flush()
-    from ..vuln_eval import apply_legacy_status
+    from ..services.vuln_eval import apply_legacy_status
     apply_legacy_status(finding, status, data.get("agent", hypothesis.agent), "api", commit=False)
 
     _save()
@@ -2307,7 +2347,7 @@ def promote_hypothesis(hid):
 @api_bp.post("/evaluations/run")
 @api_key_required
 def create_evaluation():
-    from ..evaluation import EvaluationError, evaluation_is_stale, run_evaluation
+    from ..services.evaluation import EvaluationError, evaluation_is_stale, run_evaluation
 
     data = request.get_json(force=True) or {}
     try:
@@ -2323,7 +2363,7 @@ def create_evaluation():
 @api_bp.get("/evaluations")
 @api_key_required
 def list_evaluations():
-    from ..evaluation import evaluation_is_stale
+    from ..services.evaluation import evaluation_is_stale
 
     query = VulnerabilityEvaluation.query
     filters = {
@@ -2347,7 +2387,7 @@ def list_evaluations():
 @api_bp.get("/evaluations/<int:evaluation_id>")
 @api_key_required
 def get_evaluation(evaluation_id):
-    from ..evaluation import evaluation_is_stale
+    from ..services.evaluation import evaluation_is_stale
 
     evaluation = VulnerabilityEvaluation.query.get_or_404(evaluation_id)
     return jsonify(evaluation.to_dict(evaluation_is_stale(evaluation)))
@@ -2361,14 +2401,14 @@ def _v2_failure(exc):
 @api_bp.get("/evaluation/manifest")
 @api_key_required
 def get_evaluation_manifest():
-    from ..vuln_eval import capability_manifest
+    from ..services.vuln_eval import capability_manifest
     return jsonify(capability_manifest())
 
 
 @api_bp.post("/findings/<int:fid>/test-runs")
 @api_key_required
 def create_test_run(fid):
-    from ..vuln_eval import EvaluationV2Error, record_test_run
+    from ..services.vuln_eval import EvaluationV2Error, record_test_run
     finding = Finding.query.get_or_404(fid)
     try:
         row = record_test_run(finding, request.get_json(force=True) or {})
@@ -2389,7 +2429,7 @@ def list_test_runs(fid):
 @api_bp.post("/findings/<int:fid>/evaluate")
 @api_key_required
 def evaluate_finding_v2(fid):
-    from ..vuln_eval import EvaluationV2Error, evaluate
+    from ..services.vuln_eval import EvaluationV2Error, evaluate
     data = request.get_json(force=True) or {}
     finding = Finding.query.get_or_404(fid)
     try:
@@ -2403,7 +2443,7 @@ def evaluate_finding_v2(fid):
 @api_bp.post("/findings/<int:fid>/transition")
 @api_key_required
 def transition_finding_v2(fid):
-    from ..vuln_eval import EvaluationV2Error, transition
+    from ..services.vuln_eval import EvaluationV2Error, transition
     data = request.get_json(force=True) or {}
     to_state = str(data.get("to_state") or "").upper()
     if to_state not in {"SUBMITTED", "UNDER_REVIEW"}:
@@ -2433,7 +2473,7 @@ def finding_activity(fid):
 @api_bp.post("/findings/<int:fid>/platform-outcome")
 @api_key_required
 def add_platform_outcome(fid):
-    from ..vuln_eval import EvaluationV2Error, record_platform_outcome
+    from ..services.vuln_eval import EvaluationV2Error, record_platform_outcome
     finding = Finding.query.get_or_404(fid)
     try:
         row = record_platform_outcome(finding, request.get_json(force=True) or {})
@@ -2446,7 +2486,7 @@ def add_platform_outcome(fid):
 @api_bp.post("/findings/<int:fid>/remediations")
 @api_key_required
 def add_remediation(fid):
-    from ..vuln_eval import EvaluationV2Error, create_remediation
+    from ..services.vuln_eval import EvaluationV2Error, create_remediation
     finding = Finding.query.get_or_404(fid)
     try:
         row = create_remediation(finding, request.get_json(force=True) or {})
@@ -2459,7 +2499,7 @@ def add_remediation(fid):
 @api_bp.post("/findings/<int:fid>/retests")
 @api_key_required
 def add_retest(fid):
-    from ..vuln_eval import EvaluationV2Error, create_retest
+    from ..services.vuln_eval import EvaluationV2Error, create_retest
     finding = Finding.query.get_or_404(fid)
     try:
         row = create_retest(finding, request.get_json(force=True) or {})
@@ -2472,7 +2512,7 @@ def add_retest(fid):
 @api_bp.get("/programs/<int:pid>/executive-report")
 @api_key_required
 def get_executive_report(pid):
-    from ..vuln_eval import executive_report
+    from ..services.vuln_eval import executive_report
     _require_program(pid)
     return jsonify(executive_report(pid))
 
@@ -2879,7 +2919,7 @@ def search_endpoints(pid):
 
 def _import_endpoints(program_id, endpoints_data, default_asset_kind="subdomain"):
     """Shared by the /endpoints/batch route and the background recon runner
-    (app/recon_runner.py) — same auto-asset-creation/dedup logic either way.
+    (app/pipelines/recon/automatic_scripts.py) — same auto-asset-creation/dedup logic either way.
     Returns (created, errors, skipped, kind_error). kind_error is set if
     default_asset_kind itself is invalid (checked once, not per-row)."""
     if default_asset_kind not in ASSET_KINDS:
@@ -3319,7 +3359,7 @@ def bulk_update_status():
     if err:
         return err
 
-    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+    from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
     updated = []
     for fid in ids:
         finding = db.session.get(Finding, fid)
@@ -3509,13 +3549,13 @@ def recover_stale_claims():
 # Completes the hunt→report→submit pipeline end. bb-huge NEVER submits externally;
 # this snapshots the current finding as a ReportDraft and returns the submit-guard
 # decision (save_local | submit | blocked). Actual publishing stays operator+bbsa.
-# See app/submit_guard.py and documentations/rules/reporting.md.
+# See app/services/submit_guard.py and documentations/rules/reporting.md.
 
 @api_bp.post("/findings/<int:fid>/prepare-submission")
 @api_key_required
 def prepare_submission(fid):
-    from ..submit_guard import decide_submission
-    from ..evaluation import latest_evaluation
+    from ..services.submit_guard import decide_submission
+    from ..services.evaluation import latest_evaluation
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(silent=True) or {}

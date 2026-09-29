@@ -118,10 +118,10 @@ class CliContractTests(unittest.TestCase):
     def test_recon_query_with_program_reads_that_programs_own_graph(self):
         # Regression guard: `bb recon query` used to always hit the shared
         # repo-wide graph, so per-program recon data (which never lands in
-        # that graph — see app/recon_pipeline/sync) was unreachable by ID.
+        # that graph — see app/pipelines/recon/sync) was unreachable by ID.
         # Must resolve under recon/graphify-out, NOT the workspace-root
         # graphify-out (a symlink to the shared graph — see
-        # app.recon_pipeline.sync._reindex_program_graph); regressing to the
+        # app.pipelines.recon.sync._reindex_program_graph); regressing to the
         # workspace root would silently point queries at shared, all-programs
         # data instead of this program's own recon graph.
         completed = Mock(returncode=0, stdout="NODE www.bmc.nl", stderr="")

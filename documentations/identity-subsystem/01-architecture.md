@@ -12,7 +12,7 @@ The subsystem reuses three things bb-huge already had and adds one missing layer
 
 | New (this subsystem) | Role |
 |---|---|
-| `app/mailclient.py` | Provision a disposable inbox and read it (OTP/magic link) |
+| `app/services/mailclient.py` | Provision a disposable inbox and read it (OTP/magic link) |
 | `Identity` (`app/models.py:813`) | The account record: email + inbox access + login secret + lifecycle |
 | `programs.self_registration_allowed` (`app/models.py:209`) | Per-program ToS/scope gate |
 

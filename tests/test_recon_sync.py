@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 from app import create_app, db
 from app.models import Asset, Endpoint, Program, ReconEntry, ReconJob
-from app.recon_pipeline import execute_run, mutate_state
-from app.recon_pipeline.background import prepare_pipeline_jobs
-from app.recon_pipeline.checkpoint import SimulatedInterruption
-from app.recon_pipeline.sync import AGENT_MIRROR_FILES, detect_dual_edit, push_pipeline, write_agent_mirror
+from app.pipelines import execute_run, mutate_state
+from app.pipelines.background import prepare_pipeline_jobs
+from app.pipelines.checkpoint import SimulatedInterruption
+from app.pipelines.recon.sync import AGENT_MIRROR_FILES, detect_dual_edit, push_pipeline, write_agent_mirror
 from tests.test_api import TestConfig
 from tests.test_recon_pipeline import FakeExecutor
 
@@ -215,7 +215,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
 
     def test_generated_index_md_gives_each_subdomain_a_heading_node(self):
         # graphify's own .json/.jsonl extractor skips data-shaped rows (see
-        # the _INDEX_GROUP_KEY comment in app/recon_pipeline/sync), so the
+        # the _INDEX_GROUP_KEY comment in app/pipelines/recon/sync), so the
         # only thing that can make `bb recon query <host>` find anything is a
         # Markdown heading with that exact host as its text. This test fails
         # if that mirror regresses to jsonl-only.

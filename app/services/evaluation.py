@@ -10,8 +10,8 @@ import math
 import os
 import re
 
-from . import db
-from .models import (
+from .. import db
+from ..models import (
     Artifact,
     Asset,
     Finding,

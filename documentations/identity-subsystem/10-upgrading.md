@@ -7,7 +7,7 @@ rely on `db.create_all()` to alter an existing table.
 ## Add a disposable-email provider
 
 If the new backend speaks the mail.tm API shape (Hydra or bare-list):
-1. `app/mailclient.py` → add to `PROVIDERS = {..., "newname": "https://api..."}`.
+1. `app/services/mailclient.py` → add to `PROVIDERS = {..., "newname": "https://api..."}`.
 2. Add `"newname"` to `IDENTITY_PROVIDERS` (`app/models.py`) and to the
    `email_provider` enums in `mcp_server.py` (tool schemas) + the UI `<select>`.
 3. Done — `provision`/`list_messages` are provider-agnostic.
@@ -59,7 +59,7 @@ the UI dropdown read it automatically. Update the lifecycle docs here + in
 
 ## Change the OTP/link extraction
 
-`extract_secrets` in `app/mailclient.py` (`_CODE_RE`, `_LINK_RE`). If you widen it
+`extract_secrets` in `app/services/mailclient.py` (`_CODE_RE`, `_LINK_RE`). If you widen it
 (e.g. alphanumeric codes), update the `__main__` self-check asserts so the parser
 stays covered.
 
@@ -75,7 +75,7 @@ tools. The write path stays with `identity-manager` (see
 
 ```bash
 python -m unittest tests.test_api tests.test_identities   # keep green
-python app/mailclient.py                                  # parser self-check
+python -m app.services.mailclient                                  # parser self-check
 memory/rebuild.sh                                         # if you touched docs/notes/skills
 ```
 Update the relevant doc in this folder + the `memory/architecture/identity-subsystem.md`

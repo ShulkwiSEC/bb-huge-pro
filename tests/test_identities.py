@@ -1,7 +1,7 @@
 """Identity subsystem: self-registration, provisioning, inbox, lifecycle.
 
 Follows the repo pattern (fresh create_app + tempdir per test). The disposable
-email network is stubbed on app.mailclient so tests run fully offline.
+email network is stubbed on app.services.mailclient so tests run fully offline.
 """
 
 import os
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from app import create_app, db
-import app.mailclient as mailclient
+import app.services.mailclient as mailclient
 from app.models import Program
 
 

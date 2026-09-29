@@ -4,11 +4,11 @@ import uuid
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from flask import (Blueprint, render_template, request, redirect,
+from flask import (Blueprint, render_template, request, redirect, abort,
                    url_for, flash, current_app, jsonify)
 from sqlalchemy import func
 from .. import db
-from .. import mailclient
+from ..services import mailclient
 from ..models import (
     ASSET_ENVIRONMENTS,
     ASSET_KINDS,
@@ -36,10 +36,10 @@ from ..models import (
     ProgramWebhook,
     WebhookCallback,
     ReconEntry,
-    ReconJob,
+    PipelineJob,
     TargetContext,
 )
-from ..recon_runner import run_recon_job
+from ..pipelines.recon.automatic_scripts import run_recon_job
 from .auth import login_required
 
 
@@ -183,51 +183,81 @@ def detail(pid):
         .all()
     ]
     target_context = TargetContext.query.filter_by(program_id=pid).first()
-    recon_jobs = (
-        ReconJob.query.filter_by(program_id=pid)
-        .order_by(ReconJob.started_at.desc())
-        .limit(50)
+    jobs = (
+        PipelineJob.query.filter_by(program_id=pid)
+        .order_by(PipelineJob.started_at.desc())
         .all()
     )
-    recon_job = recon_jobs[0] if recon_jobs else None
+    script_job = next((job for job in jobs if not job.run_id), None)
+    pipeline_jobs = [job for job in jobs if job.run_id]
     pipeline_states = {}
-    from ..recon_pipeline import load_state
-    pipeline_dir = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug / "recon" / ".pipeline"
-    for job in recon_jobs:
+    from ..pipelines import load_state
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    for job in pipeline_jobs:
         if not job.run_id:
             continue
         try:
-            pipeline_states[job.run_id] = load_state(pipeline_dir / f"{job.run_id}.json")
+            pipeline_states[job.run_id] = load_state(_ui_pipeline_path(program, job.run_id))
         except Exception:
             pipeline_states[job.run_id] = None
     recon_grouped = {}
     for entry in recon:
         recon_grouped.setdefault(entry.category, []).append(entry)
-    from ..recon_pipeline import scope_entries, scope_targets
-    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    from ..pipelines import scope_entries, scope_targets
     scoped_targets = scope_targets(scope_entries(program.scope_in, workspace))
     endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
-    active_state = next((pipeline_states.get(job.run_id) for job in recon_jobs if job.run_id and pipeline_states.get(job.run_id)), None)
-    from ..recon_pipeline.checkpoint import STAGE_TOOLS, stage_display_status
+    active_state = next((pipeline_states.get(job.run_id) for job in pipeline_jobs if pipeline_states.get(job.run_id)), None)
+    from ..pipelines.checkpoint import STAGE_TOOLS, stage_display_status
+    from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
     phase_labels = {
         "discovery": "Passive Recon", "liveness": "Active Discovery",
         "historical_urls": "URL Collection", "js_secret_mining": "JS Analysis",
         "misconfig_scan": "Misconfiguration",
     }
     phases = []
-    for stage_name, tools in STAGE_TOOLS.items():
+    for stage_name in active_state.get("stage_order", STAGE_TOOLS) if active_state else STAGE_TOOLS:
+        tools = STAGE_TOOLS.get(stage_name, ())
         stage = active_state["stages"][stage_name] if active_state else {"status": "pending", "tools": []}
         tool_versions = {tool["name"]: tool.get("version") for tool in stage.get("tools", [])}
         status = stage["status"]
         display = stage_display_status(status)
-        phases.append({"name": stage_name, "label": phase_labels[stage_name], "status": status, "display": display.lower(), "output_file": stage.get("output_file"), "count": stage.get("count", 0), "modules": [
+        phases.append({"name": stage_name, "phase": next((item["phase"] for item in active_state.get("workflow", ()) if item["name"] == stage_name), "recon") if active_state else "recon", "label": phase_labels.get(stage_name, stage_name.replace('_', ' ').title()), "status": status, "display": display.lower(), "output_file": stage.get("output_file"), "count": stage.get("count", 0), "note": next((error["warning"] for error in stage.get("errors", ()) if error.get("warning")), None), "modules": [
             {"name": tool, "status": "Skipped" if tool_versions.get(tool) == "missing" else display}
             for tool in tools
         ]})
-    completed_phases = sum(phase["status"] in {"completed", "completed_with_errors", "failed"} for phase in phases)
+    completed_phases = sum(phase["status"] in {"completed", "completed_with_errors", "failed", "skipped"} for phase in phases)
     current_phase = min(completed_phases + 1, len(phases)) if phases else 0
     pipeline_metrics = ([{"label": "Assets", "value": len(assets)}, {"label": "Endpoints", "value": len(endpoints)}]
-                        + [{"label": category.replace("_", " ").title(), "value": len(entries)} for category, entries in sorted(recon_grouped.items())])
+                        + [{"label": category.replace("_", " ").title(), "value": len(entries)} for category, entries in sorted(recon_grouped.items())]) if not active_state or "discovery" in active_state["stages"] else []
+    tool_runs = {}
+    for job in pipeline_jobs:
+        state = pipeline_states.get(job.run_id)
+        if state and state.get("selected_tool"):
+            tool_runs.setdefault(state["selected_tool"], {}).setdefault(state["target"], (job, state))
+    tool_rows = []
+    for stage_name, tools in RUNNABLE_TOOLS.items():
+        for tool in tools:
+            runs = list(tool_runs.get(tool, {}).values())
+            statuses = ["failed" if job.status == "failed" else "skipped" if state["stages"][stage_name]["status"] == "skipped" else state["status"] for job, state in runs]
+            if any(status in {"pending", "running"} for status in statuses):
+                status = "running"
+            elif any(status in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"} for status in statuses):
+                status = "paused"
+            elif any(status == "killed" for status in statuses):
+                status = "killed"
+            elif any(status in {"failed", "completed_with_errors"} for status in statuses):
+                status = "failed"
+            elif runs and all(status == "skipped" for status in statuses):
+                status = "skipped"
+            elif runs and all(status in {"completed", "skipped"} for status in statuses):
+                status = "completed"
+            else:
+                status = "not_started"
+            tool_rows.append({"stage": stage_name, "phase": phase_labels[stage_name], "name": tool,
+                              "status": status, "runs": runs,
+                              "count": sum(state["stages"][stage_name].get("count", 0) for _, state in runs),
+                              "note": next((error.get("error") or error.get("warning") for _, state in runs for error in state["stages"][stage_name].get("errors", ()) if error.get("warning")), None)
+                                      or next((job.error for job, _ in runs if job.error), None)})
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
         .order_by(ProgramWebhook.created_at.desc())
@@ -272,14 +302,16 @@ def detail(pid):
         sessions=sessions,
         identity_statuses=IDENTITY_STATUSES,
         target_context=target_context,
-        recon_job=recon_job,
-        recon_jobs=recon_jobs,
+        script_job=script_job,
+        jobs=jobs[:50],
         pipeline_states=pipeline_states,
         active_pipeline_state=active_state,
+        next_pipeline_stage=next((name for name in active_state.get("stage_order", ()) if active_state["stages"][name]["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}), None) if active_state else next(iter(STAGE_TOOLS), None),
         scoped_targets=scoped_targets,
         pipeline_phases=phases,
+        tool_rows=tool_rows,
         pipeline_metrics=pipeline_metrics,
-        pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": current_phase * 20 if active_state else 0},
+        pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": round(completed_phases * 100 / len(phases)) if active_state and phases else 0},
         endpoints=endpoints,
         webhooks=webhooks,
         webhook_callbacks=webhook_callbacks,
@@ -464,12 +496,12 @@ def restart_scripts(pid):
         flash("Incorrect key — scripts not restarted.", "error")
         return redirect(url_for("programs.detail", pid=pid) + "#logs")
 
-    already_running = ReconJob.query.filter_by(program_id=pid, status="running").first()
+    already_running = PipelineJob.query.filter_by(program_id=pid, status="running", run_id=None).first()
     if already_running:
         flash("A recon job is already running for this program — wait for it to finish.", "error")
         return redirect(url_for("programs.detail", pid=pid) + "#logs")
 
-    job = ReconJob(program_id=pid, status="running", triggered_by="web-ui")
+    job = PipelineJob(program_id=pid, status="running", triggered_by="web-ui")
     db.session.add(job)
     db.session.commit()
 
@@ -484,74 +516,238 @@ def restart_scripts(pid):
 @login_required
 def scripts_status(pid):
     job = (
-        ReconJob.query.filter_by(program_id=pid)
-        .order_by(ReconJob.started_at.desc())
+        PipelineJob.query.filter_by(program_id=pid, run_id=None)
+        .order_by(PipelineJob.started_at.desc())
         .first()
     )
     return jsonify(job.to_dict() if job else {"status": "never_run"})
 
 
 def _ui_pipeline_path(program, run_id):
-    return Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug / "recon" / ".pipeline" / f"{run_id}.json"
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    current = workspace / "pipelines" / ".state" / f"{run_id}.json"
+    return current if current.is_file() else workspace / "recon" / ".pipeline" / f"{run_id}.json"
 
 
 def _ui_start_pipeline_thread(job, state_path):
-    from ..recon_pipeline.background import run_pipeline_job
+    from ..pipelines.background import run_pipeline_job
     app = current_app._get_current_object()
     threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/start")
+@programs_bp.post("/programs/<int:pid>/pipelines/start")
 @login_required
 def start_pipeline(pid):
-    from ..recon_pipeline.background import prepare_pipeline_jobs
+    from ..pipelines.background import prepare_pipeline_jobs
     program = Program.query.get_or_404(pid)
     try:
-        prepared = prepare_pipeline_jobs(program, "web-ui")
+        definitions = request.form.get("checkpoints", "").strip()
+        workflow_type = request.form.get("workflow_type", "recon")
+        if workflow_type not in {"recon", "custom"}:
+            raise ValueError("invalid workflow type")
+        workflow = None
+        if definitions:
+            from ..pipelines.checkpoint import STAGES
+            checkpoints = []
+            for definition in definitions.split(","):
+                phase, separator, name = definition.strip().partition(":")
+                if not separator:
+                    raise ValueError("use phase:name for each checkpoint")
+                checkpoints.append({"name": name.strip(), "phase": phase.strip(), "kind": "manual"})
+            recon = [{"name": stage, "phase": "recon", "kind": "recon"} for stage in STAGES] if workflow_type == "recon" else []
+            workflow = [*(item for item in checkpoints if item["phase"] == "pre_recon"), *recon,
+                        *(item for item in checkpoints if item["phase"] != "pre_recon")]
+        elif workflow_type == "custom":
+            raise ValueError("custom workflows need at least one checkpoint")
+        prepared = prepare_pipeline_jobs(program, "web-ui", workflow)
     except (ValueError, RuntimeError) as exc:
         flash(str(exc), "error")
         return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
     for job, state_path, _, _ in prepared:
         _ui_start_pipeline_thread(job, state_path)
     created = sum(item[3] for item in prepared)
-    flash(f"Recon started for {len(prepared)} scope target{'s' if len(prepared) != 1 else ''}." if created else "Attached to all active scope runs.", "info")
+    flash(f"Pipeline started for {len(prepared)} scope target{'s' if len(prepared) != 1 else ''}." if created else "Attached to all active scope runs.", "info")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/pipelines/stages/<stage>/<action>")
+@login_required
+def start_pipeline_stage(pid, stage, action):
+    from ..pipelines.background import prepare_pipeline_jobs
+    from ..pipelines.checkpoint import STAGES
+    from ..pipelines.checkpoint.state import control_run
+    if action not in {"run", "skip"} or stage not in STAGES:
+        abort(404)
+    program = Program.query.get_or_404(pid)
+    try:
+        prepared = prepare_pipeline_jobs(program, "web-ui", force_new=request.form.get("new_run") == "1")
+        run_jobs = []
+        for job, state_path, _, _ in prepared:
+            if stage == "js_secret_mining" and action == "run":
+                from ..pipelines.recon.sync import pull_portal
+                pull_portal(program, state_path)
+            state = control_run(state_path, action, stage, single_stage=True)
+            job.status = state["status"]
+            job.state_seq = state["state_seq"]
+            if action == "run":
+                run_jobs.append((job, state_path))
+        db.session.commit()
+        for job, state_path in run_jobs:
+            _ui_start_pipeline_thread(job, state_path)
+        flash(f"{stage.replace('_', ' ').title()} {action} requested.", "info")
+    except (ValueError, RuntimeError, OSError) as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+def _control_pipeline_tool(program, tool, action):
+    from ..pipelines.background import prepare_pipeline_jobs
+    from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
+    from ..pipelines.checkpoint.state import ACTIVE_RUN_STATES, control_run, load_state
+    stage = next((name for name, tools in RUNNABLE_TOOLS.items() if tool in tools), None)
+    if not stage or action not in {"run", "skip", "stop", "kill", "resume"}:
+        raise ValueError("invalid tool or action")
+    if action in {"run", "skip"}:
+        workflow = [{"name": stage, "phase": "recon", "kind": "recon"}]
+        prepared = prepare_pipeline_jobs(program, "web-ui", workflow, selected_tool=tool)
+        changed = [(job, path) for job, path, _, created in prepared if created]
+        for job, path in changed:
+            if stage == "js_secret_mining" and action == "run":
+                from ..pipelines.recon.sync import pull_portal
+                pull_portal(program, path)
+            state = control_run(path, action, stage, single_stage=True)
+            job.status, job.state_seq = state["status"], state["state_seq"]
+    else:
+        jobs = PipelineJob.query.filter_by(program_id=program.id, resumable=True).filter(PipelineJob.status.in_(ACTIVE_RUN_STATES)).all()
+        changed = []
+        for job in jobs:
+            path = _ui_pipeline_path(program, job.run_id)
+            state = load_state(path)
+            if state.get("selected_tool") != tool or state["status"] not in ACTIVE_RUN_STATES:
+                continue
+            if action == "resume" and state["status"] not in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"}:
+                continue
+            if action == "stop" and state["status"] not in {"pending", "running"}:
+                continue
+            state = control_run(path, action, stage, single_stage=True)
+            job.status, job.state_seq = state["status"], state["state_seq"]
+            changed.append((job, path))
+    db.session.commit()
+    if action in {"run", "resume"}:
+        for job, path in changed:
+            _ui_start_pipeline_thread(job, path)
+    return len(changed)
+
+
+@programs_bp.post("/programs/<int:pid>/pipelines/tools/<tool>/<action>")
+@login_required
+def control_pipeline_tool(pid, tool, action):
+    program = Program.query.get_or_404(pid)
+    try:
+        count = _control_pipeline_tool(program, tool, action)
+        flash(f"{tool} {action} requested for {count} target(s)." if count else f"No eligible {tool} runs for {action}.", "info")
+    except (ValueError, RuntimeError, OSError) as exc:
+        db.session.rollback()
+        flash(str(exc), "error")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/pipelines/tools/bulk/<action>")
+@login_required
+def control_pipeline_tools_bulk(pid, action):
+    from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
+    if action not in {"run", "skip", "stop", "kill", "resume"}:
+        abort(404)
+    selected = list(dict.fromkeys(request.form.getlist("tools")))
+    available = {tool for tools in RUNNABLE_TOOLS.values() for tool in tools}
+    if not selected or any(tool not in available for tool in selected):
+        abort(400)
+    program = Program.query.get_or_404(pid)
+    changed, errors = 0, []
+    for tool in selected:
+        try:
+            changed += _control_pipeline_tool(program, tool, action)
+        except (ValueError, RuntimeError, OSError) as exc:
+            db.session.rollback()
+            errors.append(f"{tool}: {exc}")
+    flash(f"{action.title()} requested for {changed} target run(s) across {len(selected)} selected pipelines.", "info")
+    if errors:
+        flash("; ".join(errors), "error")
     return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
+@programs_bp.post("/programs/<int:pid>/pipelines/<run_id>/resume")
 @login_required
 def resume_pipeline(pid, run_id):
-    from ..recon_pipeline import mutate_state
+    from ..pipelines.checkpoint.state import control_run
     program = Program.query.get_or_404(pid)
-    job = ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    job = PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
     state_path = _ui_pipeline_path(program, run_id)
     if not state_path.is_file():
         flash("Pipeline state file is missing.", "error")
     else:
-        mutate_state(state_path, lambda state: state.update(pause_requested=False, status="running"))
-        _ui_start_pipeline_thread(job, state_path)
-        flash("Resume requested from the last committed work unit.", "info")
+        try:
+            control_run(state_path, "resume")
+            _ui_start_pipeline_thread(job, state_path)
+            flash("Resume requested from the last committed work unit.", "info")
+        except ValueError as exc:
+            flash(str(exc), "error")
     return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/pause")
+@programs_bp.post("/programs/<int:pid>/pipelines/<run_id>/stop")
 @login_required
 def pause_pipeline(pid, run_id):
-    from ..recon_pipeline import mutate_state
+    from ..pipelines.checkpoint.state import control_run
     program = Program.query.get_or_404(pid)
-    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
     state_path = _ui_pipeline_path(program, run_id)
-    mutate_state(state_path, lambda state: state.update(pause_requested=True, status="paused"))
-    flash("Pause requested; the current work unit will finish safely.", "info")
+    try:
+        control_run(state_path, "stop")
+        flash("Stop requested; the current work unit will finish safely.", "info")
+    except ValueError as exc:
+        flash(str(exc), "error")
+    return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
+
+
+@programs_bp.post("/programs/<int:pid>/pipelines/<run_id>/<action>")
+@login_required
+def control_pipeline(pid, run_id, action):
+    from ..pipelines.checkpoint.state import control_run
+    program = Program.query.get_or_404(pid)
+    job = PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    state_path = _ui_pipeline_path(program, run_id)
+    if not state_path.is_file():
+        flash("Pipeline state file is missing.", "error")
+    else:
+        try:
+            if action == "run" and request.form.get("stage") == "js_secret_mining":
+                from ..pipelines.recon.sync import pull_portal
+                pull_portal(program, state_path)
+            state = control_run(state_path, action, request.form.get("stage"), single_stage=True)
+            job.status = state["status"]
+            job.state_seq = state["state_seq"]
+            db.session.commit()
+            if action == "run" and state["stages"][request.form.get("stage")]["status"] == "pending":
+                _ui_start_pipeline_thread(job, state_path)
+            elif action == "resume":
+                _ui_start_pipeline_thread(job, state_path)
+            flash(f"Pipeline {action} requested.", "info")
+        except (ValueError, RuntimeError, OSError) as exc:
+            flash(str(exc), "error")
     return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/sync")
+@programs_bp.post("/programs/<int:pid>/pipelines/<run_id>/sync")
 @login_required
 def sync_pipeline_run(pid, run_id):
-    from ..recon_pipeline.sync import sync_pipeline
+    from ..pipelines.recon.sync import sync_pipeline
     program = Program.query.get_or_404(pid)
-    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
     try:
         sync_pipeline(program, _ui_pipeline_path(program, run_id), request.form.get("direction", "both"))
         flash("Pipeline and portal synchronized.", "success")
@@ -561,11 +757,12 @@ def sync_pipeline_run(pid, run_id):
 
 
 @programs_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>/state")
+@programs_bp.get("/programs/<int:pid>/pipelines/<run_id>/state")
 @login_required
 def pipeline_state(pid, run_id):
-    from ..recon_pipeline import load_state
+    from ..pipelines import load_state
     program = Program.query.get_or_404(pid)
-    ReconJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
+    PipelineJob.query.filter_by(program_id=pid, run_id=run_id, resumable=True).first_or_404()
     return jsonify(load_state(_ui_pipeline_path(program, run_id)))
 
 
@@ -575,7 +772,7 @@ def recon_cve_lookup(pid):
     # Session-authed twin of api.recon_cve_lookup (dev-key gated) for the
     # Reconnaissance tab's "Check CVEs" button — same underlying lookup, no
     # DEV_KEY exposed to the browser.
-    from .. import cve_lookup
+    from ..services import cve_lookup
     Program.query.get_or_404(pid)
     data = request.get_json(force=True) or {}
     tech = (data.get("tech") or "").strip()
@@ -597,6 +794,11 @@ def recon_cve_lookup(pid):
 
 # ── Recon: Add ────────────────────────────────────────────────────────────────
 
+def _recon_tab(category):
+    if category not in RECON_CATEGORIES:
+        return "domains"
+    return {"subdomain": "domains", "technology": "technologies", "endpoint": "endpoints"}.get(category, f"recon-{category}")
+
 @programs_bp.route("/programs/<int:pid>/recon/add", methods=["POST"])
 @login_required
 def add_recon(pid):
@@ -613,7 +815,7 @@ def add_recon(pid):
         db.session.add(r)
         db.session.commit()
         flash("Recon entry added ✓", "success")
-    return redirect(url_for("programs.detail", pid=pid) + "#recon")
+    return redirect(url_for("programs.detail", pid=pid) + "#" + _recon_tab(request.form.get("category", "subdomain")))
 
 
 @programs_bp.route("/programs/<int:pid>/observations/add", methods=["POST"])
@@ -711,7 +913,7 @@ def delete_observation(oid):
 @programs_bp.route("/hypotheses/<int:hid>/promote", methods=["POST"])
 @login_required
 def promote_hypothesis(hid):
-    from ..evaluation import hypothesis_promotion_problem
+    from ..services.evaluation import hypothesis_promotion_problem
 
     hypothesis = Hypothesis.query.get_or_404(hid)
     problem = hypothesis_promotion_problem(hypothesis)
@@ -945,8 +1147,8 @@ def edit_recon(rid):
         r.source   = request.form.get("source", r.source)
         db.session.commit()
         flash("Recon entry updated ✓", "success")
-        return redirect(url_for("programs.detail", pid=r.program_id) + "#recon")
-    return render_template("recon/form.html",
+        return redirect(url_for("programs.detail", pid=r.program_id) + "#" + _recon_tab(r.category))
+    return render_template("programs/recon_entry_form.html",
                            entry=r, categories=RECON_CATEGORIES)
 
 
@@ -960,4 +1162,4 @@ def delete_recon(rid):
     db.session.delete(r)
     db.session.commit()
     flash("Recon entry deleted.", "info")
-    return redirect(url_for("programs.detail", pid=pid) + "#recon")
+    return redirect(url_for("programs.detail", pid=pid) + "#" + _recon_tab(r.category))

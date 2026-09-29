@@ -1875,17 +1875,17 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_start_recon_pipeline",
+        "name": "bb_start_pipeline",
         "description": "Start or attach to deterministic resumable recon runs for every domain and URL in the program scope.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
-            "properties": {"program_id": {"type": "integer"}},
+            "properties": {"program_id": {"type": "integer"}, "workflow": {"type": "array", "items": {"type": "object"}}},
         },
     },
     {
-        "name": "bb_resume_recon_pipeline",
-        "description": "Resume an interrupted recon pipeline from its last committed work unit.",
+        "name": "bb_resume_pipeline",
+        "description": "Resume an interrupted pipeline from its last committed work unit.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "run_id"],
@@ -1893,8 +1893,8 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_get_recon_pipeline",
-        "description": "Get the authoritative filesystem state manifest for a recon pipeline run.",
+        "name": "bb_get_pipeline",
+        "description": "Get the authoritative filesystem state manifest for a pipeline run.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "run_id"],
@@ -1902,7 +1902,7 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_sync_recon_pipeline",
+        "name": "bb_sync_pipeline",
         "description": "Synchronize committed pipeline artifacts with portal records and generated workspace mirrors.",
         "inputSchema": {
             "type": "object",
@@ -1913,6 +1913,11 @@ TOOLS = [
                 "direction": {"type": "string", "enum": ["push", "pull", "both"], "default": "both"},
             },
         },
+    },
+    {
+        "name": "bb_control_pipeline",
+        "description": "Run or skip the next checkpoint, stop safely, or kill a pipeline run.",
+        "inputSchema": {"type": "object", "required": ["program_id", "run_id", "action"], "properties": {"program_id": {"type": "integer"}, "run_id": {"type": "string"}, "action": {"type": "string", "enum": ["run", "skip", "stop", "kill"]}, "stage": {"type": "string"}}},
     },
     {
         "name": "bb_batch_add_endpoints",
@@ -2604,22 +2609,28 @@ def dispatch(name: str, args: dict) -> Any:
         pid = args.pop("program_id")
         return api_post(f"/programs/{pid}/recon/batch", args)
 
-    elif name == "bb_start_recon_pipeline":
+    elif name == "bb_start_pipeline":
         pid = args.pop("program_id")
-        return api_post(f"/programs/{pid}/recon/pipeline/start", {})
+        return api_post(f"/programs/{pid}/pipelines/start", args)
 
-    elif name == "bb_resume_recon_pipeline":
-        pid = args.pop("program_id")
-        run_id = args.pop("run_id")
-        return api_post(f"/programs/{pid}/recon/pipeline/{run_id}/resume", args)
-
-    elif name == "bb_get_recon_pipeline":
-        return api_get(f"/programs/{args['program_id']}/recon/pipeline/{args['run_id']}")
-
-    elif name == "bb_sync_recon_pipeline":
+    elif name == "bb_resume_pipeline":
         pid = args.pop("program_id")
         run_id = args.pop("run_id")
-        return api_post(f"/programs/{pid}/recon/pipeline/{run_id}/sync", args)
+        return api_post(f"/programs/{pid}/pipelines/{run_id}/resume", args)
+
+    elif name == "bb_get_pipeline":
+        return api_get(f"/programs/{args['program_id']}/pipelines/{args['run_id']}")
+
+    elif name == "bb_sync_pipeline":
+        pid = args.pop("program_id")
+        run_id = args.pop("run_id")
+        return api_post(f"/programs/{pid}/pipelines/{run_id}/sync", args)
+
+    elif name == "bb_control_pipeline":
+        pid = args.pop("program_id")
+        run_id = args.pop("run_id")
+        action = args.pop("action")
+        return api_post(f"/programs/{pid}/pipelines/{run_id}/{action}", args)
 
     elif name == "bb_batch_add_endpoints":
         pid = args.pop("program_id")

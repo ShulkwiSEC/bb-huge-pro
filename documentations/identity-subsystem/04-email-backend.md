@@ -1,4 +1,4 @@
-# Disposable Email Backend (`app/mailclient.py`)
+# Disposable Email Backend (`app/services/mailclient.py`)
 
 The only genuinely new external dependency of the subsystem: a small client for a
 free, no-API-key disposable-email service so an agent can receive verification
@@ -55,10 +55,10 @@ Both deduped, order preserved.
 
 ## Self-check
 
-`app/mailclient.py` has an offline `__main__` self-check for the parser:
+`app/services/mailclient.py` has an offline `__main__` self-check for the parser:
 
 ```bash
-python app/mailclient.py
+python -m app.services.mailclient
 # → mailclient self-check OK
 ```
 

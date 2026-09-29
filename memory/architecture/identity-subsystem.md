@@ -16,7 +16,7 @@ IDOR/BOLA/priv-esc, which one account can't.
 Lifecycle: `email_ready → registered → verified → active → (expired | burned)`.
 
 Pieces:
-- `app/mailclient.py` — pluggable disposable-email client (mail.tm / mail.gw;
+- `app/services/mailclient.py` — pluggable disposable-email client (mail.tm / mail.gw;
   free, no API key, 8 QPS). `provision`, `list_messages`, `extract_secrets`
   (OTP codes + magic links). Plaintext at their end → throwaway accounts only.
 - REST: `POST /programs/<id>/identities/provision` (gated), `.../identities`

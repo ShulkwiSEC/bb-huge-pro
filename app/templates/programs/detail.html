@@ -28,7 +28,6 @@
     align-items: center; justify-content: flex-end; flex-wrap: wrap;
   }
   .prog-banner-actions form { display: contents; }
-  .prog-banner-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
   @media (max-width: 640px) {
     .prog-hero-banner { height: auto; padding: 34px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
     .prog-banner-nav { position: static; }
@@ -153,7 +152,7 @@
   .danger-row:last-of-type { margin-bottom:0; }
   .danger-row-title { font-weight:600; font-size:13px; margin-bottom:4px; }
 
-  /* ─── Brief Tab — redesigned ─────────────────────────────── */
+  /* ─── Home dashboard ─────────────────────────────────────── */
   .brief-layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -380,18 +379,6 @@
   .brief-grid { display:grid; grid-template-columns:1.1fr .9fr; gap:16px; }
   @media(max-width:900px){ .brief-grid { grid-template-columns:1fr; } }
 
-  /* Brief — recon phase tracker (glance-view, links to Reconnaissance tab) */
-  .brief-panel-btn { display:block; width:100%; text-align:left; background:none; border:none; padding:0; font:inherit; color:inherit; cursor:pointer; }
-  .brief-panel-btn:hover { border-color:var(--accent2); }
-  .brief-panel-btn:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
-  .phase-tracker { display:flex; gap:4px; }
-  .phase-tracker .phase-seg { flex:1; height:8px; border-radius:4px; background:#505064; }
-  .phase-tracker .phase-seg.status-done { background:#06d6a0; }
-  .phase-tracker .phase-seg.status-live { background:#6bbcff; animation:pipeline-pulse 1.6s infinite; }
-  .phase-tracker .phase-seg.status-skipped { background:#ffd166; }
-  .phase-tracker .phase-seg.status-failed { background:#ff4d6d; }
-  @media(prefers-reduced-motion:reduce){ .phase-tracker .phase-seg.status-live { animation:none; } }
-
   /* ─── Logs Tab ───────────────────────────────────────────── */
   .log-card { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:14px 16px; margin-bottom:12px; }
   .log-card.status-running { border-color:rgba(107,188,255,.35); }
@@ -408,60 +395,44 @@
     padding:10px 12px; margin-top:10px;
   }
   .log-error { color:#ff8ba0; border-color:rgba(255,77,109,.2); background:rgba(255,77,109,.05); }
-  .compact-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .pipeline-dashboard { display:grid; gap:22px; }
-  .pipeline-section-heading>div>span { color:var(--muted); font-size:10px; font-weight:700; letter-spacing:.7px; text-transform:uppercase; }
-  .pipeline-progress-head { display:flex; justify-content:space-between; margin-bottom:-14px; color:var(--muted); font-size:11px; }
-  .pipeline-progress-head strong { color:var(--accent2); font-family:var(--mono); }
-  .pipeline-progress { height:7px; border-radius:99px; background:var(--bg3); border:1px solid var(--border); overflow:hidden; }
-  .pipeline-progress span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--accent),#6bbcff); }
-  .pipeline-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
-  .pipeline-stat { background:var(--bg3); border:1px solid var(--border); border-radius:8px; padding:15px; }
-  .pipeline-stat strong { display:block; font:700 22px var(--mono); color:var(--text); }
-  .pipeline-stat span { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.5px; }
-  .pipeline-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .pipeline-section-heading h3 { margin:3px 0 0; font-size:14px; }
-  .pipeline-run-state { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:3px 8px; }
-  .state-running,.state-completed { color:#06d6a0; border-color:rgba(6,214,160,.35); }
-  .state-paused,.state-waiting_rate_limit,.state-completed_with_errors { color:#ffd166; border-color:rgba(255,209,102,.35); }
-  .pipeline-grid { display:grid; grid-template-columns:repeat(5,minmax(150px,1fr)); gap:10px; overflow-x:auto; padding-bottom:3px; }
-  .pipeline-phase { min-width:150px; background:var(--bg3); border:1px solid var(--border); border-radius:9px; padding:12px; box-shadow:0 4px 14px -8px rgba(0,0,0,.55); }
-  .pipeline-phase.phase-running { border-color:rgba(107,188,255,.45); box-shadow:inset 0 2px #6bbcff, 0 4px 18px -6px rgba(107,188,255,.25); }
-  .pipeline-phase.phase-completed { border-color:rgba(6,214,160,.25); box-shadow:0 4px 14px -10px rgba(6,214,160,.25); }
-  .pipeline-module-status { font-weight:700; text-transform:uppercase; letter-spacing:.3px; }
-  .pipeline-module-status.status-done { color:#06d6a0; }
-  .pipeline-module-status.status-live { color:#6bbcff; }
-  .pipeline-module-status.status-pending { color:var(--muted); }
-  .pipeline-module-status.status-skipped { color:#ffd166; }
-  .pipeline-phase-head { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
-  .pipeline-phase-head>span { color:var(--accent2); font:10px var(--mono); }
-  .pipeline-phase-head h4 { margin:0; font-size:12px; }
-  .pipeline-modules { display:grid; gap:7px; }
-  .pipeline-module { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px; align-items:center; font-size:10px; color:var(--muted); }
-  .pipeline-module code { color:var(--text); overflow:hidden; text-overflow:ellipsis; }
-  .module-indicator { width:7px; height:7px; border-radius:50%; background:#505064; box-shadow:0 0 0 3px rgba(80,80,100,.12); }
-  .module-indicator.status-done { background:#06d6a0; box-shadow:0 0 0 3px rgba(6,214,160,.12); }
-  .module-indicator.status-live { background:#6bbcff; box-shadow:0 0 0 3px rgba(107,188,255,.13); animation:pipeline-pulse 1.6s infinite; }
-  .module-indicator.status-skipped { background:#ffd166; }
-  .pipeline-output { display:flex; justify-content:space-between; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border); color:var(--muted); font-size:9px; }
-  .pipeline-output code { color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
-  @keyframes pipeline-pulse { 50% { opacity:.45; } }
-  @media(prefers-reduced-motion:reduce){ .module-indicator.status-live { animation:none; } }
+  .log-actions { display:flex; gap:8px; margin-bottom:14px; }
+  .surface-group + .surface-group { margin-top:20px; }
+  .surface-group h3 { margin:0 0 10px; font-size:13px; text-transform:capitalize; }
+  .tool-table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:8px; background:var(--bg2); }
+  .tool-table { width:100%; min-width:730px; border-collapse:collapse; font-size:12px; }
+  .tool-table thead { background:var(--bg3); }
+  .tool-table th,.tool-table td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .tool-table thead th { color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+  .tool-table tbody tr:last-child th,.tool-table tbody tr:last-child td { border-bottom:0; }
+  .tool-bulk { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; color:var(--muted); font-size:12px; }
+  .tool-bulk-actions { display:flex; gap:6px; }
+  .tool-select-cell { width:36px; padding-right:0!important; }
+  .tool-select-cell input { width:15px; height:15px; margin:0; accent-color:var(--accent2); cursor:pointer; vertical-align:middle; }
+  .tool-row:has(.tool-select:checked) { background:rgba(124,106,255,.09); }
+  .tool-row:hover { background:rgba(124,106,255,.045); }
+  .tool-row th { font-weight:600; }
+  .tool-row th code { color:var(--text); font-size:12px; }
+  .tool-phase { color:var(--muted); white-space:nowrap; }
+  .tool-note { display:block; max-width:330px; margin-top:4px; color:#ffd166; font-size:10px; line-height:1.4; font-weight:400; }
+  .tool-status { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; color:var(--muted); text-transform:capitalize; }
+  .tool-status-dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .tool-status.status-running { color:#6bbcff; }
+  .tool-status.status-paused,.tool-status.status-skipped { color:#ffd166; }
+  .tool-status.status-completed { color:#06d6a0; }
+  .tool-status.status-failed,.tool-status.status-killed { color:#ff8ba0; }
+  .tool-number,.tool-time { color:var(--muted); font-family:var(--mono); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tool-actions-heading { text-align:right!important; }
+  .tool-actions { white-space:nowrap; text-align:right!important; }
+  .tool-actions form { display:inline-block; margin-left:5px; vertical-align:middle; }
+  .pipeline-icon { width:30px; height:30px; display:inline-grid; place-items:center; padding:0; }
+  .pipeline-icon svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pipeline-icon:disabled { opacity:.35; cursor:not-allowed; }
+  .pipeline-icon:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+  .tool-empty { margin:12px 0 0; color:var(--muted); font-size:12px; }
   .pipeline-terminal { margin-top:12px; min-height:170px; max-height:250px; overflow:auto; padding:12px; background:#09090d; border:1px solid #24242e; border-radius:7px; font:10.5px/1.7 var(--mono); color:#c7cad1; }
   .pipeline-terminal>div { display:grid; grid-template-columns:58px 120px minmax(0,1fr); gap:8px; }
   .pipeline-terminal time { color:#686b78; }
   .terminal-stage { color:#8a7aff; overflow:hidden; text-overflow:ellipsis; }
-  /* Consolidated recon sub-nav (Reconnaissance tab) */
-  .recon-nav-wrap { margin-top:4px; }
-  .recon-subnav { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid var(--border); margin-bottom:10px; }
-  .recon-subnav-btn { border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); padding:9px 12px; font:600 11px var(--sans); white-space:nowrap; cursor:pointer; }
-  .recon-subnav-btn:hover { color:var(--text); }
-  .recon-subnav-btn.active { color:var(--accent2); border-bottom-color:var(--accent2); }
-  .recon-subnav-btn span { font:9px var(--mono); background:rgba(124,106,255,.12); padding:1px 5px; border-radius:4px; }
-  .recon-subnav-group { align-self:center; font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; padding:0 6px 0 2px; white-space:nowrap; }
-  .recon-subnav-group:not(:first-child) { border-left:1px solid var(--border); margin-left:2px; padding-left:8px; }
-  .recon-subview { display:none; }
-  .recon-subview.active { display:block; }
   .recon-table th,.recon-table td { padding:7px 10px; font-size:12px; }
   .recon-table td.mono-tiny { font-family:var(--mono); }
   .recon-table .truncate-value { max-width:280px; }
@@ -490,11 +461,7 @@
   .cve-result a { color:var(--accent2); font-family:var(--mono); flex-shrink:0; }
   .cve-summary { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .endpoint-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto; align-items:center; gap:8px; background:var(--bg2); border:1px solid var(--border); border-radius:6px; padding:4px 10px; font-size:12px; font-family:var(--mono); }
-  .compact-form { margin-top:6px; }
-  .compact-form input { min-width:120px; flex:1; }
   @media(max-width:700px){
-    .pipeline-section-heading { flex-wrap:wrap; }
-    .pipeline-stats { grid-template-columns:repeat(2,1fr); }
     .endpoint-row { grid-template-columns:auto minmax(0,1fr) auto; }
     .endpoint-row .tiny { display:none; }
     .data-table-search { max-width:none; flex:1; }
@@ -518,28 +485,6 @@
     <div class="prog-hero-banner">
       <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">← Programs</a>
       <div class="prog-banner-actions">
-        {% set state = active_pipeline_state %}
-        {% if state %}
-          <span class="pipeline-run-state state-{{ state.status }}" title="Recon pipeline run {{ state.run_id }}">{{ state.status.replace('_',' ') }}</span>
-        {% endif %}
-        {% if state and state.status not in ['completed','completed_with_errors','failed'] %}
-          {% if state.status == 'paused' or state.pause_requested %}
-            <form method="POST" action="{{ url_for('programs.resume_pipeline', pid=program.id, run_id=state.run_id) }}">
-              <button class="btn btn-primary btn-sm" type="submit" title="Resume the paused recon pipeline">Resume scan</button>
-            </form>
-          {% else %}
-            <form method="POST" action="{{ url_for('programs.pause_pipeline', pid=program.id, run_id=state.run_id) }}">
-              <button class="btn btn-ghost btn-sm" type="submit" title="Pause the running recon pipeline at the next checkpoint">Pause scan</button>
-            </form>
-          {% endif %}
-        {% else %}
-          <form method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
-            <button class="btn btn-primary btn-sm" type="submit"
-              title="{{ 'Start scoped recon against in-scope targets' if scoped_targets else 'No scoped targets found — check the Scope tab' }}"
-              {% if not scoped_targets %}disabled{% endif %}>Start scoped recon</button>
-          </form>
-        {% endif %}
-        <span class="prog-banner-sep" aria-hidden="true"></span>
         <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-ghost btn-sm">+ Finding</a>
         <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit</a>
       </div>
@@ -580,10 +525,17 @@
 
   <div class="card">
     <div class="tabs">
-      <button class="tab-btn active" onclick="showTab('brief',this)" id="brief-tab-btn">Brief</button>
+      <button class="tab-btn active" onclick="showTab('home',this)" id="home-tab-btn">Home</button>
+      <button class="tab-btn" onclick="showTab('overview',this)" id="overview-tab-btn">Overview</button>
+      <button class="tab-btn" onclick="showTab('assets',this)" id="assets-tab-btn">Assets<span class="tab-count">{{ assets|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('endpoints',this)" id="endpoints-tab-btn">Endpoints<span class="tab-count">{{ endpoints|length + recon_grouped.get('endpoint', [])|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('domains',this)" id="domains-tab-btn">Domains<span class="tab-count">{{ recon_grouped.get('subdomain', [])|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('technologies',this)" id="technologies-tab-btn">Technologies<span class="tab-count">{{ recon_grouped.get('technology', [])|length }}</span></button>
+      {% for category, entries in recon_grouped|dictsort if category not in ['subdomain', 'technology', 'endpoint'] %}
+        <button class="tab-btn" onclick="showTab('recon-{{ category }}',this)" id="recon-{{ category }}-tab-btn">{{ category.replace('_',' ')|title }}<span class="tab-count">{{ entries|length }}</span></button>
+      {% endfor %}
       <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count">{{ findings|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('pipeline',this)" id="pipeline-tab-btn">Reconnaissance</button>
-      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ recon_jobs|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ jobs|length }}</span></button>
       <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count">{{ identities|length }}</span></button>
       <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count">{{ observations|length }}</span></button>
       <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
@@ -594,18 +546,20 @@
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
-         BRIEF TAB — redesigned
+         HOME DASHBOARD
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-brief" class="tab-panel active">
-      <button type="button" class="brief-panel brief-panel-btn" style="margin-bottom:14px"
-        onclick="showTab('pipeline', document.getElementById('pipeline-tab-btn'))"
-        aria-label="Recon progress: {{ pipeline_progress.percent }} percent complete, phase {{ pipeline_progress.phase }} of {{ pipeline_progress.total }}. Activate to open the Reconnaissance tab.">
+    <div id="tab-home" class="tab-panel active">
+      {% include "programs/tabs/_pipeline_table.html" %}
+    </div><!-- /tab-home -->
+
+    <div id="tab-overview" class="tab-panel">
+      <div id="overview-progress" class="brief-panel" style="margin-bottom:14px">
         <div class="brief-panel-head">
           <div class="brief-panel-title">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            Recon Progress
+            Pipeline Progress
           </div>
-          <span class="tiny" style="color:var(--accent2);font-weight:600">{{ pipeline_progress.percent }}% · phase {{ pipeline_progress.phase }}/{{ pipeline_progress.total }} →</span>
+          <span class="tiny" style="color:var(--accent2);font-weight:600">{{ pipeline_progress.percent }}% · phase {{ pipeline_progress.phase }}/{{ pipeline_progress.total }}</span>
         </div>
         <div class="brief-panel-body" style="padding:12px 14px">
           <div class="phase-tracker" aria-hidden="true">
@@ -614,7 +568,7 @@
             {% endfor %}
           </div>
         </div>
-      </button>
+      </div>
 
       <div class="brief-layout">
 
@@ -796,7 +750,9 @@
 
         </div><!-- /right column -->
       </div><!-- /brief-layout -->
-    </div><!-- /tab-brief -->
+    </div><!-- /tab-overview -->
+
+    {% include "programs/tabs/_program_data_tabs.html" %}
 
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1155,7 +1111,6 @@
     </div>
 
 
-    {% include "programs/tabs/_recon_pipeline.html" %}
     {% include "programs/tabs/_logs.html" %}
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1378,28 +1333,20 @@
   }
 
   const hashToTab = {
-    '#recon': 'pipeline-tab-btn',
-    '#assets': 'pipeline-tab-btn',
-    '#observations': 'observations-tab-btn',
-    '#hypotheses': 'hypotheses-tab-btn',
-    '#artifacts': 'artifacts-tab-btn',
-    '#identities': 'identities-tab-btn',
-    '#logs': 'logs-tab-btn',
-    '#pipeline': 'pipeline-tab-btn'
-    ,'#webhooks': 'webhooks-tab-btn'
+    '#home': 'home-tab-btn', '#pipeline': 'home-tab-btn',
+    '#brief': 'overview-tab-btn', '#overview': 'overview-tab-btn',
+    '#assets': 'assets-tab-btn', '#endpoints': 'endpoints-tab-btn',
+    '#recon': 'domains-tab-btn', '#domains': 'domains-tab-btn',
+    '#technologies': 'technologies-tab-btn',
+    '#recon-subdomain': 'domains-tab-btn', '#recon-technology': 'technologies-tab-btn',
+    '#recon-endpoint': 'endpoints-tab-btn',
+    '#observations': 'observations-tab-btn', '#hypotheses': 'hypotheses-tab-btn',
+    '#artifacts': 'artifacts-tab-btn', '#identities': 'identities-tab-btn',
+    '#logs': 'logs-tab-btn', '#webhooks': 'webhooks-tab-btn'
   };
-  const btnId = hashToTab[window.location.hash];
-  if (btnId) {
-    document.getElementById(btnId)?.click();
-  }
-
-  document.querySelectorAll('.recon-subnav-btn').forEach(button => button.addEventListener('click', () => {
-    document.querySelectorAll('.recon-subnav-btn').forEach(item => {
-      item.classList.toggle('active', item === button);
-      item.setAttribute('aria-selected', item === button ? 'true' : 'false');
-    });
-    document.querySelectorAll('.recon-subview').forEach(view => view.classList.toggle('active', view.id === `recon-view-${button.dataset.reconView}`));
-  }));
+  const hash = window.location.hash;
+  const tabId = hashToTab[hash] || (hash.startsWith('#recon-') ? `${hash.slice(1)}-tab-btn` : null);
+  if (tabId) document.getElementById(tabId)?.click();
 
   document.querySelectorAll('.cve-lookup-btn').forEach(button => button.addEventListener('click', async () => {
     const cell = button.closest('.cve-cell');
@@ -1443,6 +1390,27 @@
     }
   }));
 
+  const bulkToolForm = document.getElementById('bulk-tool-control');
+  const toolChecks = [...document.querySelectorAll('.tool-select')];
+  const selectAllTools = document.getElementById('tool-select-all');
+  const updateToolSelection = () => {
+    const selected = toolChecks.filter(input => input.checked).length;
+    document.getElementById('tool-selected-count').textContent = `${selected} selected`;
+    selectAllTools.checked = selected === toolChecks.length && selected > 0;
+    selectAllTools.indeterminate = selected > 0 && selected < toolChecks.length;
+    bulkToolForm.querySelectorAll('[data-bulk-action]').forEach(button => {
+      button.disabled = selected === 0 || (['run', 'skip'].includes(button.dataset.bulkAction) && !{{ 'true' if scoped_targets else 'false' }});
+    });
+  };
+  selectAllTools.addEventListener('change', () => {
+    toolChecks.forEach(input => { input.checked = selectAllTools.checked; });
+    updateToolSelection();
+  });
+  toolChecks.forEach(input => input.addEventListener('change', updateToolSelection));
+  bulkToolForm.addEventListener('submit', event => {
+    if (!toolChecks.some(input => input.checked) || (event.submitter?.dataset.bulkAction === 'kill' && !confirm('Kill selected pipeline runs?'))) event.preventDefault();
+  });
+
   document.querySelectorAll('.pipeline-run').forEach(run => {
     const refresh = () => fetch(run.dataset.stateUrl, {headers:{'Accept':'application/json'}})
       .then(response => response.ok ? response.json() : Promise.reject(new Error(`status ${response.status}`)))
@@ -1450,14 +1418,14 @@
         const displayed = Number(run.dataset.stateSeq || 0);
         if (state.state_seq < displayed) return;
         if (state.state_seq > displayed) window.location.reload();
-        if (!['completed','completed_with_errors','failed'].includes(state.status)) setTimeout(refresh, 4000);
+        if (!['completed','completed_with_errors','failed','killed'].includes(state.status)) setTimeout(refresh, 4000);
       })
       .catch(() => setTimeout(refresh, 8000));
     refresh();
   });
 
   // Poll recon job status while a "Restart Automatic Scripts" run is in flight.
-  {% if recon_job and recon_job.status == 'running' %}
+  {% if script_job and script_job.status == 'running' %}
   (function pollReconJob() {
     fetch("{{ url_for('programs.scripts_status', pid=program.id) }}")
       .then(r => r.json())

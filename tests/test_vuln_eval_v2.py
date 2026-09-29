@@ -194,7 +194,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
 
     def test_legacy_database_state_is_reconciled_before_evaluation(self):
         from app.models import Finding
-        from app.vuln_eval import reconcile_legacy_state
+        from app.services.vuln_eval import reconcile_legacy_state
 
         _, finding_data = self._finding()
         with self.app.app_context():
@@ -296,7 +296,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.assertIn("placeholder:technical_impact", result["missing_evidence"])
 
     def test_all_evidence_profiles_have_native_sufficient_fixtures(self):
-        from app.vuln_eval import _profile_result
+        from app.services.vuln_eval import _profile_result
 
         def run(kind, principal=None):
             return SimpleNamespace(run_kind=kind, outcome="PASS", principal_label=principal)
@@ -345,7 +345,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
                 self.assertEqual(_profile_result(profile, runs, facts), (True, []))
 
     def test_shared_permission_false_idor_is_rejected(self):
-        from app.vuln_eval import _profile_result
+        from app.services.vuln_eval import _profile_result
         runs = [SimpleNamespace(run_kind="owner_control", outcome="PASS", principal_label="victim"),
                 SimpleNamespace(run_kind="unauthorized_attempt", outcome="PASS", principal_label="attacker"),
                 SimpleNamespace(run_kind="negative_control", outcome="PASS", principal_label="attacker")]
@@ -404,7 +404,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.assertEqual(replacement.get_json()["supersedes_evaluation_id"], evaluation["evaluation_id"])
 
     def test_severity_is_derived_from_metrics_not_claimed_vector(self):
-        from app.vuln_eval import _severity
+        from app.services.vuln_eval import _severity
         refs = ["test-run:1"]
         payload = {"severity": self._severity(refs)}
         payload["severity"]["vector"] = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
@@ -417,7 +417,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         program, original, _, _ = self._evaluate()
         with self.app.app_context():
             from app.models import Finding
-            from app.vuln_eval import _duplicate
+            from app.services.vuln_eval import _duplicate
             candidate = Finding(program_id=program["id"], title="Completely unrelated wording",
                                 target="api.example.test", severity="low")
             db.session.add(candidate)

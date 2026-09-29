@@ -6,7 +6,7 @@ against.
 ## Automated tests
 
 `tests/test_identities.py` — 7 tests, fully **offline** (the mail.tm network is stubbed
-on `app.mailclient`). Follows the repo pattern (fresh `create_app` + tempdir per test).
+on `app.services.mailclient`). Follows the repo pattern (fresh `create_app` + tempdir per test).
 
 ```bash
 python -m unittest tests.test_identities -v      # this suite
@@ -23,7 +23,7 @@ python -m unittest tests.test_api tests.test_identities   # full regression
 | `test_manual_add_identity_not_gated` | `POST /identities` works with gate off |
 | `test_brief_surfaces_identities_and_gate` | brief exposes `self_registration_allowed` + `identities[]` + count |
 
-Parser self-check (offline): `python app/mailclient.py` → `mailclient self-check OK`.
+Parser self-check (offline): `python -m app.services.mailclient` → `mailclient self-check OK`.
 
 ## Acceptance criteria (evaluation checklist)
 
@@ -70,7 +70,7 @@ Live provision needs outbound HTTPS to api.mail.tm (see [04-email-backend.md](04
 
 ```bash
 # every touched file compiles
-python -m py_compile app/mailclient.py app/models.py app/migrations.py \
+python -m py_compile app/services/mailclient.py app/models.py app/migrations.py \
   app/routes/api.py app/routes/programs.py mcp_server.py
 # all 7 MCP tools have a dispatch handler
 python - <<'PY'
