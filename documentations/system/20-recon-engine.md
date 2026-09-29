@@ -2,14 +2,14 @@
 
 The full design lived in `tmp/recon-engine-specs/00-*.md` through `04-*.md` during
 the build; this file is the condensed, shipped-behavior version. Read it before
-touching `app/recon_pipeline/`, the `/recon/pipeline/*` routes, or `bb recon`.
+touching `app/pipelines/`, the `/recon/pipeline/*` routes, or `bb recon`.
 
 ## Why this exists
 
-`app/recon_runner.py`'s original background job ran exactly `subfinder` + `gau`
+`app/pipelines/recon/automatic_scripts.py`'s original background job ran exactly `subfinder` + `gau`
 with no checkpointing — a crash or restart meant starting over. This pipeline
-replaces that gap with five checkpointed stages while keeping `recon_runner.py`
-itself as the "quick/legacy" restart path for programs that don't need the full
+replaces that gap with five checkpointed stages while keeping `automatic_scripts.py`
+as the "quick/legacy" restart path for programs that don't need the full
 pipeline. Legacy job records remain visible inside the unified pipeline log view.
 
 ## The 90/10 split (non-negotiable)
@@ -31,22 +31,24 @@ they are user-triggered, and the deterministic backbone ships without them.
 ## Module layout
 
 ```
-app/recon_pipeline/
+app/pipelines/
   checkpoint/       state schema, atomic manifest (load_state/mutate_state),
                     locks (exec lease + state mutex), ScopeGuard, drift
                     detection, and the resume/execute engine (checkpoint/state.py
                     + checkpoint/executor.py)
-  discovery/        Stage 1 — subfinder/amass/assetfinder/chaos
-  liveness/         Stage 2 — dnsx + httpx
-  historical/       Stage 3 — katana/gau/waybackurls/CDX
-  js_miner/         Stage 4 — JS fetch + regex/entropy + trufflehog3 (4a only;
-                    4b AI-triage is an external, decoupled process, not code here)
-  misconfig/        Stage 5 — nuclei, exactly one pass
-  sync/             bidirectional pipeline JSONL <-> portal DB bridge
-  graph/            deterministic Graphify/Obsidian run-summary note writer
-  background.py     Flask background-thread adapter (mirrors recon_runner.py's shape)
+  background.py     Flask background-thread adapter
   __init__.py       public API: create_run, execute_run, load_state, mutate_state,
                      parse_scope_entries, ExecutorBusy/PipelineError/ScopeBlocked
+  recon/
+    automatic_scripts.py  quick subfinder/gau restart job
+    tips.py               policy-gated next actions from recon mirrors
+    discovery/            Stage 1 — subfinder/amass/assetfinder/chaos
+    liveness/             Stage 2 — dnsx + httpx
+    historical/           Stage 3 — katana/gau/waybackurls/CDX
+    js_miner/             Stage 4 — JS fetch + regex/entropy + trufflehog3
+    misconfig/            Stage 5 — nuclei, exactly one pass
+    sync/                 bidirectional pipeline JSONL <-> portal DB bridge
+    graph/                deterministic Graphify/Obsidian run-summary note writer
 ```
 
 Each of the five stage packages exposes exactly two functions: `build_input(state,
@@ -61,7 +63,7 @@ original design.
 
 ## State machine (per `(program, target)` run)
 
-One JSON manifest per run at `programs/<slug>/recon/.pipeline/<run_id>.json`,
+One JSON manifest per run at `programs/<slug>/pipelines/.state/<run_id>.json`,
 schema-versioned and mutated only through `mutate_state` (atomic write + `state_seq`
 bump under a short file lock). Stage statuses: `pending`, `running`,
 `waiting_rate_limit`, `completed`, `completed_with_errors`, `failed`,
@@ -98,12 +100,12 @@ pipeline, never widen it back to something the operator removed.
 
 ## Portal sync (bidirectional, idempotent, zero-touch)
 
-`app/recon_pipeline/sync/__init__.py`:
+`app/pipelines/recon/sync/__init__.py`:
 
 - **Push** (workspace → DB): reads committed discovery/liveness/historical-URL
   parts beyond each kind's `sync.push.<kind>` high-water mark, maps them through
   the existing dedup helpers in `app/routes/api.py` — `_import_recon_entries`,
-  the newly-shared `_import_assets` (promoted out of `app/recon_runner.py`, now
+  the newly-shared `_import_assets` (promoted out of `app/pipelines/recon/automatic_scripts.py`, now
   used by both the quick-recon job and the pipeline), and `_import_endpoints` —
   then advances the cursor only after the DB commit succeeds. Running push twice
   in a row is a no-op the second time (`tests/test_recon_sync.py::test_push_pull_replay_and_generated_mirror_repair`).
@@ -125,7 +127,7 @@ callback, fired right after `_commit_unit` (`event="commit"`) and right after a
 stage's `_materialize` (`event="materialize"`). `checkpoint/` stays
 infrastructure-agnostic — it only invokes the opaque callback, never imports
 `app.db`/Flask/`sync` itself (verify with
-`grep -rn "app\.db\|from flask\|sync" app/recon_pipeline/checkpoint/*.py`).
+`grep -rn "app\.db\|from flask\|sync" app/pipelines/checkpoint/*.py`).
 `background.py::run_pipeline_job` — the single choke point both the UI and the
 API/CLI funnel into via `_start_pipeline_thread` — builds the real callback: it
 calls `push_pipeline` on every `commit` (cheap and cursor-based, so calling it
@@ -147,7 +149,7 @@ during an in-flight auto-sync call simply lets that call finish before the next
 `_pause_if_requested` check stops the run.
 
 **Agent-facing mirror tree (`write_agent_mirror`, `ensure_agent_mirrors`):**
-alongside the run-scoped `programs/<slug>/recon/<run_id>/{discovery,liveness,urls,js-findings,misconfig}.jsonl`
+alongside the run-scoped `programs/<slug>/pipelines/<run_id>/{discovery,liveness,urls,js-findings,misconfig}.jsonl`
 (unchanged — that layout is the resumability/drift source of truth), sync also
 maintains a second, **cumulative, cross-run** mirror at `programs/<slug>/recon/`:
 
@@ -197,7 +199,7 @@ live in `app/routes/programs.py` (`start_pipeline`, `resume_pipeline`,
 ## CVE lookup (opt-in, manual)
 
 `POST /api/v1/programs/<pid>/recon/cve-lookup` (`app/routes/api.py`,
-`app/cve_lookup.py`) takes `{"tech": "nginx", "version": "1.18.0"}` or
+`app/services/cve_lookup.py`) takes `{"tech": "nginx", "version": "1.18.0"}` or
 `{"recon_entry_id": <id>}` and returns NVD CVEs (score >= 7.0 or HIGH/CRITICAL)
 matching that tech/version, via the NVD CVE 2.0 API with a 6h in-process cache.
 MCP wrapper: `bb_recon_cve_lookup`. This is a lookup tool the recon agent calls
@@ -206,11 +208,9 @@ per fingerprinted hit — never an automatic background scan, per
 
 ## Dashboard
 
-`app/templates/programs/detail.html` keeps the established tab hierarchy with
-three focused partials: `_recon_pipeline.html` owns scope-derived controls,
-execution columns, live activity, and run history; `_assets.html` groups the
-actual `Asset.kind` values and `Endpoint` rows; `_recon.html` groups the real
-`ReconEntry.category` values. The pipeline view polls its
+`app/templates/programs/detail.html` renders the Home pipeline table from
+`programs/tabs/_pipeline_table.html` and the asset, endpoint, domain, and
+technology tabs from `programs/tabs/_program_data_tabs.html`. The pipeline view polls its
 own `GET .../pipeline/<run_id>/state` endpoint and only redraws on a **higher**
 `state_seq` than what's displayed — a stale response can never roll the UI
 backward.
@@ -249,7 +249,7 @@ $ bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --dire
 
 Raw per-run JSONL never becomes individual vault notes (that would be exactly
 the "dumping the vault" anti-pattern `.claude/rules/memory.md` warns against).
-`app/recon_pipeline/graph/write_run_summary` writes one deterministic, zero-AI
+`app/pipelines/recon/graph/write_run_summary` writes one deterministic, zero-AI
 Markdown note per run to `memory/programs/<slug>/recon/<run_id>-summary.md`
 with stable frontmatter (`id: recon-run:<slug>:<run_id>`) and `[[wikilinks]]` to
 any detected technologies. `tests/test_recon_graph.py` proves the note is
@@ -265,7 +265,7 @@ scope boundary (`.claude/rules/memory.md`: "Private program workspaces remain
 excluded"), not a bug to fix by widening the shared graph to private data.
 
 **Per-program recon graph (`bb recon query --program <id>`):** the six agent
-JSONL mirrors (`AGENT_MIRROR_FILES` in `app/recon_pipeline/sync`) are
+JSONL mirrors (`AGENT_MIRROR_FILES` in `app/pipelines/recon/sync`) are
 data-shaped JSON arrays — graphify's own `.json` extractor deliberately skips
 those (`graphify/extractors/json_config.py`, config/manifest files only), and
 there is no `.jsonl` extractor at all (`graphify/detect.py` `CODE_EXTENSIONS`).
@@ -294,7 +294,7 @@ and still reads the shared root graph.
 
 ## Smart Tips (recommended next actions)
 
-`app/recon_tips.py::generate_tips(recon_dir, policy)` is a pure function — a
+`app/pipelines/recon/tips.py::generate_tips(recon_dir, policy)` is a pure function — a
 short fixed list of pattern → tip mappings, not a rule engine — that parses
 the six agent mirror files above and returns concrete, tool-specific
 next-action tips: an `/api/...` path in `js_miner/endpoints.jsonl` yields a

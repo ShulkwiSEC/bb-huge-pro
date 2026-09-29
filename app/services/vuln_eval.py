@@ -13,8 +13,8 @@ import json
 import re
 from urllib.parse import urlsplit, urlunsplit
 
-from . import db
-from .models import (
+from .. import db
+from ..models import (
     Asset, EVIDENCE_PROFILES, EvaluationTestRun, Finding, RemediationRecord, ReportDraft,
     RetestRecord, TargetContext, VulnerabilityEvaluation, VulnerabilityLifecycleEvent,
 )
@@ -1042,7 +1042,7 @@ def _triage_summary(decision, reasons, missing):
 
 
 # Human-readable triage prose, keyed by reason_codes[0] — the same vocabulary as the
-# decision branches above (app/vuln_eval.py:891-920 and _impact_assessment's blockers).
+# decision branches above (app/services/vuln_eval.py and _impact_assessment's blockers).
 # Mirrors what a real platform triager writes: why the call was made and what changes it.
 REASON_TEXT = {
     "OUT_OF_SCOPE": "the target does not match any in-scope asset in the program's scope rules",

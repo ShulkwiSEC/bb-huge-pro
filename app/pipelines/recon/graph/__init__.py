@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ..checkpoint import _run_dir, load_state
+from ...checkpoint import _run_dir, load_state
 
 STAGE_LABELS = {
     "discovery": "subdomains",
@@ -80,7 +80,7 @@ def write_run_summary(vault_root: str | Path, program_slug: str, state_path: str
         lines.append("Technologies: " + " ".join(f"[[{tech}]]" for tech in technologies))
     lines.append("")
     lines.append(
-        f"Raw artifacts: `programs/{program_slug}/recon/{state['run_id']}/` "
+        f"Raw artifacts: `programs/{program_slug}/{run_dir.parent.name}/{state['run_id']}/` "
         "(discovery.jsonl, liveness.jsonl, urls.jsonl, js-findings.jsonl, misconfig.jsonl)."
     )
     note_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

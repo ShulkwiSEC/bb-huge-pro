@@ -39,7 +39,7 @@ findings_bp.add_app_template_filter(bugbounty_sa_fields, "bugbounty_sa_fields")
 
 
 def _current_finding_evaluations(findings):
-    from ..evaluation import evaluation_is_stale
+    from ..services.evaluation import evaluation_is_stale
 
     wanted = {finding.id for finding in findings}
     current = {}
@@ -267,8 +267,8 @@ def list_findings():
 @findings_bp.route("/findings/<int:fid>")
 @login_required
 def detail(fid):
-    from ..evaluation import evaluation_is_stale
-    from ..vuln_eval import activity_feed, canonical_report_sections
+    from ..services.evaluation import evaluation_is_stale
+    from ..services.vuln_eval import activity_feed, canonical_report_sections
 
     finding = Finding.query.get_or_404(fid)
     programs = Program.query.order_by(Program.name).all()
@@ -299,7 +299,7 @@ def detail(fid):
 @findings_bp.route("/findings/<int:fid>/report.html")
 @login_required
 def download_report(fid):
-    from ..vuln_eval import canonical_report_sections
+    from ..services.vuln_eval import canonical_report_sections
     finding = Finding.query.get_or_404(fid)
     with open(os.path.join(current_app.static_folder, "brand", "bb-huge-mark.webp"), "rb") as logo:
         logo_data = base64.b64encode(logo.read()).decode()
@@ -321,7 +321,7 @@ def download_report(fid):
 @findings_bp.route("/findings/<int:fid>/share", methods=["POST"])
 @login_required
 def share_finding(fid):
-    from ..vuln_eval import canonical_report_sections
+    from ..services.vuln_eval import canonical_report_sections
     finding = Finding.query.get_or_404(fid)
 
     passphrase = request.form.get("passphrase", "").strip() or None
@@ -392,7 +392,7 @@ def add_finding():
         db.session.flush()
 
         if requested_status == "debugging":
-            from ..vuln_eval import apply_legacy_status
+            from ..services.vuln_eval import apply_legacy_status
             apply_legacy_status(finding, "debugging", "manual", "web", commit=False)
 
         _handle_artifacts(finding)
@@ -523,7 +523,7 @@ def edit_finding(fid):
     finding = Finding.query.get_or_404(fid)
 
     if request.method == "POST":
-        from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+        from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
 
         new_status = request.form.get("status", finding.status)
         try:
@@ -586,7 +586,7 @@ def update_program(fid):
 @findings_bp.route("/findings/<int:fid>/status", methods=["POST"])
 @login_required
 def update_status(fid):
-    from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+    from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
 
     finding = Finding.query.get_or_404(fid)
     new_status = request.form.get("status")
@@ -658,7 +658,7 @@ def bulk_action():
     elif action.startswith("status_"):
         new_status = action.replace("status_", "")
         if new_status in STATUSES:
-            from ..vuln_eval import EvaluationV2Error, apply_legacy_status
+            from ..services.vuln_eval import EvaluationV2Error, apply_legacy_status
             blocked = []
             for finding in findings:
                 try:

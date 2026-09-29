@@ -1,4 +1,4 @@
-"""Deterministic, resumable recon pipeline."""
+"""Durable multi-stage pipeline engine with registered recon executors."""
 
 from .checkpoint import (
     ExecutorBusy,

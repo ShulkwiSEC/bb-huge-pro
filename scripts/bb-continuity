@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.continuity import (  # noqa: E402
+from app.services.continuity import (  # noqa: E402
     ConcurrentCheckpointError,
     checkpoint,
     history,

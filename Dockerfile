@@ -7,7 +7,7 @@ WORKDIR /app
 # (git/curl/ca-certificates/unzip/build-essential/libpcap-dev) are
 # prerequisites for assets/scripts/bb-install-tools.sh, which the
 # user runs on demand to install the recon toolkit (subfinder, httpx, etc.)
-# used by app/recon_runner.py — not installed at image-build time by
+# used by app/pipelines/recon/automatic_scripts.py — not installed at image-build time by
 # default, to keep the base image build fast.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc git curl ca-certificates unzip build-essential libpcap-dev \
@@ -34,7 +34,7 @@ USER bbhuge
 # Go toolchain + installed recon tools live here once
 # bb-install-tools.sh has been run (see docker-compose.yml volumes) — both
 # installed entirely under the bbhuge user's home so the script never needs
-# root/sudo. On PATH unconditionally so app/recon_runner.py's subprocess
+# root/sudo. On PATH unconditionally so app/pipelines/recon/automatic_scripts.py's subprocess
 # calls find them without needing a login shell / .bashrc sourced.
 ENV GOPATH=/home/bbhuge/go
 ENV PATH="/home/bbhuge/.local/go/bin:/home/bbhuge/go/bin:${PATH}"

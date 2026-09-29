@@ -6,7 +6,7 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
-from app.recon_pipeline.checkpoint import (
+from app.pipelines.checkpoint import (
     STAGES,
     SimulatedInterruption,
     UnitFailure,
@@ -21,7 +21,7 @@ from app.recon_pipeline.checkpoint import (
     mutate_state,
     stage_display_status,
 )
-from app.recon_pipeline.checkpoint.state import _binary, _TOOL_DIRS
+from app.pipelines.checkpoint.state import _binary, _TOOL_DIRS
 
 
 class FakeExecutor:

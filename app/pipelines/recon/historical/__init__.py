@@ -6,17 +6,20 @@ import json
 from pathlib import Path
 from urllib.parse import quote
 
-from app.recon_runner import _parse_url
+from app.pipelines.recon.automatic_scripts import _parse_url
 
-from ..checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _http_text, _read_snapshot, _run_command, _utcnow
+from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _http_text, _read_snapshot, _run_command, _utcnow
 
 TOOLS = ("katana", "gau", "waybackurls")
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
     target = state["target"]
-    live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"])
+    live_path = run_dir / OUTPUT_FILES["liveness"]
+    live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if live_path.exists() else []
     rows = [row for row in live if isinstance(row, dict) and snapshot_guard.allows(row.get("identifier", ""))]
+    if state.get("selected_tool") == "katana" and not rows:
+        rows = [{"identifier": target}]
     relative = "inputs/historical_urls.jsonl"
     units = _chunk_units(rows, state["chunk_sizes"]["historical_urls"], source="katana")
     next_seq = len(units) + 1

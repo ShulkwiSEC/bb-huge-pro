@@ -1,6 +1,15 @@
 <div id="tab-logs" class="tab-panel">
-  {% if recon_jobs %}
-    {% for job in recon_jobs %}
+  <div class="log-actions">
+    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">Restart scripts</button>
+    {% if active_pipeline_state %}
+      <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=active_pipeline_state.run_id) }}">
+        <input type="hidden" name="direction" value="both">
+        <button class="btn btn-ghost btn-sm" type="submit">Force resync</button>
+      </form>
+    {% endif %}
+  </div>
+  {% if jobs %}
+    {% for job in jobs %}
       {% set run = pipeline_states.get(job.run_id) if job.run_id else None %}
       <details class="log-card status-{{ job.status }}" {% if loop.first %}open{% endif %}>
         <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -27,6 +36,6 @@
       </details>
     {% endfor %}
   {% else %}
-    <div class="muted-box">No recon runs yet. Start scoped recon or restart automatic scripts from the Reconnaissance tab.</div>
+    <div class="muted-box">No runs yet. Start a pipeline from Home or restart automatic scripts here.</div>
   {% endif %}
 </div>

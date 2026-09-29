@@ -17,8 +17,8 @@ import subprocess
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
-from . import db
-from .models import Asset, ReconJob
+from ... import db
+from ...models import Asset, PipelineJob
 
 SUBPROCESS_TIMEOUT = 300  # seconds, per tool invocation
 
@@ -58,9 +58,9 @@ def run_recon_job(app, job_id):
     object (not current_app — threads outside a request need their own
     context)."""
     with app.app_context():
-        from .routes.api import _import_assets, _import_recon_entries, _import_endpoints  # avoid import cycle
+        from ...routes.api import _import_assets, _import_recon_entries, _import_endpoints  # avoid import cycle
 
-        job = ReconJob.query.get(job_id)
+        job = PipelineJob.query.get(job_id)
         if job is None:
             return
 
@@ -117,7 +117,7 @@ def run_recon_job(app, job_id):
             # diagnostic trail. Record what we got done before the crash and
             # report the exception as the job error.
             db.session.rollback()
-            job = ReconJob.query.get(job_id)
+            job = PipelineJob.query.get(job_id)
             job.summary = "\n".join(log_lines) if log_lines else "Crashed before finishing."
             job.error = f"Unexpected error: {e}" + (f" (also: {'; '.join(tool_errors)})" if tool_errors else "")
             job.status = "failed"

@@ -22,7 +22,7 @@ Status: current. Verify against code; update when an ownership boundary changes.
         │  PORTAL (Flask + SQLAlchemy + SQLite)                          │
         │  app/routes/api.py  ← the REST API the bridge talks to        │
         │  app/routes/{auth,findings,programs,settings}.py ← web UI      │
-        │  app/models.py + app/vuln_eval.py + migrations/utilities      │
+        │  app/models.py + app/services/vuln_eval.py + migrations/utilities      │
         └───────────────┬───────────────────────────────────────────────┘
                         │
               instance/ (SQLite, source of truth)   programs/<slug>/ (workspaces + continuity)
@@ -64,7 +64,7 @@ ReconEntry rows hang off a Program. A Finding's `field` (`web`/`mobile`/`binary`
 changes which references the skill layer loads. See [04-components.md](04-components.md) for the
 full model. Observation `priority` and `rationale` keep triage order explicit.
 
-`app/vuln_eval.py` is the single authoritative finding lifecycle core. It derives
+`app/services/vuln_eval.py` is the single authoritative finding lifecycle core. It derives
 facts from immutable profile-specific TestRuns, resolves typed scope/policy,
 validates canonical ReportDrafts and evidence-backed severity, records one bounded
 adversarial pass, and atomically writes immutable lifecycle events. Web, REST, bulk,

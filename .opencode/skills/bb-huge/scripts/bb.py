@@ -183,12 +183,9 @@ def cmd_workspace(args):
            ["Open the workspace path returned above.", "Run: rg --files observations hypotheses findings surface"])
 
 
-PIPELINE_STAGES = ("discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan")
-
-
 def _format_pipeline_state(state):
     lines = [f"run {state['run_id']}  status={state['status']}  state_seq={state['state_seq']}  target={state['target']}"]
-    for name in PIPELINE_STAGES:
+    for name in state.get("stage_order", state["stages"]):
         stage = state["stages"][name]
         units = stage.get("units", [])
         lines.append(f"  {name:<18} {stage['status']:<20} {stage.get('last_committed_seq', 0)}/{len(units)} units")
@@ -208,27 +205,30 @@ def _workspace_slug(program_id):
 
 
 def _recent_pipeline_runs(program_id):
-    status_path = PROGRAMS_ROOT / _workspace_slug(program_id) / "recon" / "pipeline-status.generated.md"
+    workspace = PROGRAMS_ROOT / _workspace_slug(program_id)
+    status_path = workspace / "pipelines" / "status.generated.md"
     if not status_path.is_file():
-        return {"program_id": program_id, "runs": [], "note": "no recon pipeline runs yet"}
+        status_path = workspace / "recon" / "pipeline-status.generated.md"
+    if not status_path.is_file():
+        return {"program_id": program_id, "runs": [], "note": "no pipeline runs yet"}
     runs = [line[2:] for line in status_path.read_text(encoding="utf-8").splitlines() if line.startswith("- ")]
     return {"program_id": program_id, "runs": runs}
 
 
-def cmd_recon(args):
+def cmd_pipeline(args):
     if args.action == "start":
-        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/start", {},
-               "Started recon pipelines for all in-scope targets.",
-               [f"bb recon status --program {args.program_id} --run-id <run_id>"])
+        mutate(args, "POST", f"/programs/{args.program_id}/pipelines/start", {},
+               "Started pipelines for all in-scope targets.",
+               [f"bb pipeline status --program {args.program_id} --run-id <run_id>"])
     elif args.action == "resume":
-        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}/resume", {},
+        mutate(args, "POST", f"/programs/{args.program_id}/pipelines/{args.run_id}/resume", {},
                f"Resumed pipeline {args.run_id} from its last committed work unit.")
     elif args.action == "sync":
-        mutate(args, "POST", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}/sync",
+        mutate(args, "POST", f"/programs/{args.program_id}/pipelines/{args.run_id}/sync",
                {"direction": args.direction}, f"Synced pipeline {args.run_id} ({args.direction}).")
     elif args.action == "status":
         if args.run_id:
-            data = req("GET", f"/programs/{args.program_id}/recon/pipeline/{args.run_id}")
+            data = req("GET", f"/programs/{args.program_id}/pipelines/{args.run_id}")
             emit(data, args, None if args.json else _format_pipeline_state(data))
         else:
             emit(_recent_pipeline_runs(args.program_id), args)
@@ -245,7 +245,7 @@ def _recon_dir(program_id):
 
 def _recon_graph_path(program_id):
     """Per-program graph, populated automatically as the pipeline runs
-    (app/recon_pipeline/sync writes it after each stage materializes).
+    (app/pipelines/recon/sync writes it after each stage materializes).
 
     Scoped to recon/graphify-out, NOT the workspace-root graphify-out: the
     latter is a symlink back to the single shared repo-wide graph (see
@@ -470,7 +470,7 @@ def build_parser():
     actions = workspace.add_subparsers(dest="action", required=True)
     sync = actions.add_parser("sync", help="regenerate DB-authoritative workspace files")
     sync.add_argument("--program", dest="program_id", type=int, required=True); output_flags(sync, dry_run=True)
-    recon = sub.add_parser("recon", help="drive the deterministic five-stage recon pipeline")
+    recon = sub.add_parser("pipeline", aliases=["recon"], help="manage pipeline runs")
     recon_actions = recon.add_subparsers(dest="action", required=True)
     recon_start = recon_actions.add_parser("start", help="start or attach to pipeline runs for all in-scope targets")
     recon_start.add_argument("--program", dest="program_id", type=int, required=True)
@@ -548,7 +548,7 @@ def main():
     dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
-                "recon": cmd_recon,
+                "recon": cmd_pipeline, "pipeline": cmd_pipeline,
                 "script": cmd_script, "graph": cmd_graph,
                 "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:

@@ -1,12 +1,12 @@
 ---
 name: project-recon-pipeline-modular-split
-description: Recon engine (app/recon_pipeline/) shipped as a modular package split across discovery/liveness/historical/js_miner/misconfig/checkpoint/sync/graph — full spec at tmp/recon-engine-specs/ and documentations/system/20-recon-engine.md
+description: Recon engine now lives in app/pipelines/, with recon stages/sync/graph in app/pipelines/recon/ and checkpoint/background at the pipeline root — see documentations/system/20-recon-engine.md
 metadata:
   type: project
 ---
 
 Completed 2026-09-18: a prior Codex session built a logic-complete 995-line
-`app/recon_pipeline/engine.py` (five-stage deterministic recon pipeline,
+`app/recon_pipeline/engine.py` (historical five-stage deterministic recon pipeline,
 atomic checkpoint/resume machinery) against `tmp/recon-engine-specs/00-04`. The
 operator explicitly rejected the monolithic-file layout and asked for a full
 modular split, which is now done:

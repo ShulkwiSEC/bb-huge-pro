@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # bb-install-tools.sh — installs the recon toolkit bb-huge's methodology
-# (bb-recon.md) and automation (app/recon_runner.py, the "Restart Automatic
+# (bb-recon.md) and automation (app/pipelines/recon/automatic_scripts.py, the "Restart Automatic
 # Scripts" Danger Zone button) depend on.
 #
 # Works two ways:
@@ -113,7 +113,7 @@ ensure_go() {
 # ── 2. Go-based recon toolkit ─────────────────────────────────────────────────
 #
 # name|module@version — one go install per line. Add/remove tools here as
-# your workflow needs; this list matches bb-recon.md and app/recon_runner.py.
+# your workflow needs; this list matches bb-recon.md and app/pipelines/recon/automatic_scripts.py.
 
 GO_TOOLS='
 subfinder|github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest

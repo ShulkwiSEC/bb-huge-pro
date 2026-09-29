@@ -3,9 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app.recon_pipeline import js_miner
-from app.recon_pipeline.checkpoint import UnitFailure, create_run
-from app.recon_pipeline.checkpoint.state import _run_dir
+from app.pipelines.recon import js_miner
+from app.pipelines.checkpoint import UnitFailure, create_run
+from app.pipelines.checkpoint.state import _run_dir
 
 
 class JsMinerTrufflehogCrashTest(unittest.TestCase):

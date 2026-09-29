@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
-from ..checkpoint.state import (
+from ...checkpoint.state import (
     OUTPUT_FILES,
     UnitFailure,
     UnitResult,
@@ -52,13 +52,22 @@ def _row_url(row: dict) -> str:
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"])
-    rows = [
-        row for row in urls
-        if isinstance(row, dict)
-        and urlparse(_row_url(row)).path.lower().endswith(".js")
-        and snapshot_guard.allows(row.get("identifier", ""))
-    ]
+    urls_path = run_dir / OUTPUT_FILES["historical_urls"]
+    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"]) if urls_path.exists() else []
+    if not urls:
+        portal_endpoints = run_dir.parents[1] / "recon" / "portal-endpoints.generated.jsonl"
+        if portal_endpoints.exists():
+            urls = _read_snapshot(portal_endpoints.parent, portal_endpoints.name)
+    target = state["target"]
+    rows = []
+    for row in urls:
+        if not isinstance(row, dict):
+            continue
+        parsed = urlparse(_row_url(row))
+        host = parsed.hostname or ""
+        if (parsed.path.lower().endswith(".js") and snapshot_guard.allows(host)
+                and (host == target or host.endswith("." + target))):
+            rows.append(row)
     relative = "inputs/js_secret_mining.jsonl"
     units = _chunk_units(rows, state["chunk_sizes"]["js_secret_mining"])
     return relative, rows, units
@@ -67,12 +76,14 @@ def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     rows: list[dict] = []
     warnings = []
-    run_dir = _run_dir(state_path, load_state(state_path))
+    state = load_state(state_path)
+    run_dir = _run_dir(state_path, state)
+    trufflehog_only = state.get("selected_tool") == "trufflehog3"
     for item in items:
         bundle_url = _row_url(item)
         body = _http_text(bundle_url)
         content_hash = _sha256_bytes(body.encode())
-        for match in ENDPOINT_RE.finditer(body):
+        for match in (() if trufflehog_only else ENDPOINT_RE.finditer(body)):
             value = match.group("value")
             parsed = urlparse(value)
             path = parsed.path or value
@@ -82,7 +93,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                 "validation_status": "unverified", "ai_triage": None,
                 "found_at": _utcnow(),
             })
-        for pattern, detector in SECRET_PATTERNS.items():
+        for pattern, detector in (() if trufflehog_only else SECRET_PATTERNS.items()):
             for match in detector.finditer(body):
                 candidate = match.group(1) if match.lastindex else match.group(0)
                 rows.append({
@@ -92,6 +103,8 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                     "validation_status": "unverified", "ai_triage": None,
                 })
         tool = _binary("trufflehog3")
+        if trufflehog_only and not tool:
+            raise UnitFailure("trufflehog3 is not installed")
         if tool:
             raw_dir = run_dir / ".parts" / "js_secret_mining" / ".raw"
             raw_dir.mkdir(mode=0o700, exist_ok=True)

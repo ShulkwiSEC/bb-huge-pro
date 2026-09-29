@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app.submit_guard import decide_submission
+from app.services.submit_guard import decide_submission
 
 
 class SubmitGuardTests(unittest.TestCase):

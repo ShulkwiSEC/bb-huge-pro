@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.recon_tips import generate_tips
+from app.pipelines.recon.tips import generate_tips
 
 
 def _write_jsonl(path: Path, rows: list[dict]) -> None:

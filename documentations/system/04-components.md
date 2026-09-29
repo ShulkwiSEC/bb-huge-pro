@@ -52,8 +52,8 @@ Enum-like constants + Jinja color maps live alongside the models (`SEVERITIES`, 
 | `app/routes/programs.py` | Web UI + logic for programs & nested entities (obs/hyp/evidence/assets/recon) | persistence schemas |
 | `app/routes/settings.py` | Webhook config, note management | runtime sessions |
 | `app/utils.py` | Upload validation, webhook dispatch on finding events | provider logic |
-| `app/mailclient.py` | Disposable-email client (mail.tm/mail.gw) for identities | lifecycle |
-| `app/vuln_eval.py` | Authoritative v2 evaluation, scope, report, severity, transition, remediation, and aggregation logic | provider-specific behavior |
+| `app/services/mailclient.py` | Disposable-email client (mail.tm/mail.gw) for identities | lifecycle |
+| `app/services/vuln_eval.py` | Authoritative v2 evaluation, scope, report, severity, transition, remediation, and aggregation logic | provider-specific behavior |
 
 Adding a column/table? Add a migration function in `app/migrations.py` — `db.create_all()` won't
 alter existing tables.

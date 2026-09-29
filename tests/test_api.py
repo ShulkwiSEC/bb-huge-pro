@@ -875,7 +875,7 @@ class V2ApiTests(unittest.TestCase):
     def test_recon_job_tool_not_found_marks_job_failed(self):
         """Exercise the realistic path where a tool is missing:
         the job must fail cleanly with a clear error, never hang silently."""
-        from app import recon_runner
+        from app.pipelines.recon import automatic_scripts as recon_runner
 
         program = self._post_json("/api/v1/programs", {"name": "No Tools Co"}).get_json()
         pid = program["id"]
@@ -901,7 +901,7 @@ class V2ApiTests(unittest.TestCase):
         """An unexpected exception mid-run must not leave status='running'
         forever — that would silently lock out every future restart via the
         already_running guard, with no diagnostic trail."""
-        from app import recon_runner
+        from app.pipelines.recon import automatic_scripts as recon_runner
 
         program = self._post_json("/api/v1/programs", {"name": "Crash Co"}).get_json()
         pid = program["id"]
@@ -964,7 +964,7 @@ class V2ApiTests(unittest.TestCase):
         self.assertTrue(summary["exhausted"])
         self.assertEqual(summary["by_status"]["passed"], 1)
 
-    @patch("app.cve_lookup._query_nvd")
+    @patch("app.services.cve_lookup._query_nvd")
     def test_recon_cve_lookup_by_tech_and_by_recon_entry(self, query_nvd):
         query_nvd.return_value = [{
             "cve": {

@@ -10,14 +10,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ..checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _read_snapshot, _run_command
+from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _read_snapshot, _run_command
 
 TOOLS = ("nuclei",)
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"])
+    live_path = run_dir / OUTPUT_FILES["liveness"]
+    live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if live_path.exists() else []
     rows = [row for row in live if isinstance(row, dict) and snapshot_guard.allows(row.get("identifier", ""))]
+    if not rows:
+        rows = [{"identifier": state["target"]}]
     relative = "inputs/misconfig_scan.jsonl"
     units = _chunk_units(rows, state["chunk_sizes"]["misconfig_scan"])
     return relative, rows, units

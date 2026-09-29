@@ -3,7 +3,7 @@ import re
 import subprocess
 import unittest
 
-from app.vuln_eval import capability_manifest
+from app.services.vuln_eval import capability_manifest
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
