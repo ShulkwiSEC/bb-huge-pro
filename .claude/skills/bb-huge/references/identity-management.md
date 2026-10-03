@@ -100,4 +100,4 @@ independent work instead of blocking the whole session.
   account is for testing, not for acting on the operator's behalf.
 
 See also: [[bb-browser-and-sessions.md]] (HAR capture → reusable session),
-[[inbox.md]] (operator escalation), `.claude/rules/operator-questions.md`.
+See `inbox.md` for operator escalation.

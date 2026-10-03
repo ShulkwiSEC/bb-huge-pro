@@ -1,52 +1,91 @@
-# Hunting Core v2.0
+# Hunting Core v3.0
 
-## Mission
-Turn authorized attack surface into validated, reproducible, evidence-backed vulnerability findings. Recon, memory, graphing, logging, and documentation are support functions.
+Load when a live hunt needs strategy beyond the compact loop in `SKILL.md`.
 
-## Safety and scope
-Before a target-network action, validate the destination/redirect host against the canonical scope and cache the verdict for the current origin. Re-check when the destination or scope changes. Do not perform destructive/high-intensity testing or generic scanner spraying. External submission/disclosure requires operator approval.
+## Objective
 
-## Progress definition
-Progress is one of:
+Convert authorized attack surface into validated, reproducible, evidence-backed findings.
+Recon, automation, memory, graphing, and reporting are support functions.
+
+## Progress
+
+A branch makes progress when it produces at least one of:
+
 1. validated security impact;
-2. falsified concrete hypothesis with reusable reason;
-3. new attack surface that immediately creates a testable hypothesis.
+2. a falsified concrete hypothesis with a reusable reason;
+3. new attack surface that immediately yields a testable hypothesis;
+4. a resolved prerequisite that unlocks a previously blocked high-value hypothesis.
 
-## Default loop
-1. **Orient minimally:** continuity status, current next action, targeted program-memory query, smallest recon slice needed.
-2. **Stop recon early:** once one live interesting surface supports a security hypothesis, test it.
-3. **Form hypothesis:** `source -> boundary/transformation -> sensitive sink/state -> impact`.
-4. **Define experiment:** control, variant, expected secure behavior, discriminating observation, cheapest safe test.
-5. **Rank:** maintain <=3 active hypotheses. Prefer impact + reachability + attacker control + boundary strength + signal; penalize cost + duplicate risk.
-6. **Execute minimally:** baseline/control, one meaningful variable, exact evidence refs.
-7. **Branch:** positive => reproduce/minimize/prove impact/triage; ambiguous => one clarification step; negative => record reason and pivot; blocked => resolve exact prerequisite.
-8. **Stall breaker:** 3 low-signal variants => reassess mechanism; 2 falsified hypotheses on low-value surface => switch; recon twice without hypothesis => stop breadth recon.
+Raw endpoint counts, scanner hit counts, and longer wordlists are not progress by themselves.
 
-## Surface preference
-Prefer identity/session transitions, user/role/tenant boundaries, object ownership, state-changing actions, file parsers, URL fetchers/callbacks, reset/invite/MFA/SSO/OAuth/SAML, API/GraphQL mutations, proxy/cache/routing inconsistencies, undocumented client-side endpoints, and meaningful error/timing/normalization differentials.
+## Surface model
 
-Do not spray a generic vulnerability checklist across every host.
+For the current workflow, record only what changes the next test:
 
-## Promotion gates
-Observation = factual artifact.
-Hypothesis = falsifiable security claim with control/variant.
-Candidate finding requires in-scope + reproducible + violated security invariant + attacker impact + causal evidence + policy compliance + duplicate check.
-Reportable finding additionally requires current triage state and program-required PoC quality.
+- actor / identity / role;
+- object or sensitive state;
+- trust boundary and ownership rule;
+- state-changing transitions;
+- parsers, fetchers, uploads, callbacks, templating, serialization, or query sinks;
+- security invariant the application is expected to enforce.
 
-## Context economy
-Never bulk-read memory or JSONL. Use targeted `rg`/`jq`/graph/portal queries. Preserve evidence refs instead of pasting dumps. Summarize decisions, not chronology. Do not reread unchanged modules in the same session.
+Prefer surfaces with strong boundary semantics: identity/session transitions, user/role/tenant
+boundaries, object ownership, reset/invite/MFA/SSO/OAuth/SAML, state-changing API/GraphQL
+operations, file/import pipelines, server-side fetchers/callbacks, and proxy/cache/routing
+boundaries.
 
-## Minimal state
-```yaml
-target: <host/workflow>
-identity: <anon|account/role>
-active_hypothesis: <one sentence>
-control: <ref|none>
-variant: <ref|none>
-signal: <positive|negative|ambiguous|untested>
-last_decision: <why>
-next_action: <one exact test>
-blocker: <none|exact prerequisite>
-```
+## Hypothesis shape
 
-Before yield/compaction, persist this state through continuity. The next session resumes by executing `next_action`, not repeating orientation.
+A useful hypothesis is falsifiable and causal:
+
+`attacker capability → controllable input/state → crossed boundary/transformation → sensitive sink/state → attacker impact`
+
+Define before execution:
+
+- control;
+- one meaningful variant;
+- expected secure result;
+- observation that would distinguish secure vs. vulnerable behavior;
+- cheapest safe test;
+- evidence to preserve if positive or negative.
+
+## Ranking
+
+Keep at most three active hypotheses. Rank comparatively, not with fake precision:
+
+**Prefer:** plausible impact, direct reachability, attacker control, meaningful trust boundary,
+existing differential signal, and low duplicate risk.
+
+**Penalize:** destructive proof requirements, high request cost, weak causal story, broad spraying,
+known duplicate/dead-end evidence, or missing scope/identity prerequisites.
+
+Pick the first hypothesis whose expected information gain justifies the bounded test.
+
+## Branching
+
+- **Positive:** reproduce once, minimize the proof, verify causal impact, check duplicates, then
+  evaluate for promotion.
+- **Negative:** record what the test actually falsified and pivot. Do not generalize beyond the
+  tested path/invariant.
+- **Ambiguous:** perform one clarification step that distinguishes the competing explanations.
+  If it does not, downgrade or pivot.
+- **Blocked:** name the exact prerequisite. Resolve it if permitted; otherwise park the branch and
+  continue independent in-scope work.
+
+## Stall breakers
+
+- Three low-signal variants against the same mechanism → revisit the model, not the payload list.
+- Two falsified hypotheses on a low-value surface → switch surface.
+- Two recon expansions without a new hypothesis → stop breadth recon.
+- Repeated tool failure → change evidence source or method; do not repeat identical calls.
+- Missing operator-only prerequisite → ask once, park that branch, and continue independent work.
+
+## Evidence discipline
+
+Evidence must support causality, not just existence. Preserve the smallest field-native artifact
+that lets another researcher reproduce the result: HTTP pair, code location, binary analysis
+artifact, mobile runtime trace, screenshot, or deterministic tool output.
+
+A finding requires all of: in-scope target, reproducibility, violated security invariant, attacker
+impact, causal evidence, program-policy compliance, and duplicate check. Reportability additionally
+requires the current evaluation profile and platform-required PoC quality.

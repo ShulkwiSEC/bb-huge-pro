@@ -88,8 +88,7 @@ technology-first instead of matching a static registry:
    `python3 scripts/ingest_corpus.py <git-url>`).
 
 Skip recorded dead ends rather than retesting them, and at session end write back what this session
-learned (see `.claude/rules/memory.md` §Discipline). These are leads, not proof or authorization —
-still verify every candidate on the in-scope asset.
+learned. These are leads, not proof or authorization — still verify every candidate on the in-scope asset.
 
 ## Assets & Endpoints
 
@@ -130,8 +129,7 @@ per-class web hunters, all registered in `coordinators.json`:
 `injection-hunter`, `csrf-cors-clickjacking-hunter`, `file-upload-traversal-hunter`,
 `smuggling-cache-hunter`, `oauth-sso-hunter`, `api-security-hunter`, `graphql-hunter`,
 `business-logic-hunter`, `race-condition-hunter`, `js-recon-hunter`, `exposure-hunter`.
-They are **tool-first** per `.claude/rules/scriptkid.md`: dispatch them to RUN the
-installed arsenal (`references/tool-arsenal.md` — ffuf/nuclei/sqlmap/dalfox/wpscan/
+When these specialists are installed, dispatch them to use the installed arsenal (`references/tool-arsenal.md` — ffuf/nuclei/sqlmap/dalfox/wpscan/
 jwt_tool/subfinder/…), then manually verify and prove impact. Downloaded real-world
 reference agents (MIT) live in `references/community-agents/`.
 
@@ -165,17 +163,14 @@ reusable authenticated session.
 | Tool | When to use |
 |------|-------------|
 | `bb_list_credentials` | List stored credentials (labels/metadata only, no secrets) |
-| `bb_add_credential` | Store encrypted credential (login, API key, token) for a program |
+| `bb_add_credential` | Store a program credential using the portal's configured credential storage |
 | `bb_delete_credential` | Remove a stored credential |
 
-**Storage**: Secrets are stored as plain text (personal single-operator portal — no vault/encryption). Credentials survive server restarts. Only the label, type, and URL are visible in listings — secrets require explicit `bb_add_credential` to store and `bb_delete_credential` to remove.
+**Storage**: Do not assume encryption from the tool name or UI. Treat stored credentials as sensitive and follow the portal runtime's actual storage/security configuration. Keep raw secrets out of notes, handoffs, logs, and prompts unless a credential tool explicitly requires the value.
 
 ## Identities — Self-Managed Target Accounts
 
-**Do not stop and ask the operator for a test account.** If a target needs a
-login and none is stored, self-register: provision a disposable inbox, sign up,
-pull the verification code from that inbox, and store the result. Full SOP in
-`references/identity-management.md`.
+If a target needs authentication and no controlled account is stored, follow `references/identity-management.md`. Self-registration is allowed only when the program explicitly permits it; otherwise ask the operator once and continue independent in-scope work.
 
 | Tool | When to use |
 |------|-------------|

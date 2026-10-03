@@ -1,48 +1,47 @@
 # Memory / methodology module
-Load only after a new technology is identified, a vulnerability class is selected, or the session is ending with reusable knowledge.
+
+Load after a technology/class becomes relevant or when the session produced reusable knowledge.
+Memory is for avoiding repeated work, not for proving a vulnerability.
 
 ## Recall
-At session start or resume, query narrowly:
 
-```bash
-graphify query "<program> <target/workflow> <current hypothesis> dead ends" --graph graphify-out/graph.json
-```
+Query narrowly by program + workflow + active hypothesis + dead ends. Preferred sources:
+1. portal/program brief and targeted record search;
+2. target-local memory notes if present;
+3. Graphify only when installed and already indexed.
 
-Open only cited notes. Read `memory/programs/<slug>/` only for this target/workflow and skip recorded dead ends.
+If Graphify is available, a targeted query is appropriate; if not, use `rg`, `jq`, or portal search
+against the smallest relevant files. Never bulk-read entire histories “just in case.”
 
-## Fingerprint trigger
-Once a concrete stack/CMS/framework/server/WAF is identified, check only the relevant files under:
+## Technology trigger
 
-`memory/technologies/<tech>/{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}.md`
+Only after a concrete stack/framework/CMS/server/client technology is observed, inspect the matching
+technology notes for fingerprints, dead ends, effective techniques, defensive behavior, and false
+positives. Leads still require verification on the current in-scope target.
 
-Do not browse technology memory before the technology is observed.
+## Vulnerability-class trigger
 
-## Methodology trigger
-Once a vulnerability-class hypothesis exists, then and only then:
-1. load the closest `hunt-<class>` or tech-specific skill;
-2. load `.claude/skills/bb-methodology/core/mindset.md` when that harness path is available;
-3. query ingested KB corpora (`memory/kb/manifest.json` describes available sources) for concrete technique/payload notes;
-4. use `graphify explain "<class> <tech>"` for linked prior knowledge.
+Once a falsifiable class-specific hypothesis exists:
+1. load the closest installed class-specific skill/reference if available;
+2. query ingested KB/memory for the exact mechanism/technology;
+3. choose a technique that tests the hypothesis;
+4. return to the normal control/variant evidence loop.
 
-Do not start with payload lists. Strategy follows the hypothesis; payloads follow the strategy.
+Strategy follows the hypothesis; payloads/tools follow the strategy.
 
-## Shared script library
-When a reusable method is needed, load the active provider's `script-library` skill and search before writing a new one:
+## Reusable methods
 
-```bash
-bb script retrieve <technology>
-bb script query <vulnerability>
-bb graph retrieve-method "<need>"
-```
-
-Open the cited README and verify prerequisites/side effects. After actually trying a method, rate it once with a concise reason. Never put secrets, PII, tokens, or raw target data in feedback.
+If a script-library or method registry exists, search it before creating a new reusable helper.
+Otherwise use the package references and installed tools. Verify prerequisites/side effects before
+execution and keep secrets/PII/raw target data out of shared feedback.
 
 ## Capture
-Before yield/compaction, write only reusable novelty:
-- target-specific dead end;
-- false positive pattern;
-- effective technique;
-- defensive behavior;
-- stable fingerprint.
 
-Store cross-program technology knowledge under `memory/technologies/<tech>/`; program-private state under `memory/programs/<slug>/`. Then rebuild/query only if the memory system requires it. Do not write a note merely to prove that the memory step ran.
+Persist only reusable novelty:
+- target-specific dead end/falsification;
+- stable fingerprint;
+- effective technique under defined conditions;
+- defensive behavior or false-positive pattern;
+- one concise reason a method/tool did or did not work.
+
+Store evidence references rather than copies of large outputs.

@@ -1,37 +1,53 @@
 # Playbook: full-web-assessment
 
-**Goal:** systematically hunt a ranked surface across vuln classes, tool-first, logging every
-signal. **Owner:** lead dispatching vuln-class hunters (≤3 parallel per orchestration.md).
+**Goal:** route a ranked web surface through a small number of high-information hypotheses. This is
+not a mandate to run every vulnerability class against every endpoint.
 
 ## Preconditions
-- Ranked surface from **new-target-triage**. If the surface is authenticated, run **authz-sweep**
-  and ensure an active session exists (dispatch `identity-manager` first).
 
-## Dispatch map (route surface → specialist)
-| Surface signal | Specialist |
+- canonical scope/policy established;
+- at least one live workflow/surface modeled;
+- required controlled identity/session available for authenticated hypotheses;
+- existing work checked.
+
+## Route from surface signal to hypothesis owner
+
+| Observed signal | Likely route |
 |---|---|
-| reflected/stored input, DOM sinks | `xss-hunter` |
-| params to DB/shell/template/XML | `injection-hunter` |
-| ID-bearing / role-gated endpoints | `access-control-hunter` (needs 2 identities) |
-| URL/host-taking features (webhook, fetch, import) | `ssrf-hunter` |
-| state-changing forms, `Access-Control-*`, framable actions | `csrf-cors-clickjacking-hunter` |
-| upload/import/avatar, path/file params | `file-upload-traversal-hunter` |
-| CDN/proxy-fronted, cacheable | `smuggling-cache-hunter` |
-| `/api/`,`/v1/`, Swagger | `api-security-hunter` |
-| `/graphql` | `graphql-hunter` |
-| checkout/quota/redemption | `business-logic-hunter` → `race-condition-hunter` |
+| ownership/role/tenant boundary | access-control specialist / authz recipe |
+| login/reset/MFA/session/token behavior | auth specialist |
+| OAuth/OIDC/SAML workflow | oauth-sso specialist |
+| URL-fetch/webhook/import callback | server-side-fetch/SSRF specialist |
+| upload/import/path/file handling | file/parser specialist |
+| API/OpenAPI/mobile backend | API specialist |
+| GraphQL endpoint/schema | GraphQL specialist |
+| checkout/quota/redemption/approval | business-logic/race specialist |
+| proxy/cache/routing differential | cache/smuggling specialist |
+| reflected/stored browser-executed input | XSS specialist |
+| source/sink signal involving query/template/command/XML | injection specialist |
 
-## Rules
-- Each hunter is tool-first: run the class tools from `../tool-arsenal.md`, then manually verify and
-  prove impact. Scanner output is a lead, never a finding.
-- ≤3 parallel workers, only for independent surfaces/falsifiable branches. One item = one owner.
-- Every confirmed primitive → `bb_log_observation`/`bb_log_hypothesis`, evidence handoff to lead.
+Dispatch only when a falsifiable claim exists. Otherwise use `hypothesis-recipes.md` first.
 
-## Aggregation
-Lead reviews each handoff against policy + stored evidence, merges by proof. Confirmed primitives go
-to **confirm-and-report**; leads-only (open redirect, DNS-only SSRF, introspection) go to
-`chain-builder` for escalation.
+## Per-branch contract
 
-## Stop conditions
-- A cluster returns 3 consecutive KILLs → move to the next surface.
-- Critical confirmed (RCE, ATO, mass PII) → escalate to **confirm-and-report** immediately.
+Each owner receives:
+- exact in-scope target/workflow;
+- identity label/role;
+- one hypothesis + expected invariant;
+- control and one variant or a plan to create them;
+- stop condition;
+- required evidence refs and verdict.
+
+Automation discovers leads; causal reproduction decides the branch.
+
+## Parallelism
+
+Run at most three independent branches by default. Do not parallelize multiple variants of the same
+hypothesis; that destroys causal clarity and duplicates evidence.
+
+## Stop / pivot
+
+- positive → reproduce/minimize/prove impact → confirm-and-report;
+- negative → record exact falsification and choose a different mechanism/surface;
+- ambiguous → one disambiguation test;
+- three noisy variants on same mechanism → revisit the model rather than expanding payloads.

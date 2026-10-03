@@ -1,30 +1,44 @@
 # Playbook: authz-sweep
 
-**Goal:** prove broken authentication/authorization across an authenticated surface using two
-identities. **Owner:** lead dispatching identity + authz/auth/oauth hunters.
+**Goal:** test one authenticated workflow's ownership, role, or tenant invariant using controlled
+identities and minimal state-changing impact.
 
 ## Preconditions
-- Two accounts with saved sessions (attacker + victim). If absent, dispatch `identity-manager`
-  first (self-register disposable-email accounts, capture sessions with distinct labels). Other
-  specialists consume sessions read-only by label (`bb_get_session`).
 
-## Stages (parallel-safe, ≤3)
-1. **access-control-hunter** — IDOR/BOLA/BFLA, priv-esc, tenant isolation. Tools: `katana` (map
-   authed surface), `gf idor`, `ffuf` object-id sweep with attacker cookie, `arjun`. Verify by
-   replaying attacker→victim object IDs across the two sessions.
-2. **auth-hunter** — JWT (`jwt_tool -M at`, HMAC crack), session invalidation/fixation, password
-   reset (host-header poisoning, token reuse), MFA/SAML. Prove ATO against the controlled 2nd account.
-3. **oauth-sso-hunter** — if an OAuth/OIDC flow exists: redirect_uri/state/code-theft → ATO.
+- workflow and expected authorization policy are known;
+- two controlled identities/roles exist when cross-user/tenant impact is claimed;
+- sessions are saved under distinct labels;
+- target action is in scope and allowed.
 
-## Rules
-- Read-only proof: never alter/destroy the victim's data; prove with the victim's data appearing in
-  the attacker's response or a takeover of the account you control.
-- Two-account discipline: the "victim" is always an account you own.
+If a second identity cannot be obtained under program rules, do not claim cross-user impact. Park
+that branch or test a different invariant.
 
-## Aggregation
-Confirmed cross-user/ATO primitives → **confirm-and-report**. Bare header/theoretical issues → KILL
-(validator). Priv-esc that needs a chain → `chain-builder`.
+## Matrix
 
-## Stop conditions
-- All cross-user calls 401/403/404 consistently and tokens/sessions/reset all enforce correctly → no
-  authz finding; record the negative and move on.
+For the smallest useful set of actions, compare:
+- actor identity/role;
+- object owner/tenant;
+- read vs. write/state-change;
+- expected decision;
+- actual decision/evidence ref.
+
+Change one dimension at a time. Prefer a controlled “victim” account owned by the researcher.
+
+## Branches
+
+1. **Object ownership / tenant isolation** — same function, different controlled owner/tenant.
+2. **Function/role authorization** — same action, weaker controlled role.
+3. **Session lifecycle** — login/logout/reset/recovery/MFA/session invalidation invariants.
+4. **SSO boundary** — OAuth/OIDC/SAML state, redirect, audience/issuer, or account-linking invariants
+   only when that flow exists.
+
+## Evidence rule
+
+A cross-account success needs both the control and cross-boundary variant. Avoid modifying or
+collecting data from uncontrolled users; demonstrate with controlled objects/accounts.
+
+## Stop / pivot
+
+- consistent enforcement for the tested matrix → record negative for that workflow only;
+- invariant violation → reproduce/minimize → evaluation;
+- ambiguous role/ownership semantics → resolve policy or run one disambiguating request.
