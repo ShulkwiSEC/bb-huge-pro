@@ -1,235 +1,105 @@
-# bb-operator — Hunting Methodology & Strategy
+# bb-operator — field-aware hunting strategy
 
-Defines the end-to-end approach for a bug bounty engagement:
-how to pick targets, structure a session, and maximize finding rate.
+Use when choosing what to test next inside an initialized, authorized bb-huge program.
+`SKILL.md` is authoritative for scope/evidence state; this file expands target and session strategy.
 
-> Referenced by: `bb-orchestrator.md`
-> Mentions: `bb-recon.md`, `bb-eligible-vulnerabilities.md`, `bb-standards.md`
+## Field dispatch
 
----
+| Field | First useful model | Typical evidence |
+|---|---|---|
+| `web` | workflows, identities, endpoints, trust boundaries | HTTP pairs, browser evidence |
+| `mobile` | client trust, exported components, backend/API coupling | static + runtime mobile artifacts |
+| `binary` | input surfaces, privilege boundary, parser/IPC behavior | disassembly/dynamic-analysis artifacts |
+| `source_code` | source → validation/authz → sink/state | file:line chain + bounded runtime/unit proof |
 
-## Field-Aware Target Selection
+Load the matching methodology only after the field is known.
 
-Before selecting targets, determine the **field discriminator** for the current engagement.
-The field affects which targets are high-value and which methodology to use.
+## Session strategy
 
-### Field Selection Guide
+### 1. Preflight
 
-| Field | Best Targets | Starting Methodology |
-|-------|-------------|---------------------|
-| `web` | Web apps, APIs, GraphQL, SPAs | Recon → vuln testing |
-| `mobile` | Android APK, iOS IPA, mobile APIs | Static analysis → runtime testing |
-| `binary` | ELF/PE/Mach-O, firmware, malware samples | Strings → disassembly → dynamic analysis |
-| `source_code` | GitHub repos, private source, npm packages | SAST → dep scanning → manual review |
+Confirm:
+- program and current scope/policy;
+- testing window/rate constraints;
+- identity/session available for the workflow;
+- prior observations/hypotheses/findings and recorded dead ends.
 
-When logging findings, always set `field` to match the current domain.
-Filter stats with `bb_get_stats()` to see which field produces the best results.
+If target execution is not authorized yet, stay with offline analysis/initialization.
 
----
+### 2. Thin-slice recon
 
-## Target Selection Strategy
+Recon exists to create hypotheses, not to maximize inventory.
 
-### High-value target indicators:
-- **New features** — recently launched functionality has less hardening
-- **Acquisition targets** — newly acquired companies often have lower security maturity
-- **Mobile apps** — historically lower test coverage than web
-- **API v2/v3** — new versions often reintroduce fixed bugs
-- **Subdomains of large programs** — `staging.`, `dev.`, `api.`, `admin.`
-- **Programs with high average bounty** — worth deeper investment
+For web targets, a useful first slice usually establishes:
+- live application surface and major hosts already known to be in scope;
+- stack/framework clues that affect testing;
+- authentication/role/tenant model;
+- state-changing workflows and interesting API/client artifacts.
 
-### Program health signals:
-- Response time < 7 days → active triage team → worth investing
-- Low duplicate rate → not oversaturated → higher chance of unique finds
-- Has public disclosed reports → learn from what others found
+Stop breadth recon as soon as one live surface supports a meaningful hypothesis. Return to recon
+later only to answer a specific question or after the current hypotheses are falsified.
 
----
+### 3. Model the workflow
 
-## Session Structure
+Write the expected security invariant before choosing a vulnerability class:
+- who may perform the action;
+- which object/state belongs to whom;
+- which role/tenant/origin is trusted;
+- which server-side value must not be client-controlled;
+- which sequence or freshness rule must hold.
 
-### Phase 1 — Reconnaissance (load `bb-recon.md`)
-```
-Goal: Build a complete map of the attack surface before testing anything.
-Field-aware adjustments:
+### 4. Create and rank hypotheses
 
-  web:    Subdomain enumeration → fingerprinting → JS analysis
-  mobile: APK/IPA acquisition → decompile → manifest review
-  binary: File identification → strings/imports → disassembly
- source_code: Clone repo → dependency analysis → SAST scanning
-```
+Use `hunt-engine.md` and, when needed, `hypothesis-recipes.md`. Maintain at most three active
+hypotheses. Favor strong boundary semantics and cheap discriminating tests over generic spraying.
 
-**Output**: A recon finding in bb-huge with `status: debugging`, all discovered
-assets noted in description. Set `field` on the finding.
+### 5. Execute one bounded experiment
 
-### Phase 2 — Vulnerability Hunting (load `bb-eligible-vulnerabilities.md`)
-```
-Goal: Systematically test high-value attack surfaces.
+Use a baseline/control and change one meaningful variable. Preserve the field-native evidence
+immediately. Automation may discover candidates; manual/causal validation decides findings.
 
-Priority order:
-1. Authentication flows (highest impact if broken)
-2. IDOR / authorization (easy wins, high frequency)
-3. Input handling (XSS, SQLi, SSRF, SSTI)
-4. Business logic (requires app understanding)
-5. Information disclosure (sweep at the end)
+### 6. Decide and pivot
 
-During testing:
-- Weak or partial signal → bb_log_observation() (cheap, easy to close)
-- Stronger candidate with a testable theory → bb_log_hypothesis()
-- Attach evidence with bb_attach_http_pair() at every stage
-- Promote when confident: observation → hypothesis → finding
-```
+- positive → reproduce/minimize/prove impact/check duplicate/evaluate;
+- negative → record exact falsification and choose a new mechanism/surface;
+- ambiguous → one disambiguation step;
+- blocked → name prerequisite, park branch if necessary, continue independent work.
 
-### Phase 3 — Confirmation
-```
-Goal: Turn suspicions into reproducible findings.
+### 7. Document only after evidence maturity
 
-1. Reproduce the issue 3 times in a row
-2. Test in different browsers/accounts if relevant
-3. Assess real-world impact (what can an attacker actually do?)
-4. Build minimal PoC (strip out noise)
-5. Update bb-huge: status → confirmed
-```
+A platform-ready report is downstream of technical validation. Reporting should not harden a weak
+claim into a “finding.” Preserve draft versions and keep technical validity separate from platform
+severity/eligibility decisions.
 
-### Phase 4 — Documentation (load `bb-report-templates.md`)
-```
-Goal: Write a report that gets triaged correctly the first time.
+## Target selection signals
 
-1. Fill all fields in bb-huge
-2. Attach all evidence
-3. Generate report from template
-4. Self-review: is the impact clear? are steps reproducible?
-```
+Prefer surfaces that combine reachable attacker control with a meaningful boundary:
+- identity/session lifecycle and role/tenant separation;
+- ownership-bearing objects and state-changing actions;
+- recovery/invite/MFA/SSO/OAuth/SAML workflows;
+- APIs/GraphQL/mobile backends with version or role differences;
+- uploads/imports/parsers and server-side fetch/callback features;
+- checkout/quota/redemption/approval workflows;
+- proxy/cache/routing boundaries;
+- source paths where user-controlled data reaches a privileged decision or sensitive sink.
 
-Note: Programs support an optional `logo_url` field. When creating or updating Program records, consider adding a public logo URL to improve dashboard and report readability. See `.claude/skills/bb-huge/SKILL.md` for example payloads and the `bb-skill-examples.py` script for a runnable demo.
+A “new” hostname is not high-value merely because it is new. A high CVSS label from a tool is not
+priority without a plausible path and in-scope impact.
 
----
+## Duplicate avoidance
 
-## High-Frequency Finding Patterns
+Before deepening a branch:
+1. check existing work by target, workflow, CWE/class, and invariant;
+2. read only the closest matching prior evidence/dead-end;
+3. if the same root cause exists, enrich that record rather than creating a new one;
+4. if the mechanism differs, record why it is distinct.
 
-These are the most commonly found bugs in modern web apps — test these first:
+## Session success criteria
 
-### Pattern 1 — IDOR on numeric IDs
-```
-Profile: GET /api/user/1234
-Test:    GET /api/user/1235 with your own auth token
-Signal:  Returns another user's data
-```
+A productive session ends with one or more of:
+- validated impact with reproducible evidence;
+- a falsified hypothesis and reason future agents can reuse;
+- a newly mapped surface plus a concrete next hypothesis;
+- a resolved prerequisite that unlocks a high-value branch.
 
-### Pattern 2 — Mass assignment via extra JSON fields
-```
-Profile: PUT /api/user {"name": "test"}
-Test:    PUT /api/user {"name": "test", "role": "admin", "is_verified": true}
-Signal:  Any of the extra fields reflected in response or change behavior
-```
-
-### Pattern 3 — JWT algorithm confusion
-```
-Profile: Decode JWT header → look for "alg": "RS256"
-Test:    Re-sign with HS256 using the public key as the secret
-Tool:    jwt_tool, portswigger JWT editor
-```
-
-### Pattern 4 — OAuth redirect_uri manipulation
-```
-Profile: Find OAuth flow, locate redirect_uri parameter
-Test:    redirect_uri=https://attacker.com or use open redirect on same domain
-Signal:  Auth code or token returned to attacker-controlled URL
-```
-
-### Pattern 5 — SSRF via URL parameters
-```
-Profile: Any parameter that takes a URL (webhooks, avatars, import, preview)
-Test:    Burp Collaborator / interactsh URL as value
-Signal:  DNS or HTTP callback received
-```
-
-### Pattern 6 — Stored XSS in user-controlled fields
-```
-Profile: Any field that renders back to other users (name, bio, comments, titles)
-Test:    <img src=x onerror=alert(1)> or SVG payloads
-Signal:  Executes in another session (use two accounts)
-```
-
----
-
-## Time Management
-
-**Single-day session:**
-- 60% recon + attack surface mapping
-- 30% testing top 3 vulnerability patterns
-- 10% documentation
-
-**Multi-day engagement:**
-- Day 1: Full recon, map everything, create recon finding in bb-huge
-- Day 2–3: Deep testing on identified high-value surfaces
-- Day 4: Confirmation + PoC building
-- Day 5: Report writing
-
-**When to move on:**
-- No finding after 2 hours on a specific surface → move to next surface
-- Stuck on a finding for 1 hour → note current state in bb-huge, come back later
-- Found one critical → document it fully before continuing
-
----
-
-## Field-Specific Evidence Preservation
-
-Each field generates different types of evidence. Use the right evidence type when
-calling `bb_attach_http_pair()`:
-
-| Field | Primary Evidence | Tooling |
-|-------|-----------------|---------|
-| `web` | HTTP request/response pairs (`bb_attach_http_pair`) | Burp, nuclei, curl |
-| `mobile` | Static analysis output (`mobile_static_analysis`) | JADX, MobSF, Frida |
-| `binary` | Analysis output + IOCs (`binary_analysis_output`, `binary_ioc`) | Ghidra, IDA, strings |
-| `source_code` | Vulnerable code snippets (`source_code_vulnerability`) | semgrep, codeql, grep |
-
-**Binary evidence example:**
-```json
-bb_attach_http_pair({
-  "program_id": 1,
-  "finding_id": 5,
-  "title": "Ghidra: RC4 key at offset 0x4A20",
-  "summary": "Hardcoded RC4 symmetric key found in binary auth routine",
-  "request_method": "internal",
-  "request_url": "binary://malware-sample.exe/offset/0x4A20",
-  "response_status": 200,
-  "response_body_text": "Disassembly of decrypt routine confirms key usage at 0x48F0"
-})
-```
-
----
-
-## Context Preservation Between Sessions
-
-The bb-huge portal is your persistent memory. Use it aggressively:
-
-- Every weak signal → `bb_log_observation()` (low confidence, easy to close if wrong)
-- Every stronger candidate → `bb_log_hypothesis()` (testable theory with attack path)
-- Every confirmed issue → `bb_create_finding()` (mature record)
-- Every dead end → add a note explaining why, close the observation/hypothesis
-- Every partial finding → update description with "Progress as of [date]: ..."
-- Every HTTP exchange worth saving → `bb_attach_http_pair()`
-- Session start → always run `bb_get_stats` + `bb_get_program_brief(id)` first
-
-Promote records as confidence grows:
-`bb_promote_observation()` → hypothesis → `bb_promote_hypothesis()` → finding.
-
-This ensures a new session (or a new agent) can pick up exactly where you left off.
-
----
-
-## Red Flags That Signal a Juicy Target
-
-These patterns in an application suggest higher attack surface:
-
-- Custom authentication system (not using standard libs)
-- File upload functionality
-- PDF/image generation or processing
-- Import/export features (CSV, XML, JSON)
-- URL preview / fetch-by-URL functionality
-- User-generated HTML or Markdown that gets rendered
-- Admin panel accessible from the internet
-- GraphQL API (introspection often enabled)
-- Swagger/OpenAPI docs publicly accessible
-- `X-Forwarded-For` accepted and used for logic
-- `debug=true` or `test=1` accepted parameters
+Do not measure session quality by request count, scanner findings, or number of enumerated assets.

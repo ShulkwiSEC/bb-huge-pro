@@ -1,31 +1,45 @@
 # Playbook: confirm-and-report
 
-**Goal:** take a hunter-confirmed primitive to a validated, chained-if-needed, submission-ready
-report. **Owner:** lead dispatching the lifecycle specialists. Reuses existing agents.
+**Goal:** turn a positive hypothesis into a technically validated, minimally demonstrated,
+submission-ready draft without letting report prose substitute for proof.
 
 ## Preconditions
-- A vuln-class hunter returned a CONFIRMED primitive with reproducible evidence (exact
-  request/response, scope clause), logged via `bb_log_observation`/`bb_log_hypothesis`.
+
+A hypothesis has:
+- in-scope target/action;
+- reproducible positive signal;
+- control + variant evidence;
+- a stated violated security invariant;
+- plausible attacker impact.
 
 ## Stages
-1. **validator** — 7-Question Gate + 4 gates against exact program scope/policy. Verdict:
-   `PASS` / `KILL Q#` / `DOWNGRADE` / `CHAIN REQUIRED`. Never-submit-list items (open redirect,
-   DNS-only SSRF, bare CORS/clickjacking, self-XSS, introspection) are killed unless chained.
-2. **chain-builder** — only if `CHAIN REQUIRED` or severity is liftable. Build and PROVE the chain
-   end-to-end (e.g. open-redirect→OAuth code theft→ATO; SSRF→metadata→IAM; stored-XSS→admin).
-3. **report-writer** — the ONLY agent that makes final verdicts and mutates finding lifecycle:
-   snapshot with `bb_create_draft`, rewrite to the platform-specific format
-   (`.claude/rules/reporting.md` + the platform reference: bugbounty.sa / HackerOne / Intigriti),
-   set `status=confirmed`. Fresh, safe reproduction from a clean state; redact secrets/PII.
 
-## Rules
-- Only report-writer changes lifecycle status or submission fields. Hunters/validator/chain-builder
-  return evidence only.
-- One root-cause vuln per report. PoC mandatory. No raw scanner output as the report body.
-- **External submission and follow-up ALWAYS require the operator** — never inferred from permission
-  to hunt. Route the ask via `bb_ask_operator`. bugbounty.sa submission is irreversible (operator pushes).
+1. **Validate** — apply `references/vulnerability-evaluation.md` and the current evaluation manifest.
+   Resolve scope/policy, reproducibility, causal impact, and duplicate status.
+2. **Minimize** — reproduce from a clean state with the smallest controlled action/data necessary.
+   Remove noisy steps and unrelated output.
+3. **Impact review** — distinguish demonstrated impact from theoretical escalation. Additional
+   chaining is optional and only justified when it can be proven safely and is needed by the
+   program to establish reportability/impact.
+4. **Draft** — snapshot evidence with `bb_create_draft`, then write the platform-specific report
+   using the matching report reference.
+5. **Operator gate** — external submission/follow-up remains operator-controlled.
 
-## Stop conditions
-- validator KILL → record reason, back to hunting.
-- validator DOWNGRADE → hunter reproduces with the missing evidence (e.g. victim PII), re-triage.
-- Confirmed → draft prepared, `status=confirmed`, operator notified for the submission decision.
+## Verdicts
+
+- **promote/reportable** — evidence satisfies current evaluation + platform expectations;
+- **stay hypothesis** — technically plausible but one named proof is missing;
+- **close/downgrade** — claim was falsified, out of scope, duplicate, non-impactful under program
+  rules, or unsupported by causal evidence.
+
+Record the reason either way so later agents do not repeat the same ambiguity.
+
+## Reporting rules
+
+- one root cause/invariant violation per report unless the platform explicitly rewards a single
+  proven chain as one issue;
+- scanner output may be supporting evidence, never the report body;
+- distinguish attacker prerequisites, demonstrated behavior, and inferred downstream risk;
+- redact/minimize secrets and PII in prose while retaining the evidence references needed for the
+  authorized program to verify;
+- do not submit externally without operator approval.

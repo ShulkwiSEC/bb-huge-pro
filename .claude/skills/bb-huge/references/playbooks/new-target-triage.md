@@ -1,30 +1,41 @@
 # Playbook: new-target-triage
 
-**Goal:** turn a fresh in-scope target into a ranked, tool-verified attack surface in the portal.
-**Owner:** lead orchestrator dispatching specialists. **Tool-first** (`../tool-arsenal.md`).
+**Goal:** turn a fresh authorized target into a compact security model and the first ranked
+hypotheses, not a maximal recon dump.
 
 ## Preconditions
-- Program brief read (`bb_get_program_brief`), scope/policy loaded, `bb_get_recon_summary` checked
-  (don't re-run recon that exists).
+
+- program brief/scope/policy read;
+- existing recon summary checked;
+- field selected;
+- active testing allowed for the target.
 
 ## Stages
-1. **recon-agent** — subdomain enum + live hosts + crawl + one nuclei pass.
-   Tools: `subfinder`, `amass -passive`, `dnsx`, `httpx -tech-detect`, `naabu`, `katana`, `gau`,
-   `waybackurls`, `nuclei` (single pass — no rate-escalating reruns, per lead memory).
-   Output: `recon/<target>/` (subs, live hosts json, urls, nuclei).
-2. **js-recon-hunter** — mine JS bundles for endpoints/params/verified secrets. (parallel with 1's
-   tail once live hosts exist.) Output: deduped endpoints + verified secrets (redacted).
-3. **exposure-hunter** — subdomain-takeover + exposed panels/files + public secret leaks over the
-   host list. Tools: `nuclei -tags takeover,exposure`, `subzy`, `ffuf` raft-files, `trufflehog`.
+
+1. **Thin recon slice** — establish live application surfaces, stack clues, and meaningful
+   workflows using `bb-recon.md`.
+2. **Client/artifact slice** — inspect JS/mobile/source artifacts only enough to reveal hidden
+   operations, version deltas, parsers/fetchers, or trust-boundary inputs.
+3. **Security model** — list actors/roles, sensitive objects/state, trust boundaries, and
+   state-changing transitions.
+4. **Hypothesis generation** — use `hypothesis-recipes.md` Recipe A/B; keep up to three ranked
+   hypotheses.
+5. **Handoff** — send the best bounded experiment into the normal hunt loop or the matching focused
+   playbook (authz/API/etc.).
 
 ## Aggregation
-Lead persists assets/endpoints, then ranks surface by: auth complexity, ID-bearing endpoints, APIs,
-upload/fetch features, tech with known CVEs, and any verified secret/takeover (promote immediately).
 
-## Stop conditions
-- 5-minute kill: all hosts 403/static, no ID-params, no API, no interesting JS → report limited
-  surface, recommend another target.
-- Any confirmed takeover / verified live secret → jump straight to **confirm-and-report**.
+Persist assets/endpoints in the portal, but return to the lead only:
+- top workflows;
+- target model;
+- up to three hypotheses;
+- evidence refs;
+- one recommended next experiment.
 
-## Handoff out
-Ranked surface + "recommended first hunt focus" → **full-web-assessment**.
+## Stop / pivot
+
+- meaningful hypothesis exists → stop breadth recon and test;
+- repeated inventory expansion without new hypothesis → switch surface/field;
+- blocked by scope/policy/rate control → park active recon, continue offline/in-scope work;
+- validated candidate emerges during recon → preserve evidence and enter evaluation rather than
+  continuing enumeration for completeness.

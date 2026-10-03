@@ -2,7 +2,7 @@
 
 The concrete, installed bug-bounty toolset on this box + exact invocations. Every hunting
 agent loads this and **drives these tools for breadth/repetition**, then manually verifies and
-proves impact. This operationalizes `.claude/rules/scriptkid.md` — do not recreate a tool by hand
+proves impact. Prefer the installed toolchain over reimplementing scanner/fuzzer behavior by hand
 when it's installed.
 
 ## Rules (non-negotiable)
