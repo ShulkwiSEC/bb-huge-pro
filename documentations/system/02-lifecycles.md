@@ -29,7 +29,7 @@ Start: operator names a program. Done: program initialized across portal + files
 | Validate the Definition-of-Done checklist; mark ready | lead |
 
 Gotchas: workspace is `programs/<slug>/` (portal auto-creates), **never** `programs/workspaces/<slug>/`;
-a program PATCH clobbers `.bb-hunt-progress` (back it up). See [12-troubleshooting.md](12-troubleshooting.md).
+the workspace state lives in `PROGRESS.md`. See [12-troubleshooting.md](12-troubleshooting.md).
 
 ---
 
@@ -47,7 +47,7 @@ This is a **loop with re-entry**, not a line: newly discovered assets re-enter a
    report ◄─ validate/repro ◄─ chain/escalate ◄─ test the hypothesis ◄────┘
  (report-writer)  (validator)   (chain-builder)   (lead / specialist)
         │
-        └─► continuous monitoring + memory checkpoint  (lead → memory vault)
+        └─► continuous monitoring + reusable knowledge capture  (lead → memory vault)
 ```
 
 Phase → owner → record:
@@ -61,7 +61,7 @@ Phase → owner → record:
 - Validation, reproduction, false-positive elimination — validator → verdict
 - Reporting & triage — report-writer → Finding (draft + submission rewrite)
 - Continuous monitoring for new assets — recon-agent → re-enter as new Observation
-- Continuous learning — lead → memory vault (mandatory checkpoint)
+- Continuous learning — lead → memory vault when the session produces reusable knowledge
 
 Dead-ends: a `closed` Observation (with a one-line rationale) or a `rejected` Hypothesis records
 "already ruled out" so the loop doesn't re-test it. (Both statuses already exist; the behavior

@@ -33,6 +33,8 @@ def protected_path(path: str, provider: str) -> str | None:
     name = PurePosixPath(normalized).name
     if name == ".env" or name.startswith(".env.") or name == "secrets.md":
         return "secrets and environment files are never agent-editable"
+    if normalized.startswith(".codex/prompts/"):
+        return None
     if normalized.startswith((".codex/", ".opencode/")):
         return "generated provider harnesses are read-only; edit .claude/ and run both sync generators"
     return None

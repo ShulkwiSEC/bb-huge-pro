@@ -36,4 +36,5 @@ inbox_id: <id or none>
 ```
 
 Valid statuses: `proposed`, `approved`, `implementing`, `shipped`, `declined`,
-`invalid`. Never store secrets or private target evidence here.
+`invalid`, `superseded` (the affected mechanism was replaced or removed). Never
+store secrets or private target evidence here.

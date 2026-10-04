@@ -1,23 +1,12 @@
-# Multi-agent / swarm module
-Load only when there are at least two independent, already-scoped hypotheses worth parallelizing.
+# Focused worker module
 
-## Parallelize hypotheses, not generic roles
-Good worker task: "Test hypothesis H-17 on endpoint X with identity role Y; compare control C to variant V; return evidence refs and verdict."
+Use workers for independent tasks with distinct scope, evidence, and expected results. Claim each
+Portal work item before dispatch and use its claim lease as the authority. Assemble each handoff
+with `bb-context assemble`, an explicit token budget, the exact objective, scope constraints, and
+only the Portal/Memory excerpts the task requires.
 
-Bad worker task: "Do recon", "look for bugs", or "test OWASP".
-
-At most three independent claimed findings/hypotheses should run in parallel unless the operator/harness explicitly supports more.
-
-## Worktree discipline
-Concurrent writers use the continuity swarm mechanism from a clean canonical workspace. Workers checkpoint private refs; the lead alone advances aggregate HEAD/integrates branches.
-
-## Worker return contract
-Return only:
-- hypothesis ID;
-- verdict: positive/negative/ambiguous/blocked;
-- evidence refs;
-- one-paragraph reasoning;
-- exact recommended next action;
-- any reusable dead end/technique worth memory capture.
-
-The lead refetches authoritative portal/continuity state and verifies IDs before accepting a handoff.
+Workers return a concise result with Portal IDs, evidence references, exact replay steps, confidence,
+blockers, and a recommended next action. The lead verifies returned evidence against the Portal,
+integrates validated results into Portal and Memory when reusable, then updates `PROGRESS.md`.
+Keep file outputs task-scoped and disjoint; the Current Work State has one lead owner. Do not create
+worker-specific continuity files, refs, task ledgers, or state histories.

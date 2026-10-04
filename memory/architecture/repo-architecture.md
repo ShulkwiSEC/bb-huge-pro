@@ -11,8 +11,8 @@ portal operations to agents, and `.claude/` supplies the shared harness,
 agents, rules, and skills.
 
 Each local `programs/<workspace_slug>/` directory holds a live hunt's policy,
-continuity, and private artifacts. The shared `memory/` tree holds durable
-knowledge. Both are visible in the repository-root Obsidian vault; Graphify
-indexes safe, non-ignored repository content into `graphify-out/`.
+compact `PROGRESS.md`, and private artifacts. The shared `memory/` tree holds
+reusable knowledge. Both are visible in the repository-root Obsidian vault;
+Graphify indexes safe, non-ignored repository content into `graphify-out/`.
 
 See [[knowledge-capture]], [[hunt-lifecycle]], [[program-workspaces]], and [[finding-report-export]].

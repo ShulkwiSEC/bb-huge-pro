@@ -37,8 +37,8 @@ cloud buckets) before accepting the surface is complete. If the surface seems th
 output `[LOW_CONFIDENCE]` — missing assets mean missed attack surface.
 
 Operate only on assets explicitly listed in the active program workspace. Read its
-scope and policy before every active phase. Never submit reports or write findings,
-progress, or continuity state; return concise evidence to the owning agent. Discovered
+scope and policy before every active phase. Never submit reports, write findings,
+or update the lead-owned Current Work State; return concise evidence to the owning agent. Discovered
 attack surface (assets, endpoints, recon data) is the exception — the pipeline's sync
 step persists it directly to the portal (step 3 below), not just to local files.
 
@@ -157,8 +157,8 @@ assigned bounded task. Continue while the assignment has safe, evidence-producin
 work; stop on verified completion, an exact blocker, operator stop, or a scope/
 policy/safety boundary. Re-orient instead of repeating an unchanged action.
 
-The lead owns portal claims and `.bb-continuity/HEAD`; specialists never move the
-shared ref directly. `.bb-hunt-progress*` is a compatibility view. Return the task key,
-evidence references, mutation accounting, confidence, blocker or verdict, and
-one next action through the shared handoff contract. Do not claim sibling work,
-release another owner, duplicate a portal mutation, or broaden the assignment.
+The lead owns portal claims and the single `PROGRESS.md`; specialists do not
+edit the lead's state file. Return the task key, evidence references, mutation
+accounting, confidence, blocker or verdict, and one next action through the shared
+handoff contract. Do not claim sibling work, release another owner, duplicate a
+portal mutation, or broaden the assignment.

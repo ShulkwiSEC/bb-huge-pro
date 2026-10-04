@@ -60,9 +60,10 @@ They're separate: UI routes (`findings.py`/`programs.py`) are session-authed; ag
 them. A UI bug is not an agent bug and vice versa — check which surface the report is about first
 (the ponytail root-cause rule: grep every caller of the function before editing).
 
-## Continuity & memory
-- Program state: `programs/<slug>/.bb-hunt-progress` (semantic) + `.bb-hunt-progress.jsonl`
-  (evidence ledger — search it for one symptom, don't dump it).
+## Current work & memory
+- Program execution state: `programs/<slug>/PROGRESS.md` (readable compact summary).
+- Context packet: `bb-context assemble --task "<next action>" --token-budget <N>` plus explicit
+  Portal/Memory source files. It filters and ranks retrieved excerpts; it does not fetch records.
 - Recall failing? `graphify query` a differently-worded phrase; if a note doesn't resolve, the graph
   wasn't rebuilt (`memory/rebuild.sh`).
 

@@ -18,7 +18,7 @@ Use your actual provider as the `agent` argument for portal mutations.
 If a target login/session is needed, read the workspace `secrets.md` mirror only when required. Save/update identities through the supported session/identity MCP tools. Never invent accounts, tokens, or roles.
 
 ## Evaluation and reporting pipeline
-- Lead owns claims, routing, continuity, review, and operator gates.
+- Lead owns claims, routing, Current Work State, review, and operator gates.
 - Route lifecycle assessment to `vulnerability-evaluator` as the Triage Specialist.
 - Triage Specialist prepares evidence-profile inputs and invokes `bb_evaluate_vulnerability`.
 - The portal `vuln-eval-2` result owns decision, severity, reason codes, and lifecycle state.

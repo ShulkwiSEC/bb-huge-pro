@@ -78,7 +78,7 @@ The agent handles email OTP/magic-link end to end. It **cannot** do:
 - **CAPTCHA / anti-automation challenges** — don't try to defeat these; that's
   often itself a policy violation. Escalate or fall back to an operator account.
 
-Record the blocker on the identity `notes` and in continuity, then move on to
+Record the blocker on the identity `notes` and in `PROGRESS.md`, then move on to
 independent work instead of blocking the whole session.
 
 ## Lifecycle reference

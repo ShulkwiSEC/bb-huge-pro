@@ -28,7 +28,7 @@ bb_ask_operator({
 })
 ```
 
-Save the returned `id` in `.bb-hunt-progress`. The tool does not wait for a
+Save the returned `id` in `PROGRESS.md`. The tool does not wait for a
 reply; pause only the dependent branch.
 
 If every independent branch is exhausted and the current provider turn should
@@ -39,8 +39,7 @@ bb_wait_for_operator({"id": "<saved-id>", "timeout_seconds": 45})
 ```
 
 An answered or dismissed record returns immediately and becomes the next tool
-result in the active turn. A timeout preserves the pending record; checkpoint
-`awaiting_input` and let the next session recover it. This is an MCP wait tool,
+result in the active turn. A timeout preserves the pending record; update `PROGRESS.md` with the pending question, blocker, and next action. This is an MCP wait tool,
 not a lifecycle hook, and it cannot inject into a session that already ended.
 
 ### Resume
@@ -50,7 +49,7 @@ bb_list_inbox({"program_id": 7, "agent": "report-writer", "status": "answered"})
 bb_get_inbox_message({"id": "<saved-id>"})
 ```
 
-Apply the answer once, update continuity, and continue. A dismissed request
+Apply the answer once, update `PROGRESS.md`, and continue. A dismissed request
 does not grant authority.
 
 ## Operator workflow

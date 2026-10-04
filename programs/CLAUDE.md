@@ -12,9 +12,9 @@ contains.
 1. Look up or create the program in the portal (`bb_list_programs` then
    `bb_create_program`, per `.claude/skills/bb-huge/SKILL.md` SOP-1/init
    sequence). This alone creates `programs/<workspace_slug>/` with the
-   *managed* files. New v2 workspaces get canonical `CONTEXT.md`, thin
+   *managed* files. New workspaces get canonical `CONTEXT.md`, thin
    `CLAUDE.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, a shared
-   `agent-modules` symlink, `.bb-hunt-progress*`, continuity state, and symlinks
+   `agent-modules` symlink, `PROGRESS.md`, bounded context support, and symlinks
    to `.claude/`, `.codex/`, `.opencode/`, `.mcp.json`, `memory/`, and
    `graphify-out/` (`app/workspaces.py::ensure_program_workspace`). Existing
    legacy workspaces are deliberately NOT auto-migrated by a harness upgrade;
@@ -36,10 +36,9 @@ contains.
      `https://www.google.com/s2/favicons?domain=<primary-domain>&sz=128`.
 2. Save pre-hunt context (`bb_save_context`) and register in-scope assets
    (`bb_batch_add_assets`).
-   The managed progress cursor records mission state/success criteria, the
-   active claim, completed task keys, evidence, dead ends, and one next action.
-   Work uses Observe → Orient → Decide → Act → Verify/checkpoint; claim every
-   task before parallel dispatch and renew long claims with the same owner.
+   The managed `PROGRESS.md` records only the current goal, completed work, important decisions,
+   open questions, blockers, next action, and critical references. Work uses Observe → Orient →
+   Decide → Act → Verify; use Portal claims for task ownership and renew long claims with the same owner.
    Every generated program context carries the same specialist pipeline:
    `vulnerability-evaluator` acts as the Triage Specialist and invokes the
    authoritative `vuln-eval-2` core; only a current, non-stale `TRIAGED`
@@ -57,7 +56,7 @@ contains.
    `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, `Rewards.txt`, `scope.yaml`,
    `notes.md`, and `recon/`/`findings/`/`reports/` — idempotent, skips files that
    already exist unless `--force`. For a legacy workspace, add
-   `--migrate-context` once to create the v2 canonical context/bootstrap layer.
+   `--migrate-context` once to create the canonical context/bootstrap layer.
    Validate any v2 workspace read-only with
    `bb-init-workspace.py --workspace <path> --check`. Pass `--scope-file`/`--out-of-scope-file`/
    `--policy-file`/`--rewards-file` (each pointing at a temp file) when you
@@ -93,4 +92,4 @@ there). In v2 workspaces, `CONTEXT.md` is the canonical execution context;
 `CLAUDE.md` and `AGENTS.md` are thin provider bootstraps, while
 `CLAUDE.local.md` is the preserved local overlay. Load `agent-modules/*.md` only
 when the trigger in `CONTEXT.md` fires. Legacy workspaces keep their previous
-layout until explicitly migrated. Do not duplicate program instructions here.
+layout until migrated with the one-time current-state migration command. Do not duplicate program instructions here.

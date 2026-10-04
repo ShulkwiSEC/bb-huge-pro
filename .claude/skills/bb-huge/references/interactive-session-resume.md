@@ -1,23 +1,25 @@
 # Interactive session resume
 
 Use this checklist when starting or resuming a normal Claude, Codex, or OpenCode
-session. The portal and workspace files are the source of truth; chat history is
-not.
+session. Portal records, Memory, and `PROGRESS.md` are the durable sources;
+chat history is not.
 
 ## Build a compact situation report
 
 1. Load the program brief and local scope/policy files.
-2. Reconcile `.bb-hunt-progress` with newer portal records and answered Inbox
-   messages.
+2. Read `PROGRESS.md` and reconcile it with current Portal records and
+   answered Inbox messages.
 3. Before replaying any mutation, search durable records for its exact item and
    evidence reference; reuse the existing record instead of creating a duplicate.
 4. List only the top actionable state:
    - up to five open/testing `hot` or `warm` Observations, ordered by priority;
    - incomplete coverage checks;
-   - the current next action from `.bb-hunt-progress`;
-   - the most recent blocker or failed approach.
+   - the current next action and blockers from `PROGRESS.md`;
+   - only completed work and decisions that affect the next task.
 5. Show record IDs and one-line rationales. Fetch full records only when chosen.
-6. State the next single action before testing.
+6. State the next single action before testing. For a delegated task, retrieve
+   only its needed Portal/Memory excerpts and build the packet with
+   `bb-context assemble --task "<action>" --token-budget <N>`.
 
 Suggested format:
 
@@ -34,15 +36,16 @@ Next: <one concrete, currently safe action>
 
 For each action:
 
-1. Observe: load the cursor, newest evidence, scope, and existing work.
+1. Observe: read `PROGRESS.md`, newest relevant evidence, scope, and existing work.
 2. Orient: compare them with the objective; identify assumptions and an
    alternative explanation.
 3. Decide: choose one endpoint, vulnerability class, discriminating test,
    expected evidence, and owner.
 4. Act: run the smallest safe test or delegated task.
 5. Verify: save evidence and update the corresponding portal record.
-6. Checkpoint completed/active task keys, dead ends, and one next action in
-   `.bb-hunt-progress`; append the sanitized event to its JSONL ledger.
+6. When work materially changes, update `PROGRESS.md` with the current goal,
+   completed work, decisions, open questions, blockers, next action, and critical
+   references. Do not retain an event log or detailed attempt history.
 
 Start a fresh interactive session when context becomes noisy. The next session
 rebuilds this situation report from durable state instead of depending on a
@@ -51,7 +54,8 @@ provider-specific resume API.
 ## Persistence and terminal conditions
 
 If the operator supplied a terminal objective (for example, "do not stop until
-high/critical"), an empty queue or blocked branch is not a mission stop condition.
+high/critical"), an empty queue or blocked branch is not a mission stop condition. Specifically,
+do not mark the hunt blocked while safe independent work remains.
 
 1. Record the branch blocker and release its claim.
 2. Rotate to another in-scope asset, vulnerability class, specialist, passive
@@ -59,8 +63,8 @@ high/critical"), an empty queue or blocked branch is not a mission stop conditio
 3. Before saying no independent work remains, execute at least three relevant
    `hunt-*` checklists not yet used in this program and record their results.
 4. For operator-only input, send one precise `bb_ask_operator` request and keep
-   the mission active. End the provider turn only as an awaiting-input continuity
-   checkpoint; do not mark the hunt blocked, complete, exhausted, or finished.
+   the mission active. Record the pending Inbox ID and blocked branch in
+   `PROGRESS.md`; the provider turn may end while the work remains resumable.
 
 Terminate the mission only after the requested outcome is verified, the operator
 explicitly approves stopping, the authorization window expires, or every further

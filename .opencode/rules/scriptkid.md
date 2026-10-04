@@ -41,8 +41,8 @@ an in-scope hostname:
 3. If the approved resolver and the system resolver disagree, treat the system
    answer as untrusted: pin the approved address or stop, never probe the
    unverified one.
-4. Record both the hostname and the pinned address in program continuity so the
-   evidence is unambiguous.
+4. Record the hostname, pinned address, and evidence reference in Portal. Put the
+   reference in `PROGRESS.md` only when it is needed for the next action.
 
 ## Tool-selection loop
 
@@ -55,8 +55,9 @@ an in-scope hostname:
    lowest useful intensity first and save machine-readable output when offered.
 4. If usage is unknown or version-sensitive, consult local help, then official
    documentation/current research. Do not guess flags from memory.
-5. Record the exact command, version, objective, relevant result, and artifact
-   path in program continuity. Never record secrets in commands or shared notes.
+5. Store reusable command guidance in Memory and target-specific evidence in
+   Portal. Put only a decision-critical artifact reference in `PROGRESS.md`.
+   Never record secrets in commands or shared notes.
 6. Manually verify promising results; log evidence and findings through bb-huge.
 
 Tool failure is not a reason to stop: diagnose the failure, try the documented

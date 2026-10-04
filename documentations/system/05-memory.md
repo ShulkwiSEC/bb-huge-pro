@@ -30,7 +30,7 @@ graphify god-nodes             --graph graphify-out/graph.json
 ```
 Write & rebuild: one note = one idea, cross-link with `[[wikilinks]]` (they become graph edges);
 after any add/edit/remove run `memory/rebuild.sh`, then a targeted `graphify query` to confirm
-retrieval; record the rebuild + result in `.bb-hunt-progress`.
+retrieval; keep only decision-critical note references in `PROGRESS.md`.
 
 `memory/snippets/` is the shared human/agent script repository. Methods live once under
 `catalog/<method-slug>/` and use technology/vulnerability metadata as dynamic facets. Query it with
@@ -65,17 +65,18 @@ technique ↔ the pattern that recognizes it ↔ the wiki concept it leans on) l
    `graphify explain` on the closest hit; **upgrade the canonical note** if the new method
    supersedes, else add a reciprocally-linked alternative. Never a second root, never a duplicate.
 4. Rebuild the graph; re-query every changed concept to confirm it resolves to one canonical note.
-5. Record queries + the upgrade-or-reference decision in continuity.
-6. End-of-task checkpoint: decide if the task produced a reusable technique/tool-caveat/rule/dead-
-   end/corrected-assumption. If yes, write the smallest useful note. If no, record `Notes added:
-   none` so the checkpoint is observable without manufacturing noise.
+5. Keep only the final canonical note path in `PROGRESS.md` when it affects the next action.
+6. End-of-task state update: decide whether the work changed the goal, decisions, open questions,
+   blockers, completed work, or next action. Update `PROGRESS.md` only when one of these changed.
 
 ## How this scales without manual growth
 The portal grows structured memory as interactive sessions write Observations, Hypotheses, and
 Findings (see [01](01-architecture.md)). The vault grows through the retention discipline above.
-Fresh sessions reload the compact portal brief, progress file, and targeted memory notes rather
-than depending on a provider transcript.
+Fresh sessions read `PROGRESS.md`, verify its next action against Portal records, and retrieve
+only the Memory notes needed for that task rather than depending on a provider transcript.
 
-Execution state is not knowledge memory. Versioned `.bb-continuity/` checkpoints preserve the
-mission cursor and portal/memory references; `memory/` preserves reusable knowledge. See
-`documentations/agent-continuity/README.md`; do not copy checkpoint narratives into the vault.
+Execution state is not knowledge memory. `PROGRESS.md` preserves the small mission cursor;
+`memory/` preserves reusable knowledge. Use `bb-context assemble` to create a bounded task packet
+from the current state and explicitly retrieved Portal/Memory excerpts. See
+`documentations/agent-continuity/README.md`; do not copy conversation or attempt histories into the
+vault.

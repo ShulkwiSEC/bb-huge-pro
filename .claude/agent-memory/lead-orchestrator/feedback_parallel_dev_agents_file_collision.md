@@ -9,7 +9,7 @@ metadata:
 ---
 
 Dispatched two `dev-lifecycle-architect` runs concurrently against the same working tree (no
-`bb-continuity swarm` worktree isolation) for two related but separately-scoped recon-engine bugs.
+Git worktree isolation) for two related but separately-scoped recon-engine bugs.
 Gave each an explicit disjoint file list for the `.py` changes, which worked — no code collided.
 But both agents also touch `CHANGELOG.md`, `documentations/system/20-recon-engine.md`, and
 `MEMORY.md` at session end (per this repo's own conventions), and one agent's `git add`/commit
@@ -23,8 +23,7 @@ their assigned code scope, even when the code scope itself is genuinely disjoint
 
 **How to apply:** when dispatching 2+ system-build (`dev-lifecycle-architect`/`deployment-architect`/
 `ux-*`) agents concurrently against the same repo, either (a) serialize them if the task is small
-enough that the wait is cheap, or (b) set up `bb-continuity swarm` worktrees per
-[[team-mode.md]] even though that rule is written for hunting workers — the same isolation
+enough that the wait is cheap, or (b) use ordinary Git worktrees for independent development tasks even though that rule is written for hunting workers — the same isolation
 argument applies to concurrent portal-dev agents. If running them un-isolated anyway (as done
 here, accepted the risk for speed), call it out explicitly in the dispatch prompt so each agent
 expects and reports on the collision rather than being surprised by it.

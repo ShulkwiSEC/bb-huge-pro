@@ -23,7 +23,7 @@ class WorkspaceTests(unittest.TestCase):
         (root / ".mcp.json").write_text("{}")
         (root / "memory" / "snippets").mkdir(parents=True)
         (root / "scripts").mkdir()
-        (root / "scripts" / "bb-continuity").write_text("#!/bin/sh\n")
+        (root / "scripts" / "bb-context").write_text("#!/bin/sh\n")
 
         class Config:
             TESTING = True
@@ -244,7 +244,8 @@ class WorkspaceTests(unittest.TestCase):
         context = (workspace / "CONTEXT.md").read_text()
         self.assertIn("https://acme.test", context)
         self.assertIn("lead orchestrator", context)
-        self.assertIn("interactive-session-resume.md", context)
+        self.assertIn("PROGRESS.md", context)
+        self.assertIn("bb-context assemble", context)
         self.assertIn("# Hunting Core", context)
         self.assertIn("agent-modules/PORTAL.md", context)
         self.assertIn("agent-modules/MEMORY.md", context)
@@ -256,24 +257,21 @@ class WorkspaceTests(unittest.TestCase):
             self.root / ".claude" / "skills" / "bb-huge" / "context",
         )
         manifest = json.loads((workspace / ".agent-context-manifest.json").read_text())
-        self.assertEqual(manifest["version"], "2.1")
+        self.assertEqual(manifest["version"], "3.0")
         self.assertIn("CONTEXT.md", manifest["files"])
         self.assertIn("agent-modules/PORTAL.md", manifest["files"])
-        self.assertTrue((workspace / ".bb-hunt-progress").is_file())
-        self.assertTrue((workspace / ".bb-continuity" / "HEAD").is_file())
+        self.assertTrue((workspace / "PROGRESS.md").is_file())
+        self.assertFalse((workspace / ".bb-continuity").exists())
         self.assertTrue((workspace / ".git").is_dir())
-        self.assertEqual((workspace / "bb-continuity").resolve(), self.root / "scripts" / "bb-continuity")
+        self.assertEqual((workspace / "bb-context").resolve(), self.root / "scripts" / "bb-context")
         ignores = (workspace / ".gitignore").read_text()
-        self.assertIn(".bb-continuity", ignores)
-        self.assertIn(".bb-hunt-progress*", ignores)
+        self.assertNotIn(".bb-continuity", ignores)
+        self.assertIn("PROGRESS.md", ignores)
         self.assertIn("secrets.md", ignores)
-        self.assertIn("## Memory and Graph", (workspace / ".bb-hunt-progress").read_text())
-        self.assertIn("## Inbox", (workspace / ".bb-hunt-progress").read_text())
-        self.assertIn("## Mission state and success criteria", (workspace / ".bb-hunt-progress").read_text())
-        self.assertIn("## Active claim", (workspace / ".bb-hunt-progress").read_text())
-        self.assertIn("## Completed task keys", (workspace / ".bb-hunt-progress").read_text())
-        event = json.loads((workspace / ".bb-hunt-progress.jsonl").read_text())
-        self.assertEqual(event["event"], "workspace_initialized")
+        state = (workspace / "PROGRESS.md").read_text()
+        for section in ("Current goal", "Completed work", "Important decisions", "Open questions",
+                        "Blockers", "Next action", "Critical references"):
+            self.assertIn(f"## {section}", state)
 
         local = workspace / "CLAUDE.local.md"
         local.write_text("keep me")
@@ -338,15 +336,21 @@ class WorkspaceTests(unittest.TestCase):
         )
         self.assertEqual(immutable.status_code, 400)
 
-    def test_existing_progress_is_upgraded_without_losing_state(self):
+    def test_current_work_state_survives_workspace_refresh(self):
         created = self.client.post(
             "/api/v1/programs",
             json={"name": "Legacy", "scope_in": "https://legacy.test"},
             headers=self.headers,
         ).get_json()
         workspace = self.root / "programs" / "legacy"
-        progress = workspace / ".bb-hunt-progress"
-        progress.write_text("# Legacy — progress\n\nStatus: blocked\n\n## Objective\nKeep this objective.\n")
+        current_work = workspace / "PROGRESS.md"
+        current_work.write_text(
+            "# Current Work State\n\n## Current goal\nKeep this objective.\n\n"
+            "## Completed work\n- None\n\n## Important decisions\n- None\n\n"
+            "## Open questions\n- None\n\n## Blockers\n- None\n\n"
+            "## Next action\nCheck the saved claim.\n\n## Critical references\n- Program 1\n",
+            encoding="utf-8",
+        )
 
         response = self.client.patch(
             f"/api/v1/programs/{created['id']}",
@@ -355,14 +359,10 @@ class WorkspaceTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        text = progress.read_text()
-        self.assertIn("Status: blocked", text)
+        text = current_work.read_text()
         self.assertIn("Keep this objective.", text)
-        self.assertEqual(text.count("## Mission state and success criteria"), 1)
-        self.assertIn("## Active claim", text)
-        self.assertIn("## Completed task keys", text)
-        events = [json.loads(line) for line in (workspace / ".bb-hunt-progress.jsonl").read_text().splitlines()]
-        self.assertEqual(events[-1]["event"], "continuity_schema_upgraded")
+        self.assertIn("Check the saved claim.", text)
+        self.assertFalse((workspace / ".bb-hunt-progress").exists())
 
     def test_coordinator_registry_resolves_installed_agents(self):
         project = Path(__file__).resolve().parents[1]

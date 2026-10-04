@@ -259,7 +259,7 @@ isolation, callback attribution, evidence preservation, and impact boundaries.
 | `bb_get_inbox_message` | Retrieve the authoritative operator answer for a saved Inbox ID |
 | `bb_wait_for_operator` | Keep the current turn attached for a bounded wait and return as soon as the saved request is answered or dismissed |
 
-Follow `references/inbox.md`. Record returned IDs in program continuity, stop
+Follow `references/inbox.md`. Record returned IDs in `PROGRESS.md`, stop
 only the dependent branch, and never treat Discord as a reply channel. Waiting
 does not resurrect a completed provider session; later sessions recover the
 same answer with `bb_get_inbox_message`.

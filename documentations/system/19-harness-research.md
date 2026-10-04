@@ -23,13 +23,13 @@ run → trace → verifier-grounded failure signature → bounded candidate
 | Research pattern | Existing bb-huge surface | Decision |
 |---|---|---|
 | Map, not encyclopedia; progressive disclosure | `AGENTS.md`, `.claude/rules/`, focused skills/references, Graphify | Keep the map; do not grow `AGENTS.md` into a manual. |
-| Filesystem as durable state and collaboration ledger | `memory/`, `.bb-continuity/`, program Git workspaces, gym transcripts | Keep; require concise indexes plus retrievable raw evidence. |
+| Durable knowledge and resumable work | Portal, `memory/`, one `PROGRESS.md`, bounded context assembly | Keep sources separate; retrieve only decision-relevant records. |
 | Planner / maker / checker separation | lifecycle phases, specialist roles, validator/report-writer, provider acceptance tests | Keep; checker must be independent where practical. |
-| Deterministic middleware and permissions | provider write guards, checkpoint hooks, MCP/API authorization | Keep enforcement outside the self-edit loop. |
+| Deterministic middleware and permissions | provider write guards, MCP/API authorization | Keep enforcement outside the self-edit loop. |
 | Progressive skill/tool loading | curated Codex catalog, lazy references, link-repair generator | Keep; automatic link repair prevents silent capability loss. |
-| Observability as source of truth | gym scorecards/transcripts, portal records, continuity state | Improve the contract: retain terminal verifier cause and causal mechanism. |
+| Observability as source of truth | gym scorecards/transcripts, portal records, Current Work State | Keep the cursor human-readable; detailed evidence stays in Portal. |
 | Candidate lineage and conservative promotion | self-harness prompt and self-improve log | Add held-in/held-out acceptance and protected evaluator/runner/model. |
-| Parallel independent work | claimed tasks, swarm leases, native agent threads | Use only for independent work; isolate writes and aggregate explicitly. |
+| Parallel independent work | Portal claims and native agent threads | Use only for independent work; workers return focused results for lead review. |
 | HITL approval and circuit breakers | approval gates, stop/continuation limits, scope/submit gates | Preserve for live bounty actions; unattended loops remain bounded. |
 
 ## Implemented from this review

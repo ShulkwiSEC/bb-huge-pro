@@ -110,9 +110,7 @@ If the brand site is unreachable or has no usable image, fall back to
 ```
 bb_update_program(id=<program_id>, logo_url="/static/logos/<handle>.<ext>")
 ```
-Do this **before** the workspace step: `bb_update_program` (a program PATCH) can
-clobber `.bb-hunt-progress`, so set the logo while the progress file is still the
-fresh managed default.
+Set the logo before continuing with workspace setup so the program record is complete.
 
 ## 9. Scaffold the hand-written workspace layer
 `bb-init-workspace.py` defaults to `http://127.0.0.1:5500`. **Pass the portal URL and

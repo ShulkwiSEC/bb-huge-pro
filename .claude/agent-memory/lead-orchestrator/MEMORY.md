@@ -1,7 +1,6 @@
 # Lead orchestrator memory
 
-- The portal and per-program continuity files are lifecycle truth; chat is not.
-- [Continuity simplification](lesson_continuity_simplification.md) — every `.claude/rules/*.md` auto-loads into every session regardless of `@`-imports; check for an existing home before adding a new one. boulder.md (duplicate goal state machine) deleted 2026-09-17, commit 6ede459.
+- Portal owns project facts, Memory owns reusable knowledge, and `PROGRESS.md` owns the compact execution state; chat is not durable truth.
 - Route through `.claude/coordinators.json` and `.claude/rules/orchestration.md`.
 - Formatting-rule changes require re-dispatching affected stored reports.
 - [Program workspace init](program_workspace_init.md) — workspace lives at `programs/<slug>/` (portal auto-creates it), never `programs/workspaces/<slug>/`; use `bb-init-workspace.py` for the hand-written files.
@@ -10,7 +9,7 @@
 - [Persist auth sessions](feedback_persist_auth_sessions.md) — authenticated-hunting forks must call bb_save_session right after login or the next fork can't resume.
 - [Flagyard/Tuwaiq shared auth](project_flagyard_tuwaiq_shared_auth.md) — Flagyard (prog 5) auth runs through Tuwaiq's Keycloak (sso.tuwaiq.edu.sa); curl registration there is unreliable as of 2026-08-30, check for an existing session first.
 - [Self-register accounts](feedback_self_register_accounts.md) — dont stop to ask the operator for a target login; use bb_provision_identity/bb_read_inbox. Self-registration is always available (gate removed 2026-09-11).
-- [Portal ops: URL & gate](portal_ops_url_and_gate.md) — portal is on :5500 not 5000; self-registration gate removed 2026-09-11; program PATCH clobbers .bb-hunt-progress (back it up).
+- [Portal ops: URL & gate](portal_ops_url_and_gate.md) — portal is on :5500 not 5000; self-registration gate removed 2026-09-11; workspace updates preserve `PROGRESS.md`.
 - [Init-workspace env](tool_init_workspace_env.md) — bb-init-workspace.py defaults to :5000 and 404s; pass BB_HUGE_URL=:5500 + DEV_KEY in subprocess env.
 - [Program logo url](feedback_program_logo_url.md) — program init must set a REAL self-hosted brand logo (app/static/logos/<slug>), not a favicon/expiring avatar; scrape site if platform avatar is the shared generic default.
 - [oh-my-ctf prior art](reference_oh_my_ctf_prior_art.md) — /data/Work/oh-my-ctf is the built-out CTF version; reuse its tri-harness sync, dynamic prompt (providers/instructions.py), file-based goal stack, and cognitive-purpose memory. Full: documentations/sdk-references/.
@@ -30,9 +29,8 @@
 - [Pattern Intelligence removed](project_pattern_intelligence_removed.md) — subsystem fully deleted 2026-09-15 (commit b72cb46); do NOT call bb_match_patterns/bb_*_pattern* — replaced by technology-first memory (memory/technologies/, memory/programs/).
 - [KB ingestion](tool_kb_ingestion.md) — `python3 scripts/ingest_corpus.py <git-url>` vendors any Markdown KB into memory/kb/ (sharded index, graphify-queryable); AllAboutBugBounty/HowToHunt/PayloadsAllTheThings ingested (commits d1367cb, 341f067).
 - [bb-gym training/eval](tool_bb_gym.md) — `python3 scripts/bb_gym.py run-all` scores claude/codex/opencode headless on the bug-bounty lifecycle (curriculum + post-exploitation refs + local vulnerable range); all 3 READY first run (commit d863b20). Continuous loop: `scripts/bb_train.py --run` + `TRAIN.md`.
-- [Semantic checkpoints](feedback_semantic_checkpoints.md) — native Goal mode owns continuation; checkpoint exact state only at meaningful transitions or before compaction/handoff/yield. Hooks never infer mission state or steer hunting.
 - [Harness integrity](reference_harness_integrity.md) — claude/codex/opencode are fully independent harnesses (own namespace, never borrow another's); .claude=source, .codex/.opencode=regenerated copies with paths rewritten; opencode now has its own skills/hooks/references (commit 6ea899c). Rule: .claude/rules/harness-integrity.md.
 - [Codex skills.config is global-only](reference_codex_skills_config_global_only.md) — project `.codex/config.toml` skills.config is a no-op (only global ~/.codex or -c honors it); removed the 294-entry dead block 2026-09-13. Budget warning is NOT benign (corrected 2026-09-14): list cap = 2% of context / 8KB unknown; over budget Codex strips ALL descriptions + omits ~19-28 skills. Fix = materialize fewer skills into `.codex/skills` (.claude/skills is not a Codex root); progressive disclosure keeps explicitly-named skills loadable.
 - [Codex custom prompts](reference_codex_prompts.md) — repo source at .codex/prompts/, activate with scripts/install_codex_prompts.py -> ~/.codex/prompts/ (Codex reads global only); /prompts:self-improve is the self-development cycle (commit 5d51096).
 - [Recon engine tool gotchas](project_recon_engine_tool_gotchas.md) — go tools live at ~/.go/bin (not ~/go/bin); /usr/bin/httpx on Kali is a different tool; amass needs interactive sudo; graphify doesn't index .jsonl; programs/<slug>/graphify-out is a symlink to the shared root — never `graphify update` it directly. Fixed commits 6817986, a180800 (2026-09-18/19).
-- [Parallel dev-agent file collision](feedback_parallel_dev_agents_file_collision.md) — disjoint .py scopes still collide on shared CHANGELOG/docs/MEMORY.md when 2+ system-build agents run concurrently without worktree isolation; use bb-continuity swarm or serialize.
+- [Parallel dev-agent file collision](feedback_parallel_dev_agents_file_collision.md) — disjoint .py scopes still collide on shared CHANGELOG/docs/MEMORY.md when 2+ system-build agents run concurrently without worktree isolation; serialize shared-file edits or use ordinary Git worktrees for independent implementation tasks.

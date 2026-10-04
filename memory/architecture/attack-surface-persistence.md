@@ -24,7 +24,7 @@ portal restart re-running `ensure_program_workspace` for every `Program` row —
 three managed blocks, not this section — `--force` would have clobbered hand-edited
 Scope.txt/Policy.txt/README.md too).
 
-`recon-agent`'s "never write portal/progress/continuity state" boundary is scoped to
+`recon-agent`'s "never write portal or shared current-work state" boundary is scoped to
 findings/lifecycle, not discovered-surface state — it may still never touch findings.
 
 See [[program-workspaces]], [[reference_harness_integrity]] (agent-memory), and the MCP

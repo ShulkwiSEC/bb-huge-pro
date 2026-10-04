@@ -142,11 +142,11 @@ repeatable batch with explicit inputs/aggregation/stop-conditions. One item → 
 Helpers may not spawn children, claim work, mutate lifecycle, contact platforms, or submit.
 
 ## Level 1 — Start & route (session start)
-1. Read `bb_get_config`, program brief, scope/policy, continuity files.
-2. Apply answered Inbox replies tied to *pending* IDs in `.bb-hunt-progress`
+1. Read `bb_get_config`, program brief, scope/policy, and `PROGRESS.md`.
+2. Apply answered Inbox replies tied to pending IDs in `PROGRESS.md`
    (`bb_list_inbox(status="answered")`).
-3. Run **one** targeted `graphify query` for the program+task; open only cited notes; record the
-   query + notes in `.bb-hunt-progress`.
+3. Run **one** targeted `graphify query` for the program+task; open only cited notes. Keep only
+   decision-critical note references in `PROGRESS.md`.
 4. Read the relevant queue summary; do only enough inspection to classify the work.
 5. Ensure authenticated work has a live identity/session first (dispatch `identity-manager` if not).
 
@@ -174,7 +174,8 @@ endpoint + class + identity + variant
 
 An active surface is exhausted only when every active endpoint has at least one required coverage
 check and every required check is `passed`, `failed`, or `not_applicable`. `planned`, `testing`, or
-`blocked` is unfinished. Evidence is captured per test; prose and memory are batched at checkpoints.
+`blocked` is unfinished. Evidence is captured per test; update `PROGRESS.md` only when the
+material state or next action changes.
 
 ## Level 2 — Specialist dispatch + handoff
 The lead passes a task-scoped prompt (never credentials, unrestricted session material, unrelated
@@ -193,7 +194,8 @@ mutation accounting. Merge by proof, not consensus; send deficient work back to 
 ## Level 3 — A specialist SOP (example: recon)
 Fingerprint → choose the narrowest specialist tool at lowest useful intensity → save
 machine-readable output → manually verify candidates → log evidence/observations to the portal →
-record the exact command/version/objective/artifact in continuity. `.claude/rules/scriptkid.md`:
+record the exact command/version/objective/artifact in Portal evidence or Memory when reusable; put
+only a critical reference in `PROGRESS.md`. `.claude/rules/scriptkid.md`:
 scanner output is a lead, never a finding. (Recon-agent caps nuclei to one pass — no
 rate-escalating reruns.) Each specialist has its own SOP; recon shown as the pattern.
 

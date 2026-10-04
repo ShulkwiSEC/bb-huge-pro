@@ -173,8 +173,8 @@ Then autofill everything else as "unknown" and save context.
 — never nested under a `workspaces/` subfolder** — and writes the *managed*
 files. New v2 workspaces receive canonical `CONTEXT.md`, thin
 `CLAUDE.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, the shared
-`agent-modules` symlink, `.git/`, `.gitignore`, continuity/progress files, and
-symlinks to `bb-continuity`, every provider harness, `.mcp.json`, `memory/`, and
+`agent-modules` symlink, `.git/`, `.gitignore`, `PROGRESS.md`, and
+symlinks to `bb-context`, every provider harness, `.mcp.json`, `memory/`, and
 `graphify-out/`. Never hand-write or `cp` these managed files. Existing legacy
 workspaces remain legacy until explicitly migrated.
 

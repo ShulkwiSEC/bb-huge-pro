@@ -30,7 +30,7 @@ package-local recipes and evidence contract.
 For a known program:
 
 1. `bb_get_program_brief(program_id)`.
-2. `bb_session_resume(...)` or continuity state.
+2. `bb_session_resume(...)` for Portal changes and `PROGRESS.md` for the work cursor.
 3. apply answered operator requests relevant to this program/branch.
 4. verify current field, scope/policy, and identity/session.
 5. `bb_check_existing_work(...)` for the intended workflow/hypothesis.
@@ -100,5 +100,5 @@ Before yielding:
 - negative hypotheses are closed with the reason;
 - confirmed candidates have required evidence refs;
 - open branches have an owner or are released/parked;
-- continuity contains one executable next action per active branch;
+- `PROGRESS.md` contains one executable next action; active branch details live in Portal records;
 - no external submission or operator-gated action was taken without approval.

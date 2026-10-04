@@ -9,7 +9,7 @@ For state a hunting agent reuses across sessions (tokens, cookies, login creds),
 the operator finds a **plaintext file in the program workspace** friendlier than an
 MCP tool call — the agent just `cat`s/greps it, consistent with how coding agents
 work and with the repo's existing file interfaces (CLAUDE.md, goal stacks,
-`.bb-hunt-progress`).
+`PROGRESS.md`).
 
 **Why:** operator said giving the agent a workspace file to hold the token/etc is
 "more friendly," citing agent/Claude-Code principles. Files are the native agent

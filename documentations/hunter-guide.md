@@ -90,9 +90,9 @@ Start your agent from the root or a program workspace, then type:
 ```text
 /bb-huge
 
-Start an authorized bug bounty hunt for <PROGRAM_NAME>. Resume from
-.bb-hunt-progress. Read CLAUDE.md, CLAUDE.local.md, scope.yaml, Scope.txt,
-Policy.txt, and both progress files. Query the bb-huge brief for program ID 1.
+Start an authorized bug bounty hunt for <PROGRAM_NAME>. Read
+PROGRESS.md, CLAUDE.md, CLAUDE.local.md, scope.yaml, Scope.txt, and
+Policy.txt. Query the bb-huge brief for program ID 1.
 Work only on the explicitly authorized scope, and record observations,
 recon, evidence, hypotheses, and findings in bb-huge as you work.
 ```
@@ -128,13 +128,15 @@ claude  # or: codex / opencode
 ## Daily Hunt Loop
 
 1. Start in the program workspace, load `/bb-huge`.
-2. Read managed/local instructions, scope, policy, and progress ledger.
+2. Read managed/local instructions, scope, policy, and `PROGRESS.md`.
 3. Query `bb_get_program_brief(program_id=...)` before investigating.
 4. Check answered Inbox messages for saved request IDs, then apply the operator reply.
 5. Capture weak signals as **observations**, promote testable leads to **hypotheses**, create a **finding** only after reproducible evidence.
 6. Use `bb_attach_http_pair` immediately after a meaningful request/response.
 7. Run the `report-writer` agent for submission-ready reports.
-8. Update `.bb-hunt-progress` before ending the session.
+8. Update `PROGRESS.md` before ending the session with only the goal, completed work, decisions,
+   open questions, blockers, next action, and critical references. Use `bb-context assemble` to
+   prepare bounded packets for delegated work.
 
 **Never expand a wildcard scope by assumption. Report submission requires your explicit approval.**
 

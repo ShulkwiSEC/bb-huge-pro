@@ -32,7 +32,7 @@ class MergeBlockIdempotencyTests(unittest.TestCase):
     def test_all_merge_blocks_are_idempotent(self):
         original = "custom\n"
         for merger in (
-            initws.merge_continuity_block,
+            initws.merge_current_work_block,
             initws.merge_script_library_block,
             initws.merge_specialist_pipeline_block,
             initws.merge_recon_navigation_block,

@@ -43,7 +43,7 @@ If two rules in the same priority level contradict:
 .opencode/rules/
 ├── orchestration.md    ← P4 (core): routing, delegation, thinking protocol
 ├── reporting.md        ← P4 (core): report format, PoC scripts, evidence
-├── handoffs.md         ← P4 (core): handoff contract, reasoning trail
+├── handoffs.md         ← P4 (core): handoff contract, decision context
 ├── hooks.md            ← P4 (core): lifecycle hooks, scope/evidence guards
 ├── harness-integrity.md← P4 (core): use your own harness namespace, never another provider's
 ├── memory.md           ← P5 (domain): memory discipline, graphify

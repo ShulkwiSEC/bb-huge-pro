@@ -1,6 +1,6 @@
 ---
 title: bb-continuity swarm tests leak worktrees outside their tempdir, causing intermittent CI-style flakiness
-status: proposed
+status: superseded
 provider: all
 reported: 2026-09-17
 inbox_id: none
@@ -50,6 +50,10 @@ Likely file: `tests/test_continuity.py`. Consider also making
 `bb-continuity swarm create`'s worktree path test-injectable (env var or
 `--worktree-root`) so tests don't need `/tmp` write access at all.
 
+This proposal is superseded: the continuity swarm implementation and its tests were
+removed as part of the replacement architecture. The historical worktree cleanup is no
+longer an active acceptance requirement.
+
 ## Acceptance checks
 - [ ] `/tmp/.bb-worktrees/` is empty before and after a full `pytest tests/test_continuity.py` run
 - [ ] `pytest tests/test_harness_parity.py tests/test_workspaces.py tests/test_continuity.py -q` run 10x back-to-back with zero failures
@@ -61,3 +65,4 @@ Likely file: `tests/test_continuity.py`. Consider also making
   set for now (kept `test_harness_parity.py` + `test_workspaces.py`, both
   deterministic across repeated runs today). Next: someone add the teardown
   cleanup, then re-add `test_continuity.py` to the hook's fast set.
+- 2026-10-04: Superseded by removing the worker worktree/continuity subsystem; focused replacement tests now cover bounded context and workspace migration.

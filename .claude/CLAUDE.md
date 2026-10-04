@@ -25,16 +25,17 @@ documentation, skill, or memory changes with `memory/rebuild.sh`.
 Full architecture (repo-wide + per-program, how to write/query/rebuild):
 see `.claude/rules/memory.md`.
 
-## Durable execution loop
+## Durable execution and context assembly
 
 @.claude/provider-contexts/specialist.md
 
 Apply `.claude/rules/orchestration.md`: Observe → Orient → Decide → Act → Verify.
-Run `./bb-continuity status` / read `.bb-continuity/HEAD` before program work to
-resume. Checkpoint exact observed state with `bb-continuity add` and
-`bb-continuity commit` at meaningful milestones and before compaction, handoff, or
-yield—not after every request. Native Goal mode owns continuation; hooks never
-inject hunting directions (see `memory.md` §Persistent execution cursor).
+Read `PROGRESS.md` and reconcile its next action with Portal state before
+resuming. Update the compact state at meaningful changes and before compaction,
+handoff, or yield. Assemble delegated task context from the state and explicitly
+retrieved relevant Portal/Memory excerpts with `bb-context assemble --task ...
+--token-budget ...`; do not pass transcripts or bulk sources. Native Goal mode
+owns continuation; hooks never inject hunting directions.
 The workspace `.git/` versions artifacts separately and Git commits require operator
 authorization. Claim each task before parallel dispatch, renew long claims with the
 same owner, and yield only with an explicit terminal state and resumable next action.

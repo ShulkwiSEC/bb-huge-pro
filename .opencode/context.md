@@ -22,9 +22,9 @@ and hooks only from your own `.opencode/` harness — never another provider's (
 
 ## Execution
 
-Use the shared ReAct/OODA Observe → Orient → Decide → Act → Verify/checkpoint cycle. For
-active terminal objectives, recover durable state and continue bounded,
-evidence-producing iterations until an explicit terminal/checkpoint state in
+Use the shared ReAct/OODA Observe → Orient → Decide → Act → Verify cycle. For
+active terminal objectives, recover Current Work State and continue bounded,
+evidence-producing iterations until an explicit terminal state in
 `orchestration.md` applies: `completed`, `awaiting_input`, `stopped`, or
 `safety_stop`.
 
@@ -35,12 +35,11 @@ dispatch. Use at most three workers for independent task keys with disjoint
 write paths. Re-call `bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
-Run `./bb-continuity status` at resume and read `.bb-continuity/HEAD` before work,
-then use `add --state` and `commit --actor opencode --message <reason>` before
-compaction, handoff, or yield. Reload and merge on a stale-head conflict. Use native Git only for durable workspace
-artifacts and never Git-commit without explicit operator authorization.
-Update `.bb-hunt-progress` and its JSONL compatibility ledger after meaningful results,
-handoffs, claim changes, and before yielding. Verify evidence and provider
+Read `PROGRESS.md` at resume, reconcile its next action against Portal state,
+and update it at meaningful transitions and before compaction, handoff, or yield.
+Use `bb-context assemble` with an explicit task and token budget before dispatching
+focused work. Use native Git only for durable workspace artifacts and never
+Git-commit without explicit operator authorization. Verify evidence and provider
 mutations before accepting a handoff. Scope, safety, secret handling, and
 operator approval gates always apply; external submission requires explicit
 operator approval.

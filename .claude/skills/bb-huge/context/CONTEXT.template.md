@@ -1,6 +1,6 @@
 # Authorized Bug Bounty Agent Context — {{PROGRAM_NAME}}
 
-> bb-huge context architecture v2.1 — hunting-first, evidence-driven, shared lazy-loaded support.
+> bb-huge context architecture v3 — bounded task context, hunting-first, shared lazy-loaded support.
 > This is the canonical program execution context. Provider entry files are bootstrap shims.
 
 ## Program
@@ -20,15 +20,15 @@ This workspace is for authorized bug-bounty/security testing of this program onl
 ### Out of scope
 {{SCOPE_OUT}}
 
-`scope.yaml`, `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, and current portal state override stale prose. Before a target-network action, validate the destination/redirect host against canonical scope. Re-check when the destination, relevant trust boundary, or scope changes. Local file, memory, portal, and continuity reads do not require repeated scope reads.
+`scope.yaml`, `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, and current portal state override stale prose. Before a target-network action, validate the destination/redirect host against canonical scope. Re-check when the destination, relevant trust boundary, or scope changes. Local file, Memory, Portal, and Current Work State reads do not require repeated scope reads.
 
 ## Program policy
 {{PROGRAM_POLICY}}
 
 ## Always-on execution contract
-- Start/resume from `.bb-continuity/HEAD` and the exact current `next_action`; use the provider-neutral resume checklist in the active harness's `skills/bb-huge/references/interactive-session-resume.md` when orientation is needed.
+- Start/resume from `PROGRESS.md` and verify its next action against current Portal records; use `bb-context assemble` to build each delegated task packet from the state and explicitly retrieved relevant sources.
 - Keep an operator-supplied terminal objective active across turns. A missing session, CAPTCHA, tool failure, empty queue, or blocked endpoint pauses only that branch; rotate to independent in-scope work. Do not declare the hunt complete/exhausted without verified success or explicit operator approval.
-- The top-level session is the lead orchestrator. Claim work before delegation; parallelize only independent, already-scoped hypotheses.
+- The top-level session is the lead orchestrator. Claim work before delegation; parallelize only independent, already-scoped hypotheses. Workers return focused evidence; the lead integrates validated results.
 - Read local scope/policy before active testing. Never expand wildcard scope by assumption.
 - Persist decision-relevant attack surface to the portal; capture observations first, promote falsifiable hypotheses, and create one evidence-backed finding per report.
 - Need a target login/session? Read `secrets.md` only when required and update identities/sessions through the supported portal tools; do not hand-edit the mirror.

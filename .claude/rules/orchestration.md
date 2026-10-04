@@ -1,7 +1,7 @@
 # Orchestration
 
 The top-level session is the **lead orchestrator**. It owns routing, work claims,
-program continuity, cross-specialist review, operator questions, and the final
+Current Work State, cross-specialist review, operator questions, and the final
 summary. It does not perform specialist hunting or write reports inline when a
 matching primary specialist exists in `.claude/coordinators.json`.
 
@@ -25,8 +25,8 @@ Use one evidence-driven cycle for every meaningful branch. OODA supplies the
 decision discipline; ReAct supplies the tool-feedback loop. Record concise
 decisions and evidence, not private token-by-token reasoning.
 
-1. **Observe / Thought:** load the durable cursor, current record, scope/policy,
-   prior attempts, and newest tool result. State the material facts and unknowns.
+1. **Observe / Thought:** read `PROGRESS.md`, the relevant Portal record,
+   scope/policy, and newest tool result. State material facts and unknowns.
 2. **Orient:** compare the observation with the objective and success criteria.
    Name assumptions and at least one plausible alternative explanation. Check
    for existing work before creating or dispatching anything.
@@ -36,8 +36,8 @@ decisions and evidence, not private token-by-token reasoning.
 4. **Act:** execute the smallest safe tool call or delegated task. Treat the
    returned observation as input to a new cycle, not as proof by itself.
 5. **Verify:** decide what the result proves and persist evidence + record
-   mutations to the portal. At a meaningful milestone, checkpoint the complete
-   observed cursor through `bb-continuity`; do not checkpoint after every request.
+   mutations to the portal. When the next action or material state changes, update
+   `PROGRESS.md` with the compact current state; do not log every request.
 
 Do the full cycle before a new branch, dispatch, mutation, or verdict. Closely
 related read-only calls may share one cycle. Never repeat an unchanged action
@@ -91,31 +91,30 @@ When the operator explicitly gives a terminal, long-running objective and the
 provider exposes native Goal mode or a goal tool, start that goal immediately
 with the operator's outcome as its completion criterion. In Codex, use `/goal`
 in an interactive CLI/IDE session or `create_goal` when that tool is available.
-The native goal owns turn continuation; the continuity store owns recovery
-across compaction, interruption, and later sessions.
+The native goal owns turn continuation; `PROGRESS.md` owns recovery across
+compaction, interruption, and later sessions.
 
-At loop entry, run `./bb-continuity status` (or `scripts/bb-continuity status`
-at repository root) and load its checkpoint to resume. At meaningful state
-transitions and before compaction, handoff, or yield, stage the complete observed
-state with `bb-continuity add` and commit it with `bb-continuity commit`. Do not
-checkpoint after every request. If another provider moved `HEAD`, reload and merge
-independent results before continuing. Inside a swarm worktree the CLI selects the
-worker ref from `.bb-worktree.json` and never advances aggregate `HEAD`; only the
-lead works from the canonical program directory and integrates reviewed branches.
+At loop entry, read `PROGRESS.md` and reconcile it with current Portal records.
+At meaningful state transitions and before compaction, handoff, or yield, replace
+the file with the compact current work state. It contains the current objective,
+completed work, decisions, open questions, blockers, next action, and critical
+references—not a transcript or complete attempt history. The lead verifies worker
+results against authoritative Portal records and integrates validated outcomes.
 
 For an active terminal objective, repeat this bounded loop without waiting for
 another prompt while safe, independent work remains:
 
 ```text
-recover durable state → select unclaimed work → claim → dispatch/act
-→ verify → checkpoint → renew or release claim → select next work
+read Current Work State → select unclaimed work → claim → assemble bounded context
+→ dispatch/act → verify → update Current Work State → renew or release claim → select next work
 ```
 
 The loop is persistent, not infinite. Each iteration must change durable state,
 produce new evidence, or eliminate a recorded branch. Two equivalent failures
 trigger re-orientation; a third no-progress attempt closes that branch with a
 dead-end record and rotates elsewhere. Provider turn, context, time, or budget
-limits create a checkpoint and resume cursor, not a false success verdict.
+limits create a concise Current Work State update and fresh-session resume, not a
+false success verdict.
 
 Terminate only with one explicit state: `completed` (success criteria verified),
 `awaiting_input` (all executable branches require recorded operator input),
@@ -175,12 +174,16 @@ reasoning is rejected.
 
 ## Start and route
 
-1. Read `bb_get_config`, the program brief, scope/policy, and continuity files.
+1. Read `bb_get_config`, the program brief, scope/policy, and `PROGRESS.md`.
    Check answered Inbox messages for the program and lead identity, then apply
-   only replies tied to pending IDs in continuity.
+   only replies tied to pending IDs in Current Work State.
    Run a targeted `graphify query` for the program and task, open only the cited
    notes, and include those note paths in the specialist handoff. Then read the
-   relevant queue summary and do only enough inspection to classify the work.
+   relevant queue summary and do only enough inspection to classify the work. Retrieve only
+   task-relevant Portal and Memory material; assemble the bounded context for
+   each meaningful new task with `bb-context assemble` and an explicit token
+   budget. Include only selected excerpts, critical evidence references, user
+   constraints, and the expected result; do not pass conversation history.
 2. Choose one primary owner:
    - `recon-agent`: in-scope discovery and attack-surface inventory.
    - `identity-manager`: establish/maintain authenticated access — self-register
@@ -258,7 +261,7 @@ and preserve the mission as awaiting input; do not declare it blocked, complete,
 exhausted, or finished. Mission termination requires verified completion,
 explicit operator approval to stop, expired authorization, or a scope/policy/
 safety/legal boundary that makes every remaining action impermissible. Ending a
-provider turn is only a continuity checkpoint.
+provider turn is only a temporary yield; update Current Work State before it ends.
 
 ## Queue loop
 
@@ -266,12 +269,12 @@ For each independent item:
 
 1. `bb_get_next_work_item(kind, program_id)`.
 2. `bb_claim_work_item(kind, id, claimed_by=<stable session identity>)`.
-3. Dispatch the matching owner with the full item, compact program brief, exact
-   scope constraints, relevant artifact paths, the handoff contract, and the
-   reasoning trail: prior observations/hypotheses about this target, what has
-   been tried and failed (dead-end avoidance), confidence level of the current
-   signal, and any alternative explanations for observed behavior. The specialist
-   reasons from this context rather than starting from scratch.
+3. Dispatch the matching owner with the bounded task packet, exact scope
+   constraints, relevant artifact paths, the handoff contract, and any verified
+   prior result or reusable dead-end lesson that changes the next action. Include
+   the confidence and material alternative explanation when they affect the
+   decision. Omit detailed reasoning history and failed attempts without a
+   reusable lesson.
 4. Review the returned evidence and permitted portal mutation.
 5. Renew a long-running claim by calling `bb_claim_work_item` again with the
    same identity after each meaningful result and before 30 minutes elapse.
@@ -281,7 +284,7 @@ For each independent item:
 Never place credentials, unrestricted session material, unrelated PII, or raw vault
 secrets in an agent prompt. Give specialists the minimum task-scoped access they need.
 Persist durable findings/claims/evidence to the portal (the source of truth — chat
-history is not). Checkpoint the complete execution cursor before handoff or yield.
+history is not). Update the compact Current Work State before handoff or yield.
 Apply the end-of-task memory step in `.claude/rules/memory.md` (write a durable note
 only when a session produced reusable knowledge, then rebuild + retrieval-query).
 

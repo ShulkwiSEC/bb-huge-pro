@@ -1,34 +1,33 @@
-# Continuity module
-Load on resume, compaction, handoff, yield, or concurrent work.
+# Current work and context assembly
 
-## Versioned continuity
-Run `./bb-continuity status` before acting after a resume/handoff. Treat its checkpoint as the concurrency-protected execution cursor and portal records as operational truth.
+`PROGRESS.md` is the only editable execution state. It is a compact, human-readable snapshot,
+not a transcript or event log. Keep only the current goal, completed work, important decisions,
+open questions, blockers, next action, and critical references. Preserve an attempt only when it
+changed future execution or produced a reusable lesson; reusable lessons go in Memory.
 
-Before compaction/handoff/yield, stage complete compact state with:
+At resume, read `PROGRESS.md`, verify the next action against current Portal records, then
+retrieve only the specific Portal and Memory material that action needs. Before a delegated task,
+assemble its bounded packet:
 
 ```bash
-./bb-continuity add --state <state.json>
-./bb-continuity commit --actor <provider> --message <reason>
+./bb-context assemble --task "<exact objective or next action>" --token-budget 4000 \
+  --source portal:<record-ref>=<retrieved-excerpt.md> \
+  --source memory:<note-ref>=<retrieved-excerpt.md>
 ```
 
-A HEAD conflict means reload and merge, never overwrite.
+The assembler includes the complete current work state, ranks and deduplicates explicitly retrieved
+source paragraphs using the exact task, filters unrelated material, and selects relevant sentences
+when a paragraph will not fit. It rejects an underspecified task or a budget too small for the
+required state. Verify source freshness against current Portal records before retrieval. Token
+counts are estimates; keep the budget below the selected model's actual context limit. It does not
+fetch records, infer freshness, or authorize actions. Retrieve from Portal API/MCP and Memory/Graphify first.
 
-The workspace `.git/` versions durable artifacts; Git commits still require explicit operator authorization and are separate from continuity commits.
-
-`.bb-hunt-progress*` is a human-readable compatibility view, not a second source of truth. Update it only after meaningful attempts, and append concise evidence events without secrets/raw dumps.
-
-## Resume contract
-Resume from the checkpoint's exact `next_action`. Do not restart broad recon, reread all memory, or reconstruct the session from chat unless the checkpoint is missing/corrupt.
+When the session becomes noisy or is handed off, write a concise replacement `PROGRESS.md`,
+extract reusable knowledge to Memory, and start a fresh session from that state plus newly retrieved
+relevant sources. Do not preserve chat history, raw tool output, or a detailed reasoning trail.
 
 ## Handoff packet
-A handoff should contain only:
-- provider/session owner;
-- target/workflow and identity/role;
-- hypothesis ID/claim;
-- scope constraints;
-- evidence refs for control/variant;
-- last decision;
-- exact next test;
-- blocker, if any.
 
-No broad credentials, raw histories, or pasted logs.
+Use `bb-context assemble` and include only the task, relevant Portal/Memory excerpts, scope
+constraints, critical evidence references, user constraints, blocker, and expected result. The lead
+integrates validated worker results into the Portal, Memory when reusable, and `PROGRESS.md`.
