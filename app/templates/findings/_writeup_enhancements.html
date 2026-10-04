@@ -3,8 +3,32 @@
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.18.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous" onload="document.querySelectorAll('.writeup-content').forEach((node) => renderMathInElement(node, {throwOnError:false}))"></script>
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.17.0/dist/mermaid.esm.min.mjs';
-  mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: { primaryColor: '#14141f', primaryTextColor: '#e8e8f2', primaryBorderColor: '#7c6af5', lineColor: '#6b6b8a', secondaryColor: '#1c1c2b', tertiaryColor: '#0d0d18', fontFamily: 'Inter, sans-serif' } });
-  mermaid.run({ querySelector: '.writeup-content .mermaid' });
+  const diagrams = [...document.querySelectorAll('.writeup-content .mermaid')];
+  diagrams.forEach((node) => { node.dataset.diagramSource = node.textContent; });
+  function renderDiagrams() {
+    const styles = getComputedStyle(document.documentElement);
+    const color = (name) => styles.getPropertyValue(name).trim();
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      themeVariables: {
+        primaryColor: color('--bg3'),
+        primaryTextColor: color('--text'),
+        primaryBorderColor: color('--accent'),
+        lineColor: color('--muted'),
+        secondaryColor: color('--border'),
+        tertiaryColor: color('--bg2'),
+        fontFamily: 'Inter, sans-serif'
+      }
+    });
+    diagrams.forEach((node) => {
+      node.textContent = node.dataset.diagramSource;
+      node.removeAttribute('data-processed');
+    });
+    mermaid.run({ nodes: diagrams });
+  }
+  renderDiagrams();
+  window.addEventListener('bbhuge:themechange', renderDiagrams);
 </script>
 <style>
   .writeup-content { --wu-accent:#a898ff; --wu-good:#4fd1a5; --wu-warn:#ffc942; --wu-danger:#ff4060; --wu-line:rgba(168,152,255,.16); --wu-panel:rgba(7,7,13,.45); }

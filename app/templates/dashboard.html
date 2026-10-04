@@ -1342,23 +1342,35 @@
       });
     }
 
-    // ── Severity & Status exact colors from CSS variables ──
+    const themeColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const isLightTheme = () => document.documentElement.dataset.theme === 'light';
+    const chartGridColor = () => isLightTheme()
+      ? 'rgba(88, 69, 199, 0.12)' : 'rgba(255, 255, 255, 0.03)';
+    const chartTooltip = () => ({
+      backgroundColor: themeColor('--bg3'),
+      titleColor: themeColor('--text'),
+      bodyColor: themeColor('--text'),
+      borderColor: themeColor('--border2'),
+      borderWidth: 1
+    });
+
+    // ── Severity & Status colors ──
     const colors = {
-      critical: '#ff4060',
-      high: '#ff8c38',
-      medium: '#ffc942',
-      low: '#5ab4ff',
-      informational: '#666680',
+      critical: themeColor('--critical'),
+      high: themeColor('--high'),
+      medium: themeColor('--medium'),
+      low: themeColor('--low'),
+      informational: themeColor('--info'),
       discovered: '#888888',
-      debugging: '#ff8c38',
-      confirmed: '#06d6a0',
-      reported: '#a898ff',
-      rewarded: '#00ffb3',
-      denied: '#ff4060',
+      debugging: themeColor('--high'),
+      confirmed: isLightTheme() ? '#08765c' : '#06d6a0',
+      reported: themeColor('--accent2'),
+      rewarded: isLightTheme() ? '#08765c' : '#00ffb3',
+      denied: themeColor('--critical'),
       duplicate: '#666666',
       'n/a': '#555555',
-      accent: '#7c6af5',
-      accent2: '#a898ff'
+      accent: themeColor('--accent'),
+      accent2: themeColor('--accent2')
     };
 
     // Data passed from Flask template
@@ -1413,7 +1425,7 @@
           datasets: [{
             data: values,
             backgroundColor: bgColors,
-            borderColor: '#0d0d18',
+            borderColor: themeColor('--bg2'),
             borderWidth: 3,
             hoverOffset: 4
           }]
@@ -1424,13 +1436,7 @@
           cutout: '76%',
           plugins: {
             legend: { display: false },
-            tooltip: {
-              backgroundColor: '#14141f',
-              titleColor: '#e8e8f2',
-              bodyColor: '#e8e8f2',
-              borderColor: '#282838',
-              borderWidth: 1
-            }
+            tooltip: chartTooltip()
           }
         }
       });
@@ -1461,7 +1467,7 @@
     gradientFill.addColorStop(0, 'rgba(124, 106, 245, 0.35)');
     gradientFill.addColorStop(1, 'rgba(124, 106, 245, 0.0)');
 
-    new Chart(timelineCtx, {
+    const timelineChart = new Chart(timelineCtx, {
       type: 'line',
       data: {
         labels: timelineLabels,
@@ -1474,7 +1480,7 @@
           fill: true,
           backgroundColor: gradientFill,
           pointBackgroundColor: colors.accent2,
-          pointBorderColor: '#07070d',
+          pointBorderColor: themeColor('--bg'),
           pointHoverRadius: 6
         }]
       },
@@ -1483,23 +1489,17 @@
         maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
-          tooltip: {
-            backgroundColor: '#14141f',
-            titleColor: '#e8e8f2',
-            bodyColor: '#e8e8f2',
-            borderColor: '#282838',
-            borderWidth: 1
-          }
+          tooltip: chartTooltip()
         },
         scales: {
           x: {
-            grid: { color: 'rgba(255,255,255,0.03)' },
-            ticks: { color: '#6b6b8a', font: { size: 10, family: 'sans-serif' } }
+            grid: { color: chartGridColor() },
+            ticks: { color: themeColor('--muted'), font: { size: 10, family: 'sans-serif' } }
           },
           y: {
             beginAtZero: true,
-            grid: { color: 'rgba(255,255,255,0.03)' },
-            ticks: { color: '#6b6b8a', precision: 0, font: { size: 10, family: 'sans-serif' } }
+            grid: { color: chartGridColor() },
+            ticks: { color: themeColor('--muted'), precision: 0, font: { size: 10, family: 'sans-serif' } }
           }
         }
       }
@@ -1508,6 +1508,7 @@
     // ── CARD C: PROGRAM & AGENT ACTIVITY (Vertical Bar Chart) ──
     const activityCtx = document.getElementById('activityBarChart').getContext('2d');
     let activityChart;
+    let activityMode = 'agent';
 
     const agentColors = {
       'gemini-cli': '#4285f4',
@@ -1521,6 +1522,7 @@
     };
 
     function renderActivityBar(mode) {
+      activityMode = mode;
       const dataObj = mode === 'agent' ? agentData : fieldData;
       const labels = Object.keys(dataObj).filter(k => dataObj[k] >= 0);
       const values = labels.map(k => dataObj[k]);
@@ -1545,23 +1547,17 @@
           maintainAspectRatio: false,
           plugins: {
             legend: { display: false },
-            tooltip: {
-              backgroundColor: '#14141f',
-              titleColor: '#e8e8f2',
-              bodyColor: '#e8e8f2',
-              borderColor: '#282838',
-              borderWidth: 1
-            }
+            tooltip: chartTooltip()
           },
           scales: {
             x: {
               grid: { display: false },
-              ticks: { color: '#6b6b8a', font: { size: 11 } }
+              ticks: { color: themeColor('--muted'), font: { size: 11 } }
             },
             y: {
               beginAtZero: true,
-              grid: { color: 'rgba(255,255,255,0.03)' },
-              ticks: { color: '#6b6b8a', precision: 0, font: { size: 10 } }
+              grid: { color: chartGridColor() },
+              ticks: { color: themeColor('--muted'), precision: 0, font: { size: 10 } }
             }
           }
         }
@@ -1585,6 +1581,30 @@
         renderActivityBar('field');
       });
     }
+
+    window.addEventListener('bbhuge:themechange', () => {
+      ['critical', 'high', 'medium', 'low', 'informational'].forEach((key) => {
+        colors[key] = themeColor('--' + (key === 'informational' ? 'info' : key));
+      });
+      colors.debugging = colors.high;
+      colors.denied = colors.critical;
+      colors.reported = themeColor('--accent2');
+      colors.confirmed = isLightTheme() ? '#08765c' : '#06d6a0';
+      colors.rewarded = isLightTheme() ? '#08765c' : '#00ffb3';
+      colors.accent = themeColor('--accent');
+      colors.accent2 = themeColor('--accent2');
+      renderDonut(document.getElementById('donut-mode-toggle').value);
+      renderActivityBar(activityMode);
+      timelineChart.data.datasets[0].borderColor = colors.accent;
+      timelineChart.data.datasets[0].pointBackgroundColor = colors.accent2;
+      timelineChart.data.datasets[0].pointBorderColor = themeColor('--bg');
+      timelineChart.options.plugins.tooltip = chartTooltip();
+      ['x', 'y'].forEach((axis) => {
+        timelineChart.options.scales[axis].ticks.color = themeColor('--muted');
+        timelineChart.options.scales[axis].grid.color = chartGridColor();
+      });
+      timelineChart.update();
+    });
 
     // ── DYNAMIC LIST INLINE SEARCH & SEVERITY FILTERING ──
     const gridSearch = document.getElementById('grid-table-search');
