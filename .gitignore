@@ -29,6 +29,7 @@ UPGRADE_EXPLAINER.md
 .tmp
 *tmp
 docs
+.cortexkit
 programs/*
 !programs/README.md
 !programs/AGENTS.md
