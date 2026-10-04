@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}bb-huge{% endblock %} — bb-huge</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('bbhuge_theme') === 'light' ? 'light' : 'dark';
+    } catch (e) {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="icon" type="image/png" href="/static/favicon-96x96.png" sizes="96x96" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
@@ -32,6 +39,8 @@
       --medium:   #ffc942;
       --low:      #5ab4ff;
       --info:     #666680;
+      --positive: #06d6a0;
+      --reward:   #00ffb3;
 
       --sidebar-width: 240px;
     }
@@ -646,6 +655,7 @@
     }
   </style>
   {% block extra_head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 </head>
 <body>
 
@@ -770,14 +780,14 @@
       {% endif %}
       {% if sidebar_confirmed > 0 %}
       <div class="sidebar-stat" title="Confirmed">
-        <span class="stat-icon" style="color:#06d6a0">✅</span>
-        <span class="stat-num" style="color:#06d6a0">{{ sidebar_confirmed }}</span>
+        <span class="stat-icon" style="color:var(--positive)">✅</span>
+        <span class="stat-num" style="color:var(--positive)">{{ sidebar_confirmed }}</span>
       </div>
       {% endif %}
       {% if sidebar_rewarded > 0 %}
       <div class="sidebar-stat" title="Rewarded">
-        <span class="stat-icon" style="color:#00ffb3">💰</span>
-        <span class="stat-num" style="color:#00ffb3">{{ sidebar_rewarded }}</span>
+        <span class="stat-icon" style="color:var(--reward)">💰</span>
+        <span class="stat-num" style="color:var(--reward)">{{ sidebar_rewarded }}</span>
       </div>
       {% endif %}
     </div>
@@ -785,6 +795,10 @@
   </div>
 
   <div class="sidebar-footer">
+    <button class="theme-toggle" data-theme-toggle type="button" aria-label="Light mode" aria-pressed="false" title="Light mode">
+      <span class="theme-toggle-icon" data-theme-icon aria-hidden="true">☀</span>
+      <span class="theme-toggle-label">Light mode</span>
+    </button>
     <a href="{{ url_for('findings.add_finding') }}" class="btn-new-finding" title="Create a new finding" aria-label="Create a new finding">
       <span>📝</span>
       <span>New Finding</span>
@@ -827,6 +841,7 @@
 
 <span id="fragment-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>
 <script src="{{ url_for('static', filename='js/live-fragments.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 {% block extra_scripts %}{% endblock %}
 
 <script>

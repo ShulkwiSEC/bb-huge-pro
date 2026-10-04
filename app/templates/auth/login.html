@@ -4,6 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>bb-huge — Login</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('bbhuge_theme') === 'light' ? 'light' : 'dark';
+    } catch (e) {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  </script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -142,8 +149,17 @@
       animation: cardSlide 0.3s ease-out;
     }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <style>
+    .login-theme-toggle { position: fixed; top: 20px; right: 20px; z-index: 2; width: auto; }
+    html[data-theme="light"] .error { color: var(--critical); }
+  </style>
 </head>
 <body>
+  <button class="theme-toggle login-theme-toggle" data-theme-toggle type="button" aria-label="Light mode" aria-pressed="false" title="Light mode">
+    <span class="theme-toggle-icon" data-theme-icon aria-hidden="true">☀</span>
+    <span class="theme-toggle-label">Light mode</span>
+  </button>
   <div class="login-wrap">
     <div class="logo">bb<span>-</span>huge 🤗</div>
     <div class="tagline">bug bounty hub</div>
@@ -159,5 +175,6 @@
       </form>
     </div>
   </div>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 </body>
 </html>
