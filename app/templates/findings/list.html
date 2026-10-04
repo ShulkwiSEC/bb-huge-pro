@@ -1,158 +1,42 @@
 {% extends "base.html" %}
 {% block title %}Findings{% endblock %}
-
-{% block extra_head %}
-<style>
-  .filters {
-    background: var(--bg2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px 20px;
-    margin-bottom: 20px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: flex-end;
-  }
-  .filter-group { display: flex; flex-direction: column; gap: 4px; }
-  .filter-group label { margin-bottom: 0; }
-  .filter-group input,
-  .filter-group select {
-    width: auto;
-    min-width: 130px;
-    padding: 7px 10px;
-    font-size: 13px;
-    transition: border-color 0.2s;
-  }
-  .filter-actions { display: flex; gap: 6px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
-  .count-badge {
-    background: rgba(124,106,255,.15);
-    color: var(--accent2);
-    padding: 3px 10px;
-    border-radius: 5px;
-    font-family: var(--mono);
-    font-size: 12px;
-  }
-  .finding-title a {
-    color: var(--text);
-    text-decoration: none;
-    font-weight: 500;
-  }
-  .finding-title a:hover { color: var(--accent2); }
-  .cwe-tag {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .cvss-val {
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .cvss-critical { color: var(--critical); }
-  .cvss-high     { color: var(--high); }
-  .cvss-medium   { color: var(--medium); }
-  .cvss-low      { color: var(--low); }
-  .auto-submit { transition: opacity 0.2s; }
-</style>
-{% endblock %}
-
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/findings-list.css') }}">{% endblock %}
 {% block content %}
-<div class="container">
+{% macro icon(name) %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{% if name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>{% elif name == 'filter' %}<path d="M4 7h16M7 12h10M10 17h4"/>{% elif name == 'chevron' %}<path d="m7 10 5 5 5-5"/>{% elif name == 'download' %}<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>{% elif name == 'sort' %}<path d="M8 4v16m-4-4 4 4 4-4M16 20V4m-4 4 4-4 4 4"/>{% endif %}</svg>{% endmacro %}
+<div class="container findings-page">
+  <header class="findings-heading">
+    <div><h1>Findings</h1><p>Investigate, evaluate, and move findings forward.</p></div>
+    <a href="{{ url_for('findings.add_finding') }}" class="btn btn-primary finding-add"><span aria-hidden="true">+</span> Add Finding</a>
+  </header>
 
-  <div class="page-header">
-    <div class="page-title">Findings</div>
-    <span id="finding-list-count" class="count-badge">{{ findings|length }}</span>
-    <div style="margin-left:auto">
-      <a href="{{ url_for('findings.add_finding') }}" class="btn btn-primary">+ Add Finding</a>
-    </div>
-  </div>
+  <nav class="finding-views" aria-label="Finding views">
+    {% for key, label, hint in [('all', 'All Findings', 'Every finding'), ('active', 'Active / Open', 'Discovered, debugging, confirmed or reported findings'), ('critical-high', 'Critical & High', 'Critical and high severity findings'), ('needs-evaluation', 'Needs Evaluation', 'No evaluation, or latest evaluation needs validation or improvement')] %}
+    <a class="finding-view {{ 'is-current' if view == key }}" href="{{ url_for('findings.list_findings', view=key) }}" data-bb-filter-link="findings-list" data-bb-target="findings-results" data-finding-view="{{ key }}" {{ 'aria-current=page' if view == key }} title="{{ hint }} · count across all findings">
+      {{ label }}<span id="finding-view-{{ key }}-count" class="finding-view-count">{{ view_counts[key] }}</span>
+    </a>
+    {% endfor %}
+  </nav>
 
-  <!-- Filters -->
-  <form method="GET" action="{{ url_for('findings.list_findings') }}" id="filter-form" data-bb-filter="findings-list" data-bb-target="findings-results">
-    <div class="filters">
-      <div class="filter-group" style="flex:1;min-width:200px">
-        <label>Search</label>
-        <input type="text" name="q" value="{{ q }}" placeholder="title, target, CWE…">
-      </div>
-      <div class="filter-group">
-        <label>Severity</label>
-        <select name="severity" class="auto-submit" data-bb-auto-submit>
-          <option value="">All</option>
-          {% for s in severities %}
-          <option value="{{ s }}" {{ 'selected' if severity == s }}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Status</label>
-        <select name="status" class="auto-submit" data-bb-auto-submit>
-          <option value="">All</option>
-          {% for s in statuses %}
-          <option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Field</label>
-        <select name="field" class="auto-submit" data-bb-auto-submit>
-          <option value="">All</option>
-          {% for f in fields %}
-          <option value="{{ f }}" {{ 'selected' if field == f }}>{{ f }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Program</label>
-        <select name="program_id" class="auto-submit" data-bb-auto-submit>
-          <option value="">All</option>
-          {% for p in programs %}
-          <option value="{{ p.id }}" {{ 'selected' if program_id|string == p.id|string }}>{{ p.name }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Agent</label>
-        <select name="agent" class="auto-submit" data-bb-auto-submit>
-          <option value="">All</option>
-          {% for a in agents %}
-          <option value="{{ a }}" {{ 'selected' if agent == a }}>{{ a }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Sort</label>
-        <select name="sort" class="auto-submit" data-bb-auto-submit>
-          <option value="newest"   {{ 'selected' if sort == 'newest' }}>Newest first</option>
-          <option value="oldest"   {{ 'selected' if sort == 'oldest' }}>Oldest first</option>
-          <option value="severity" {{ 'selected' if sort == 'severity' }}>By severity</option>
-          <option value="cvss"     {{ 'selected' if sort == 'cvss' }}>By CVSS</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Evaluation</label>
-        <select name="decision" class="auto-submit" data-bb-auto-submit><option value="">All</option>{% for value in ['NEEDS_VALIDATION','NEEDS_IMPROVEMENT','POSSIBLE_CHAIN','READY_FOR_SUBMISSION','REJECT'] %}<option value="{{ value }}" {{ 'selected' if decision == value }}>{{ value }}</option>{% endfor %}</select>
-      </div>
-      <div class="filter-group">
-        <label>Evaluation state</label>
-        <select name="stale" class="auto-submit" data-bb-auto-submit><option value="">All</option><option value="false" {{ 'selected' if stale == 'false' }}>Current</option><option value="true" {{ 'selected' if stale == 'true' }}>Stale</option></select>
-      </div>
-      <div class="filter-actions">
-        <button class="btn btn-primary btn-sm" type="submit">Apply filters</button>
-        <a data-bb-filter-link="findings-list" data-bb-target="findings-results" href="{{ url_for('findings.list_findings') }}" class="btn btn-ghost btn-sm">Clear</a>
-        <a data-bb-export="csv" href="{{ url_for('findings.list_findings', q=q, severity=severity, status=status, agent=agent, export='csv') }}"
-           class="btn btn-ghost btn-sm">↓ CSV</a>
-      </div>
-    </div>
+  <form method="GET" action="{{ url_for('findings.list_findings') }}" id="filter-form" data-bb-filter="findings-list" data-bb-target="findings-results" class="finding-controls">
+    <input type="hidden" name="view" value="{{ view }}">
+    <div class="finding-search">{{ icon('search') }}<label class="sr-only" for="finding-search">Search findings</label><input id="finding-search" type="search" name="q" value="{{ q }}" placeholder="Search title, target, or CWE…" autocomplete="off"><kbd aria-hidden="true">↵</kbd></div>
+    <details class="filter-popover" data-filter-group="severity"><summary>{{ icon('filter') }}Severity<span class="filter-indicator" {{ 'hidden' if not severity }}></span>{{ icon('chevron') }}</summary><div class="filter-panel"><label for="filter-severity">Severity</label><select id="filter-severity" name="severity" data-bb-auto-submit><option value="">All severities</option>{% for value in severities %}<option value="{{ value }}" {{ 'selected' if severity == value }}>{{ value|title }}</option>{% endfor %}</select></div></details>
+    <details class="filter-popover" data-filter-group="status"><summary>Status<span class="filter-indicator" {{ 'hidden' if not status }}></span>{{ icon('chevron') }}</summary><div class="filter-panel"><label for="filter-status">Status</label><select id="filter-status" name="status" data-bb-auto-submit><option value="">All statuses</option>{% for value in statuses %}<option value="{{ value }}" {{ 'selected' if status == value }}>{{ value|title }}</option>{% endfor %}</select></div></details>
+    <details class="filter-popover" data-filter-group="program_id"><summary>Program<span class="filter-indicator" {{ 'hidden' if not program_id }}></span>{{ icon('chevron') }}</summary><div class="filter-panel"><label for="filter-program">Program</label><select id="filter-program" name="program_id" data-bb-auto-submit><option value="">All programs</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if program_id|string == program.id|string }}>{{ program.name }}</option>{% endfor %}</select></div></details>
+    <details class="filter-popover more-filters" data-filter-group="more"><summary>{{ icon('filter') }}Filters<span class="filter-indicator" {{ 'hidden' if not (agent or field or platform or decision or stale) }}></span>{{ icon('chevron') }}</summary><div class="filter-panel">
+      <label for="filter-agent">Agent</label><select id="filter-agent" name="agent" data-bb-auto-submit><option value="">All agents</option>{% for value in agents %}<option value="{{ value }}" {{ 'selected' if agent == value }}>{{ value }}</option>{% endfor %}</select>
+      <label for="filter-field">Field</label><select id="filter-field" name="field" data-bb-auto-submit><option value="">All fields</option>{% for value in fields %}<option value="{{ value }}" {{ 'selected' if field == value }}>{{ value.replace('_',' ')|title }}</option>{% endfor %}</select>
+      <label for="filter-platform">Platform</label><input id="filter-platform" name="platform" value="{{ platform }}" placeholder="Any platform">
+      <label for="filter-evaluation">Evaluation</label><select id="filter-evaluation" name="decision" data-bb-auto-submit><option value="">All decisions</option>{% for value in ['NEEDS_VALIDATION','NEEDS_IMPROVEMENT','POSSIBLE_CHAIN','READY_FOR_SUBMISSION','REJECT'] %}<option value="{{ value }}" {{ 'selected' if decision == value }}>{{ value.replace('_',' ')|title }}</option>{% endfor %}</select>
+      <label for="filter-stale">Evaluation state</label><select id="filter-stale" name="stale" data-bb-auto-submit><option value="">Any state</option><option value="false" {{ 'selected' if stale == 'false' }}>Current</option><option value="true" {{ 'selected' if stale == 'true' }}>Stale</option></select>
+    </div></details>
+    <details class="filter-popover sort-filter"><summary>{{ icon('sort') }}<span class="sr-only">Sort findings</span>{{ icon('chevron') }}</summary><div class="filter-panel"><label for="filter-sort">Sort findings</label><select id="filter-sort" name="sort" data-bb-auto-submit>{% for value, label in [('newest','Newest first'),('oldest','Oldest first'),('severity','By severity'),('cvss','By CVSS')] %}<option value="{{ value }}" {{ 'selected' if sort == value }}>{{ label }}</option>{% endfor %}</select></div></details>
+    <button class="btn btn-ghost finding-search-submit" type="submit">Search</button>
+    <a data-bb-filter-link="findings-list" data-bb-target="findings-results" href="{{ url_for('findings.list_findings') }}" class="finding-clear" title="Clear all filters">Clear</a>
+    <a data-bb-export="csv" href="{{ url_for('findings.list_findings', **dict(request.args, export='csv')) }}" class="finding-export" aria-label="Export filtered findings as CSV" title="Export filtered findings">{{ icon('download') }}</a>
   </form>
-
-  <!-- Table -->
+  <div class="finding-results-heading"><span><strong id="finding-list-count">{{ findings|length }}</strong> findings<span class="finding-results-suffix"> in this view</span></span><span>Select rows to act on multiple findings</span></div>
   {% include "findings/_results.html" %}
-
 </div>
-<script>
-  document.addEventListener('change', event => {
-    if (event.target.id === 'select-all') document.querySelectorAll('.row-checkbox').forEach(box => { box.checked = event.target.checked; });
-  });
-</script>
 {% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/findings-list.js') }}" defer></script>{% endblock %}

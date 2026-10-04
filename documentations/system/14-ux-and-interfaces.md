@@ -105,3 +105,27 @@ and 20 seconds for idle/list panels. An ETag is usable only while that exact
 URL/fragment is still rendered; returning to an earlier filter needs its content.
 See [the performance report](../performance/2026-10-03-portal-performance.md)
 for the fixture browser check and known test-suite limitations.
+
+### Findings table
+
+`/findings` uses the existing dark theme and purple variables in a scoped
+`findings-list.css` stylesheet. Its rounded views have global DB count badges;
+search/popover filters narrow the result count within that view. Active / Open
+includes open, discovered, debugging, confirmed and reported records. Critical &
+High matches those two severities. Needs Evaluation includes missing evaluations
+or a latest decision of NEEDS_VALIDATION/NEEDS_IMPROVEMENT; the separate Current /
+Stale filter retains fingerprint-based staleness semantics.
+
+Checkboxes select only visible rows and update the select-all indeterminate state.
+The floating toolbar appears when at least one row is selected. Status and severity
+changes retain their existing evaluation guards; agent assignment validates AGENTS;
+selected CSV exports filter IDs in SQL before loading evaluation fingerprints.
+Delete requires confirmation. Successful actions clear the submitted selection;
+blocked actions retain it. Native details popovers close on Escape/outside click;
+a changed filter restores focus to its summary. The mobile toolbar wraps its
+actions and temporarily hides the existing floating Add Finding shortcut.
+
+Regression checks: `tests/test_findings_list_design.py` and
+`tests/findings_list.browser.js`, using only the disposable synthetic server in
+`tests/findings_design_fixture.py`. The previous `tests/ui_fragments.browser.js`
+also opens the new Severity popover before manipulating its select.

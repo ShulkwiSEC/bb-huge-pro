@@ -162,7 +162,33 @@ def list_findings():
     decision = request.args.get("decision", "")
     stale = request.args.get("stale", "")
 
+    view = request.args.get("view", "all")
+    if view not in {"all", "active", "critical-high", "needs-evaluation"}:
+        view = "all"
+    from sqlalchemy import func, and_, or_, case
+    ranked = db.session.query(
+        VulnerabilityEvaluation.finding_id.label("finding_id"),
+        VulnerabilityEvaluation.decision.label("decision"),
+        func.row_number().over(partition_by=VulnerabilityEvaluation.finding_id,
+            order_by=(VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc())).label("rank"),
+    ).filter(VulnerabilityEvaluation.finding_id.isnot(None)).subquery()
+    active = Finding.status.in_(["open", "discovered", "debugging", "confirmed", "reported"])
+    urgent = Finding.severity.in_(["critical", "high"])
+    needs_evaluation = or_(ranked.c.finding_id.is_(None),
+        ranked.c.decision.in_(["NEEDS_VALIDATION", "NEEDS_IMPROVEMENT"]))
+    counts = db.session.query(func.count(Finding.id),
+        func.sum(case((active, 1), else_=0)),
+        func.sum(case((urgent, 1), else_=0)),
+        func.sum(case((needs_evaluation, 1), else_=0)),
+    ).outerjoin(ranked, and_(ranked.c.finding_id == Finding.id, ranked.c.rank == 1)).one()
+    view_counts = dict(zip(["all", "active", "critical-high", "needs-evaluation"], [n or 0 for n in counts]))
     query = Finding.query
+    if view == "active":
+        query = query.filter(active)
+    elif view == "critical-high":
+        query = query.filter(urgent)
+    elif view == "needs-evaluation":
+        query = query.outerjoin(ranked, and_(ranked.c.finding_id == Finding.id, ranked.c.rank == 1)).filter(needs_evaluation)
 
     if q:
         like = f"%{q}%"
@@ -198,6 +224,12 @@ def list_findings():
         query = query.order_by(order)
     elif sort == "cvss":
         query = query.order_by(Finding.cvss.desc().nullslast())
+
+    # Filter selected exports in SQL before loading rows or evaluation fingerprints.
+    selected_ids = request.args.getlist("finding_ids")
+    if request.args.get("export") == "csv" and selected_ids:
+        wanted = {int(value) for value in selected_ids if value.isdecimal()}
+        query = query.filter(Finding.id.in_(wanted))
 
     findings = query.all()
     evaluations_by_finding = _current_finding_evaluations(findings)
@@ -256,7 +288,9 @@ def list_findings():
         return fragment_response("findings/_results.html", findings=findings, severities=SEVERITIES,
             statuses=STATUSES, evaluations_by_finding=evaluations_by_finding,
             q=q, severity=severity, status=status, agent=agent, program_id=program_id,
-            metadata={"counts": {"finding-list-count": len(findings)}})
+            field=field, platform=platform, decision=decision, stale=stale, view=view, agents=AGENTS,
+            metadata={"counts": {"finding-list-count": len(findings),
+                **{f"finding-view-{name}-count": count for name, count in view_counts.items()}}})
 
     platforms = [r[0] for r in db.session.query(Finding.platform).distinct().all()]
 
@@ -280,6 +314,7 @@ def list_findings():
         decision=decision,
         stale=stale,
         evaluations_by_finding=evaluations_by_finding,
+        view=view, view_counts=view_counts,
     )
 
 
@@ -706,6 +741,16 @@ def bulk_action():
             flash(f"Updated status to '{new_status}' for {count} findings.", "success")
         else:
             flash("Invalid status.", "error")
+    elif action.startswith("agent_"):
+        new_agent = action.removeprefix("agent_")
+        if new_agent not in AGENTS:
+            flash("Invalid agent.", "error")
+        else:
+            for finding in findings:
+                finding.agent = new_agent
+                finding.updated_at = datetime.now(timezone.utc)
+                count += 1
+            flash(f"Assigned {count} findings to '{new_agent}'.", "success")
     elif action.startswith("severity_"):
         new_severity = action.replace("severity_", "")
         if new_severity in SEVERITIES:

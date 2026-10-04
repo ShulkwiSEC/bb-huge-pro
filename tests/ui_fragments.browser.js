@@ -40,6 +40,7 @@ async (page) => {
   await page.goto(`${base}/findings`);
   await marker();
   for (const [severity, count] of [['critical', '0'], ['high', '1'], ['critical', '0']]) {
+    await page.locator('[data-filter-group=severity] summary').click();
     await page.locator('#filter-form select[name=severity]').selectOption(severity);
     await page.waitForFunction(expected => document.getElementById('finding-list-count').textContent === expected, count);
   }

@@ -25,3 +25,14 @@ different result set currently being rendered. Check hasAttribute('formaction')
 and track the rendered URL/fragment before sending If-None-Match. Mutation timeouts
 are unknown outcomes, so never automatically retry. Repeatable disposable browser
 fixture/check: tests/ui_fragment_fixture.py and tests/ui_fragments.browser.js.
+
+## Table actions and native form properties (2026-10-04)
+
+`<button name="action">` can mask `HTMLFormElement.action`, making fetch target a
+stringified collection and return 404. Shared submission helpers must read
+getAttribute('action'), resolving relative URLs normally, and use submitter
+formAction only when that attribute exists. Test the actual browser form, not
+only the Flask POST. Preserve selected rows through fragments and on errors;
+clear only after acknowledged success. Closing a focused details-based filter
+must move focus back to its summary. Portal BODY scrollTop is independent of
+window.scrollY; screenshot checks must reset both to capture the true page top.

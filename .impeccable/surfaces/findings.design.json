@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-04T10:41:51.834669+00:00",
+  "title": "Design System: bb-huge findings",
+  "extensions": {
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 14px 35px color-mix(in srgb,var(--bg) 85%,transparent)",
+        "purpose": "Transient filter and action panels."
+      },
+      {
+        "name": "toolbar",
+        "value": "0 12px 40px color-mix(in srgb,var(--bg) 90%,transparent)",
+        "purpose": "Floating selection actions."
+      }
+    ],
+    "motion": [
+      {
+        "name": "view-transition",
+        "value": ".16s ease",
+        "purpose": "View color, border and background states."
+      },
+      {
+        "name": "bulk-reveal",
+        "value": ".2s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Toolbar opacity and upward movement; removed under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "control-wrap",
+        "value": "1200px"
+      },
+      {
+        "name": "mobile",
+        "value": "700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Add Finding",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Existing primary action with scoped spacing.",
+      "html": "<a class=\"ds-add\" href=\"#\">+ Add Finding</a>",
+      "css": ".ds-add {display:inline-flex;padding:10px 16px;border-radius:7px;background:var(--accent);color:#fff;font:600 13px var(--sans);text-decoration:none;transition:all .15s;}.ds-add:hover {opacity:.85;box-shadow:0 0 20px var(--glow);}.ds-add:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    },
+    {
+      "name": "Search action",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Explicit query submit action.",
+      "html": "<button class=\"ds-search-action\">Search</button>",
+      "css": ".ds-search-action {min-height:40px;padding:0 12px;border:1px solid var(--border);border-radius:7px;background:transparent;color:var(--muted);font:600 12px var(--sans);cursor:pointer;}.ds-search-action:hover {border-color:var(--border2);color:var(--text);}.ds-search-action:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "",
+      "description": "Single search line with visible focus treatment.",
+      "html": "<label class=\"ds-search\"><input aria-label=\"Search findings\" type=\"search\" placeholder=\"Search title, target, or CWE\u2026\"></label>",
+      "css": ".ds-search {display:flex;height:40px;padding:0 13px;border:1px solid var(--border2);border-radius:9px;background:var(--bg2);}.ds-search:focus-within {border-color:var(--accent);}.ds-search input {width:100%;border:0;background:transparent;color:var(--text);font:12px var(--sans);caret-color:var(--accent2);}.ds-search input::placeholder {color:color-mix(in srgb,var(--muted) 77%,var(--text));}.ds-search input:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    },
+    {
+      "name": "Count view",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Active view with a live count supplied by the server; example is structural.",
+      "html": "<a class=\"ds-view\" href=\"#\" aria-current=\"page\">All Findings <span>0</span></a>",
+      "css": ".ds-view {display:inline-flex;align-items:center;gap:10px;padding:9px 13px;border:1px solid color-mix(in srgb,var(--accent) 36%,var(--border));border-radius:999px;background:color-mix(in srgb,var(--accent) 13%,var(--bg));color:var(--accent2);font:500 12px var(--sans);text-decoration:none;}.ds-view span {padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 21%,var(--bg));font-size:11px;font-variant-numeric:tabular-nums;}.ds-view:hover {color:var(--text);background:var(--bg3);}.ds-view:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    },
+    {
+      "name": "Severity pill",
+      "kind": "chip",
+      "refersTo": "",
+      "description": "Dotted existing semantic severity.",
+      "html": "<span class=\"ds-pill\"><i aria-hidden=\"true\"></i>High</span>",
+      "css": ".ds-pill {display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgba(255,140,56,.28);border-radius:999px;background:rgba(255,140,56,.14);color:var(--high);font:500 10px var(--sans);}.ds-pill i {width:5px;height:5px;border-radius:50%;background:currentColor;}"
+    },
+    {
+      "name": "Native filter popover",
+      "kind": "custom",
+      "refersTo": "popover",
+      "description": "Compact native trigger and raised panel.",
+      "html": "<details class=\"ds-filter\"><summary>Severity</summary><div class=\"ds-panel\"><label>Severity <select><option>All severities</option><option>High</option></select></label></div></details>",
+      "css": ".ds-filter {position:relative;font:12px var(--sans);}.ds-filter summary {display:inline-flex;align-items:center;height:40px;padding:0 11px;border:1px solid var(--border2);border-radius:8px;list-style:none;background:var(--bg2);color:var(--text);cursor:pointer;}.ds-filter summary:hover,.ds-filter[open] summary {background:var(--bg3);border-color:var(--accent);}.ds-panel {margin-top:8px;padding:16px;border:1px solid var(--border2);border-radius:12px;background:var(--bg3);box-shadow:0 14px 35px color-mix(in srgb,var(--bg) 85%,transparent);color:var(--text);}.ds-panel select {display:block;margin-top:7px;padding:9px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--bg2);color:var(--text);}.ds-filter summary:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}.ds-panel select:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    },
+    {
+      "name": "Selected table row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Requested strip and tint; selection remains checkbox-driven.",
+      "html": "<table class=\"ds-table\"><tbody><tr><td><input type=\"checkbox\" checked aria-label=\"Select finding\"></td><td>Finding title</td></tr></tbody></table>",
+      "css": ".ds-table {width:100%;border:1px solid var(--border);border-radius:12px;border-spacing:0;background:var(--bg2);color:var(--text);font:12px/1.5 var(--sans);}.ds-table td {position:relative;padding:19px 15px;background:color-mix(in srgb,var(--accent) 8%,var(--bg2));}.ds-table td:first-child {width:44px;}.ds-table td:first-child::before {content:\"\";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 2px 2px 0;background:var(--accent);}.ds-table input {accent-color:var(--accent);width:14px;height:14px;}.ds-table input:focus-visible {outline:2px solid var(--accent2);outline-offset:3px;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Existing portal findings table",
+    "overview": "This is a scoped record of `/findings`, not a replacement portal identity. It retains the established dark surfaces, Inter, purple accents and semantic severity colors. The table supports investigation, evaluation and bulk changes using durable portal records.",
+    "keyCharacteristics": [
+      "Real count views and compact native filter popovers.",
+      "Roomy rows with dotted semantic pills and a purple selection strip.",
+      "A floating action toolbar shown only while rows are selected."
+    ],
+    "rules": [
+      {
+        "name": "The Existing Palette Rule",
+        "body": "Derive surface states from incumbent variables; do not redefine the global palette for this page.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do preserve actual query counts and existing record/status/evaluation semantics.",
+      "Do keep table overflow local and transient controls keyboard accessible.",
+      "Do derive hover, selection and focus states from the existing theme variables."
+    ],
+    "donts": [
+      "Don't change the global theme, sidebar or other surfaces through this scoped contract.",
+      "Don't infer that global view badges are counts of the currently filtered result.",
+      "Don't present synthetic demonstration records as operational findings."
+    ]
+  }
+}
