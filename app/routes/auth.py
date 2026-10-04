@@ -1,6 +1,6 @@
 from urllib.parse import urlparse
 
-from flask import Blueprint, render_template, request, redirect, url_for, session, current_app
+from flask import jsonify, Blueprint, render_template, request, redirect, url_for, session, current_app
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -10,6 +10,8 @@ def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         if not session.get("authenticated"):
+            if request.headers.get("X-BB-Fragment") or request.headers.get("X-BB-Action"):
+                return jsonify({"error": "Your session expired. Sign in to continue."}), 401
             return redirect(url_for("auth.login", next=request.url))
         return f(*args, **kwargs)
     return decorated

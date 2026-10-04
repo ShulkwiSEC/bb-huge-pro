@@ -1,8 +1,8 @@
-<div id="tab-logs" class="tab-panel">
+<div id="tab-logs" data-bb-fragment="program-logs" data-bb-poll="{{ 4000 if pipeline_running else 20000 }}" data-bb-visible class="tab-panel">
   <div class="log-actions">
     <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">Restart scripts</button>
     {% if active_pipeline_state %}
-      <form method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=active_pipeline_state.run_id) }}">
+      <form data-bb-action="program-logs" data-bb-target="tab-logs" method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=active_pipeline_state.run_id) }}">
         <input type="hidden" name="direction" value="both">
         <button class="btn btn-ghost btn-sm" type="submit">Force resync</button>
       </form>
@@ -11,7 +11,7 @@
   {% if jobs %}
     {% for job in jobs %}
       {% set run = pipeline_states.get(job.run_id) if job.run_id else None %}
-      <details class="log-card status-{{ job.status }}" {% if loop.first %}open{% endif %}>
+      <details data-live-key="job-{{ job.id }}" class="log-card status-{{ job.status }}" {% if loop.first %}open{% endif %}>
         <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>
             <strong>{{ run.target if run else (job.triggered_by or 'automatic scripts') }}</strong>

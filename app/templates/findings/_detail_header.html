@@ -1,4 +1,4 @@
-<header class="finding-header severity-theme-{{ finding.severity }}">
+<header id="finding-header" data-bb-fragment="finding-header" data-bb-poll="20000" class="finding-header severity-theme-{{ finding.severity }}">
   <div class="finding-header__top">
     <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
     <div class="finding-actions">
@@ -29,14 +29,14 @@
     <b>Tags</b>
     {% for tag in finding.tags %}
     {% set c = tag_style(tag) %}
-    <form method="POST" action="{{ url_for('findings.remove_tag', fid=finding.id) }}" class="tag-chip-form">
+    <form data-bb-action="finding-header" data-bb-target="finding-header" method="POST" action="{{ url_for('findings.remove_tag', fid=finding.id) }}" class="tag-chip-form">
       <input type="hidden" name="tag" value="{{ tag }}">
       <span class="tag-chip" style="background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }}">
         {{ tag }}<button type="submit" class="tag-remove" style="color:{{ c.text }}" title="Remove tag">×</button>
       </span>
     </form>
     {% endfor %}
-    <form method="POST" action="{{ url_for('findings.add_tag', fid=finding.id) }}" class="tag-add-form">
+    <form data-bb-action="finding-header" data-bb-target="finding-header" method="POST" action="{{ url_for('findings.add_tag', fid=finding.id) }}" class="tag-add-form">
       <input type="text" name="tags" class="tag-add-input" placeholder="+ add tag">
     </form>
   </div>
@@ -53,16 +53,16 @@
   </div>
 
   <div class="finding-controls">
-    <form method="POST" action="{{ url_for('findings.update_status', fid=finding.id) }}">
+    <form data-bb-action="finding-header" data-bb-target="finding-header" method="POST" action="{{ url_for('findings.update_status', fid=finding.id) }}">
       <label for="finding-status">Compatibility action</label>
       <div class="control-row">
         <select name="status" id="finding-status">{% for status in statuses %}<option value="{{ status }}" {{ 'selected' if finding.status == status }}>{{ status }}</option>{% endfor %}</select>
         <button type="submit" class="btn btn-primary btn-sm">Update</button>
       </div>
     </form>
-    <form method="POST" action="{{ url_for('findings.update_program', fid=finding.id) }}" id="program-form">
+    <form data-bb-action="finding-header" data-bb-target="finding-header" method="POST" action="{{ url_for('findings.update_program', fid=finding.id) }}" id="program-form">
       <label for="program-switch">Program</label>
-      <select name="program_id" id="program-switch" data-auto-submit><option value="">— None —</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if finding.program and finding.program.id == program.id }}>{{ program.name }}</option>{% endfor %}</select>
+      <select name="program_id" id="program-switch" data-bb-auto-submit><option value="">— None —</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if finding.program and finding.program.id == program.id }}>{{ program.name }}</option>{% endfor %}</select>
     </form>
   </div>
 </header>

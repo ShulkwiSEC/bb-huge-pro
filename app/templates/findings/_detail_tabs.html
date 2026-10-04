@@ -1,10 +1,10 @@
 <nav class="finding-tabs" role="tablist" aria-label="Finding details">
 	<button class="finding-tab is-active" type="button" role="tab" id="tab-button-writeup" aria-selected="true" aria-controls="tab-writeup" data-tab="writeup">Overview</button>
   <button class="finding-tab" type="button" role="tab" id="tab-button-hypothesis" aria-selected="false" aria-controls="tab-hypothesis" data-tab="hypothesis" tabindex="-1">Hypothesis</button>
-  <button class="finding-tab" type="button" role="tab" id="tab-button-artifacts" aria-selected="false" aria-controls="tab-artifacts" data-tab="artifacts" tabindex="-1">Artifacts <b>{{ artifacts|length }}</b></button>
+  <button class="finding-tab" type="button" role="tab" id="tab-button-artifacts" aria-selected="false" aria-controls="tab-artifacts" data-tab="artifacts" tabindex="-1">Artifacts <b id="finding-artifact-count">{{ artifacts|length }}</b></button>
   <button class="finding-tab" type="button" role="tab" id="tab-button-evaluation" aria-selected="false" aria-controls="tab-evaluation" data-tab="evaluation" tabindex="-1">Evaluation <b>{{ evaluations|length }}</b></button>
   <button class="finding-tab" type="button" role="tab" id="tab-button-related" aria-selected="false" aria-controls="tab-related" data-tab="related" tabindex="-1">Related <b>{{ related_work.findings|length + related_work.hypotheses|length }}</b></button>
-  <button class="finding-tab" type="button" role="tab" id="tab-button-notes" aria-selected="false" aria-controls="tab-notes" data-tab="notes" tabindex="-1">Notes <b>{{ finding.notes|length }}</b></button>
+  <button class="finding-tab" type="button" role="tab" id="tab-button-notes" aria-selected="false" aria-controls="tab-notes" data-tab="notes" tabindex="-1">Notes <b id="finding-note-count">{{ finding.notes|length }}</b></button>
 </nav>
 <div class="finding-panels">
   {% include "findings/_tab_writeup.html" %}{% include "findings/_tab_hypothesis.html" %}{% include "findings/_tab_artifacts.html" %}{% include "findings/_tab_evaluation.html" %}{% include "findings/_tab_related.html" %}{% include "findings/_tab_notes.html" %}

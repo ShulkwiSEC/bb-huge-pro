@@ -595,6 +595,12 @@ def _atomic_writer(path: Path):
 
 
 def _atomic_write(path: Path, content: str) -> None:
+    # Mirrors are recoverable from the DB; retain atomic durability for changed files.
+    try:
+        if path.read_text(encoding="utf-8") == content:
+            return
+    except FileNotFoundError:
+        pass
     with _atomic_writer(path) as handle:
         handle.write(content)
 
@@ -686,6 +692,13 @@ def _sync_generated_markdown(directory: Path, prefix: str, records, render) -> l
 
 
 def sync_program_workspace(program) -> dict:
+    import threading
+    lock = current_app.extensions.setdefault("workspace_export_lock", threading.RLock())
+    with lock:
+        return _sync_program_workspace(program)
+
+
+def _sync_program_workspace(program) -> dict:
     """Regenerate the DB-authoritative, agent-readable program workspace mirror."""
     from .services.evaluation import evaluation_is_stale
     from .models import (
@@ -760,9 +773,10 @@ def sync_program_workspace(program) -> dict:
     }
     for name, rows in portal_mirrors.items():
         path = recon_dir / name
-        with _atomic_writer(path) as handle:
-            for row in rows:
-                handle.write(json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n")
+        _atomic_write(path, "".join(
+            json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n"
+            for row in rows
+        ))
         written.append(str(path))
     status_lines = [
         "# Pipeline status", "",

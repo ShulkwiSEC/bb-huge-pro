@@ -225,15 +225,9 @@ def _refresh_program_secrets(pid):
 
 
 def _refresh_program_workspace(pid):
-    """Refresh generated DB→FS mirrors after a committed portal mutation."""
-    from ..workspaces import sync_program_workspace
-    program = Program.query.get(pid)
-    if program is None:
-        return
-    try:
-        sync_program_workspace(program)
-    except Exception:  # noqa: BLE001 - DB commit must not be rolled back by a mirror failure
-        current_app.logger.exception("failed to refresh workspace mirror for program %s", pid)
+    """Collect committed program changes for one export after the response."""
+    from flask import g
+    g.workspace_program_ids = getattr(g, "workspace_program_ids", set()) | {pid}
 
 
 def _finding_summary(finding):
@@ -409,48 +403,29 @@ def get_config():
 @api_key_required
 def get_stats():
     field_filter = request.args.get("field", "").strip()
+    query = db.session.query(Finding.field, Finding.severity, Finding.status, Finding.agent,
+                             db.func.count(Finding.id))
     if field_filter:
-        base = Finding.query.filter_by(field=field_filter)
-        sev = {s: base.filter_by(severity=s).count() for s in SEVERITIES}
-        sta = {s: base.filter_by(status=s).count() for s in STATUSES}
-        agt = {a: base.filter_by(agent=a).count() for a in AGENTS}
-        by_field = {
-            field_filter: {
-                "total": base.count(),
-                "by_severity": sev,
-                "by_status": sta,
-            }
-        }
-        return jsonify(
-            {
-                "total": base.count(),
-                "by_severity": sev,
-                "by_status": sta,
-                "by_agent": agt,
-                "by_field": by_field,
-            }
-        )
-    else:
-        sev = {s: Finding.query.filter_by(severity=s).count() for s in SEVERITIES}
-        sta = {s: Finding.query.filter_by(status=s).count() for s in STATUSES}
-        agt = {a: Finding.query.filter_by(agent=a).count() for a in AGENTS}
-        by_field = {
-            f: {
-                "total": Finding.query.filter_by(field=f).count(),
-                "by_severity": {s: Finding.query.filter_by(field=f, severity=s).count() for s in SEVERITIES},
-                "by_status": {s: Finding.query.filter_by(field=f, status=s).count() for s in STATUSES},
-            }
-            for f in FIELDS
-        }
-        return jsonify(
-            {
-                "total": Finding.query.count(),
-                "by_severity": sev,
-                "by_status": sta,
-                "by_agent": agt,
-                "by_field": by_field,
-            }
-        )
+        query = query.filter(Finding.field == field_filter)
+    rows = query.group_by(Finding.field, Finding.severity, Finding.status, Finding.agent)
+    result = {"total": 0, "by_severity": dict.fromkeys(SEVERITIES, 0),
+              "by_status": dict.fromkeys(STATUSES, 0), "by_agent": dict.fromkeys(AGENTS, 0),
+              "by_field": {field: {"total": 0, "by_severity": dict.fromkeys(SEVERITIES, 0),
+                                   "by_status": dict.fromkeys(STATUSES, 0)}
+                           for field in ([field_filter] if field_filter else FIELDS)}}
+    for field, severity, status, agent, count in rows:
+        result["total"] += count
+        for dimension, value in (("by_severity", severity), ("by_status", status), ("by_agent", agent)):
+            if value in result[dimension]:
+                result[dimension][value] += count
+        if field in result["by_field"]:
+            item = result["by_field"][field]
+            item["total"] += count
+            if severity in item["by_severity"]:
+                item["by_severity"][severity] += count
+            if status in item["by_status"]:
+                item["by_status"][status] += count
+    return jsonify(result)
 
 
 @api_bp.get("/findings")
@@ -884,7 +859,8 @@ def list_programs():
     if field:
         query = query.filter_by(field=field)
     programs = query.order_by(Program.active.desc(), Program.name).all()
-    return jsonify([program.to_dict() for program in programs])
+    stats = Program.stats_for_programs([program.id for program in programs])
+    return jsonify([program.to_dict(stats=stats[program.id]) for program in programs])
 
 
 @api_bp.get("/programs/<int:pid>")
@@ -2022,7 +1998,30 @@ def create_observation(pid):
     if err:
         return err
 
+    key = data.get("idempotency_key", request.headers.get("Idempotency-Key"))
+    if key is not None and (not isinstance(key, str) or not key.strip() or len(key) > 128):
+        return jsonify({"error": "idempotency_key must be a nonempty string up to 128 characters"}), 400
+    fingerprint = hashlib.sha256(json.dumps(
+        {k: v for k, v in data.items() if k != "idempotency_key"},
+        sort_keys=True, separators=(",", ":"),
+    ).encode()).hexdigest() if key else None
+
+    def replay(existing):
+        if existing.request_fingerprint != fingerprint:
+            return jsonify({"error": "idempotency_key already used with a different payload"}), 409
+        _refresh_program_workspace(pid)
+        response = jsonify(existing.to_dict())
+        response.headers["Idempotency-Replayed"] = "true"
+        return response
+
+    if key:
+        existing = Observation.query.filter_by(program_id=pid, idempotency_key=key).first()
+        if existing:
+            return replay(existing)
+
     observation = Observation(
+        idempotency_key=key,
+        request_fingerprint=fingerprint,
         program_id=pid,
         title=title,
         summary=data.get("summary", ""),
@@ -2034,7 +2033,15 @@ def create_observation(pid):
         priority=priority,
         rationale=data.get("rationale", ""),
     )
-    _save(observation)
+    from sqlalchemy.exc import IntegrityError
+    try:
+        _save(observation)
+    except IntegrityError:
+        db.session.rollback()
+        existing = Observation.query.filter_by(program_id=pid, idempotency_key=key).first() if key else None
+        if existing is None:
+            raise
+        return replay(existing)
     _refresh_program_workspace(pid)
     return jsonify(observation.to_dict()), 201
 

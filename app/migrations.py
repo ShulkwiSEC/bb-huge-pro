@@ -97,6 +97,7 @@ def _migrations():
         (MIGRATION_AUTONOMOUS_VULN_EVAL, _migration_autonomous_vuln_eval),
         (MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL, _migration_autonomous_vuln_eval_final),
         (MIGRATION_RECON_PIPELINE, _migration_recon_pipeline),
+        ("20261003_portal_write_performance", _migration_portal_write_performance),
     ]
 
 
@@ -1126,3 +1127,27 @@ def _json_object(value):
     except (TypeError, ValueError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
+
+
+def _migration_portal_write_performance(conn):
+    inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
+    if "observations" in tables:
+        columns = {column["name"] for column in inspector.get_columns("observations")}
+        for name, kind in (("idempotency_key", "VARCHAR(128)"), ("request_fingerprint", "VARCHAR(64)")):
+            if name not in columns:
+                conn.execute(text(f"ALTER TABLE observations ADD COLUMN {name} {kind}"))
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS uq_observation_program_idempotency "
+                          "ON observations (program_id, idempotency_key)"))
+    # Equality by parent followed by ordering: avoid scans as program inventories grow.
+    for table, columns in {
+        "observations": "program_id, updated_at",
+        "hypotheses": "program_id, updated_at",
+        "findings": "program_id, created_at",
+        "recon_entries": "program_id, created_at",
+        "assets": "program_id, id",
+        "endpoints": "asset_id, id",
+        "artifacts": "finding_id, uploaded_at",
+    }.items():
+        if table in tables:
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_parent_order ON {table} ({columns})"))

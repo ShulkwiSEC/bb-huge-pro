@@ -41,6 +41,7 @@ from ..models import (
 )
 from ..pipelines.recon.automatic_scripts import run_recon_job
 from .auth import login_required
+from ..ui_fragments import requested_fragment, fragment_response
 
 
 def _refresh_secrets(pid):
@@ -62,13 +63,15 @@ programs_bp = Blueprint("programs", __name__)
 @programs_bp.route("/programs")
 @login_required
 def list_programs():
+    fragment = requested_fragment({"programs-list"})
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
-    stats = {p.id: p.stats() for p in programs}
+    stats = Program.stats_for_programs([p.id for p in programs])
 
     def counts(column, *where):
         q = db.session.query(column, func.count()).filter(*where).group_by(column)
         return dict(q.all())
 
+    recon_counts = counts(ReconEntry.program_id)
     obs_open = counts(Observation.program_id, Observation.status.in_(["open", "testing"]))
     hyp_open = counts(Hypothesis.program_id, Hypothesis.status.in_(["open", "testing"]))
     inbox = counts(InboxMessage.program_id, InboxMessage.status == "pending")
@@ -93,7 +96,7 @@ def list_programs():
             when = when.replace(tzinfo=timezone.utc)
         age = (now - when).total_seconds() if when else None
         row = dict(obs_open=obs_open.get(p.id, 0), hyp_open=hyp_open.get(p.id, 0),
-                   inbox=inbox.get(p.id, 0), recon=len(p.recon), age=age)
+                   inbox=inbox.get(p.id, 0), recon=recon_counts.get(p.id, 0), age=age)
         confirmed = s["by_status"]["confirmed"]
         if not p.active:
             row["heat"] = "paused"
@@ -120,6 +123,8 @@ def list_programs():
         else:
             row["next"] = "Surface mapped · keep exploring"
         rows[p.id] = row
+    if fragment:
+        return fragment_response("programs/_list.html", programs=programs, program_stats=stats, rows=rows)
     return render_template("programs/list.html", programs=programs,
                            program_stats=stats, rows=rows)
 
@@ -134,65 +139,13 @@ def toggle_active(pid):
     return redirect(url_for("programs.list_programs"))
 
 
-# ── Detail ────────────────────────────────────────────────────────────────────
-
-@programs_bp.route("/programs/<int:pid>")
-@login_required
-def detail(pid):
-    program  = Program.query.get_or_404(pid)
-    findings = (Finding.query
-                .filter_by(program_id=pid)
-                .order_by(Finding.created_at.desc())
-                .all())
-    recon    = (ReconEntry.query
-                .filter_by(program_id=pid)
-                .order_by(ReconEntry.category, ReconEntry.created_at.desc())
-                .all())
-    assets = (
-        Asset.query.filter_by(program_id=pid)
-        .order_by(Asset.kind, Asset.identifier)
-        .all()
-    )
-    observations = (
-        Observation.query.filter_by(program_id=pid)
-        .order_by(Observation.updated_at.desc())
-        .all()
-    )
-    hypotheses = (
-        Hypothesis.query.filter_by(program_id=pid)
-        .order_by(Hypothesis.updated_at.desc())
-        .all()
-    )
-    artifacts = (
-        Artifact.query.filter_by(program_id=pid)
-        .order_by(Artifact.uploaded_at.desc())
-        .limit(50)
-        .all()
-    )
-    identities = (
-        Identity.query.filter_by(program_id=pid)
-        .order_by(Identity.label)
-        .all()
-    )
-    # Personal single-operator portal: surface captured sessions (cookies/headers)
-    # in the UI, masked behind a Show toggle. include_secret decodes the JSON blobs.
-    sessions = [
-        s.to_dict(include_secret=True)
-        for s in AuthSession.query.filter_by(program_id=pid)
-        .order_by(AuthSession.label)
-        .all()
-    ]
-    target_context = TargetContext.query.filter_by(program_id=pid).first()
-    jobs = (
-        PipelineJob.query.filter_by(program_id=pid)
-        .order_by(PipelineJob.started_at.desc())
-        .all()
-    )
+def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None):
+    recon_grouped = recon_grouped or {}
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
     script_job = next((job for job in jobs if not job.run_id), None)
     pipeline_jobs = [job for job in jobs if job.run_id]
     pipeline_states = {}
     from ..pipelines import load_state
-    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
     for job in pipeline_jobs:
         if not job.run_id:
             continue
@@ -200,12 +153,8 @@ def detail(pid):
             pipeline_states[job.run_id] = load_state(_ui_pipeline_path(program, job.run_id))
         except Exception:
             pipeline_states[job.run_id] = None
-    recon_grouped = {}
-    for entry in recon:
-        recon_grouped.setdefault(entry.category, []).append(entry)
     from ..pipelines import scope_entries, scope_targets
     scoped_targets = scope_targets(scope_entries(program.scope_in, workspace))
-    endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
     active_state = next((pipeline_states.get(job.run_id) for job in pipeline_jobs if pipeline_states.get(job.run_id)), None)
     from ..pipelines.checkpoint import STAGE_TOOLS, stage_display_status
     from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
@@ -258,6 +207,110 @@ def detail(pid):
                               "count": sum(state["stages"][stage_name].get("count", 0) for _, state in runs),
                               "note": next((error.get("error") or error.get("warning") for _, state in runs for error in state["stages"][stage_name].get("errors", ()) if error.get("warning")), None)
                                       or next((job.error for job, _ in runs if job.error), None)})
+    return dict(script_job=script_job, jobs=jobs[:50], pipeline_states=pipeline_states,
+        active_pipeline_state=active_state, scoped_targets=scoped_targets, tool_rows=tool_rows,
+        pipeline_phases=phases, pipeline_metrics=pipeline_metrics,
+        next_pipeline_stage=next((name for name in active_state.get("stage_order", ()) if active_state["stages"][name]["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}), None) if active_state else next(iter(STAGE_TOOLS), None),
+        pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": round(completed_phases * 100 / len(phases)) if active_state and phases else 0},
+        pipeline_running=any(job.status in {"pending", "running"} for job in jobs))
+
+
+# ── Detail ────────────────────────────────────────────────────────────────────
+
+@programs_bp.route("/programs/<int:pid>")
+@login_required
+def detail(pid):
+    program  = Program.query.get_or_404(pid)
+    names = {"pipeline", "program-logs", "program-surface", "program-identities",
+             "program-observations", "program-hypotheses", "program-artifacts", "program-findings"}
+    fragment = requested_fragment(names)
+    if fragment in {"pipeline", "program-logs"}:
+        jobs = PipelineJob.query.filter_by(program_id=pid).order_by(PipelineJob.started_at.desc()).all()
+        pipeline = _pipeline_context(program, jobs)
+        template = "programs/tabs/_pipeline_fragment.html" if fragment == "pipeline" else "programs/tabs/_logs.html"
+        return fragment_response(template, program=program, **pipeline)
+    if fragment == "program-surface":
+        from sqlalchemy.orm import selectinload
+        assets = Asset.query.filter_by(program_id=pid).options(selectinload(Asset.endpoints)).order_by(Asset.kind, Asset.identifier).all()
+        recon = ReconEntry.query.filter_by(program_id=pid).order_by(ReconEntry.category, ReconEntry.created_at.desc()).all()
+        grouped = {}
+        for row in recon:
+            grouped.setdefault(row.category, []).append(row)
+        return fragment_response("programs/tabs/_program_data_tabs.html", program=program, assets=assets,
+            endpoints=[endpoint for asset in assets for endpoint in asset.endpoints], recon_grouped=grouped)
+    if fragment:
+        context = dict(program=program, observation_categories=OBSERVATION_CATEGORIES,
+            observation_statuses=OBSERVATION_STATUSES, hypothesis_statuses=HYPOTHESIS_STATUSES,
+            confidence_levels=CONFIDENCE_LEVELS, severities=SEVERITIES, identity_statuses=IDENTITY_STATUSES)
+        if fragment == "program-observations":
+            context["observations"] = Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all()
+        elif fragment == "program-hypotheses":
+            context["hypotheses"] = Hypothesis.query.filter_by(program_id=pid).order_by(Hypothesis.updated_at.desc()).all()
+            context["observations"] = Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all()
+        elif fragment == "program-artifacts":
+            context["artifacts"] = Artifact.query.filter_by(program_id=pid).order_by(Artifact.uploaded_at.desc()).limit(50).all()
+        elif fragment == "program-findings":
+            context["findings"] = Finding.query.filter_by(program_id=pid).order_by(Finding.created_at.desc()).all()
+        elif fragment == "program-identities":
+            context["identities"] = Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()
+            context["sessions"] = [row.to_dict(include_secret=True) for row in AuthSession.query.filter_by(program_id=pid).order_by(AuthSession.label)]
+        name = fragment.removeprefix('program-')
+        count = len(context[name])
+        return fragment_response(f"programs/tabs/_{name}.html", metadata={"counts": {
+            f"program-{name}-count": count, f"program-{name}-total": count}}, **context)
+    findings = (Finding.query
+                .filter_by(program_id=pid)
+                .order_by(Finding.created_at.desc())
+                .all())
+    recon    = (ReconEntry.query
+                .filter_by(program_id=pid)
+                .order_by(ReconEntry.category, ReconEntry.created_at.desc())
+                .all())
+    assets = (
+        Asset.query.filter_by(program_id=pid)
+        .order_by(Asset.kind, Asset.identifier)
+        .all()
+    )
+    observations = (
+        Observation.query.filter_by(program_id=pid)
+        .order_by(Observation.updated_at.desc())
+        .all()
+    )
+    hypotheses = (
+        Hypothesis.query.filter_by(program_id=pid)
+        .order_by(Hypothesis.updated_at.desc())
+        .all()
+    )
+    artifacts = (
+        Artifact.query.filter_by(program_id=pid)
+        .order_by(Artifact.uploaded_at.desc())
+        .limit(50)
+        .all()
+    )
+    identities = (
+        Identity.query.filter_by(program_id=pid)
+        .order_by(Identity.label)
+        .all()
+    )
+    # Personal single-operator portal: surface captured sessions (cookies/headers)
+    # in the UI, masked behind a Show toggle. include_secret decodes the JSON blobs.
+    sessions = [
+        s.to_dict(include_secret=True)
+        for s in AuthSession.query.filter_by(program_id=pid)
+        .order_by(AuthSession.label)
+        .all()
+    ]
+    target_context = TargetContext.query.filter_by(program_id=pid).first()
+    jobs = (
+        PipelineJob.query.filter_by(program_id=pid)
+        .order_by(PipelineJob.started_at.desc())
+        .all()
+    )
+    recon_grouped = {}
+    for entry in recon:
+        recon_grouped.setdefault(entry.category, []).append(entry)
+    endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
+    pipeline = _pipeline_context(program, jobs, assets, endpoints, recon_grouped)
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
         .order_by(ProgramWebhook.created_at.desc())
@@ -302,16 +355,7 @@ def detail(pid):
         sessions=sessions,
         identity_statuses=IDENTITY_STATUSES,
         target_context=target_context,
-        script_job=script_job,
-        jobs=jobs[:50],
-        pipeline_states=pipeline_states,
-        active_pipeline_state=active_state,
-        next_pipeline_stage=next((name for name in active_state.get("stage_order", ()) if active_state["stages"][name]["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}), None) if active_state else next(iter(STAGE_TOOLS), None),
-        scoped_targets=scoped_targets,
-        pipeline_phases=phases,
-        tool_rows=tool_rows,
-        pipeline_metrics=pipeline_metrics,
-        pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": round(completed_phases * 100 / len(phases)) if active_state and phases else 0},
+        **pipeline,
         endpoints=endpoints,
         webhooks=webhooks,
         webhook_callbacks=webhook_callbacks,

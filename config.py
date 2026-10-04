@@ -44,6 +44,8 @@ class Config:
         f"sqlite:///{os.path.join(BASE_DIR, 'instance', 'bb_huge.db')}",
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLITE_BUSY_TIMEOUT_MS = int(os.environ.get("SQLITE_BUSY_TIMEOUT_MS", "1000"))
+    WORKSPACE_SYNC_ASYNC = os.environ.get("WORKSPACE_SYNC_ASYNC", "1") == "1"
 
     # ── Uploads ───────────────────────────────────────────────────────────────
     UPLOAD_FOLDER       = os.path.join(BASE_DIR, "app", "static", "uploads")

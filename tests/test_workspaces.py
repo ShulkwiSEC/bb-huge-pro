@@ -48,6 +48,180 @@ class WorkspaceTests(unittest.TestCase):
             db.engine.dispose()
         self.tmpdir.cleanup()
 
+    def test_async_mirror_does_not_hold_write_response(self):
+        import threading
+        from unittest.mock import patch
+        pid = self.client.post("/api/v1/programs", json={"name": "Async"},
+                               headers=self.headers).get_json()["id"]
+        self.app.config["WORKSPACE_SYNC_ASYNC"] = True
+        entered, release = threading.Event(), threading.Event()
+        def slow_sync(program):
+            entered.set()
+            release.wait(5)
+        try:
+            with patch("app.workspaces.sync_program_workspace", side_effect=slow_sync):
+                response = self.client.post(f"/api/v1/programs/{pid}/observations",
+                                            json={"title": "Signal"}, headers=self.headers)
+                self.assertEqual(response.status_code, 201)
+                self.assertTrue(entered.wait(2))
+                self.assertFalse(release.is_set())
+                self.assertEqual(response.headers.get("X-Workspace-Sync"), "queued")
+                worker = self.app.extensions["workspace_sync_queue"].thread
+                release.set()
+                worker.join(2)
+                self.assertFalse(worker.is_alive())
+        finally:
+            release.set()
+
+    def test_observation_retry_reuses_key_and_rejects_changed_payload(self):
+        from app.models import Observation
+        pid = self.client.post("/api/v1/programs", json={"name": "Retry"},
+                               headers=self.headers).get_json()["id"]
+        url = f"/api/v1/programs/{pid}/observations"
+        body = {"title": "Signal", "agent": "codex", "idempotency_key": "signal-123"}
+        first = self.client.post(url, json=body, headers=self.headers)
+        retry = self.client.post(url, json=body, headers=self.headers)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(first.get_json()["id"], retry.get_json()["id"])
+        conflict = self.client.post(url, json={**body, "title": "Different"}, headers=self.headers)
+        self.assertEqual(conflict.status_code, 409)
+        with self.app.app_context():
+            self.assertEqual(Observation.query.filter_by(program_id=pid).count(), 1)
+
+    def test_database_contention_returns_retryable_error_and_does_not_duplicate(self):
+        import sqlite3
+        import time
+        pid = self.client.post("/api/v1/programs", json={"name": "Busy"},
+                               headers=self.headers).get_json()["id"]
+        connection = sqlite3.connect(self.root / "test.db")
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            started = time.monotonic()
+            response = self.client.post(f"/api/v1/programs/{pid}/observations",
+                                        json={"title": "Signal", "idempotency_key": "busy-1"}, headers=self.headers)
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(response.get_json()["error"], "database_busy")
+            self.assertEqual(response.headers.get("Retry-After"), "1")
+            self.assertLess(time.monotonic() - started, 3)
+        finally:
+            connection.rollback()
+            connection.close()
+        retry = self.client.post(f"/api/v1/programs/{pid}/observations",
+                                 json={"title": "Signal", "idempotency_key": "busy-1"}, headers=self.headers)
+        self.assertEqual(retry.status_code, 201)
+
+    def test_async_burst_is_coalesced_and_exports_latest_committed_data(self):
+        import threading
+        from unittest.mock import patch
+        from app.workspaces import sync_program_workspace
+        pid = self.client.post("/api/v1/programs", json={"name": "Burst"},
+                               headers=self.headers).get_json()["id"]
+        self.app.config["WORKSPACE_SYNC_ASYNC"] = True
+        entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+        calls = []
+        def export(program):
+            calls.append(program.id)
+            if len(calls) == 1:
+                entered.set()
+                release.wait(5)
+            result = sync_program_workspace(program)
+            if len(calls) == 2:
+                finished.set()
+            return result
+        try:
+            with patch("app.workspaces.sync_program_workspace", side_effect=export):
+                url = f"/api/v1/programs/{pid}/observations"
+                self.assertEqual(self.client.post(url, json={"title": "First"}, headers=self.headers).status_code, 201)
+                self.assertTrue(entered.wait(2))
+                for i in range(8):
+                    self.assertEqual(self.client.post(url, json={"title": f"Burst {i}"}, headers=self.headers).status_code, 201)
+                worker = self.app.extensions["workspace_sync_queue"].thread
+                release.set()
+                self.assertTrue(finished.wait(5))
+                worker.join(2)
+                self.assertEqual(len(calls), 2)
+                mirrors = list((self.root / "programs" / "burst" / "observations").glob("*.generated.md"))
+                self.assertEqual(len(mirrors), 9)
+        finally:
+            release.set()
+
+    def test_observation_idempotency_handles_concurrent_requests(self):
+        import threading
+        from app.models import Observation
+        pid = self.client.post("/api/v1/programs", json={"name": "Concurrent"},
+                               headers=self.headers).get_json()["id"]
+        barrier = threading.Barrier(2)
+        responses = []
+        def write():
+            barrier.wait()
+            responses.append(self.app.test_client().post(f"/api/v1/programs/{pid}/observations",
+                json={"title": "Signal", "idempotency_key": "same"}, headers=self.headers))
+        threads = [threading.Thread(target=write) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(5)
+            self.assertFalse(thread.is_alive())
+        self.assertEqual(sorted(response.status_code for response in responses), [200, 201])
+        self.assertEqual(responses[0].get_json()["id"], responses[1].get_json()["id"])
+        with self.app.app_context():
+            self.assertEqual(Observation.query.filter_by(program_id=pid).count(), 1)
+
+    def test_restart_repairs_a_mirror_missing_after_a_committed_write(self):
+        import threading
+        from unittest.mock import patch
+        from app.workspaces import sync_program_workspace
+        pid = self.client.post("/api/v1/programs", json={"name": "Recovery"},
+                               headers=self.headers).get_json()["id"]
+        observation = self.client.post(f"/api/v1/programs/{pid}/observations",
+            json={"title": "Committed"}, headers=self.headers).get_json()
+        mirror = self.root / "programs" / "recovery" / "observations" / f"observation-{observation['id']}.generated.md"
+        mirror.unlink()
+        finished = threading.Event()
+        def export(program):
+            result = sync_program_workspace(program)
+            finished.set()
+            return result
+        config = type("RestartConfig", (), {**dict(self.app.config), "WORKSPACE_SYNC_ASYNC": True})
+        restarted = None
+        try:
+            with patch("app.workspaces.sync_program_workspace", side_effect=export):
+                restarted = create_app(config)
+                self.assertTrue(finished.wait(5))
+                worker = restarted.extensions["workspace_sync_queue"].thread
+                if worker:
+                    worker.join(2)
+                self.assertIn("Committed", mirror.read_text())
+        finally:
+            if restarted:
+                with restarted.app_context():
+                    db.session.remove()
+                    db.engine.dispose()
+
+    def test_mutation_exports_workspace_once(self):
+        from unittest.mock import patch
+        response = self.client.post("/api/v1/programs", json={"name": "Perf"}, headers=self.headers)
+        pid = response.get_json()["id"]
+        with patch("app.workspaces.sync_program_workspace") as sync:
+            response = self.client.post(f"/api/v1/programs/{pid}/observations",
+                                        json={"title": "Signal"}, headers=self.headers)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(sync.call_count, 1)
+
+    def test_unchanged_atomic_mirror_does_not_fsync(self):
+        from unittest.mock import patch
+        from app.workspaces import _atomic_write
+        path = self.root / "mirror.json"
+        _atomic_write(path, "same")
+        before = path.stat().st_mtime_ns
+        with patch("app.workspaces.os.fsync") as fsync:
+            _atomic_write(path, "same")
+        fsync.assert_not_called()
+        self.assertEqual(path.stat().st_mtime_ns, before)
+        _atomic_write(path, "changed")
+        self.assertEqual(path.read_text(), "changed")
+
     def test_program_creation_materializes_durable_workspace(self):
         response = self.client.post(
             "/api/v1/programs",

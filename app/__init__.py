@@ -1,4 +1,4 @@
-from flask import Flask, request
+from flask import Flask, request, g, jsonify
 from flask_sqlalchemy import SQLAlchemy
 import os
 import re
@@ -26,6 +26,9 @@ def create_app(config_object="config.Config"):
 
     db.init_app(app)
 
+    from .services.workspace_sync import WorkspaceSyncQueue
+    app.extensions["workspace_sync_queue"] = WorkspaceSyncQueue(app)
+
     # Register blueprints
     from .routes.auth     import auth_bp
     from .routes.findings import findings_bp
@@ -48,7 +51,7 @@ def create_app(config_object="config.Config"):
             return response
         if response.status_code >= 400 or request.path.endswith("/workspace/sync"):
             return response
-        program_ids = set()
+        program_ids = set(getattr(g, "workspace_program_ids", ()))
         match = re.search(r"/programs/(\d+)(?:/|$)", request.path)
         if match:
             program_ids.add(int(match.group(1)))
@@ -66,17 +69,33 @@ def create_app(config_object="config.Config"):
         except (TypeError, ValueError):
             pass
         if program_ids:
-            from .workspaces import sync_program_workspace
-            from .models import Program
-            for program_id in program_ids:
-                program = db.session.get(Program, program_id)
-                if program is None:
-                    continue
-                try:
-                    sync_program_workspace(program)
-                except Exception:  # noqa: BLE001 - mirror failure must not change API success
-                    app.logger.exception("failed automatic workspace sync for program %s", program_id)
+            from .services.workspace_sync import refresh_workspaces
+            response.headers["X-Workspace-Sync"] = refresh_workspaces(program_ids)
         return response
+
+    @app.after_request
+    def ui_action_response(response):
+        if not request.path.startswith("/api/"):
+            response.vary.add("X-BB-Fragment")
+            if request.method == "POST" and request.headers.get("X-BB-Action") == "1" and response.status_code in {302, 303}:
+                from flask import get_flashed_messages
+                response = jsonify({"redirect": response.headers.get("Location"),
+                                    "messages": get_flashed_messages(with_categories=True)})
+                response.cache_control.no_store = True
+        return response
+
+    from sqlalchemy.exc import OperationalError
+
+    @app.errorhandler(OperationalError)
+    def database_operational_error(error):
+        # A bounded wait must end in a retryable response, with the failed transaction cleared.
+        if db.engine.dialect.name != "sqlite" or not any(
+            text in str(error.orig).lower() for text in ("database is locked", "database table is locked")
+        ):
+            raise error
+        db.session.rollback()
+        app.logger.warning("SQLite contention method=%s path=%s", request.method, request.path)
+        return jsonify({"error": "database_busy", "message": "Retry the request after one second."}), 503, {"Retry-After": "1"}
 
     # Jinja helpers
     from .models import SEVERITY_COLORS, STATUS_COLORS, tag_style
@@ -88,14 +107,25 @@ def create_app(config_object="config.Config"):
 
     @app.context_processor
     def inject_sidebar_data():
+        if getattr(g, "ui_fragment", False):
+            return {}
         from .models import Finding, InboxMessage, Program
+        from sqlalchemy import case, func
+        totals = db.session.query(
+            func.count(Finding.id),
+            func.sum(case((Finding.severity == "critical", 1), else_=0)),
+            func.sum(case((Finding.status == "confirmed", 1), else_=0)),
+            func.sum(case((Finding.status == "rewarded", 1), else_=0)),
+        ).one()
+        programs = Program.query.filter_by(active=True).order_by(Program.name).limit(6).all()
         return dict(
+            sidebar_program_stats=Program.stats_for_programs([p.id for p in programs]),
             sidebar_findings=Finding.query.order_by(Finding.created_at.desc()).limit(6).all(),
-            sidebar_programs=Program.query.filter_by(active=True).order_by(Program.name).limit(6).all(),
-            sidebar_total=Finding.query.count(),
-            sidebar_crit=Finding.query.filter_by(severity="critical").count(),
-            sidebar_confirmed=Finding.query.filter_by(status="confirmed").count(),
-            sidebar_rewarded=Finding.query.filter_by(status="rewarded").count(),
+            sidebar_programs=programs,
+            sidebar_total=totals[0],
+            sidebar_crit=totals[1] or 0,
+            sidebar_confirmed=totals[2] or 0,
+            sidebar_rewarded=totals[3] or 0,
             sidebar_inbox=InboxMessage.query.filter_by(status="pending").count(),
         )
 
@@ -109,8 +139,9 @@ def create_app(config_object="config.Config"):
             @event.listens_for(db.engine, "connect")
             def _sqlite_pragmas(dbapi_conn, _rec):
                 cur = dbapi_conn.cursor()
+                timeout = max(1, min(int(app.config.get("SQLITE_BUSY_TIMEOUT_MS", 1000)), 5000))
+                cur.execute(f"PRAGMA busy_timeout={timeout}")
                 cur.execute("PRAGMA journal_mode=WAL")
-                cur.execute("PRAGMA busy_timeout=5000")
                 cur.close()
 
         db.create_all()
@@ -118,6 +149,10 @@ def create_app(config_object="config.Config"):
         run_migrations()
         from .models import Program
         from .workspaces import ensure_program_workspace
-        for program in Program.query.all():
+        programs = Program.query.all()
+        for program in programs:
             ensure_program_workspace(program)
+        if app.config.get("WORKSPACE_SYNC_ASYNC", not app.testing):
+            # Recover mirrors after a restart, including writes committed before a crash.
+            app.extensions["workspace_sync_queue"].enqueue([program.id for program in programs])
     return app

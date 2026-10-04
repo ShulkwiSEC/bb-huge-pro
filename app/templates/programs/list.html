@@ -2,49 +2,6 @@
 {% from "programs/_program_row.html" import program_row with context %}
 {% block title %}Programs{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/programs.css') }}">{% endblock %}
-{% block content %}
-{% set heats = rows.values()|map(attribute='heat')|list %}
-{% set filters = [('all', 'All'), ('needs', 'Needs you'), ('progress', 'In progress'), ('idle', 'Idle'), ('paused', 'Paused')] %}
-<div class="container programs-page">
-  <div class="page-header">
-    <div>
-      <h1 class="page-title">Programs</h1>
-      <p class="programs-intro">Choose a program and continue where you left off.</p>
-    </div>
-    <div class="program-add"><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add Program</a></div>
-  </div>
-  {% if programs %}
-  <form class="programs-controls" id="programs-controls" role="search" aria-label="Filter programs">
-    <label class="programs-search" for="prog-search">
-      <span>Search programs</span>
-      <span class="search-input"><input style="padding-left: 10px;" type="search" id="prog-search" placeholder="Name, technology, scope…" autocomplete="off"><kbd>/</kbd></span>
-    </label>
-    <label class="programs-field" for="prog-platform"><span>Platform</span><select id="prog-platform"><option value="all">All platforms</option>{% for platform in programs|map(attribute='platform')|unique|sort %}<option value="{{ platform }}">{{ platform }}</option>{% endfor %}</select></label>
-    <label class="programs-field" for="prog-sort"><span>Sort</span><select id="prog-sort"><option value="priority">Recommended</option><option value="recent">Recent activity</option><option value="name">Name A–Z</option><option value="signals">Most signals</option><option value="findings">Most findings</option></select></label>
-  </form>
-  <div class="programs-subbar">
-    <div class="programs-filters" role="group" aria-label="Workflow state">
-      {% for key, label in filters %}<button type="button" data-filter="{{ key }}" aria-pressed="{{ 'true' if key == 'all' else 'false' }}">{{ label }} <span>{{ programs|length if key == 'all' else heats|select('equalto', key)|list|length }}</span></button>{% endfor %}
-    </div>
-    <p id="programs-count" role="status" aria-live="polite">{{ programs|length }} of {{ programs|length }} programs</p>
-  </div>
-  <div class="programs-sections" id="programs-sections">
-    {% for platform, platform_programs in programs|groupby('platform') %}
-    <section class="programs-platform" data-platform-section="{{ platform }}" aria-labelledby="platform-{{ loop.index }}">
-      <header class="platform-heading">
-        <h2 id="platform-{{ loop.index }}">{{ platform }}</h2>
-        <span data-section-count>{{ platform_programs|length }} program{{ '' if platform_programs|length == 1 else 's' }}</span>
-      </header>
-      <div class="programs-list">
-        {% for p in platform_programs %}{{ program_row(p, program_stats[p.id], rows[p.id]) }}{% endfor %}
-      </div>
-    </section>
-    {% endfor %}
-  </div>
-  <div id="no-results" class="programs-empty" hidden><h2>No matching programs</h2><p>Try another search or clear the filters.</p><button type="button" class="btn btn-ghost" id="programs-reset">Clear filters</button></div>
-  {% else %}
-  <div class="programs-empty"><h2>No programs yet</h2><p>Add a program to organize its scope, research, and findings.</p><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add your first program</a></div>
-  {% endif %}
-</div>
+{% block content %}{% include "programs/_list.html" %}
 {% endblock %}
 {% block extra_scripts %}<script src="{{ url_for('static', filename='js/programs.js') }}" defer></script>{% endblock %}

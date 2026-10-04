@@ -1,6 +1,6 @@
 <nav class="inbox-tabs" aria-label="Inbox sections">
   <a class="{{ 'active' if request.endpoint == 'inbox.index' }}" href="{{ url_for('inbox.index') }}">
-    Messages{% if sidebar_inbox %}<b>{{ sidebar_inbox }}</b>{% endif %}
+    Messages<b data-bb-inbox-count data-bb-hide-zero {{ 'hidden' if not sidebar_inbox }}>{{ sidebar_inbox }}</b>
   </a>
   <a class="{{ 'active' if request.endpoint == 'inbox.settings' }}" href="{{ url_for('inbox.settings') }}">Discord routing</a>
 </nav>
