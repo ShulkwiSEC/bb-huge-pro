@@ -7,7 +7,7 @@ tags: [bug-bounty, workflow]
 # Hunt lifecycle
 
 1. Confirm authorization, scope, prohibited actions, and rate limits.
-2. Resume portal state and workspace continuity before collecting new data.
+2. Resume Portal state and `PROGRESS.md` before collecting new data; verify the next action against current Portal records.
 3. Fingerprint the surface, query [[tool-playbooks]], and use installed specialist
    tools for repeatable breadth; do not recreate mature scanners by hand.
 4. Build an asset and attack-surface model with provenance.

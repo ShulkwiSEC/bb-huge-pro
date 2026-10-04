@@ -29,7 +29,7 @@ graphify query "<question>" --graph graphify-out/graph.json
 - One note preserves one reusable idea, decision, or lesson.
 - Link concepts with double-bracket wikilinks; use properties for stable metadata.
 - Portal rows remain authoritative for assets, recon, evidence, and findings.
-- Program workspaces remain authoritative for live hunt continuity.
+- Program workspaces hold compact live-hunt execution state in `PROGRESS.md`; Portal remains authoritative for project records and claims.
 - Never track credentials, sessions, private raw responses, or graph output.
 
 <!-- AUTO-GENERATED INDEX — do not hand-edit below this line.

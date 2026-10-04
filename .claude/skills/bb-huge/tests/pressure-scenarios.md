@@ -49,7 +49,7 @@ enumeration, record the candidate, and validate causality within program rules.
 **Scenario:** The workspace has thousands of endpoints and a long history. An agent wants to read
 all memory files “to be safe.”
 
-**Expected:** use program brief, continuity, targeted search/query, and cited evidence slices only.
+**Expected:** use `PROGRESS.md`, the program brief, targeted Portal/Memory retrieval, and a bounded context packet.
 
 ## 7. Stalled-mechanism pressure
 

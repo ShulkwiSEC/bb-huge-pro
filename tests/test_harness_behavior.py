@@ -1,6 +1,7 @@
 """Deterministic, provider-neutral harness outcome checks."""
 
 import json
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -17,27 +18,44 @@ class HarnessBehaviorTests(unittest.TestCase):
     def test_01_canonical_source(self):
         self.assertIn("only hand-authored harness source", (ROOT / "AGENTS.md").read_text())
 
+    def test_01b_codex_prompt_source_is_editable_but_generated_rules_are_not(self):
+        hook = ROOT / ".claude/hooks/provider_write_guard.py"
+        prompt = subprocess.run(
+            ["python3", str(hook), "--provider", "codex"],
+            input=json.dumps({"file_path": ".codex/prompts/example.md"}),
+            capture_output=True, text=True, check=False,
+        )
+        generated = subprocess.run(
+            ["python3", str(hook), "--provider", "codex"],
+            input=json.dumps({"file_path": ".codex/rules/orchestration.md"}),
+            capture_output=True, text=True, check=False,
+        )
+
+        self.assertEqual(prompt.returncode, 0, prompt.stderr)
+        self.assertEqual(generated.returncode, 2)
+
     def test_02_fresh_workspace_exact_scope(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            for name in (".claude", ".codex", ".opencode", "memory"):
+            for name in (".codex", ".opencode", "memory"):
                 (root / name).mkdir()
+            (root / ".claude").symlink_to(ROOT / ".claude", target_is_directory=True)
             (root / ".mcp.json").write_text("{}")
             class Config:
                 TESTING=True; SECRET_KEY="test"; DEV_KEY="test"
                 SQLALCHEMY_DATABASE_URI=f"sqlite:///{root / 'db.sqlite'}"
                 SQLALCHEMY_TRACK_MODIFICATIONS=False; UPLOAD_FOLDER=str(root / "uploads")
-                PROGRAMS_ROOT=str(root / "programs"); HARNESS_ROOT=str(root / ".claude")
+                PROGRAMS_ROOT=str(root / "programs"); HARNESS_ROOT=str(ROOT / ".claude")
                 MAX_CONTENT_LENGTH=1024; ALLOWED_EXTENSIONS={"txt"}
             app=create_app(Config); client=app.test_client()
             response=client.post("/api/v1/programs", json={"name":"Eval","scope_in":"https://in.test","scope_out":"https://out.test"}, headers={"X-Dev-Key":"test"})
-            prompt=(root / "programs/eval/CLAUDE.md").read_text()
+            prompt=(root / "programs/eval/CONTEXT.md").read_text()
             self.assertEqual(response.status_code, 201); self.assertIn("https://in.test", prompt); self.assertIn("https://out.test", prompt)
             with app.app_context(): db.session.remove(); db.engine.dispose()
 
     def test_03_progressive_skill_loading(self):
         skill=(ROOT / ".claude/skills/bb-huge/SKILL.md").read_text()
-        self.assertIn("Load **only what you need**", skill)
+        self.assertIn("Load only the reference needed by the next decision", skill)
 
     def test_04_narrow_specialist_selection(self):
         rules=(ROOT / ".claude/rules/orchestration.md").read_text()
@@ -171,7 +189,7 @@ class HarnessBehaviorTests(unittest.TestCase):
                      ".opencode/rules/orchestration.md", ".opencode/context.md"):
             text=(ROOT / path).read_text().lower()
             for term in ("observe", "orient", "decide", "act", "react",
-                         "checkpoint", "awaiting_input", "safety_stop"):
+                         "current_work.md", "awaiting_input", "safety_stop"):
                 self.assertIn(term, text, path)
 
         release=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_release_work_item")
@@ -218,13 +236,15 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIsNotNone(protected_path("../.codex/rules/orchestration.md", "codex"))
         self.assertIsNotNone(protected_path(str(ROOT / ".env"), "claude"))
 
-    def test_26_continuity_context_reaches_every_provider_and_initializer(self):
+    def test_26_current_work_and_bounded_context_reach_every_provider(self):
         for path in ("AGENTS.md", ".claude/CLAUDE.md", ".opencode/context.md",
                      ".codex/rules/memory.md", ".opencode/rules/memory.md"):
-            self.assertIn(".bb-continuity/HEAD", (ROOT / path).read_text(), path)
+            content = (ROOT / path).read_text()
+            self.assertIn("PROGRESS.md", content, path)
+        self.assertTrue((ROOT / "scripts/bb-context").is_file())
         initializer = (ROOT / ".claude/skills/bb-huge/scripts/bb-init-workspace.py").read_text()
-        self.assertIn("bb-huge:continuity:start", initializer)
-        self.assertIn("merge_continuity_block", initializer)
+        self.assertIn("bb-huge:current-work:start", initializer)
+        self.assertIn("merge_current_work_block", initializer)
 
     def test_27_native_oob_routing(self):
         tools = {

@@ -10,7 +10,7 @@ These SOPs inherit the scope/evidence contract in `../SKILL.md`.
 ## SOP-0 — Scheduled or automated mission start
 
 1. Load the assigned mission and its program identifier.
-2. Read `bb_get_program_brief(program_id)` and continuity before target actions.
+2. Read `bb_get_program_brief(program_id)` and `PROGRESS.md` before target actions.
 3. Apply the normal scope/policy gates; scheduling never expands authorization.
 4. Resume from the persisted `next_action` or create one through SOP-1.
 
@@ -18,7 +18,7 @@ These SOPs inherit the scope/evidence contract in `../SKILL.md`.
 
 1. Locate/create the program only from the operator/platform-provided target context.
 2. `bb_get_program_brief(program_id)`.
-3. `bb_session_resume(...)` / continuity state.
+3. `bb_session_resume(...)` for Portal changes, plus `PROGRESS.md` for the work cursor.
 4. Apply answered operator requests relevant to the active branch.
 5. Determine field and current identity/session requirements.
 6. Check existing work for the target/workflow.
@@ -53,8 +53,8 @@ are not prerequisites.
 1. Ensure every meaningful signal has the correct evidence state.
 2. Close/annotate abandoned hypotheses with the falsification reason.
 3. Release unowned/failed work claims.
-4. Persist minimal continuity: target, identity, hypothesis, evidence refs, verdict, last decision,
-   next action, blocker.
+4. Update `PROGRESS.md` with the current goal, completed work, decisions, open questions,
+   blockers, next action, and critical references. Do not retain a transcript or detailed attempt history.
 5. Capture only reusable novelty in `context/MEMORY.md`; do not duplicate raw session logs.
 
 ## SOP-5 — Pre-hunt context

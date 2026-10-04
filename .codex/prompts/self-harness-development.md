@@ -42,7 +42,7 @@ flowchart TD
 
 Establish the real gap before proposing work.
 
-1. Read `CLAUDE.md`, the applicable `.codex/rules/`, `.bb-continuity/HEAD`, and
+1. Read `CLAUDE.md`, the applicable `.codex/rules/`, `PROGRESS.md`, and
    `.codex/prompts/self-improve.log.md`.
 2. Inspect only the relevant harness surfaces:
    - `.codex/config.toml` for agents, hooks, reasoning, and MCP configuration;

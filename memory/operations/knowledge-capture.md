@@ -11,7 +11,7 @@ Use the narrowest durable store:
 | Information | Source of truth |
 |---|---|
 | Assets, endpoints, observations, hypotheses, findings, evidence | Portal |
-| Current objective, attempts, dead ends, next action | Program continuity files |
+| Current objective, status, decisions, blockers, next action | `PROGRESS.md` |
 | Scope, policy, private artifacts, authenticated material | Ignored program workspace |
 | Reusable techniques, patterns, decisions, research, lessons | `memory/` |
 | Reusable tool commands, caveats, false positives, and fallbacks | `memory/tools/` |

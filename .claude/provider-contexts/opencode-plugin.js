@@ -16,6 +16,7 @@ function reason(path) {
   if (name === ".env" || name?.startsWith(".env.") || name === "secrets.md") {
     return "secrets and environment files are never agent-editable";
   }
+  if (normalized.startsWith(".codex/prompts/")) return null;
   if (PROTECTED.some((prefix) => normalized.startsWith(prefix))) {
     return "generated harness files are read-only; edit .claude/ and run the sync generators";
   }

@@ -8,7 +8,7 @@ moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
 files: either legacy `CLAUDE.md` or (for v2 workspaces) `CONTEXT.md`, thin
 `CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, shared `agent-modules`,
-`.bb-continuity/`, legacy progress views, and harness/data symlinks. Never recreate
+`PROGRESS.md` and harness/data symlinks. Never recreate
 or move those by hand.
 
 This script adds the *hand-written* layer that the portal does not generate:
@@ -55,23 +55,16 @@ from _bbenv import load_env  # noqa: E402
 load_env()  # auto-load DEV_KEY/BB_HUGE_URL from the project-root .env
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
-CONTINUITY_START = "<!-- bb-huge:continuity:start -->"
-CONTINUITY_END = "<!-- bb-huge:continuity:end -->"
-CONTINUITY_BLOCK = f"""{CONTINUITY_START}
-## Versioned continuity
-Run `./bb-continuity status` and read its immutable checkpoint before acting.
-Treat the checkpoint as the concurrency-protected execution cursor and portal
-records as operational truth. Stage complete state with
-`./bb-continuity add --state <state.json>` and checkpoint it with
-`./bb-continuity commit --actor <provider> --message <reason>` before compaction,
-handoff, or yield. A HEAD conflict means reload and merge, never overwrite.
-The workspace's `.git/` versions durable artifacts; Git commits still require
-explicit operator authorization and are separate from continuity commits.
-Concurrent writers use `./bb-continuity swarm create --task-key <key> --owner
-<provider/session-id>` from the clean canonical workspace and run inside the returned worktree.
-Workers checkpoint private refs; the lead alone advances aggregate `HEAD` and integrates branches.
-`.bb-hunt-progress*` remains a human-readable compatibility view.
-{CONTINUITY_END}"""
+WORK_STATE_START = "<!-- bb-huge:current-work:start -->"
+WORK_STATE_END = "<!-- bb-huge:current-work:end -->"
+WORK_STATE_BLOCK = f"""{WORK_STATE_START}
+## Current work and bounded context
+Read and update `PROGRESS.md` as the one compact execution state. Keep only the current goal,
+completed work, decisions, open questions, blockers, next action, and critical references. Before a
+focused delegated task, retrieve only relevant Portal/Memory excerpts and assemble them with
+`./bb-context assemble --task "<exact action>" --token-budget <N> --source <kind:ref=file>`.
+Workers return evidence references to the lead; Portal claims remain authoritative.
+{WORK_STATE_END}"""
 SCRIPT_LIBRARY_START = "<!-- bb-huge:script-library:start -->"
 SCRIPT_LIBRARY_END = "<!-- bb-huge:script-library:end -->"
 SCRIPT_LIBRARY_BLOCK = f"""{SCRIPT_LIBRARY_START}
@@ -108,7 +101,7 @@ SPECIALIST_PIPELINE_START = "<!-- bb-huge:specialist-pipeline:start -->"
 SPECIALIST_PIPELINE_END = "<!-- bb-huge:specialist-pipeline:end -->"
 SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
 ## Evaluation and reporting pipeline
-- The lead owns claims, routing, continuity, review, and operator gates. Handoffs
+- The lead owns claims, routing, Current Work State, review, and operator gates. Handoffs
   contain compact portal IDs, immutable evidence references, current fingerprints,
   and exact scope constraints—not broad credentials or pasted histories.
 - Route finding lifecycle assessment to `vulnerability-evaluator` as the Triage
@@ -567,8 +560,7 @@ dead end, false positive, effective technique, defensive behavior, or
 fingerprint — to `memory/technologies/<tech>/` (shared) or
 `memory/programs/{p['workspace_slug']}/` (private). Then run
 `memory/rebuild.sh` and a targeted `graphify query` to confirm the new note
-retrieves. If nothing was learned, record that explicitly rather than
-skipping the step silently.
+retrieves. If nothing reusable was learned, add no note.
 
 ## Report copy sync (portal DB is source of truth)
 `bb_sync_workspace` rewrites the DB mirror (findings/finding-<id>.generated.md,
@@ -578,12 +570,10 @@ the portal finding (`stale`), or a confirmed/reported/rewarded finding with no
 hand report yet (`missing`). When `report_drift` is non-empty, reconcile each
 listed path to the portal record before moving on. {report_sync}
 
-## Continuity
-{CONTINUITY_BLOCK}
+## Current Work State
+{WORK_STATE_BLOCK}
 
-Keep .bb-hunt-progress current after every meaningful attempt; append concise
-evidence events (no secrets, no raw dumps) to .bb-hunt-progress.jsonl. Check
-answered Inbox messages for this program at session start. Need a target login?
+Check answered Inbox messages for this program at session start. Need a target login?
 Read secrets.md in this workspace (plaintext read-mirror of stored accounts/
 sessions; save new ones via bb_save_session / bb_update_identity).
 
@@ -597,12 +587,12 @@ goal and notify the operator when it is ready to ship.
 """
 
 
-def merge_continuity_block(text: str) -> str:
-    if CONTINUITY_START in text and CONTINUITY_END in text:
-        before, rest = text.split(CONTINUITY_START, 1)
-        _, after = rest.split(CONTINUITY_END, 1)
-        return before.rstrip() + "\n\n" + CONTINUITY_BLOCK + after
-    return text.rstrip() + "\n\n" + CONTINUITY_BLOCK + "\n"
+def merge_current_work_block(text: str) -> str:
+    if WORK_STATE_START in text and WORK_STATE_END in text:
+        before, rest = text.split(WORK_STATE_START, 1)
+        _, after = rest.split(WORK_STATE_END, 1)
+        return before.rstrip() + "\n\n" + WORK_STATE_BLOCK + after
+    return text.rstrip() + "\n\n" + WORK_STATE_BLOCK + "\n"
 
 
 def merge_script_library_block(text: str) -> str:
@@ -708,7 +698,7 @@ def main() -> None:
     mergers = {"CLAUDE.local.md": merge_recon_navigation_block}
     if not context_v2:
         mergers["AGENTS.md"] = lambda text: merge_recon_navigation_block(
-            merge_specialist_pipeline_block(merge_script_library_block(merge_continuity_block(text)))
+            merge_specialist_pipeline_block(merge_script_library_block(merge_current_work_block(text)))
         )
 
     created, updated, skipped = [], [], []
@@ -761,7 +751,7 @@ def _selftest() -> None:
     assert "NEXT_ACTIONS.generated.md" in claude_local
     agents = render_agents_md(sample)
     assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
-    assert CONTINUITY_START in agents
+    assert WORK_STATE_START in agents
     assert "## Memory Protocol" in agents
     assert "memory/kb/manifest.json" in agents
     assert "memory/programs/acme/" in agents
@@ -775,7 +765,7 @@ def _selftest() -> None:
     assert "## Scope Guard" in agents
     assert "## Hard Program Rules" in agents
     assert "## Your identity (tri-harness)" in agents
-    assert merge_continuity_block("custom\n").startswith("custom\n")
+    assert merge_current_work_block("custom\n").startswith("custom\n")
     assert merge_script_library_block("custom\n").startswith("custom\n")
     assert merge_specialist_pipeline_block("custom\n").startswith("custom\n")
     assert merge_recon_navigation_block("custom\n").startswith("custom\n")

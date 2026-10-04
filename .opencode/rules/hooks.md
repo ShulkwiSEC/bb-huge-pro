@@ -46,9 +46,10 @@ sandbox; provider permissions and repository rules govern shell commands.
 
 - **Continuation:** native Goal mode owns long-running continuation. A Stop hook
   must not inject a next action or reject a provider's final response.
-- **Continuity:** the session checkpoints exact observed state with
-  `bb-continuity add` and `bb-continuity commit` at meaningful milestones and
-  before compaction, handoff, or yield.
+- **Current Work State:** the session updates `PROGRESS.md` with the concise
+  observed work state at meaningful milestones and before compaction, handoff, or
+  yield. `bb-context assemble` builds bounded task packets from explicitly
+  retrieved relevant sources.
 - **Workspace mirrors:** Flask refreshes DB-to-filesystem mirrors in
   `app.__init__.refresh_workspace_after_api_mutation` in the same API process.
 - **Scope, identity, claims, and evidence:** agent policy plus portal/API

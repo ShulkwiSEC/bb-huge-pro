@@ -11,7 +11,7 @@ metadata:
 `bb_create_program` already auto-creates the workspace directory directly at
 `programs/<workspace_slug>/` — **never** under a nested `workspaces/`
 subfolder. `app/workspaces.py::ensure_program_workspace` writes the managed
-files (`CLAUDE.md`, `.bb-hunt-progress`, `.bb-hunt-progress.jsonl`, and
+files (`CLAUDE.md`, `PROGRESS.md`, and
 symlinks to `.claude/`, `.mcp.json`, `memory/`, `graphify-out/`) the moment
 the program is created via the portal API. Never hand-write or move those.
 

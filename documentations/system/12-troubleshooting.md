@@ -11,7 +11,8 @@ The known failure modes, most-hit first. Debugging technique (logs, tracing, DB 
 | MCP tools / `bb-*.py` scripts **404** everything | `BB_HUGE_URL` points at the wrong port. Docker runs **:5500**; `.env.example` defaults to **:5000** | Set `BB_HUGE_URL=http://127.0.0.1:5500` (docker) or `:5000` (bare) so it matches `FLASK_PORT`. See [09](09-deployment.md) port truth |
 | `bb-init-workspace.py` 404s | It defaults to `:5000` | Pass `BB_HUGE_URL=:5500` **and** `DEV_KEY` in the subprocess env |
 | API returns 401 / empty on every call | Missing/wrong `DEV_KEY` (or `X-Dev-Key` header not sent) | Set `DEV_KEY`; send `X-Dev-Key: $DEV_KEY` (or `?dev_key=`) |
-| `.bb-hunt-progress` got wiped after a program edit | A program **PATCH clobbers** `.bb-hunt-progress` | Back it up before `bb_update_program`; restore after |
+| `PROGRESS.md` is missing | Workspace initialization did not finish or the file was removed | Refresh the program workspace; migration seeds the current goal from legacy progress when available |
+| `bb-context assemble` rejects its budget | The task and required Current Work State exceed the approximate token limit | Shorten stale details in `PROGRESS.md`, reduce selected source excerpts, or raise the budget below the model limit |
 | Workspace files land in the wrong place | Used `programs/workspaces/<slug>/` | It's `programs/<slug>/` — the portal auto-creates it |
 | MCP client disconnects / "protocol error" | Something wrote to **stdout** in `mcp_server.py` (a `print`) | Use the `logging` module → `mcp_server.log` only; never `print()` |
 | A new column reads as missing / `no such column` | Added to `models.py` but no migration | Add a migration function in `app/migrations.py` (additive; runs on startup). `db.create_all()` won't alter existing tables |

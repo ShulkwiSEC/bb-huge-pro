@@ -27,8 +27,11 @@ identity. Program rules override generic methodology.
 
 ## Start or resume
 
+Do not activate it for unrelated security questions or software work outside an authorized
+bug-bounty program.
+
 1. `bb_get_program_brief(program_id)` — scope, policy context, recent work.
-2. `bb_session_resume(...)` or continuity — recover changed work and `next_action`.
+2. `bb_session_resume(...)` for Portal changes; read `PROGRESS.md` for the current goal and next action.
 3. `bb_check_existing_work(...)` — avoid duplicate records/testing.
 4. Determine field: `web`, `mobile`, `binary`, or `source_code`.
 5. Load only the reference needed by the next decision.
@@ -40,13 +43,13 @@ before active target execution.
 
 Keep at most three active hypotheses.
 
-1. **Orient** — continuity + one targeted memory/recon slice.
+1. **Orient** — Current Work State + one targeted Portal/Memory slice.
 2. **Model** — actor, asset, trust boundary, state transition, security invariant.
 3. **Hypothesize** — `attacker capability → broken boundary → impact`.
 4. **Design** — control, one variant, expected secure behavior, discriminator, cheapest safe test.
 5. **Execute** — bounded test; preserve field-native evidence.
 6. **Decide** — positive, negative, ambiguous, or blocked.
-7. **Persist** — update portal/continuity with verdict and one exact `next_action`.
+7. **Persist** — update Portal and `PROGRESS.md` with the verified result and one exact next action.
 
 Use `references/hunt-engine.md` for ranking/stall breakers and
 `references/hypothesis-recipes.md` when a branch needs a sharper reasoning prompt.
@@ -80,6 +83,13 @@ until the current evaluation/profile and program rules support it.
 | Reporting | platform report reference + templates |
 | Parallel branches | `references/bb-multiagent-orchestration.md` |
 | Reusable knowledge | `context/MEMORY.md` |
+| Memory-first lookup | `.claude/rules/memory.md` |
+| Harness improvement feedback | `.claude/rules/harness-feedback.md` |
+
+### Memory-first lookup
+
+For a technology-specific task, query only the relevant target notes and reusable lessons as
+described in `.claude/rules/memory.md`; pass only the selected Memory excerpts to the task context.
 
 External agents, Graphify, and script libraries are optional accelerators. Missing them must not
 break the core loop.
@@ -92,19 +102,28 @@ break the core loop.
 - One-account cross-user claim → obtain a second controlled identity or do not claim it.
 - Repeated dead ends/context bloat → record the negative and read/query only the cited slice.
 
-## Minimal continuity
+## Mission Persistence Contract
 
-```yaml
-target: <host/workflow/file>
-field: <web|mobile|binary|source_code>
-identity: <anon|controlled-account/role>
-active_hypothesis: <falsifiable claim>
-control: <ref|none>
-variant: <ref|none>
-signal: <positive|negative|ambiguous|untested>
-last_decision: <why>
-next_action: <one exact bounded action>
-blocker: <none|exact prerequisite>
+Keep `PROGRESS.md` readable and compact, with only these sections:
+
+```markdown
+# Current Work State
+## Current goal
+## Completed work
+## Important decisions
+## Open questions
+## Blockers
+## Next action
+## Critical references
 ```
 
-Persist this before yield/compaction. Resume from `next_action`, not from zero.
+Update it when work materially changes and before yield/compaction. Do not preserve conversation
+history or detailed attempt logs. Before handing off a task, assemble the state with only the
+relevant Portal and Memory excerpts using `bb-context assemble` and an explicit token budget.
+For a terminal hunt objective, do not mark the mission blocked while safe independent work remains;
+keep branch blockers separate from mission status and carry the exact next action forward.
+
+## Harness Improvement Feedback
+
+Report reproducible harness defects or requested improvements through
+`.claude/rules/harness-feedback.md`.

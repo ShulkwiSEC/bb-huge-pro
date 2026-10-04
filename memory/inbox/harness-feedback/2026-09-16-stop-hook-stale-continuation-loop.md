@@ -1,6 +1,6 @@
 ---
 title: Stop hook replays stale hunting branches
-status: implementing
+status: superseded
 provider: codex
 reported: 2026-09-16
 inbox_id: none
@@ -29,8 +29,9 @@ tests, and displaced broader hunting work.
 
 ## Proposed change
 Remove lifecycle and post-tool hooks. Use provider-native Goal mode for continuation,
-explicit `bb-continuity` CAS checkpoints for exact observed state, and Flask's existing
-after-request workspace refresh. Retain only the deterministic structured-write guard.
+simple `PROGRESS.md` state for recovery, and Flask's existing after-request workspace
+refresh. Retain only the deterministic structured-write guard. The former CAS proposal was
+superseded by the compact context architecture.
 
 ## Acceptance checks
 - [ ] Codex config has no Stop, PreCompact, or PostToolUse hook.
@@ -41,3 +42,4 @@ after-request workspace refresh. Retain only the deterministic structured-write 
 
 ## Progress
 - 2026-09-16: Root cause reproduced from the saved session. Implementation started.
+- 2026-10-04: Superseded by removing the hook-fed checkpoint system and migrating workspaces to `PROGRESS.md`; the stale-branch replay path no longer exists.

@@ -1,6 +1,6 @@
 ---
 name: portal-ops-url-and-gate
-description: bb-huge portal runs on :5500 (not 5000); program PATCH clobbers continuity files
+description: bb-huge portal runs on :5500 (not 5000); workspace refresh preserves Current Work State
 metadata:
   type: reference
 ---
@@ -13,7 +13,6 @@ and `.mcp.json`), NOT the Flask default :5000 — on this box :5000 is a differe
 — there is no `self_registration_allowed` flag to flip anymore. See
 [[feedback-self-register-accounts]].
 
-**Gotcha:** PATCH `/programs/<id>` (and `bb_update_program`) runs
-`ensure_program_workspace`, which REGENERATES managed workspace files — it clobbered
-`.bb-hunt-progress`/`.jsonl` in this session. **Back them up before any program update**
-(`cp .bb-hunt-progress /tmp/…`) and restore after.
+**Workspace state:** `ensure_program_workspace` creates `PROGRESS.md` when absent and preserves
+existing edits during program updates. Structured project state belongs in Portal; reusable knowledge
+belongs in Memory.

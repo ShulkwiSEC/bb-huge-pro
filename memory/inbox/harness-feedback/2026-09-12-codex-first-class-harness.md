@@ -44,7 +44,7 @@ documentation also makes a clean setup unreliable.
 | MCP environment | root `.env` | `.mcp.json` env | wrapper loads `.env` | wrapper loads `.env` | launcher source and smoke lists | unsafe copy/paste put secrets in config | no secrets in argv/config |
 | Identity | mutation parameters and rules | `claude` | `codex` | `opencode` | skill/rule inspection | root contract absent | explicit provider identity in `AGENTS.md` |
 | Safety defaults | provider config + shared rules | allowed-tool policy | operator sandbox/approval | project permission policy | local config/help | policies differ natively | preserved provider policies; shared gates unchanged |
-| Continuity | portal + `.bb-hunt-progress*` | shared | shared | shared | workspace/skill source | no provider-specific persistence needed | retained portal-first boundary |
+| Context state | Portal + Memory + `PROGRESS.md` + bounded assembler | shared | shared | shared | workspace/skill source | no provider-specific transcript persistence | project facts remain Portal-owned |
 | Memory | `memory/`, Graphify output | shared | shared | shared | rebuild/query commands | none reproduced | retained one vault |
 | Setup/recovery | sync scripts, provider config | project config | no bb-huge MCP | no bb-huge MCP | initial MCP list output | no safe shared diagnostic | added doctor and exact rollback |
 | Generated ownership | `.claude/` | canonical | exact generated inventory | partial generated inventory | generator source/tests | stale OpenCode files survived | deterministic pruning within owned paths |

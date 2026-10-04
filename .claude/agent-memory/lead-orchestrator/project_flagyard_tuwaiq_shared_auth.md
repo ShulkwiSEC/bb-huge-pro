@@ -31,7 +31,7 @@ Logged as bb-huge hypothesis id=6/7 under **program_id=4** (correct scope —
 it's the shared identity host, not flagyard-specific). Two live theories,
 undistinguished: a real shared-state backend bug (CWE-668), or deliberate
 anti-automation deception targeting non-browser traffic. See
-`.bb-hunt-progress` in both `programs/flagyard-platform/` and
+`PROGRESS.md` in both `programs/flagyard-platform/` and
 `programs/tuwaiq-academy/` for full repro detail.
 
 **How to apply:** Before starting any authenticated-testing session on

@@ -30,9 +30,9 @@ Hooks must not:
 - call the network or launch nested agents; or
 - turn a successful portal mutation into a failure.
 
-Native Goal mode owns continuation. `bb-continuity add` and
-`bb-continuity commit` own exact execution checkpoints. Flask owns workspace
-mirror refresh after API mutations.
+Native Goal mode owns continuation. `PROGRESS.md` is the compact, human-readable
+execution state, and `bb-context assemble` builds explicit bounded task packets.
+Flask owns workspace mirror refresh after API mutations.
 
 ## Native implementations
 

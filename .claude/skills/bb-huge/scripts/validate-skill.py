@@ -37,7 +37,7 @@ required = [
     "## Evidence ladder",
     "## Progressive disclosure",
     "## Failure corrections",
-    "## Minimal continuity",
+    "## Current Work State",
 ]
 for section in required:
     if section not in text:

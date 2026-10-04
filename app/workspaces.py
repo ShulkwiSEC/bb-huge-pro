@@ -1,4 +1,4 @@
-"""Program workspace creation and continuity file contracts."""
+"""Program workspace creation and agent context contracts."""
 
 import hashlib
 import json
@@ -16,16 +16,15 @@ import yaml
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GITIGNORE_START = "# bb-huge managed ignores: start"
 GITIGNORE_END = "# bb-huge managed ignores: end"
-AGENT_CONTEXT_VERSION = "2.1"
+AGENT_CONTEXT_VERSION = "3.0"
 AGENT_CONTEXT_MANIFEST = ".agent-context-manifest.json"
 AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:managed-agent-bootstrap -->"
-AGENT_CONTEXT_MARKER = "> bb-huge context architecture v2."
+AGENT_CONTEXT_MARKER = "> bb-huge context architecture v3."
 REQUIRED_CONTEXT_MODULES = (
     "HUNTING_CORE.md", "MEMORY.md", "PORTAL.md", "RECON.md",
     "CONTINUITY.md", "REPORTING.md", "SWARM.md",
 )
 GITIGNORE_BLOCK = f"""{GITIGNORE_START}
-.bb-continuity
 .env*
 secrets.md
 .claude
@@ -38,9 +37,8 @@ graphify-out
 *.log
 __pycache__/
 .pytest_cache/
-.bb-worktree.json
 .bb-console-history.jsonl
-.bb-hunt-progress*
+PROGRESS.md
 agent-modules
 {GITIGNORE_END}"""
 
@@ -163,7 +161,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 ## Evaluation and reporting pipeline
 
-- The lead owns claims, routing, continuity, review, and operator gates. Pass compact portal IDs,
+- The lead owns claims, routing, Current Work State, review, and operator gates. Pass compact portal IDs,
   immutable evidence references, current fingerprints, and exact scope constraints to specialists;
   never paste broad credentials, unrelated histories, or raw vault contents into a handoff.
 - Route finding lifecycle assessment to `vulnerability-evaluator` as the Triage Specialist. It selects
@@ -186,30 +184,29 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - The top-level session is the lead orchestrator: route specialist work through
   its harness coordinator registry and orchestration rules instead of doing it inline.
 - Claim queued work before delegation and release failed or timed-out claims.
-- Use the Observe → Orient → Decide → Act → Verify/checkpoint cycle in the
+- Use the Observe → Orient → Decide → Act → Verify cycle in the
   active provider's orchestration rules. Re-call `bb_claim_work_item` with the
   same owner to renew long tasks; only the matching owner releases a claim.
 - Read local policy/scope files before active testing. Never expand wildcard scope by assumption.
 - Need a target login? Read `secrets.md` in this workspace — it holds every stored account (email/login creds) and captured session (cookies/headers) for this program in plaintext, refreshed by the portal. Save new sessions/creds with `bb_save_session` / `bb_update_identity`; that file is a read mirror (do not hand-edit).
-- Keep `.bb-hunt-progress` current after every meaningful attempt.
-- Treat `.bb-continuity/HEAD` as the versioned execution cursor: load it on resume and checkpoint
-  with `./bb-continuity status`, then stage and commit complete state with
-  `./bb-continuity add --state <state.json>` and
-  `./bb-continuity commit --actor <provider> --message <reason>` before compact, handoff, or yield.
-- Use the workspace's native Git repository for versioning reports, evidence, policy, and other
-  durable artifacts. Continuity commits and Git commits are separate; never create a Git commit
-  without explicit operator authorization.
-- For concurrent filesystem writers, keep this directory as the lead integration worktree and run
-  `./bb-continuity swarm create --task-key <key> --owner <provider/session-id>` for each independent
-  task. Workers checkpoint private refs; portal claims remain authoritative.
-- Append concise evidence events to `.bb-hunt-progress.jsonl`; never write credentials or unrestricted raw tool output there.
+- Read `PROGRESS.md` on resume and reconcile its next action with current Portal records.
+- Update `PROGRESS.md` when the goal, completed work, decisions, open questions, blockers, or
+  next action materially changes, and before compaction, handoff, or yield. Keep it compact; it is
+  not a transcript or event log.
+- Retrieve only task-relevant Portal and Memory information, then use
+  `./bb-context assemble --task "<exact action>" --token-budget <N> --source <kind:ref=file>`
+  to build bounded specialist context.
+- Workers return focused results to the lead. The lead validates and integrates them into Portal,
+  Memory when reusable, and `PROGRESS.md`; portal claims remain authoritative.
+- Use the workspace's native Git repository for versioning durable artifacts and never create a
+  Git commit without explicit operator authorization.
 - (recall) At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites; then read `memory/programs/{program.workspace_slug}/` for prior work on this exact target.
 - (fingerprint) Once recon names a technology/stack/CMS/WAF, check `memory/technologies/<tech>/{{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}}.md` before probing it — shared across every program on that stack.
 - (methodology) Before testing a vuln-class hypothesis: load the matching `hunt-<class>` skill (or closest tech-specific skill) plus `.claude/skills/bb-methodology/core/mindset.md` for the attack strategy, then grep `memory/kb/<source>/` (see `memory/kb/manifest.json`) for concrete payloads/technique notes and `graphify explain "<class> <tech>"` for cross-links. Only reach for a websearch or a retyped payload after that chain comes up empty.
 - (script library) Load the active provider's `script-library` skill. Find shared methods with `bb script retrieve <tech>`, `bb script query <vulnerability>`, or `bb graph retrieve-method "<need>"`; open the cited README and verify required context before execution. After a method is actually tried, record safe feedback with `bb script rate <method> --like|--dislike --reason "<why>"`; inspect prior feedback with `bb script score <method>`. Never put secrets, PII, tokens, or raw target data in feedback.
 - (capture) At session end, put evidence-backed durable knowledge — dead ends, effective techniques, fingerprints, defensive behaviors, false positives — in `memory/technologies/<tech>/` or `memory/programs/{program.workspace_slug}/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
 - If the harness causes a reproducible issue, repeated friction, or a concrete improvement opportunity, follow `.claude/rules/harness-feedback.md`: save/update one deduplicated report with its goal and notify the operator when it is ready to ship.
-- Record the query, notes used or added, and graph rebuild result in `.bb-hunt-progress`.
+- Keep only critical note references in `PROGRESS.md`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
 - Persist newly discovered attack surface (assets, endpoints, subdomains, params, tech fingerprints) to the portal as you find it via `bb_add_asset`/`bb_batch_add_assets`, `bb_add_endpoint`/`bb_batch_add_endpoints`, `bb_add_recon`/`bb_batch_add_recon` — not just to local `recon/` files — so the next session sees it via `bb_get_recon_summary`/`bb_list_assets`/`bb_list_endpoints`.
@@ -334,47 +331,30 @@ def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
     _write_context_manifest(workspace, program, context_dir)
 
 
-def append_continuity_event(workspace: Path, program, event: str, result: str) -> None:
-    record = {
-        "schema": 1,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "program_id": program.id,
-        "session_id": None,
-        "agent": "bbhunt",
-        "event": event,
-        "result": result,
-        "evidence_ref": None,
-    }
-    with (workspace / ".bb-hunt-progress.jsonl").open("a", encoding="utf-8") as ledger:
-        ledger.write(json.dumps(record, separators=(",", ":")) + "\n")
+def _initial_current_work(program) -> str:
+    return f"""# Current Work State — {program.name}
 
+## Current goal
+Resume the requested work for this program.
 
-def _upgrade_progress(progress: Path) -> bool:
-    text = progress.read_text(encoding="utf-8")
-    if "## Mission state and success criteria" in text:
-        return False
-    marker = text.find("\n## ")
-    if marker < 0:
-        marker = len(text)
-    sections = """
+## Completed work
+- None recorded.
 
-## Mission state and success criteria
-State: see Status above
-Success criteria:
-- See Objective below.
+## Important decisions
+- None recorded.
 
-## Active claim
-Task key: none
-Owner: none
-Claimed at: none
+## Open questions
+- None recorded.
 
-## Completed task keys
--
+## Blockers
+- None recorded.
+
+## Next action
+Load the program brief and local scope/policy, then choose one bounded task.
+
+## Critical references
+- Portal program ID: {program.id}
 """
-    temporary = progress.with_suffix(".tmp")
-    temporary.write_text(text[:marker] + sections + text[marker:], encoding="utf-8")
-    temporary.replace(progress)
-    return True
 
 
 def ensure_program_workspace(program) -> Path:
@@ -401,7 +381,7 @@ def ensure_program_workspace(program) -> Path:
     _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
-    _ensure_symlink(workspace / "bb-continuity", repo_root / "scripts" / "bb-continuity")
+    _ensure_symlink(workspace / "bb-context", repo_root / "scripts" / "bb-context")
     _ensure_program_git(workspace)
 
     if _context_v2_enabled(workspace):
@@ -415,84 +395,12 @@ def ensure_program_workspace(program) -> Path:
         temporary.write_text(_managed_prompt(program), encoding="utf-8")
         temporary.replace(prompt)
 
-    progress = workspace / ".bb-hunt-progress"
-    ledger = workspace / ".bb-hunt-progress.jsonl"
-    initialized = not progress.exists()
-    if initialized:
-        progress.write_text(
-            f"""# {program.name} — progress
-
-Status: ready
-Program ID: {program.id}
-Session ID: none
-Updated at: {datetime.now(timezone.utc).isoformat()}
-
-## Mission state and success criteria
-State: active
-Success criteria:
--
-
-## Objective
-
-## Active scope
-{program.scope_in or "Scope not recorded — do not test."}
-
-## Current hypothesis
-
-## Active claim
-Task key: none
-Owner: none
-Claimed at: none
-
-## Evidence
--
-
-## Completed task keys
--
-
-## Attempts
--
-
-## Dead ends (do not retry)
--
-
-## Memory and Graph
-- Query:
-- Notes used:
-- Notes added:
-- Graph updated:
-
-## Inbox
-- Pending message IDs:
-- Answers applied:
-
-## Next action
-Load the program brief and local policy files.
-""",
-            encoding="utf-8",
-        )
-    ledger.touch(exist_ok=True)
-
-    upgraded = not initialized and _upgrade_progress(progress)
-
-    from .services.continuity import initialize, state_from_progress
-    initialize(
-        workspace,
-        state_from_progress(
-            progress.read_text(encoding="utf-8"),
-            mission_id=f"program:{program.id}",
-            mission_kind="program",
-            program_id=program.id,
-        ),
-        reason="migrated legacy progress" if not initialized else "workspace initialized",
-    )
+    current_work = workspace / "PROGRESS.md"
+    if not current_work.exists():
+        current_work.write_text(_initial_current_work(program), encoding="utf-8")
 
     write_program_secrets(program, workspace)
 
-    if initialized:
-        append_continuity_event(workspace, program, "workspace_initialized", "Workspace continuity files created")
-    elif upgraded:
-        append_continuity_event(workspace, program, "continuity_schema_upgraded", "Added mission, claim, and completed-task cursors")
     return workspace
 
 

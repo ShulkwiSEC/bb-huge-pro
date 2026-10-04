@@ -22,7 +22,7 @@ Key gotchas the playbook encodes:
   protocol was wrong about this).
 - `bb_create_program` has no `logo_url` param; set the self-hosted logo via
   `bb_update_program` AFTER create but BEFORE `bb-init-workspace.py` (a program
-  PATCH can clobber `.bb-hunt-progress` — see [[portal-ops-url-and-gate]]).
+  workspace updates preserve `PROGRESS.md` — see [[portal-ops-url-and-gate]]).
 - Intigriti has no bbsa avatar → scrape brand og:image/apple-touch-icon, else
   Google favicon fallback; self-host under `app/static/logos/`. See [[feedback-program-logo-url]].
 - `bb-init-workspace.py` needs `BB_HUGE_URL=:5500` + `DEV_KEY` in env (defaults to

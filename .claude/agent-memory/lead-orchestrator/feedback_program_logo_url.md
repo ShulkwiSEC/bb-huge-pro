@@ -17,9 +17,8 @@ logo, self-hosted — the user rejected Google-favicon placeholders.
 - Self-host under `app/static/logos/<slug>.<ext>` and set
   `logo_url=/static/logos/<slug>.<ext>` (Flask serves `/static/` same-origin,
   never expires). Favicon service is last-resort only.
-- `bb_update_program` PATCH regenerates managed files — back up each workspace's
-  `.bb-hunt-progress`/`.bb-hunt-progress.jsonl` and restore after. See
-  [[portal-ops-url-and-gate]], [[tool-init-workspace-env]].
+- `bb_update_program` refreshes managed files while preserving the operator-owned
+  `PROGRESS.md`. See [[portal-ops-url-and-gate]], [[tool-init-workspace-env]].
 
 **Why:** user manually googled logos before; wants agent to fetch the real one.
 **How to apply:** documented in `.claude/skills/bb-huge/SKILL.md` INIT Step 2

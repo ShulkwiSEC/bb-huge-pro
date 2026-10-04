@@ -71,10 +71,10 @@ no portal/API or model call.
   `query`/`explain`/`path`.
 
 ## Discipline (why this exists)
-1. Session start: `bb_get_program_brief` / `bb_session_resume`, then run one
+1. Session start: `bb_get_program_brief` / read `PROGRESS.md`, then run one
    specific `graphify query` for the program and task. Open only the cited Tier-B
-   notes; do not dump the vault. Record the query and notes used in
-   `.bb-hunt-progress`.
+   notes; do not dump the vault. Keep only decision-critical note references in
+   `PROGRESS.md`.
    At program load and after meaningful new target evidence, read memory
    technology-first: (1) `memory/programs/<slug>/` for what was already tried on
    this exact target, (2) `memory/technologies/<tech>/` for what works and what to
@@ -101,25 +101,23 @@ no portal/API or model call.
    - program notes (what is unique about this target).
    Key by technology, not just program name, so knowledge accumulates across
    programs. Never write credentials, tokens, raw responses, or PII. If nothing
-   was learned, record `Notes added: none` so the checkpoint stays observable.
+   reusable was learned, add no note.
 6. If any note changed, run `memory/rebuild.sh`, then a targeted `graphify query`
-   that should retrieve it. Record the rebuild and retrieval result in progress.
+   that should retrieve it. Keep the useful note reference in `PROGRESS.md`.
 
-## Persistent execution cursor
+## Current Work State
 
-`.bb-continuity/HEAD` is the concurrency-protected cursor. At session start, read
-it with `./bb-continuity status`. At a meaningful state transition and before
-compaction, handoff, or yield, stage one complete state document with
-`./bb-continuity add --state <state.json>` and commit it with
-`./bb-continuity commit --actor <provider> --message <reason>`. Do not checkpoint
-after every request; portal records already preserve observations, claims, and
-evidence. `.bb-hunt-progress*` is a compatibility view, not an input that may steer
-live continuation.
+`PROGRESS.md` is the compact execution state and the only editable continuity
+record. Update it when the goal, decisions, blockers, completed work, or next
+action materially changes, and before compaction, handoff, or yield. Keep the file
+human-readable and limited to the context contract; Portal records already own
+observations, claims, findings, and evidence. Do not preserve detailed attempt or
+conversation histories.
 
 Portal records stay the source of truth for findings, claims, and evidence. Flask
 refreshes the workspace mirror after successful API mutations, so providers do not
 run a second post-tool sync.
-Parallel workers use `bb-continuity swarm` worktrees (`refs/workers/<id>` from
-`.bb-worktree.json`); only the lead advances aggregate `HEAD`. A stale-head rejection
-means another provider advanced the mission — reload and merge, never overwrite.
-Git commits of workspace artifacts still require explicit operator authorization.
+Workers perform focused tasks and return concise evidence references to the lead.
+The lead verifies results and updates Portal, Memory when reusable, and
+`PROGRESS.md`. Git commits of workspace artifacts still require explicit
+operator authorization.

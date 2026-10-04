@@ -25,7 +25,7 @@ Status: current. Verify against code; update when an ownership boundary changes.
         │  app/models.py + app/services/vuln_eval.py + migrations/utilities      │
         └───────────────┬───────────────────────────────────────────────┘
                         │
-              instance/ (SQLite, source of truth)   programs/<slug>/ (workspaces + continuity)
+              instance/ (SQLite, source of truth)   programs/<slug>/ (workspace + PROGRESS.md)
                         │
         ┌───────────────┴───────────────────────────────────────────────┐
         │  MEMORY VAULT  memory/ (Obsidian) + graphify-out/graph.json     │
@@ -96,14 +96,14 @@ lifecycle, or submit; external submission always needs the operator. Full detail
 (`recon-agent` also holds the batch variants) so newly discovered attack surface — subdomains, live
 hosts, endpoints, params, tech fingerprints — survives across sessions/providers in the portal DB
 instead of only local `recon/*.txt` files. This does not widen `recon-agent`'s lifecycle boundary:
-it still never touches findings, progress, or continuity state.
+it still never touches findings or Current Work State.
 
 ## Source-of-truth rule (load-bearing)
-Structured facts live in the **portal DB**; durable knowledge lives in the **memory vault**;
-per-program continuity lives in versioned `programs/<slug>/.bb-continuity/` checkpoints, with
-`.bb-hunt-progress(.jsonl)` retained as a compatibility view. Root development sessions use the
-same git-ignored `.bb-continuity/` engine with `mission.kind=development`. **Nothing important
-lives only in an interactive chat** — sessions end and context compacts.
+Structured project facts live in the **portal DB**; reusable knowledge lives in the **memory
+vault**; one compact, human-readable `PROGRESS.md` per workspace holds the execution cursor.
+`bb-context assemble` combines it with explicitly retrieved relevant sources under a token budget.
+There is no transcript archive or parallel checkpoint store. **Nothing important lives only in an
+interactive chat** — sessions end and context compacts.
 
 ## Runtime & deployment (summary; full in [09](09-deployment.md))
 `run.py` → `create_app()` served by **waitress** (prod) or the Flask dev server when

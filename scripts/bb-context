@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Assemble a bounded context packet from Current Work State and retrieved excerpts."""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.services.context_assembly import assemble_context  # noqa: E402
+
+
+def parse_source(value: str) -> tuple[str, Path]:
+    match = re.fullmatch(r"(portal|memory|reference):([^=]+)=(.+)", value)
+    if not match:
+        raise argparse.ArgumentTypeError(
+            "source must be portal:<record-ref>=<file>, memory:<note-ref>=<file>, "
+            "or reference:<name>=<file>"
+        )
+    kind, reference, filename = match.groups()
+    return f"{kind}: {reference}", Path(filename).expanduser()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="workspace containing PROGRESS.md")
+    parser.add_argument("--task", required=True, help="the exact objective or next action")
+    parser.add_argument("--token-budget", required=True, type=int, help="maximum estimated context tokens")
+    parser.add_argument("--source", action="append", type=parse_source, default=[],
+                        help="explicitly retrieved source; repeat for Portal/Memory excerpts")
+    args = parser.parse_args()
+    try:
+        print(assemble_context(args.root.resolve(), args.task, args.source, args.token_budget), end="")
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
