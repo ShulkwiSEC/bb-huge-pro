@@ -1,114 +1,47 @@
 <div id="findings-results" data-bb-fragment="findings-list" data-bb-poll="20000">
-  <div class="card">
-    {% if findings %}
-    <form data-bb-action="findings-list" data-bb-target="findings-results" id="bulk-form" method="POST" action="{{ url_for('findings.bulk_action') }}">
-      <div style="padding: 10px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: center; background: var(--bg2);">
-        <span style="font-size: 13px; font-weight: 500; color: var(--text);">Bulk Actions:</span>
-        <select name="action" style="padding: 5px 10px; font-size: 13px; min-width: 150px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text);">
-          <option value="">-- Select Action --</option>
-          <optgroup label="Change Status">
-            {% for s in statuses %}
-            <option value="status_{{ s }}">Set Status: {{ s }}</option>
-            {% endfor %}
-          </optgroup>
-          <optgroup label="Change Severity">
-            {% for s in severities %}
-            <option value="severity_{{ s }}">Set Severity: {{ s }}</option>
-            {% endfor %}
-          </optgroup>
-          <optgroup label="Danger Zone">
-            <option value="delete">Delete Selected</option>
-          </optgroup>
-        </select>
-        <button type="submit" class="btn btn-ghost btn-sm" onclick="return confirm('Are you sure you want to apply this bulk action?')">Apply</button>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 30px; padding-right: 0;"><input type="checkbox" id="select-all"></th>
-              <th>#</th>
-              <th>Title</th>
-              <th>Target / Platform</th>
-              <th>Program</th>
-              <th>Severity</th>
-              <th>CVSS</th>
-              <th>Status</th>
-              <th>Evaluation</th>
-              <th>Agent</th>
-              <th>Date</th>
-            </tr>
-          </thead>
+  <form data-bb-action="findings-list" data-bb-target="findings-results" id="bulk-form" method="POST" action="{{ url_for('findings.bulk_action') }}">
+    <div class="findings-table-frame">
+      {% if findings %}
+      <div class="table-wrap findings-table-scroll" tabindex="0" role="region" aria-label="Findings table, scroll horizontally for more columns">
+        <table class="findings-table">
+          <caption class="sr-only">Findings in the current view. Select rows to use bulk actions.</caption>
+          <thead><tr>
+            <th scope="col" class="finding-select-cell"><input type="checkbox" id="select-all" aria-label="Select all findings in this view"></th>
+            <th scope="col">Finding</th><th scope="col">Target / Platform</th><th scope="col">Program</th><th scope="col">Severity</th><th scope="col">CVSS</th><th scope="col">Status / Tags</th><th scope="col">Evaluation</th><th scope="col">Agent</th><th scope="col">Created</th>
+          </tr></thead>
           <tbody>
             {% for f in findings %}
             <tr data-live-key="finding-{{ f.id }}">
-              <td style="padding-right: 0;"><input type="checkbox" name="finding_ids" value="{{ f.id }}" class="row-checkbox"></td>
-              <td class="mono text-muted" style="font-size:11px">{{ f.id }}</td>
-              <td class="finding-title">
-                <a href="{{ url_for('findings.detail', fid=f.id) }}">{{ f.title }}</a>
-              </td>
-              <td>
-                <div style="font-family:var(--mono);font-size:11px;color:var(--text)">{{ f.target }}</div>
-                <div style="font-size:11px;color:var(--muted)">{{ f.platform }}</div>
-              </td>
-              <td>
-                {% if f.program %}
-                  <a href="{{ url_for('programs.detail', pid=f.program.id) }}" class="text-muted" style="font-size:11px;font-family:var(--mono);text-decoration:none;display:inline-flex;align-items:center;gap:6px">
-                    {% if f.program.logo_url %}
-                      <img src="{{ f.program.logo_url }}" alt="{{ f.program.name }} logo" style="width:18px;height:18px;border-radius:4px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'">
-                    {% elif f.program.program_url %}
-                      <img src="https://www.google.com/s2/favicons?domain={{ f.program.program_url }}&sz=16" alt="favicon" style="width:14px;height:14px;border-radius:3px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'">
-                    {% endif %}
-                    <span>{{ f.program.name }}</span>
-                  </a>
-                {% else %}
-                  <span class="text-muted" style="font-size:11px">—</span>
-                {% endif %}
-              </td>
-              <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}</span></td>
-              <td>
-                {% if f.cvss %}
-                  {% if f.cvss >= 9 %}
-                    <span class="cvss-val cvss-critical">{{ "%.1f"|format(f.cvss) }}</span>
-                  {% elif f.cvss >= 7 %}
-                    <span class="cvss-val cvss-high">{{ "%.1f"|format(f.cvss) }}</span>
-                  {% elif f.cvss >= 4 %}
-                    <span class="cvss-val cvss-medium">{{ "%.1f"|format(f.cvss) }}</span>
-                  {% else %}
-                    <span class="cvss-val cvss-low">{{ "%.1f"|format(f.cvss) }}</span>
-                  {% endif %}
-                {% else %}
-                  <span class="text-muted">—</span>
-                {% endif %}
-              </td>
-              <td>
-                {% set sc = f.status.replace('/','').replace('-','') %}
-                <span class="badge badge-{{ sc }}">{{ f.status }}</span>
-                {% for tag in f.tags %}
-                {% set c = tag_style(tag) %}
-                <span class="tag-chip" style="font-size:9px;padding:1px 5px;background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }};margin-left:4px">{{ tag }}</span>
-                {% endfor %}
-              </td>
-              <td>{% set evaluation = evaluations_by_finding.get(f.id) %}{% if evaluation %}<a href="{{ url_for('findings.detail', fid=f.id) }}#evaluation" class="badge" title="Evaluation #{{ evaluation.id }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</a>{% else %}<span class="text-muted">Not evaluated</span>{% endif %}</td>
-              <td class="text-muted mono" style="font-size:11px">{{ f.agent }}</td>
-              <td class="text-muted" style="font-size:12px">
-                {{ f.created_at.strftime('%Y-%m-%d') if f.created_at else '—' }}
-              </td>
+              <td class="finding-select-cell"><input type="checkbox" name="finding_ids" value="{{ f.id }}" class="row-checkbox" aria-label="Select finding {{ f.id }}: {{ f.title }}"></td>
+              <td class="finding-title"><a href="{{ url_for('findings.detail', fid=f.id) }}">{{ f.title }}</a><span class="finding-row-id">#{{ f.id }}{% if f.cwe %}<span>·</span>{{ f.cwe }}{% endif %}</span></td>
+              <td><span class="finding-target">{{ f.target }}</span><span class="finding-cell-secondary">{{ f.platform or '—' }}</span></td>
+              <td>{% if f.program %}<a href="{{ url_for('programs.detail', pid=f.program.id) }}" class="finding-program">{% if f.program.logo_url %}<img src="{{ f.program.logo_url }}" alt="" loading="lazy" onerror="this.style.display='none'">{% endif %}<span>{{ f.program.name }}</span></a>{% else %}<span class="finding-cell-secondary">—</span>{% endif %}</td>
+              <td><span class="badge badge-{{ f.severity }} finding-pill"><i aria-hidden="true"></i>{{ f.severity|title }}</span></td>
+              <td>{% if f.cvss is not none %}<span class="finding-cvss cvss-{{ 'critical' if f.cvss >= 9 else 'high' if f.cvss >= 7 else 'medium' if f.cvss >= 4 else 'low' }}">{{ '%.1f'|format(f.cvss) }}</span>{% else %}<span class="finding-cell-secondary">—</span>{% endif %}</td>
+              <td><div class="finding-status-tags">{% set sc = f.status.replace('/','').replace('-','') %}<span class="badge badge-{{ sc }} finding-pill finding-status"><i aria-hidden="true"></i>{{ f.status|title }}</span>{% for tag in f.tags %}{% set c = tag_style(tag) %}<span class="finding-tag" style="background:{{ c.bg }};border-color:{{ c.border }};color:{{ c.text }}"><i aria-hidden="true"></i>{{ tag }}</span>{% endfor %}</div></td>
+              <td>{% set evaluation = evaluations_by_finding.get(f.id) %}{% if evaluation %}<a href="{{ url_for('findings.detail', fid=f.id) }}#evaluation" class="finding-evaluation {{ 'is-stale' if evaluation.stale }}" title="Evaluation #{{ evaluation.id }}"><i aria-hidden="true"></i>{{ evaluation.decision.replace('_',' ')|title }}{% if evaluation.stale %}<span class="finding-cell-secondary">Needs refresh</span>{% endif %}</a>{% else %}<a href="{{ url_for('findings.detail', fid=f.id) }}#evaluation" class="finding-evaluation is-pending"><i aria-hidden="true"></i>Not evaluated</a>{% endif %}</td>
+              <td><span class="finding-agent"><span class="finding-agent-avatar" aria-hidden="true">{{ f.agent[:2]|upper }}</span>{{ f.agent }}</span></td>
+              <td><time class="finding-date" datetime="{{ f.created_at.isoformat() if f.created_at else '' }}">{{ f.created_at.strftime('%b %d, %Y') if f.created_at else '—' }}</time></td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </form>
-    {% else %}
-      <div style="text-align:center;padding:60px;color:var(--muted)">
-        {% if q or severity or status or agent or program_id %}
-          No findings match the current filters.
-          <a href="{{ url_for('findings.list_findings') }}" style="color:var(--accent2)">Clear filters</a>
-        {% else %}
-          No findings yet. <a href="{{ url_for('findings.add_finding') }}" style="color:var(--accent2)">Add the first one →</a>
-        {% endif %}
+      {% else %}
+      <div class="finding-empty"><h2>{{ 'No matching findings' if q or severity or status or agent or program_id or field or platform or decision or stale or view != 'all' else 'No findings yet' }}</h2><p>{{ 'Try another view or clear your filters to see more findings.' if q or severity or status or agent or program_id or field or platform or decision or stale or view != 'all' else 'Add your first finding to start the investigation.' }}</p><a data-bb-filter-link="findings-list" data-bb-target="findings-results" href="{{ url_for('findings.list_findings') }}" class="btn btn-ghost">Clear filters</a><a href="{{ url_for('findings.add_finding') }}" class="btn btn-primary">+ Add Finding</a></div>
+      {% endif %}
+    </div>
+    <div id="finding-bulk-toolbar" class="finding-bulk-toolbar" role="region" aria-label="Selected findings actions" hidden>
+      <span class="finding-selection-count" aria-live="polite"><strong id="finding-selection-count">0</strong><span id="finding-selection-label">findings selected</span></span>
+      <div class="finding-bulk-actions">
+        <details class="filter-popover bulk-popover"><summary>Change Status<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="filter-panel bulk-options"><span class="bulk-menu-label">Set selected findings to</span>{% for value in statuses %}<button type="submit" name="action" value="status_{{ value }}">{{ value|title }}</button>{% endfor %}</div></details>
+        <details class="filter-popover bulk-popover"><summary>Assign Agent<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="filter-panel bulk-options"><span class="bulk-menu-label">Assign selected findings to</span>{% for value in agents %}<button type="submit" name="action" value="agent_{{ value }}">{{ value }}</button>{% endfor %}</div></details>
+        <details class="filter-popover bulk-popover"><summary>Severity<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="filter-panel bulk-options"><span class="bulk-menu-label">Set severity</span>{% for value in severities %}<button type="submit" name="action" value="severity_{{ value }}">{{ value|title }}</button>{% endfor %}</div></details>
+        <button type="button" class="bulk-export" data-export-selected><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>Export</button>
+        <button type="submit" name="action" value="delete" class="bulk-delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></svg>Delete</button>
       </div>
-    {% endif %}
-  </div>
+      <button type="button" class="bulk-clear" data-clear-selection aria-label="Clear selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <noscript><style>.finding-bulk-toolbar[hidden] {display:flex;}</style><p class="finding-noscript">Select findings, then use the bulk action buttons below.</p></noscript>
+  </form>
 </div>

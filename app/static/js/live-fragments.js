@@ -216,7 +216,7 @@
     if (submitting.has(form)) return;
     const targetId = form.dataset.bbTarget;
     const data = new FormData(form, event.submitter);
-    const action = (event.submitter?.hasAttribute('formaction') ? event.submitter.formAction : null) || form.action || window.location.href;
+    const action = (event.submitter?.hasAttribute('formaction') ? event.submitter.formAction : null) || form.getAttribute('action') || window.location.href;
     if (form.dataset.bbFilter) {
       const url = new URL(action, window.location.href);
       url.search = new URLSearchParams(data).toString();
@@ -225,6 +225,7 @@
         if (result === null) return;
         history.pushState(null, '', url.pathname + url.search + window.location.hash);
         updateExports(url.href);
+        document.dispatchEvent(new CustomEvent('bb:filtered'));
       } catch (error) { notify(error.message, 'error'); }
       return;
     }
@@ -274,6 +275,7 @@
       if (form) setFilters(form, link.href);
       history.pushState(null, '', link.href);
       updateExports(link.href);
+      document.dispatchEvent(new CustomEvent('bb:filtered'));
     } catch (error) { notify(error.message, 'error'); }
   });
   window.addEventListener('popstate', () => document.querySelectorAll('[data-bb-filter]').forEach(form => {
