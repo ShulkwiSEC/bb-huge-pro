@@ -20,6 +20,8 @@ import urllib.request
 import urllib.error
 import logging
 import time
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 # ── Silence ALL stderr output immediately ─────────────────────────────────────
@@ -47,15 +49,32 @@ HEADERS = {"Content-Type": "application/json", "X-Dev-Key": DEV_KEY}
 
 def _req(method: str, path: str, body: dict = None) -> Any:
     url = f"{BASE_URL}/api/v1{path}"
-    data = json.dumps(body).encode() if body else None
+    data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, headers=HEADERS, method=method)
+    started = time.monotonic()
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        return {"error": e.read().decode()}
+        raw = e.read().decode(errors="replace")
+        try:
+            result = json.loads(raw)
+        except ValueError:
+            result = {"error": raw}
+        if not isinstance(result, dict):
+            result = {"error": result}
+        result.setdefault("error", e.reason)
+        result["status_code"] = e.code
+        return result
+    except (TimeoutError, urllib.error.URLError) as e:
+        return {"error": str(e), "error_code": "transport_error",
+                "outcome_unknown": method in {"POST", "PUT", "PATCH", "DELETE"}}
     except Exception as e:
         return {"error": str(e)}
+    finally:
+        # No payload, credentials, or query strings in transport telemetry.
+        logging.info("portal method=%s path=%s duration_ms=%.1f", method,
+                     path.split("?", 1)[0], (time.monotonic() - started) * 1000)
 
 
 def api_get(path):
@@ -743,6 +762,8 @@ TOOLS = [
             "properties": {
                 "program_id": {"type": "integer"},
                 "title": {"type": "string"},
+                "idempotency_key": {"type": "string", "maxLength": 128,
+                    "description": "Reuse this unique key with the same payload after an uncertain write outcome."},
                 "summary": {"type": "string"},
                 "category": {
                     "type": "string",
@@ -2691,17 +2712,34 @@ def dispatch(name: str, args: dict) -> Any:
 # ── stdio loop ────────────────────────────────────────────────────────────────
 
 
+_STDOUT_LOCK = threading.Lock()
+
+
 def _send(obj: dict) -> None:
     """Write a single JSON-RPC response to stdout, always line-buffered."""
-    sys.stdout.write(json.dumps(obj) + "\n")
-    sys.stdout.flush()
+    with _STDOUT_LOCK:
+        sys.stdout.write(json.dumps(obj) + "\n")
+        sys.stdout.flush()
 
 
 def main():
     # Route stderr to the log file so Flask/urllib noise never hits the JSON-RPC pipe.
     sys.stderr = open(_LOG_FILE, "a", buffering=1)
     # Use binary stdin so we never hit codec/buffering issues on Windows either
-    stdin = open(sys.stdin.fileno(), "rb", buffering=0)
+    stdin = sys.stdin.buffer
+    # Bound both in-flight calls and queued work; a wait tool must not monopolize stdio.
+    executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mcp-tool")
+    slots = threading.BoundedSemaphore(12)
+
+    def call_tool(mid, params):
+        try:
+            _send(handle_tool_call(mid, params))
+        except Exception:
+            logging.exception("tool dispatch failed id=%s", mid)
+            _send({"jsonrpc": "2.0", "id": mid,
+                   "error": {"code": -32603, "message": "Tool dispatch failed"}})
+        finally:
+            slots.release()
 
     while True:
         try:
@@ -2728,7 +2766,13 @@ def main():
             elif method == "tools/list":
                 _send(handle_tools_list(mid))
             elif method == "tools/call":
-                _send(handle_tool_call(mid, msg.get("params", {})))
+                if slots.acquire(blocking=False):
+                    executor.submit(call_tool, mid, msg.get("params", {}))
+                else:
+                    _send({"jsonrpc": "2.0", "id": mid,
+                           "error": {"code": -32000, "message": "MCP busy; retry after an active call completes"}})
+            elif method == "ping":
+                _send({"jsonrpc": "2.0", "id": mid, "result": {}})
             elif method in ("notifications/initialized", "notifications/cancelled"):
                 pass  # fire-and-forget, no response needed
             elif mid is not None:
@@ -2757,6 +2801,8 @@ def main():
                 )
             except Exception:
                 pass
+
+    executor.shutdown(wait=True)
 
 
 if __name__ == "__main__":

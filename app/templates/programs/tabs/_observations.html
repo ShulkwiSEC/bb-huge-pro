@@ -1,0 +1,52 @@
+    <div id="tab-observations" data-bb-fragment="program-observations" data-bb-poll="20000" data-bb-visible class="tab-panel">
+      <div class="stack-list">
+        {% if observations %}
+          {% for observation in observations %}
+            <div class="obs-card" data-live-key="observation-{{ observation.id }}">
+              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                  <div style="font-weight:600">{{ observation.title }}</div>
+                  {% if observation.summary %}<div class="tiny" style="margin-top:6px">{{ observation.summary }}</div>{% endif %}
+                </div>
+                <div class="meta-line">
+                  <span class="badge badge-informational">{{ observation.category }}</span>
+                  <span class="brief-chip">{{ observation.confidence }}</span>
+                  <span class="mono-tiny">{{ observation.status }}</span>
+                </div>
+              </div>
+              <div class="meta-line">
+                <span class="mono-tiny">{{ observation.agent }}</span>
+                {% if observation.source_tool %}<span class="tiny">source: {{ observation.source_tool }}</span>{% endif %}
+                <span class="tiny">{{ observation.updated_at.strftime('%Y-%m-%d %H:%M') if observation.updated_at }}</span>
+              </div>
+              <div class="meta-line" style="margin-top:10px">
+                <form data-bb-action="program-observations" data-bb-target="tab-observations" method="POST" action="{{ url_for('programs.promote_observation', oid=observation.id) }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Promote → Hypothesis</button>
+                </form>
+                <form data-bb-action="program-observations" data-bb-target="tab-observations" method="POST" action="{{ url_for('programs.delete_observation', oid=observation.id) }}" onsubmit="return confirm('Delete observation?')">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="muted-box">No observations logged yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="inline-form">
+        <div class="brief-label">+ Add Observation</div>
+        <form data-bb-action="program-observations" data-bb-target="tab-observations" method="POST" action="{{ url_for('programs.add_observation', pid=program.id) }}">
+          <div class="form-row">
+            <div><label>Title</label><input type="text" name="title" required></div>
+            <div><label>Category</label><select name="category">{% for c in observation_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+            <div><label>Status</label><select name="status">{% for s in observation_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
+            <div><label>Confidence</label><select name="confidence">{% for c in confidence_levels %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+            <div><label>Agent</label><input type="text" name="agent" value="manual"></div>
+            <div><label>Source Tool</label><input type="text" name="source_tool" placeholder="Burp, browser, curl"></div>
+          </div>
+          <div class="form-group mt-4"><label>Summary</label><textarea name="summary"></textarea></div>
+          <button type="submit" class="btn btn-primary btn-sm">Add Observation</button>
+        </form>
+      </div>
+    </div>

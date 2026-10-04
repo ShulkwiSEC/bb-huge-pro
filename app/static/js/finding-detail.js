@@ -2,13 +2,19 @@
   const page = document.querySelector('.finding-page');
   if (!page) return;
 
+  function renderMarkdown(root = document) {
   if (window.marked && window.DOMPurify) {
     marked.setOptions({ breaks: true, gfm: true });
-    document.querySelectorAll('[data-markdown]').forEach((element) => {
+    root.querySelectorAll('[data-markdown]:not([data-markdown-rendered])').forEach((element) => {
       element.innerHTML = DOMPurify.sanitize(marked.parse(element.textContent));
+      element.dataset.markdownRendered = "true";
     });
     if (window.hljs) document.querySelectorAll('[data-markdown] pre code').forEach((code) => hljs.highlightElement(code));
   }
+
+  }
+  renderMarkdown();
+  document.addEventListener('bb:updated', event => renderMarkdown(event.detail.root));
 
   const tabs = [...document.querySelectorAll('[role="tab"]')];
   const activateTab = (tab, updateHash = true) => {
@@ -59,7 +65,6 @@
     const text = ['raw-description', 'raw-poc'].map((id) => document.getElementById(id)?.value || '').filter(Boolean).join('\n\n---\n\n');
     copy(text, event.currentTarget);
   });
-  document.querySelector('[data-auto-submit]')?.addEventListener('change', (event) => event.currentTarget.form.submit());
 
   const modal = document.getElementById('share-modal');
   const formBody = document.getElementById('share-form-body');

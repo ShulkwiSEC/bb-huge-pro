@@ -11,14 +11,14 @@
     </div>
     <div class="inbox-signal" aria-label="{{ sidebar_inbox }} messages awaiting action">
       <span class="signal-orbit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-9Z"/><path d="m5 7 7 5 7-5"/></svg></span>
-      <span class="signal-copy"><strong>{{ sidebar_inbox }}</strong><small>{{ 'request awaiting you' if sidebar_inbox == 1 else 'requests awaiting you' }}</small></span>
+      <span class="signal-copy"><strong data-bb-inbox-count>{{ sidebar_inbox }}</strong><small>{{ 'request awaiting you' if sidebar_inbox == 1 else 'requests awaiting you' }}</small></span>
       <span class="signal-status"><i></i> Live</span>
     </div>
   </header>
 
   {% include "inbox/_tabs.html" %}
 
-  <form class="inbox-filters" method="get">
+  <form data-bb-filter="inbox" data-bb-target="inbox-results" class="inbox-filters" method="get">
     <div class="filter-heading">
       <span class="filter-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M10 18h4"/></svg></span>
       <span><strong>Refine</strong><small>Narrow the signal</small></span>
@@ -28,66 +28,9 @@
     <label>Status<select name="status"><option value="">All statuses</option>{% for status in statuses %}<option value="{{ status }}" {{ 'selected' if filters.status == status }}>{{ status|title }}</option>{% endfor %}</select></label>
     <label>Type<select name="kind"><option value="">All types</option>{% for kind in kinds %}<option value="{{ kind }}" {{ 'selected' if filters.kind == kind }}>{{ kind|title }}</option>{% endfor %}</select></label>
     <label>Priority<select name="priority"><option value="">All priorities</option>{% for priority in priorities %}<option value="{{ priority }}" {{ 'selected' if filters.priority == priority }}>{{ priority|title }}</option>{% endfor %}</select></label>
-    <div class="filter-actions"><a class="filter-reset" href="{{ url_for('inbox.index', status='') }}" aria-label="Reset filters" title="Reset filters">↺</a><button class="btn btn-primary" type="submit">Apply filters</button></div>
+    <div class="filter-actions"><a data-bb-filter-link="inbox" data-bb-target="inbox-results" class="filter-reset" href="{{ url_for('inbox.index', status='') }}" aria-label="Reset filters" title="Reset filters">↺</a><button class="btn btn-primary" type="submit">Apply filters</button></div>
   </form>
 
-  <div class="inbox-list-heading">
-    <div><span class="section-kicker">Message stream</span><h2>{{ messages|length }} {{ 'conversation' if messages|length == 1 else 'conversations' }}</h2></div>
-    <span class="inbox-sort">Newest first <i></i></span>
-  </div>
-
-  <section class="inbox-list" aria-label="Agent messages">
-    {% for item in messages %}
-    <details class="inbox-message is-{{ item.status }} priority-{{ item.priority }}" {{ 'open' if loop.first }}>
-      <summary>
-        <span class="inbox-avatar kind-{{ item.kind }}" aria-hidden="true">{{ item.agent[:2]|upper }}</span>
-        <span class="inbox-message-main">
-          <span class="inbox-meta"><strong>{{ item.agent }}</strong><i></i><span>{{ item.program.name if item.program else 'General' }}</span></span>
-          <span class="inbox-subject">{{ item.subject }}</span>
-          <span class="inbox-preview">{{ item.message|truncate(125) }}</span>
-        </span>
-        <span class="inbox-message-side"><span class="inbox-tags"><i class="tag kind-{{ item.kind }}">{{ item.kind }}</i><i class="tag priority-{{ item.priority }}">{{ item.priority }}</i></span><time datetime="{{ item.created_at.isoformat() if item.created_at }}">{{ item.created_at.strftime('%b %d, %H:%M') if item.created_at }}</time></span>
-        <span class="message-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m9 18 6-6-6-6"/></svg></span>
-      </summary>
-      <div class="inbox-body">
-        <div class="inbox-context">
-          <span><small>Program</small><b>{{ item.program.name if item.program else 'General' }}</b></span>
-          <span><small>Agent</small><b>{{ item.agent }}</b></span>
-          <span><small>Status</small><b class="status-{{ item.status }}">{{ item.status }}</b></span>
-          {% if item.finding_id %}<a href="{{ url_for('findings.detail', fid=item.finding_id) }}">Finding #{{ item.finding_id }} <b>↗</b></a>{% endif %}
-          <code title="Message ID">#{{ item.id[:8] }}</code>
-        </div>
-        <div class="inbox-copy"><span class="copy-mark" aria-hidden="true">“</span><p>{{ item.message }}</p></div>
-        {% if item.status == 'pending' %}
-          {% if item.options %}
-          <div class="quick-reply-heading"><span>Quick decisions</span><small>Choose a prepared response</small></div>
-          <div class="quick-replies">
-            {% for option in item.options %}
-            <form method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
-              <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="answer" value="{{ option.label }}">
-              <button type="submit" class="{{ 'recommended' if option.label == item.recommended }}"><span class="choice-indicator"><i></i></span><span class="choice-copy"><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>{% if option.label == item.recommended %}<em>Recommended</em>{% endif %}</button>
-            </form>
-            {% endfor %}
-          </div>
-          {% endif %}
-          <div class="inbox-actions">
-            <form class="inbox-reply" method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
-              <input type="hidden" name="next" value="{{ request.full_path }}">
-              <span class="reply-field"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"/></svg><input type="text" name="answer" aria-label="Operator reply" required autocomplete="off" placeholder="Write a custom reply…"></span>
-              <button class="btn btn-primary" type="submit">Send reply <span aria-hidden="true">↗</span></button>
-            </form>
-            <form method="post" action="{{ url_for('inbox.dismiss', message_id=item.id) }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="btn btn-ghost" type="submit">Dismiss</button></form>
-          </div>
-        {% else %}
-          <div class="inbox-answer is-{{ item.status }}"><span class="answer-icon" aria-hidden="true">{{ '✓' if item.status == 'answered' else '—' }}</span><span><small>{{ 'Operator reply' if item.status == 'answered' else 'Conversation dismissed' }}</small>{% if item.answer %}<p>{{ item.answer }}</p>{% endif %}</span></div>
-        {% endif %}
-      </div>
-    </details>
-    {% else %}
-    <div class="inbox-empty">
-      <span class="empty-orbit" aria-hidden="true"><i>✓</i></span><span class="section-kicker">Signal clear</span><h2>No matching messages</h2><p>You’re caught up. Adjust the filters to explore older conversations.</p><a class="btn btn-ghost" href="{{ url_for('inbox.index', status='') }}">View all messages</a>
-    </div>
-    {% endfor %}
-  </section>
+  {% include "inbox/_messages.html" %}
 </div>
 {% endblock %}

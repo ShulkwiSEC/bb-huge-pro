@@ -1,0 +1,31 @@
+    <div id="tab-artifacts" data-bb-fragment="program-artifacts" data-bb-poll="20000" data-bb-visible class="tab-panel">
+      {% if artifacts %}
+        <div class="stack-list">
+          {% for artifact in artifacts %}
+            <div class="evidence-card" data-live-key="artifact-{{ artifact.id }}">
+              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                  <div style="font-weight:600"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank">{{ artifact.original_name }}</a></div>
+                  <div class="meta-line">
+                    {% if artifact.media_type %}<span class="brief-chip">{{ artifact.media_type }}</span>{% endif %}
+                    {% if artifact.finding_id %}<span class="tiny">finding #{{ artifact.finding_id }}</span>{% endif %}
+                    {% if artifact.hypothesis_id %}<span class="tiny">hypothesis #{{ artifact.hypothesis_id }}</span>{% endif %}
+                    {% if artifact.observation_id %}<span class="tiny">observation #{{ artifact.observation_id }}</span>{% endif %}
+                  </div>
+                </div>
+              </div>
+              {% if artifact.description %}<div class="tiny" style="margin-top:8px">{{ artifact.description }}</div>{% endif %}
+              <div class="meta-line">
+                {% if artifact.source_tool %}<span class="tiny">source: {{ artifact.source_tool }}</span>{% endif %}
+                <span class="tiny">{{ artifact.uploaded_at.strftime('%Y-%m-%d %H:%M') if artifact.uploaded_at }}</span>
+              </div>
+              <form data-bb-action="program-artifacts" data-bb-target="tab-artifacts" method="POST" action="{{ url_for('programs.delete_artifact', artifact_id=artifact.id) }}" onsubmit="return confirm('Delete artifact file?')" style="margin-top:10px">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="muted-box">No artifact files yet. Add any file through MCP or the API.</div>
+      {% endif %}
+    </div>

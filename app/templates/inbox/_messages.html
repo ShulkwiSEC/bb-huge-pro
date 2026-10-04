@@ -1,0 +1,60 @@
+<div id="inbox-results" data-bb-fragment="inbox" data-bb-poll="20000">
+  <div class="inbox-list-heading">
+    <div><span class="section-kicker">Message stream</span><h2>{{ messages|length }} {{ 'conversation' if messages|length == 1 else 'conversations' }}</h2></div>
+    <span class="inbox-sort">Newest first <i></i></span>
+  </div>
+
+  <section class="inbox-list" aria-label="Agent messages">
+    {% for item in messages %}
+    <details data-live-key="inbox-{{ item.id }}" class="inbox-message is-{{ item.status }} priority-{{ item.priority }}" {{ 'open' if loop.first }}>
+      <summary>
+        <span class="inbox-avatar kind-{{ item.kind }}" aria-hidden="true">{{ item.agent[:2]|upper }}</span>
+        <span class="inbox-message-main">
+          <span class="inbox-meta"><strong>{{ item.agent }}</strong><i></i><span>{{ item.program.name if item.program else 'General' }}</span></span>
+          <span class="inbox-subject">{{ item.subject }}</span>
+          <span class="inbox-preview">{{ item.message|truncate(125) }}</span>
+        </span>
+        <span class="inbox-message-side"><span class="inbox-tags"><i class="tag kind-{{ item.kind }}">{{ item.kind }}</i><i class="tag priority-{{ item.priority }}">{{ item.priority }}</i></span><time datetime="{{ item.created_at.isoformat() if item.created_at }}">{{ item.created_at.strftime('%b %d, %H:%M') if item.created_at }}</time></span>
+        <span class="message-toggle" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m9 18 6-6-6-6"/></svg></span>
+      </summary>
+      <div class="inbox-body">
+        <div class="inbox-context">
+          <span><small>Program</small><b>{{ item.program.name if item.program else 'General' }}</b></span>
+          <span><small>Agent</small><b>{{ item.agent }}</b></span>
+          <span><small>Status</small><b class="status-{{ item.status }}">{{ item.status }}</b></span>
+          {% if item.finding_id %}<a href="{{ url_for('findings.detail', fid=item.finding_id) }}">Finding #{{ item.finding_id }} <b>↗</b></a>{% endif %}
+          <code title="Message ID">#{{ item.id[:8] }}</code>
+        </div>
+        <div class="inbox-copy"><span class="copy-mark" aria-hidden="true">“</span><p>{{ item.message }}</p></div>
+        {% if item.status == 'pending' %}
+          {% if item.options %}
+          <div class="quick-reply-heading"><span>Quick decisions</span><small>Choose a prepared response</small></div>
+          <div class="quick-replies">
+            {% for option in item.options %}
+            <form data-bb-action="inbox" data-bb-target="inbox-results" method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}"><input type="hidden" name="answer" value="{{ option.label }}">
+              <button type="submit" class="{{ 'recommended' if option.label == item.recommended }}"><span class="choice-indicator"><i></i></span><span class="choice-copy"><strong>{{ option.label }}</strong><small>{{ option.description }}</small></span>{% if option.label == item.recommended %}<em>Recommended</em>{% endif %}</button>
+            </form>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <div class="inbox-actions">
+            <form data-bb-action="inbox" data-bb-target="inbox-results" class="inbox-reply" method="post" action="{{ url_for('inbox.answer', message_id=item.id) }}">
+              <input type="hidden" name="next" value="{{ request.full_path }}">
+              <span class="reply-field"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8Z"/></svg><input type="text" name="answer" aria-label="Operator reply" required autocomplete="off" placeholder="Write a custom reply…"></span>
+              <button class="btn btn-primary" type="submit">Send reply <span aria-hidden="true">↗</span></button>
+            </form>
+            <form data-bb-action="inbox" data-bb-target="inbox-results" method="post" action="{{ url_for('inbox.dismiss', message_id=item.id) }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="btn btn-ghost" type="submit">Dismiss</button></form>
+          </div>
+        {% else %}
+          <div class="inbox-answer is-{{ item.status }}"><span class="answer-icon" aria-hidden="true">{{ '✓' if item.status == 'answered' else '—' }}</span><span><small>{{ 'Operator reply' if item.status == 'answered' else 'Conversation dismissed' }}</small>{% if item.answer %}<p>{{ item.answer }}</p>{% endif %}</span></div>
+        {% endif %}
+      </div>
+    </details>
+    {% else %}
+    <div class="inbox-empty">
+      <span class="empty-orbit" aria-hidden="true"><i>✓</i></span><span class="section-kicker">Signal clear</span><h2>No matching messages</h2><p>You’re caught up. Adjust the filters to explore older conversations.</p><a data-bb-filter-link="inbox" data-bb-target="inbox-results" class="btn btn-ghost" href="{{ url_for('inbox.index', status='') }}">View all messages</a>
+    </div>
+    {% endfor %}
+  </section>
+</div>

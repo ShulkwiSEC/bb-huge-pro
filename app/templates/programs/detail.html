@@ -516,10 +516,10 @@
 
     <div class="prog-stats-strip">
       <div class="pstat"><div class="pstat-val" style="color:var(--accent2)">{{ s.total }}</div><div class="pstat-label">Findings</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:#6bbcff">{{ observations|length }}</div><div class="pstat-label">Observations</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:#ffd166">{{ hypotheses|length }}</div><div class="pstat-label">Hypotheses</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:#00ffb3">{{ artifacts|length }}</div><div class="pstat-label">Artifacts</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:#8a7aff">{{ assets|length }}</div><div class="pstat-label">Assets</div></div>
+      <div class="pstat"><div class="pstat-val" style="color:#6bbcff" id="program-observations-total">{{ observations|length }}</div><div class="pstat-label">Observations</div></div>
+      <div class="pstat"><div class="pstat-val" style="color:#ffd166" id="program-hypotheses-total">{{ hypotheses|length }}</div><div class="pstat-label">Hypotheses</div></div>
+      <div class="pstat"><div class="pstat-val" style="color:#00ffb3" id="program-artifacts-total">{{ artifacts|length }}</div><div class="pstat-label">Artifacts</div></div>
+      <div class="pstat"><div class="pstat-val" style="color:#8a7aff" id="program-assets-total">{{ assets|length }}</div><div class="pstat-label">Assets</div></div>
     </div>
   </div>
 
@@ -534,12 +534,12 @@
       {% for category, entries in recon_grouped|dictsort if category not in ['subdomain', 'technology', 'endpoint'] %}
         <button class="tab-btn" onclick="showTab('recon-{{ category }}',this)" id="recon-{{ category }}-tab-btn">{{ category.replace('_',' ')|title }}<span class="tab-count">{{ entries|length }}</span></button>
       {% endfor %}
-      <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count">{{ findings|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count">{{ jobs|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count">{{ identities|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count">{{ observations|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count">{{ hypotheses|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count">{{ artifacts|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count" id="program-findings-count">{{ findings|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count" id="program-identities-count">{{ identities|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count" id="program-observations-count">{{ observations|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count" id="program-hypotheses-count">{{ hypotheses|length }}</span></button>
+      <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count" id="program-artifacts-count">{{ artifacts|length }}</span></button>
       <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
       <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
@@ -549,7 +549,7 @@
          HOME DASHBOARD
     ════════════════════════════════════════════════════════ -->
     <div id="tab-home" class="tab-panel active">
-      {% include "programs/tabs/_pipeline_table.html" %}
+      {% include "programs/tabs/_pipeline_fragment.html" %}
     </div><!-- /tab-home -->
 
     <div id="tab-overview" class="tab-panel">
@@ -758,357 +758,31 @@
     <!-- ═══════════════════════════════════════════════════════
          FINDINGS TAB — unchanged
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-findings" class="tab-panel">
-      {% if findings %}
-      <div style="overflow-x:auto">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th><th>Title</th><th>Severity</th><th>CVSS</th><th>Status</th><th>Agent</th><th>Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for f in findings %}
-            <tr>
-              <td class="mono text-muted" style="font-size:11px">{{ f.id }}</td>
-              <td>
-                <a href="{{ url_for('findings.detail', fid=f.id) }}" class="finding-link">{{ f.title }}</a>
-                {% if f.hypothesis %}
-                  <div class="tiny">linked hypothesis #{{ f.hypothesis.id }}</div>
-                {% endif %}
-              </td>
-              <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}</span></td>
-              <td class="mono" style="font-size:12px">{{ "%.1f"|format(f.cvss) if f.cvss else '—' }}</td>
-              <td>{% set sc = f.status.replace('/','').replace('-','') %}<span class="badge badge-{{ sc }}">{{ f.status }}</span></td>
-              <td class="text-muted mono" style="font-size:11px">{{ f.agent }}</td>
-              <td class="text-muted" style="font-size:12px">{{ f.created_at.strftime('%Y-%m-%d') if f.created_at }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-        <div class="muted-box">No findings yet. <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" style="color:var(--accent2)">Add the first one →</a></div>
-      {% endif %}
-    </div>
+    {% include "programs/tabs/_findings.html" %}
 
 
     <!-- ═══════════════════════════════════════════════════════
          IDENTITIES TAB — self-managed target accounts
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-identities" class="tab-panel">
-      <div class="obs-card" style="margin-bottom:14px;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:600">Self-registration
-            {% if program.self_registration_allowed %}
-              <span class="badge badge-low">enabled</span>
-            {% else %}
-              <span class="badge badge-informational">disabled</span>
-            {% endif %}
-          </div>
-          <div class="tiny" style="margin-top:6px;max-width:640px">
-            Creating accounts can violate target policy. Enable this only after confirming the
-            program permits disposable test-account registration.
-          </div>
-        </div>
-        <form method="POST" action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}">
-          <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
-            {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
-          </button>
-        </form>
-      </div>
-
-      {% if identities %}
-        {% for i in identities %}
-          <div class="obs-card" style="margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-              <div>
-                <div style="font-weight:600">
-                  <span class="brief-chip">{{ i.label }}</span>
-                  <span class="badge badge-{{ 'low' if i.status in ['active','verified'] else ('critical' if i.status == 'burned' else 'informational') }}">{{ i.status }}</span>
-                  {% if i.email_address %}<span class="mono-tiny" style="margin-left:6px">{{ i.email_address }}</span>{% endif %}
-                </div>
-                <div class="meta-line" style="margin-top:6px">
-                  {% if i.email_provider %}<span class="tiny">via {{ i.email_provider }}</span>{% endif %}
-                  {% if i.login_url %}<span class="tiny">· {{ i.login_url }}</span>{% endif %}
-                  <span class="mono-tiny">#{{ i.id }}</span>
-                </div>
-                {% if i.notes %}<div class="tiny" style="margin-top:6px">{{ i.notes }}</div>{% endif %}
-              </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                <form method="POST" action="{{ url_for('programs.update_identity', iid=i.id) }}" style="display:flex;gap:4px;align-items:center">
-                  <select name="status" onchange="this.form.submit()" style="font-size:11px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                    {% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == i.status }}>{{ s }}</option>{% endfor %}
-                  </select>
-                </form>
-                <form method="POST" action="{{ url_for('programs.delete_identity', iid=i.id) }}" onsubmit="return confirm('Delete identity {{ i.label }}?')">
-                  <button type="submit" class="btn btn-danger btn-sm" style="font-size:10px">Delete</button>
-                </form>
-              </div>
-            </div>
-            {% set secrets = [('Email address', i.email_address), ('Email password', i.email_password_encrypted), ('Email token', i.email_token_encrypted), ('Login username', i.login_username_encrypted), ('Login secret', i.login_secret_encrypted)] %}
-            {% if secrets | selectattr('1') | list %}
-              <details style="margin-top:8px">
-                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show secrets</summary>
-                <div style="display:grid;gap:4px;margin-top:6px">
-                  {% for name, val in secrets %}{% if val %}
-                    <div style="display:flex;align-items:center;gap:8px">
-                      <span class="tiny" style="width:120px;flex-shrink:0;color:var(--muted)">{{ name }}</span>
-                      <code class="mono-tiny" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ val }}">{{ val }}</code>
-                      <button type="button" class="btn btn-sm" data-copy="{{ val }}" onclick="copySecret(this)" style="font-size:10px">Copy</button>
-                    </div>
-                  {% endif %}{% endfor %}
-                </div>
-              </details>
-            {% endif %}
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No accounts tracked yet. Provision a disposable one below, or add an existing account.</div>
-      {% endif %}
-
-      <!-- Captured sessions: reusable cookies/headers per label -->
-      <div class="brief-label" style="margin-top:18px">Captured sessions</div>
-      {% if sessions %}
-        {% for s in sessions %}
-          <div class="obs-card" style="margin-bottom:10px">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-              <div style="font-weight:600">
-                <span class="brief-chip">{{ s.label }}</span>
-                <span class="badge badge-{{ 'low' if s.status == 'active' else 'informational' }}">{{ s.status }}</span>
-                <span class="tiny" style="margin-left:6px">{{ s.auth_type }}</span>
-                {% if s.base_url %}<span class="mono-tiny" style="margin-left:6px" title="{{ s.base_url }}">{{ s.base_url }}</span>{% endif %}
-              </div>
-              <div class="meta-line">
-                {% if s.captured_by %}<span class="tiny">by {{ s.captured_by }}</span>{% endif %}
-                {% if s.captured_at %}<span class="tiny">· {{ s.captured_at[:19] }}</span>{% endif %}
-                <span class="mono-tiny">#{{ s.id }}</span>
-              </div>
-            </div>
-            {% if s.cookies is not none or s.headers is not none %}
-              <details style="margin-top:8px">
-                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show session (cookies / headers)</summary>
-                {% if s.cookies is not none %}
-                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
-                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Cookies</span>
-                    <button type="button" class="btn btn-sm" data-copy="{{ s.cookies | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
-                  </div>
-                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.cookies | tojson(indent=2) }}</code></pre>
-                {% endif %}
-                {% if s.headers is not none %}
-                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
-                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Headers</span>
-                    <button type="button" class="btn btn-sm" data-copy="{{ s.headers | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
-                  </div>
-                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.headers | tojson(indent=2) }}</code></pre>
-                {% endif %}
-              </details>
-            {% else %}
-              <div class="tiny" style="margin-top:6px;color:var(--muted)">No cookies/headers stored on this session record.</div>
-            {% endif %}
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No sessions captured yet. After logging in, an agent saves one with <code class="mono-tiny">bb_save_session</code> so the next run reuses it.</div>
-      {% endif %}
-
-      <div class="inline-form" style="margin-top:14px">
-        <div class="brief-label">+ Provision disposable account (temp email)</div>
-        <form method="POST" action="{{ url_for('programs.provision_identity', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
-            <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
-            <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
-            <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="inline-form" style="margin-top:10px">
-        <div class="brief-label">+ Add existing account (operator-supplied)</div>
-        <form method="POST" action="{{ url_for('programs.add_identity', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Label</label><input type="text" name="label" required></div>
-            <div><label>Username / email</label><input type="text" name="login_username"></div>
-            <div><label>Secret</label><input type="text" name="login_secret"></div>
-            <div><label>Status</label><select name="status">{% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == 'active' }}>{{ s }}</option>{% endfor %}</select></div>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
-          </div>
-          <div class="form-row"><div style="flex:2"><label>Login URL</label><input type="text" name="login_url"></div><div style="flex:3"><label>Notes</label><input type="text" name="notes"></div></div>
-        </form>
-      </div>
-    </div>
+    {% include "programs/tabs/_identities.html" %}
 
 
     <!-- ═══════════════════════════════════════════════════════
          OBSERVATIONS TAB — unchanged
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-observations" class="tab-panel">
-      <div class="stack-list">
-        {% if observations %}
-          {% for observation in observations %}
-            <div class="obs-card">
-              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-                <div>
-                  <div style="font-weight:600">{{ observation.title }}</div>
-                  {% if observation.summary %}<div class="tiny" style="margin-top:6px">{{ observation.summary }}</div>{% endif %}
-                </div>
-                <div class="meta-line">
-                  <span class="badge badge-informational">{{ observation.category }}</span>
-                  <span class="brief-chip">{{ observation.confidence }}</span>
-                  <span class="mono-tiny">{{ observation.status }}</span>
-                </div>
-              </div>
-              <div class="meta-line">
-                <span class="mono-tiny">{{ observation.agent }}</span>
-                {% if observation.source_tool %}<span class="tiny">source: {{ observation.source_tool }}</span>{% endif %}
-                <span class="tiny">{{ observation.updated_at.strftime('%Y-%m-%d %H:%M') if observation.updated_at }}</span>
-              </div>
-              <div class="meta-line" style="margin-top:10px">
-                <form method="POST" action="{{ url_for('programs.promote_observation', oid=observation.id) }}">
-                  <button type="submit" class="btn btn-primary btn-sm">Promote → Hypothesis</button>
-                </form>
-                <form method="POST" action="{{ url_for('programs.delete_observation', oid=observation.id) }}" onsubmit="return confirm('Delete observation?')">
-                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                </form>
-              </div>
-            </div>
-          {% endfor %}
-        {% else %}
-          <div class="muted-box">No observations logged yet.</div>
-        {% endif %}
-      </div>
-
-      <div class="inline-form">
-        <div class="brief-label">+ Add Observation</div>
-        <form method="POST" action="{{ url_for('programs.add_observation', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Title</label><input type="text" name="title" required></div>
-            <div><label>Category</label><select name="category">{% for c in observation_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
-            <div><label>Status</label><select name="status">{% for s in observation_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
-            <div><label>Confidence</label><select name="confidence">{% for c in confidence_levels %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
-            <div><label>Agent</label><input type="text" name="agent" value="manual"></div>
-            <div><label>Source Tool</label><input type="text" name="source_tool" placeholder="Burp, browser, curl"></div>
-          </div>
-          <div class="form-group mt-4"><label>Summary</label><textarea name="summary"></textarea></div>
-          <button type="submit" class="btn btn-primary btn-sm">Add Observation</button>
-        </form>
-      </div>
-    </div>
+    {% include "programs/tabs/_observations.html" %}
 
 
     <!-- ═══════════════════════════════════════════════════════
          HYPOTHESES TAB — unchanged
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-hypotheses" class="tab-panel">
-      <div class="stack-list">
-        {% if hypotheses %}
-          {% for hypothesis in hypotheses %}
-            <div class="hyp-card">
-              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-                <div>
-                  <div style="font-weight:600">{{ hypothesis.title }}</div>
-                  {% if hypothesis.weakness_hint %}<div class="tiny" style="margin-top:6px">weakness: {{ hypothesis.weakness_hint }}</div>{% endif %}
-                </div>
-                <div class="meta-line">
-                  {% if hypothesis.severity_hint %}<span class="badge badge-{{ hypothesis.severity_hint }}">{{ hypothesis.severity_hint }}</span>{% endif %}
-                  {% if hypothesis.cwe %}<span class="brief-chip">{{ hypothesis.cwe }}</span>{% endif %}
-                  <span class="brief-chip">{{ hypothesis.confidence }}</span>
-                  <span class="mono-tiny">{{ hypothesis.status }}</span>
-                  {% set evaluation = hypothesis.to_dict().current_evaluation %}
-                  {% if evaluation %}<span class="brief-chip" title="Evaluation #{{ evaluation.id }}{{ ' is stale' if evaluation.stale }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</span>{% else %}<span class="brief-chip">Not evaluated</span>{% endif %}
-                </div>
-              </div>
-              {% if hypothesis.attack_path %}
-                <div class="md-body" style="margin-top:10px">{{ hypothesis.attack_path }}</div>
-              {% endif %}
-              {% if hypothesis.impact_hypothesis %}
-                <div class="tiny" style="margin-top:10px">impact: {{ hypothesis.impact_hypothesis }}</div>
-              {% endif %}
-              <div class="meta-line">
-                <span class="mono-tiny">{{ hypothesis.agent }}</span>
-                {% if hypothesis.observation_id %}<span class="tiny">from observation #{{ hypothesis.observation_id }}</span>{% endif %}
-                <span class="tiny">{{ hypothesis.updated_at.strftime('%Y-%m-%d %H:%M') if hypothesis.updated_at }}</span>
-              </div>
-              <div class="meta-line" style="margin-top:10px">
-                <form method="POST" action="{{ url_for('programs.promote_hypothesis', hid=hypothesis.id) }}">
-                  <input type="hidden" name="target" value="{{ program.name }}">
-                  <button type="submit" class="btn btn-primary btn-sm">Promote → Finding</button>
-                </form>
-                <form method="POST" action="{{ url_for('programs.delete_hypothesis', hid=hypothesis.id) }}" onsubmit="return confirm('Delete hypothesis?')">
-                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                </form>
-              </div>
-              {% if not evaluation or evaluation.stale or evaluation.decision != 'APPROVE' %}<div class="tiny" style="margin-top:8px">The assigned agent evaluates stored evidence and policy automatically; no operator JSON is required.</div>{% endif %}
-            </div>
-          {% endfor %}
-        {% else %}
-          <div class="muted-box">No hypotheses logged yet.</div>
-        {% endif %}
-      </div>
-
-      <div class="inline-form">
-        <div class="brief-label">+ Add Hypothesis</div>
-        <form method="POST" action="{{ url_for('programs.add_hypothesis', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Title</label><input type="text" name="title" required></div>
-            <div><label>Source Observation</label>
-              <select name="observation_id">
-                <option value="">— None —</option>
-                {% for observation in observations %}
-                  <option value="{{ observation.id }}">{{ observation.id }} · {{ observation.title }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div><label>Weakness Hint</label><input type="text" name="weakness_hint" placeholder="IDOR, XSS, SSRF"></div>
-            <div><label>CWE</label><input type="text" name="cwe" placeholder="CWE-79"></div>
-            <div><label>Severity Hint</label><select name="severity_hint"><option value="">—</option>{% for s in severities %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
-            <div><label>Status</label><select name="status">{% for s in hypothesis_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
-            <div><label>Confidence</label><select name="confidence">{% for c in confidence_levels %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
-            <div><label>Agent</label><input type="text" name="agent" value="manual"></div>
-          </div>
-          <div class="form-group mt-4"><label>Attack Path</label><textarea name="attack_path"></textarea></div>
-          <div class="form-group"><label>Impact Hypothesis</label><textarea name="impact_hypothesis"></textarea></div>
-          <button type="submit" class="btn btn-primary btn-sm">Add Hypothesis</button>
-        </form>
-      </div>
-    </div>
+    {% include "programs/tabs/_hypotheses.html" %}
 
 
     <!-- ═══════════════════════════════════════════════════════
          ARTIFACTS TAB
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-artifacts" class="tab-panel">
-      {% if artifacts %}
-        <div class="stack-list">
-          {% for artifact in artifacts %}
-            <div class="evidence-card">
-              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-                <div>
-                  <div style="font-weight:600"><a href="{{ url_for('findings.uploaded_file', filename=artifact.filename) }}" target="_blank">{{ artifact.original_name }}</a></div>
-                  <div class="meta-line">
-                    {% if artifact.media_type %}<span class="brief-chip">{{ artifact.media_type }}</span>{% endif %}
-                    {% if artifact.finding_id %}<span class="tiny">finding #{{ artifact.finding_id }}</span>{% endif %}
-                    {% if artifact.hypothesis_id %}<span class="tiny">hypothesis #{{ artifact.hypothesis_id }}</span>{% endif %}
-                    {% if artifact.observation_id %}<span class="tiny">observation #{{ artifact.observation_id }}</span>{% endif %}
-                  </div>
-                </div>
-              </div>
-              {% if artifact.description %}<div class="tiny" style="margin-top:8px">{{ artifact.description }}</div>{% endif %}
-              <div class="meta-line">
-                {% if artifact.source_tool %}<span class="tiny">source: {{ artifact.source_tool }}</span>{% endif %}
-                <span class="tiny">{{ artifact.uploaded_at.strftime('%Y-%m-%d %H:%M') if artifact.uploaded_at }}</span>
-              </div>
-              <form method="POST" action="{{ url_for('programs.delete_artifact', artifact_id=artifact.id) }}" onsubmit="return confirm('Delete artifact file?')" style="margin-top:10px">
-                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-              </form>
-            </div>
-          {% endfor %}
-        </div>
-      {% else %}
-        <div class="muted-box">No artifact files yet. Add any file through MCP or the API.</div>
-      {% endif %}
-    </div>
+    {% include "programs/tabs/_artifacts.html" %}
 
 
     {% include "programs/tabs/_logs.html" %}
@@ -1183,7 +857,7 @@
         and imports fresh subdomains/endpoints in the background. Re-enter
         your dev key to confirm.
       </p>
-      <form method="POST" action="{{ url_for('programs.restart_scripts', pid=program.id) }}">
+      <form data-bb-action="pipeline" data-bb-target="pipeline-panel" data-bb-close="restart-scripts-modal" method="POST" action="{{ url_for('programs.restart_scripts', pid=program.id) }}">
         <input type="password" name="confirm_key" placeholder="Dev key" required autocomplete="off"
                style="width:100%;box-sizing:border-box;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);margin-bottom:12px">
         <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -1202,12 +876,12 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script>
-  marked.setOptions({ breaks:true, gfm:true });
+  window.marked?.setOptions({ breaks:true, gfm:true });
   ['md-scope-in','md-scope-out','md-notes'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.innerHTML = DOMPurify.sanitize(marked.parse(el.textContent));
+    if (el && window.marked && window.DOMPurify) el.innerHTML = DOMPurify.sanitize(marked.parse(el.textContent));
   });
-  document.querySelectorAll('pre code').forEach(el => hljs.highlightElement(el));
+  document.querySelectorAll('pre code').forEach(el => window.hljs?.highlightElement(el));
 
   function copySecret(btn) {
     navigator.clipboard.writeText(btn.dataset.copy).then(() => {
@@ -1348,7 +1022,9 @@
   const tabId = hashToTab[hash] || (hash.startsWith('#recon-') ? `${hash.slice(1)}-tab-btn` : null);
   if (tabId) document.getElementById(tabId)?.click();
 
-  document.querySelectorAll('.cve-lookup-btn').forEach(button => button.addEventListener('click', async () => {
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('.cve-lookup-btn');
+    if (!button) return;
     const cell = button.closest('.cve-cell');
     const status = cell.querySelector('.cve-status');
     const results = cell.querySelector('.cve-results');
@@ -1388,56 +1064,31 @@
     } finally {
       button.disabled = false;
     }
-  }));
+  });
 
-  const bulkToolForm = document.getElementById('bulk-tool-control');
-  const toolChecks = [...document.querySelectorAll('.tool-select')];
-  const selectAllTools = document.getElementById('tool-select-all');
-  const updateToolSelection = () => {
-    const selected = toolChecks.filter(input => input.checked).length;
+  function updateToolSelection() {
+    const form = document.getElementById('bulk-tool-control');
+    if (!form) return;
+    const checks = [...document.querySelectorAll('.tool-select')];
+    const selected = checks.filter(input => input.checked).length;
+    const all = document.getElementById('tool-select-all');
     document.getElementById('tool-selected-count').textContent = `${selected} selected`;
-    selectAllTools.checked = selected === toolChecks.length && selected > 0;
-    selectAllTools.indeterminate = selected > 0 && selected < toolChecks.length;
-    bulkToolForm.querySelectorAll('[data-bulk-action]').forEach(button => {
-      button.disabled = selected === 0 || (['run', 'skip'].includes(button.dataset.bulkAction) && !{{ 'true' if scoped_targets else 'false' }});
+    all.checked = selected === checks.length && selected > 0;
+    all.indeterminate = selected > 0 && selected < checks.length;
+    form.querySelectorAll('[data-bulk-action]').forEach(button => {
+      button.disabled = selected === 0 || (['run', 'skip'].includes(button.dataset.bulkAction) && form.dataset.scopeEnabled !== 'true');
     });
-  };
-  selectAllTools.addEventListener('change', () => {
-    toolChecks.forEach(input => { input.checked = selectAllTools.checked; });
-    updateToolSelection();
+  }
+  document.addEventListener('change', event => {
+    if (event.target.id === 'tool-select-all') document.querySelectorAll('.tool-select').forEach(input => { input.checked = event.target.checked; });
+    if (event.target.matches('.tool-select, #tool-select-all')) updateToolSelection();
   });
-  toolChecks.forEach(input => input.addEventListener('change', updateToolSelection));
-  bulkToolForm.addEventListener('submit', event => {
-    if (!toolChecks.some(input => input.checked) || (event.submitter?.dataset.bulkAction === 'kill' && !confirm('Kill selected pipeline runs?'))) event.preventDefault();
+  document.addEventListener('submit', event => {
+    if (event.target.id !== 'bulk-tool-control') return;
+    if (!document.querySelector('.tool-select:checked') || (event.submitter?.dataset.bulkAction === 'kill' && !confirm('Kill selected pipeline runs?'))) event.preventDefault();
   });
+  document.addEventListener('bb:updated', updateToolSelection);
+  updateToolSelection();
 
-  document.querySelectorAll('.pipeline-run').forEach(run => {
-    const refresh = () => fetch(run.dataset.stateUrl, {headers:{'Accept':'application/json'}})
-      .then(response => response.ok ? response.json() : Promise.reject(new Error(`status ${response.status}`)))
-      .then(state => {
-        const displayed = Number(run.dataset.stateSeq || 0);
-        if (state.state_seq < displayed) return;
-        if (state.state_seq > displayed) window.location.reload();
-        if (!['completed','completed_with_errors','failed','killed'].includes(state.status)) setTimeout(refresh, 4000);
-      })
-      .catch(() => setTimeout(refresh, 8000));
-    refresh();
-  });
-
-  // Poll recon job status while a "Restart Automatic Scripts" run is in flight.
-  {% if script_job and script_job.status == 'running' %}
-  (function pollReconJob() {
-    fetch("{{ url_for('programs.scripts_status', pid=program.id) }}")
-      .then(r => r.json())
-      .then(job => {
-        if (job.status === 'running') {
-          setTimeout(pollReconJob, 4000);
-        } else {
-          window.location.reload();
-        }
-      })
-      .catch(() => {});
-  })();
-  {% endif %}
 </script>
 {% endblock %}

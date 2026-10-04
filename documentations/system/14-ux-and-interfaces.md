@@ -75,3 +75,33 @@ corresponding portal JSON; the combined work-list shape is `{program_id,status,i
   gate (tests, docs, memory, commit) like any other change.
 - All three treat the agent as a first-class user: any change that would break the JSON contract,
   the exit-code contract, or the redaction contract is rejected the same way a broken human flow is.
+
+## Refreshing data within a page
+
+Data updates on programs, findings and inbox use server-rendered fragments through
+`app/ui_fragments.py` and `app/static/js/live-fragments.js`. GET requests carry
+`X-BB-Fragment` with a route-specific allowlisted name; responses contain `html`
+and optional counters. They use the existing session and database, skip sidebar
+rendering, and return 401 when the session expires. Set `Vary: X-BB-Fragment` on
+both representations and use private, no-store responses with conditional ETags.
+
+Mark supported forms with `data-bb-action` and `data-bb-target`; their POST requests
+carry `X-BB-Action: 1` and receive flash messages as JSON. Ordinary forms retain
+the redirect fallback. A button overrides the form URL only when it actually
+has a `formaction` attribute. Do not automatically retry POSTs after a timeout:
+the commit outcome may be unknown. GET filters update browser history and CSV
+links; superseded requests must never change the displayed filter or URL.
+
+Patch keyed nodes within the affected root instead of replacing the document.
+Give repeated records stable IDs or `data-live-key` values. Preserve drafts,
+focused controls, selections, details, tabs, pagination and scroll; reset only a
+successfully submitted form that has not been edited during its request. Dispatch
+`bb:updated` to initialize new content and refresh table/filter caches. Fragment
+responses contain no scripts; client rendering must sanitize Markdown as before.
+
+Poll only visible tabs while the browser document is visible, avoid overlapping
+requests, and back off on errors. Use 4 seconds for running pipeline/log panels
+and 20 seconds for idle/list panels. An ETag is usable only while that exact
+URL/fragment is still rendered; returning to an earlier filter needs its content.
+See [the performance report](../performance/2026-10-03-portal-performance.md)
+for the fixture browser check and known test-suite limitations.

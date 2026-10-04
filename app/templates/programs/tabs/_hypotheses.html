@@ -1,0 +1,73 @@
+    <div id="tab-hypotheses" data-bb-fragment="program-hypotheses" data-bb-poll="20000" data-bb-visible class="tab-panel">
+      <div class="stack-list">
+        {% if hypotheses %}
+          {% for hypothesis in hypotheses %}
+            <div class="hyp-card" data-live-key="hypothesis-{{ hypothesis.id }}">
+              <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                  <div style="font-weight:600">{{ hypothesis.title }}</div>
+                  {% if hypothesis.weakness_hint %}<div class="tiny" style="margin-top:6px">weakness: {{ hypothesis.weakness_hint }}</div>{% endif %}
+                </div>
+                <div class="meta-line">
+                  {% if hypothesis.severity_hint %}<span class="badge badge-{{ hypothesis.severity_hint }}">{{ hypothesis.severity_hint }}</span>{% endif %}
+                  {% if hypothesis.cwe %}<span class="brief-chip">{{ hypothesis.cwe }}</span>{% endif %}
+                  <span class="brief-chip">{{ hypothesis.confidence }}</span>
+                  <span class="mono-tiny">{{ hypothesis.status }}</span>
+                  {% set evaluation = hypothesis.to_dict().current_evaluation %}
+                  {% if evaluation %}<span class="brief-chip" title="Evaluation #{{ evaluation.id }}{{ ' is stale' if evaluation.stale }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</span>{% else %}<span class="brief-chip">Not evaluated</span>{% endif %}
+                </div>
+              </div>
+              {% if hypothesis.attack_path %}
+                <div class="md-body" style="margin-top:10px">{{ hypothesis.attack_path }}</div>
+              {% endif %}
+              {% if hypothesis.impact_hypothesis %}
+                <div class="tiny" style="margin-top:10px">impact: {{ hypothesis.impact_hypothesis }}</div>
+              {% endif %}
+              <div class="meta-line">
+                <span class="mono-tiny">{{ hypothesis.agent }}</span>
+                {% if hypothesis.observation_id %}<span class="tiny">from observation #{{ hypothesis.observation_id }}</span>{% endif %}
+                <span class="tiny">{{ hypothesis.updated_at.strftime('%Y-%m-%d %H:%M') if hypothesis.updated_at }}</span>
+              </div>
+              <div class="meta-line" style="margin-top:10px">
+                <form data-bb-action="program-hypotheses" data-bb-target="tab-hypotheses" method="POST" action="{{ url_for('programs.promote_hypothesis', hid=hypothesis.id) }}">
+                  <input type="hidden" name="target" value="{{ program.name }}">
+                  <button type="submit" class="btn btn-primary btn-sm">Promote → Finding</button>
+                </form>
+                <form data-bb-action="program-hypotheses" data-bb-target="tab-hypotheses" method="POST" action="{{ url_for('programs.delete_hypothesis', hid=hypothesis.id) }}" onsubmit="return confirm('Delete hypothesis?')">
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </div>
+              {% if not evaluation or evaluation.stale or evaluation.decision != 'APPROVE' %}<div class="tiny" style="margin-top:8px">The assigned agent evaluates stored evidence and policy automatically; no operator JSON is required.</div>{% endif %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="muted-box">No hypotheses logged yet.</div>
+        {% endif %}
+      </div>
+
+      <div class="inline-form">
+        <div class="brief-label">+ Add Hypothesis</div>
+        <form data-bb-action="program-hypotheses" data-bb-target="tab-hypotheses" method="POST" action="{{ url_for('programs.add_hypothesis', pid=program.id) }}">
+          <div class="form-row">
+            <div><label>Title</label><input type="text" name="title" required></div>
+            <div><label>Source Observation</label>
+              <select name="observation_id">
+                <option value="">— None —</option>
+                {% for observation in observations %}
+                  <option value="{{ observation.id }}">{{ observation.id }} · {{ observation.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div><label>Weakness Hint</label><input type="text" name="weakness_hint" placeholder="IDOR, XSS, SSRF"></div>
+            <div><label>CWE</label><input type="text" name="cwe" placeholder="CWE-79"></div>
+            <div><label>Severity Hint</label><select name="severity_hint"><option value="">—</option>{% for s in severities %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
+            <div><label>Status</label><select name="status">{% for s in hypothesis_statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
+            <div><label>Confidence</label><select name="confidence">{% for c in confidence_levels %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+            <div><label>Agent</label><input type="text" name="agent" value="manual"></div>
+          </div>
+          <div class="form-group mt-4"><label>Attack Path</label><textarea name="attack_path"></textarea></div>
+          <div class="form-group"><label>Impact Hypothesis</label><textarea name="impact_hypothesis"></textarea></div>
+          <button type="submit" class="btn btn-primary btn-sm">Add Hypothesis</button>
+        </form>
+      </div>
+    </div>

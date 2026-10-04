@@ -9,7 +9,7 @@
 {% macro program_row(p, s, r) %}
 {% set heat_label = {'needs': 'Needs you', 'progress': 'In progress', 'idle': 'Idle', 'paused': 'Paused'}[r.heat] %}
 {% set detail = url_for('programs.detail', pid=p.id) %}
-<a class="program-row heat-{{ r.heat }}" href="{{ detail }}" aria-label="Open {{ p.name }} workspace" data-heat="{{ r.heat }}" data-state="{{ 'active' if p.active else 'paused' }}"
+<a class="program-row heat-{{ r.heat }}" data-live-key="program-{{ p.id }}" href="{{ detail }}" aria-label="Open {{ p.name }} workspace" data-heat="{{ r.heat }}" data-state="{{ 'active' if p.active else 'paused' }}"
   data-search="{{ (p.name ~ ' ' ~ p.platform ~ ' ' ~ p.field ~ ' ' ~ p.summary ~ ' ' ~ p.scope_in ~ ' ' ~ p.tech_stack|join(' '))|lower }}"
   data-platform="{{ p.platform }}" data-name="{{ p.name|lower }}" data-activity="{{ r.age|int if r.age is not none else 999999999 }}"
   data-signals="{{ r.obs_open + r.hyp_open }}" data-findings="{{ s.total }}" data-confirmed="{{ s.by_status.confirmed }}">

@@ -97,3 +97,21 @@ class ReconPipelineMigrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PortalPerformanceMigrationTests(unittest.TestCase):
+    def test_existing_observations_receive_idempotency_columns_and_unique_index(self):
+        from app.migrations import _migration_portal_write_performance
+        from sqlalchemy.exc import IntegrityError
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE observations (id INTEGER PRIMARY KEY, program_id INTEGER, updated_at DATETIME)"))
+            conn.execute(text("INSERT INTO observations (id, program_id) VALUES (1, 7)"))
+            _migration_portal_write_performance(conn)
+            _migration_portal_write_performance(conn)
+            self.assertIn("idempotency_key", {c["name"] for c in inspect(conn).get_columns("observations")})
+            conn.execute(text("INSERT INTO observations (id, program_id, idempotency_key) VALUES (2, 7, 'retry')"))
+            with self.assertRaises(IntegrityError):
+                conn.execute(text("INSERT INTO observations (id, program_id, idempotency_key) VALUES (3, 7, 'retry')"))
+            conn.execute(text("INSERT INTO observations (id, program_id, idempotency_key) VALUES (4, 8, 'retry')"))

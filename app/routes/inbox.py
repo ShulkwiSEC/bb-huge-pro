@@ -12,6 +12,7 @@ from ..models import (
     WebhookConfig,
 )
 from .auth import login_required
+from ..ui_fragments import requested_fragment, fragment_response
 
 inbox_bp = Blueprint("inbox", __name__)
 
@@ -19,6 +20,7 @@ inbox_bp = Blueprint("inbox", __name__)
 @inbox_bp.get("/inbox")
 @login_required
 def index():
+    fragment = requested_fragment({"inbox"})
     filters = {
         "program_id": request.args.get("program_id", type=int),
         "agent": request.args.get("agent", "").strip(),
@@ -31,6 +33,9 @@ def index():
         if value not in (None, ""):
             query = query.filter(getattr(InboxMessage, field) == value)
     messages = query.order_by(InboxMessage.created_at.desc()).all()
+    if fragment:
+        return fragment_response("inbox/_messages.html", messages=messages, filters=filters,
+            metadata={"pending_inbox": InboxMessage.query.filter_by(status="pending").count()})
     agents = [row[0] for row in db.session.query(InboxMessage.agent).distinct().order_by(InboxMessage.agent)]
     return render_template(
         "inbox/index.html",

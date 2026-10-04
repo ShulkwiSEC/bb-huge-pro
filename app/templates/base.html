@@ -699,9 +699,7 @@
          class="{{ 'active' if request.blueprint == 'inbox' }}">
         <span class="nav-icon">✉️</span>
         <span class="nav-label">Inbox</span>
-        {% if sidebar_inbox > 0 %}
-          <span class="nav-badge badge-medium">{{ sidebar_inbox }}</span>
-        {% endif %}
+        <span class="nav-badge badge-medium" data-bb-inbox-count data-bb-hide-zero {% if not sidebar_inbox %}hidden{% endif %}>{{ sidebar_inbox }}</span>
       </a>
       <a href="{{ url_for('settings.index') }}"
          title="Settings"
@@ -738,7 +736,7 @@
       </div>
       <div class="section-items">
         {% for p in sidebar_programs %}
-        {% set s = p.stats() %}
+        {% set s = sidebar_program_stats[p.id] %}
         {% set sc = s.by_severity %}
         <a href="{{ url_for('programs.detail', pid=p.id) }}" class="section-item" title="{{ p.name }} — {{ s.total }} findings">
           {% if p.logo_url %}
@@ -827,6 +825,8 @@
 <!-- FAB (mobile only) -->
 <a href="{{ url_for('findings.add_finding') }}" class="fab" title="New Finding (N)">+</a>
 
+<span id="fragment-status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></span>
+<script src="{{ url_for('static', filename='js/live-fragments.js') }}" defer></script>
 {% block extra_scripts %}{% endblock %}
 
 <script>

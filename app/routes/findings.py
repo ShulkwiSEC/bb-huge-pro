@@ -32,23 +32,33 @@ from ..models import (
 )
 from ..reports import bugbounty_sa_fields, render_report
 from .auth import login_required
+from ..ui_fragments import requested_fragment, fragment_response
 
 findings_bp = Blueprint("findings", __name__)
 findings_bp.add_app_template_filter(render_report, "report_md")
 findings_bp.add_app_template_filter(bugbounty_sa_fields, "bugbounty_sa_fields")
 
 
-def _current_finding_evaluations(findings):
+def _current_finding_evaluations(findings=None):
+    from sqlalchemy import func
+    from sqlalchemy.orm import selectinload
     from ..services.evaluation import evaluation_is_stale
 
-    wanted = {finding.id for finding in findings}
-    current = {}
-    rows = VulnerabilityEvaluation.query.filter(VulnerabilityEvaluation.finding_id.in_(wanted)).order_by(
-        VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()
-    ).all() if wanted else []
-    for row in rows:
-        current.setdefault(row.finding_id, row.to_summary(evaluation_is_stale(row)))
-    return current
+    query = db.session.query(
+        VulnerabilityEvaluation.id,
+        func.row_number().over(partition_by=VulnerabilityEvaluation.finding_id,
+            order_by=(VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc())).label("rank"),
+    ).filter(VulnerabilityEvaluation.finding_id.isnot(None))
+    if findings is not None:
+        wanted = {finding.id for finding in findings}
+        if not wanted:
+            return {}
+        query = query.filter(VulnerabilityEvaluation.finding_id.in_(wanted))
+    ranked = query.subquery()
+    rows = VulnerabilityEvaluation.query.join(ranked, ranked.c.id == VulnerabilityEvaluation.id).filter(
+        ranked.c.rank == 1
+    ).options(selectinload(VulnerabilityEvaluation.finding)).all()
+    return {row.finding_id: row.to_summary(evaluation_is_stale(row)) for row in rows}
 
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
@@ -57,24 +67,22 @@ def _current_finding_evaluations(findings):
 @findings_bp.route("/")
 @login_required
 def dashboard():
+    from sqlalchemy import case, func
+
+    def grouped(column, choices):
+        counts = dict(db.session.query(column, func.count(Finding.id)).group_by(column).all())
+        return {choice: counts.get(choice, 0) for choice in choices}
+
+    sev_counts = grouped(Finding.severity, SEVERITIES)
+    sta_counts = grouped(Finding.status, STATUSES)
+    field_counts = grouped(Finding.field, FIELDS)
+    agent_counts = grouped(Finding.agent, AGENTS)
     total = Finding.query.count()
-    critical = Finding.query.filter_by(severity="critical").count()
-    high = Finding.query.filter_by(severity="high").count()
-    rewarded = Finding.query.filter_by(status="rewarded").count()
-    confirmed = Finding.query.filter_by(status="confirmed").count()
-
-    # Counts per severity and status for mini-charts
-    sev_counts = {s: Finding.query.filter_by(severity=s).count() for s in SEVERITIES}
-    sta_counts = {s: Finding.query.filter_by(status=s).count() for s in STATUSES}
-
-    # Field breakdown
-    field_counts = {f: Finding.query.filter_by(field=f).count() for f in FIELDS}
-
-    # Agent breakdown
-    agent_counts = {a: Finding.query.filter_by(agent=a).count() for a in AGENTS}
+    critical, high = sev_counts["critical"], sev_counts["high"]
+    rewarded, confirmed = sta_counts["rewarded"], sta_counts["confirmed"]
 
     recent = Finding.query.order_by(Finding.created_at.desc()).limit(10).all()
-    evaluation_rows = _current_finding_evaluations(Finding.query.all())
+    evaluation_rows = _current_finding_evaluations()
     evaluation_counts = {decision: 0 for decision in (
         "NEEDS_VALIDATION", "NEEDS_IMPROVEMENT",
         "POSSIBLE_CHAIN", "READY_FOR_SUBMISSION", "STALE",
@@ -95,14 +103,18 @@ def dashboard():
     # Quick 7-day trends for KPI cards
     from datetime import timedelta
     seven_days_ago = datetime.now(timezone.utc) - timedelta(days=7)
-    recent_total = Finding.query.filter(Finding.created_at >= seven_days_ago).count()
-    recent_critical = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.severity == 'critical').count()
-    recent_high = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.severity == 'high').count()
-    recent_confirmed = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.status == 'confirmed').count()
-    recent_rewarded = Finding.query.filter(Finding.created_at >= seven_days_ago, Finding.status == 'rewarded').count()
+    trend = db.session.query(
+        func.count(Finding.id),
+        func.sum(case((Finding.severity == "critical", 1), else_=0)),
+        func.sum(case((Finding.severity == "high", 1), else_=0)),
+        func.sum(case((Finding.status == "confirmed", 1), else_=0)),
+        func.sum(case((Finding.status == "rewarded", 1), else_=0)),
+    ).filter(Finding.created_at >= seven_days_ago).one()
+    recent_total, recent_critical, recent_high, recent_confirmed, recent_rewarded = [n or 0 for n in trend]
 
     programs = Program.query.order_by(Program.active.desc(), Program.name).all()
-    program_counts = {p.id: len(p.findings) for p in programs}
+    program_stats = Program.stats_for_programs([p.id for p in programs])
+    program_counts = {pid: stats["total"] for pid, stats in program_stats.items()}
 
     return render_template(
         "dashboard.html",
@@ -118,6 +130,7 @@ def dashboard():
         recent=recent,
         programs=programs,
         program_counts=program_counts,
+        program_stats=program_stats,
         evaluation_counts=evaluation_counts,
         timeline_data=timeline_data,
         recent_trends={
@@ -137,6 +150,7 @@ def dashboard():
 @findings_bp.route("/findings")
 @login_required
 def list_findings():
+    fragment = requested_fragment({"findings-list"})
     q = request.args.get("q", "").strip()
     severity = request.args.get("severity", "")
     status = request.args.get("status", "")
@@ -238,6 +252,12 @@ def list_findings():
             headers={"Content-Disposition": "attachment; filename=bb-huge-export.csv"},
         )
 
+    if fragment:
+        return fragment_response("findings/_results.html", findings=findings, severities=SEVERITIES,
+            statuses=STATUSES, evaluations_by_finding=evaluations_by_finding,
+            q=q, severity=severity, status=status, agent=agent, program_id=program_id,
+            metadata={"counts": {"finding-list-count": len(findings)}})
+
     platforms = [r[0] for r in db.session.query(Finding.platform).distinct().all()]
 
     return render_template(
@@ -278,6 +298,17 @@ def detail(fid):
             artifact for artifact in finding.hypothesis.artifacts
             if artifact.finding_id is None
         )
+    fragment = requested_fragment({"finding-header", "finding-notes", "finding-artifacts"})
+    if fragment:
+        template = {"finding-header": "findings/_detail_header.html",
+                    "finding-notes": "findings/_tab_notes.html",
+                    "finding-artifacts": "findings/_tab_artifacts.html"}[fragment]
+        latest = VulnerabilityEvaluation.query.filter_by(finding_id=fid).order_by(
+            VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()
+        ).limit(1).all() if fragment == "finding-header" else []
+        return fragment_response(template, finding=finding, statuses=STATUSES, programs=programs,
+            artifacts=artifacts, evaluations=latest,
+            metadata={"counts": {"finding-artifact-count": len(artifacts), "finding-note-count": len(finding.notes)}})
     related_work = _related_work(finding)
     evaluations = VulnerabilityEvaluation.query.filter_by(finding_id=fid).order_by(
         VulnerabilityEvaluation.created_at.desc(), VulnerabilityEvaluation.id.desc()

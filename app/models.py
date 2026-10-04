@@ -308,15 +308,27 @@ class Program(db.Model):
         "TargetRelationship", backref="program", lazy=True, cascade="all, delete-orphan"
     )
 
-    def stats(self):
-        sev = {s: 0 for s in SEVERITIES}
-        sta = {s: 0 for s in STATUSES}
-        for finding in self.findings:
-            sev[finding.severity] = sev.get(finding.severity, 0) + 1
-            sta[finding.status] = sta.get(finding.status, 0) + 1
-        return {"total": len(self.findings), "by_severity": sev, "by_status": sta}
+    @staticmethod
+    def stats_for_programs(program_ids):
+        stats = {pid: {"total": 0, "by_severity": {s: 0 for s in SEVERITIES},
+                       "by_status": {s: 0 for s in STATUSES}} for pid in program_ids}
+        if not stats:
+            return stats
+        rows = db.session.query(Finding.program_id, Finding.severity, Finding.status,
+                                db.func.count(Finding.id)).filter(
+            Finding.program_id.in_(stats)
+        ).group_by(Finding.program_id, Finding.severity, Finding.status)
+        for pid, severity, status, count in rows:
+            item = stats[pid]
+            item["total"] += count
+            item["by_severity"][severity] = item["by_severity"].get(severity, 0) + count
+            item["by_status"][status] = item["by_status"].get(status, 0) + count
+        return stats
 
-    def to_dict(self):
+    def stats(self):
+        return self.stats_for_programs([self.id])[self.id]
+
+    def to_dict(self, stats=None):
         return {
             "id": self.id,
             "name": self.name,
@@ -334,7 +346,7 @@ class Program(db.Model):
             "self_registration_allowed": self.self_registration_allowed,
             "active": self.active,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "stats": self.stats(),
+            "stats": self.stats() if stats is None else stats,
         }
 
 
@@ -585,6 +597,10 @@ class InboxMessage(db.Model):
 
 class Observation(db.Model):
     __tablename__ = "observations"
+
+    __table_args__ = (db.Index("uq_observation_program_idempotency", "program_id", "idempotency_key", unique=True),)
+    idempotency_key = db.Column(db.String(128), nullable=True)
+    request_fingerprint = db.Column(db.String(64), nullable=True)
 
     id = db.Column(db.Integer, primary_key=True)
     program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)

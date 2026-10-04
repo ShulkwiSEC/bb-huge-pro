@@ -1,5 +1,5 @@
 <section class="tool-pipelines" aria-label="Pipelines by tool">
-  <form id="bulk-tool-control" class="tool-bulk" method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
+  <form data-bb-action="pipeline" data-bb-target="pipeline-panel" id="bulk-tool-control" data-scope-enabled="{{ 'true' if scoped_targets else 'false' }}" class="tool-bulk" method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
     <span id="tool-selected-count" aria-live="polite">0 selected</span>
     <div class="tool-bulk-actions" role="group" aria-label="Actions for selected pipelines">
       <button type="submit" class="btn btn-primary pipeline-icon" data-bulk-action="run" title="Run selected pipelines" aria-label="Run selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button>
@@ -14,7 +14,7 @@
       <thead><tr><th scope="col" class="tool-select-cell"><input id="tool-select-all" type="checkbox" aria-label="Select all pipelines"></th><th scope="col">Phase</th><th scope="col">Pipeline</th><th scope="col">Status</th><th scope="col">Targets</th><th scope="col">Results</th><th scope="col">Last run</th><th scope="col" class="tool-actions-heading">Actions</th></tr></thead>
       <tbody>
         {% for row in tool_rows %}
-          <tr class="tool-row">
+          <tr class="tool-row" data-live-key="tool-{{ row.name }}">
             <td class="tool-select-cell"><input class="tool-select" type="checkbox" name="tools" value="{{ row.name }}" form="bulk-tool-control" aria-label="Select {{ row.name }} pipeline"></td>
             <td><span class="tool-phase">{{ row.phase }}</span></td>
             <th scope="row"><code>{{ row.name }}</code>{% if row.note %}<span class="tool-note">{{ row.note }}</span>{% endif %}</th>
@@ -24,18 +24,18 @@
             <td class="tool-time">{{ row.runs[0][0].started_at.strftime('%b %d, %H:%M') if row.runs and row.runs[0][0].started_at else '—' }}</td>
             <td class="tool-actions">
               {% for job, state in row.runs %}
-                <span class="pipeline-run" data-state-seq="{{ state.state_seq }}" data-state-url="{{ url_for('programs.pipeline_state', pid=program.id, run_id=state.run_id) }}" hidden></span>
+                <span data-live-key="run-{{ state.run_id }}" class="pipeline-run" data-state-seq="{{ state.state_seq }}" data-state-url="{{ url_for('programs.pipeline_state', pid=program.id, run_id=state.run_id) }}" hidden></span>
               {% endfor %}
               {% if row.status in ['not_started', 'completed', 'failed', 'killed', 'skipped'] %}
-                <form method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='run') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Run {{ row.name }}" aria-label="Run {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button></form>
-                <form method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='skip') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Skip {{ row.name }}" aria-label="Skip {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 9 7-9 7zM17 5v14"/></svg></button></form>
+                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='run') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Run {{ row.name }}" aria-label="Run {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button></form>
+                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='skip') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Skip {{ row.name }}" aria-label="Skip {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 9 7-9 7zM17 5v14"/></svg></button></form>
               {% elif row.status == 'paused' %}
-                <form method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='resume') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Resume {{ row.name }}" aria-label="Resume {{ row.name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></svg></button></form>
+                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='resume') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Resume {{ row.name }}" aria-label="Resume {{ row.name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></svg></button></form>
               {% else %}
-                <form method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='stop') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Stop {{ row.name }} after the current unit" aria-label="Stop {{ row.name }} after the current unit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button></form>
+                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='stop') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Stop {{ row.name }} after the current unit" aria-label="Stop {{ row.name }} after the current unit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button></form>
               {% endif %}
               {% if row.status in ['running', 'paused'] %}
-                <form method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='kill') }}"><button type="submit" class="btn btn-danger pipeline-icon" title="Kill {{ row.name }} now" aria-label="Kill {{ row.name }} now" onclick="return confirm('Kill active {{ row.name }} runs?')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
+                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='kill') }}"><button type="submit" class="btn btn-danger pipeline-icon" title="Kill {{ row.name }} now" aria-label="Kill {{ row.name }} now" onclick="return confirm('Kill active {{ row.name }} runs?')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
               {% endif %}
             </td>
           </tr>

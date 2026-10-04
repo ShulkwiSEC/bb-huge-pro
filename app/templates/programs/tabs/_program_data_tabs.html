@@ -40,7 +40,7 @@
 </tr>
 {%- endmacro %}
 
-<div data-cve-lookup-url="{{ url_for('programs.recon_cve_lookup', pid=program.id) }}">
+<div id="program-surface" data-bb-fragment="program-surface" data-bb-poll="20000" data-bb-visible data-cve-lookup-url="{{ url_for('programs.recon_cve_lookup', pid=program.id) }}">
   <div id="tab-assets" class="tab-panel">
     {% for kind, rows in asset_groups %}
       <div class="surface-group">

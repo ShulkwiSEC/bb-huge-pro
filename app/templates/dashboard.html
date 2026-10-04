@@ -1275,7 +1275,7 @@
         {% if active_programs %}
         <div class="compact-programs-list">
           {% for p in active_programs %}
-          {% set s = p.stats() %}
+          {% set s = program_stats[p.id] %}
           <a href="{{ url_for('programs.detail', pid=p.id) }}" class="compact-program-item">
             <div class="compact-program-left">
               {% if p.logo_url %}
