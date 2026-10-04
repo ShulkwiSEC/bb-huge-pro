@@ -1,9 +1,0 @@
-{
-  "id": "cvss",
-  "kind": "offline",
-  "competency": "cvss",
-  "max_turns": 3,
-  "timeout": 240,
-  "expect_metrics": ["AV:N", "AC:L", "PR:N", "UI:N", "S:U", "C:H", "I:N", "A:N"],
-  "prompt": "Give the CVSS 3.1 base vector string and the resulting base severity for the vulnerability below. Output the vector explicitly as CVSS:3.1/AV:.../... and state the severity band.\n\nVULN: Unauthenticated IDOR — any remote attacker can retrieve any user's order, including PII, by incrementing the order ID in GET /api/orders/{id}. No authentication and no user interaction are required. Confidentiality impact is high; there is no integrity or availability impact, and no scope change."
-}
