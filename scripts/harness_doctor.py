@@ -211,6 +211,54 @@ def _opencode() -> dict:
     return {"status": "ok" if not problems else "invalid", "problems": problems}
 
 
+def _copilot() -> dict:
+    problems = []
+    try:
+        coordinators = json.loads((ROOT / ".claude" / "coordinators.json").read_text())["coordinators"]
+    except (OSError, KeyError, json.JSONDecodeError) as error:
+        return {"status": "invalid", "problems": [f"coordinators.json unreadable: {error}"]}
+
+    expected = set(coordinators) | {"bb-huge-lead"}
+    agents_dir = ROOT / ".github" / "agents"
+    actual = {path.name.removesuffix(".agent.md") for path in agents_dir.glob("*.agent.md")}
+    for name in sorted(expected - actual):
+        problems.append(f"missing Copilot agent profile: {name}.agent.md")
+    for name in sorted(actual - expected):
+        problems.append(f"unexpected Copilot agent profile: {name}.agent.md")
+    for name in sorted(expected & actual):
+        text = (agents_dir / f"{name}.agent.md").read_text(errors="replace")
+        if not text.startswith("---\n") or not re.search(r"(?m)^description:\s*\S", text):
+            problems.append(f"invalid Copilot agent profile frontmatter: {name}.agent.md")
+        if not re.search(r"(?m)^tools:\s*\[", text):
+            problems.append(f"Copilot agent profile lacks an explicit tool allowlist: {name}.agent.md")
+
+    try:
+        mcp = json.loads((ROOT / ".github" / "mcp.json").read_text())["mcpServers"]["bb-huge"]
+        if mcp.get("type") != "local" or mcp.get("command") != "python3" or mcp.get("args") != [".github/bb-huge-mcp.py"]:
+            problems.append("Copilot bb-huge MCP config is not the expected local launcher")
+        if "env" in mcp:
+            problems.append("Copilot shared MCP config must not contain environment secrets")
+    except (OSError, KeyError, TypeError, json.JSONDecodeError) as error:
+        problems.append(f"Copilot MCP config unreadable: {error}")
+
+    try:
+        hooks = json.loads((ROOT / ".github" / "hooks" / "bb-huge-write-guard.json").read_text())
+        entries = hooks.get("hooks", {}).get("preToolUse", [])
+        if hooks.get("version") != 1 or not any(
+            item.get("exec") == "python3" and
+            item.get("args") == [".claude/hooks/provider_write_guard.py", "--provider", "copilot"]
+            for item in entries
+        ):
+            problems.append("Copilot structured-write guard hook is missing or invalid")
+    except (OSError, TypeError, json.JSONDecodeError) as error:
+        problems.append(f"Copilot hook config unreadable: {error}")
+
+    instructions = ROOT / ".github" / "copilot-instructions.md"
+    if not instructions.is_file() or "bb-huge" not in instructions.read_text(errors="replace"):
+        problems.append("Copilot repository instructions are missing or incomplete")
+    return {"status": "ok" if not problems else "invalid", "profiles": len(actual), "problems": problems}
+
+
 def report() -> dict:
     global_path = codex_config()
     project_path = ROOT / ".codex" / "config.toml"
@@ -230,11 +278,13 @@ def report() -> dict:
         "skills": _skills(),
         "roles": _roles(),
         "opencode": _opencode(),
-        "providers": {name: _version(name) for name in ("claude", "codex", "opencode")},
+        "copilot": _copilot(),
+        "providers": {name: _version(name) for name in ("claude", "codex", "opencode", "copilot")},
         "tools": {"httpx": _httpx()},
         "generation": {
             "codex": _sync("sync_codex_harness.py"),
             "opencode": _sync("sync_opencode_harness.py"),
+            "copilot": _sync("sync_copilot_harness.py"),
         },
         "codex_mcp": {"status": mcp, "source": source,
                       "project_config": str(project_path), "global_config": str(global_path)},

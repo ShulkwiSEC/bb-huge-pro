@@ -13,9 +13,10 @@ contains.
    `bb_create_program`, per `.claude/skills/bb-huge/SKILL.md` SOP-1/init
    sequence). This alone creates `programs/<workspace_slug>/` with the
    *managed* files. New workspaces get canonical `CONTEXT.md`, thin
-   `CLAUDE.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, a shared
+   `CLAUDE.md`/`AGENTS.md` bootstraps, a Copilot-specific `COPILOT.md` bootstrap,
+   `.agent-context-manifest.json`, a shared
    `agent-modules` symlink, `PROGRESS.md`, bounded context support, and symlinks
-   to `.claude/`, `.codex/`, `.opencode/`, `.mcp.json`, `memory/`, and
+   to `.claude/`, `.codex/`, `.opencode/`, `.github/`, `.mcp.json`, `memory/`, and
    `graphify-out/` (`app/workspaces.py::ensure_program_workspace`). Existing
    legacy workspaces are deliberately NOT auto-migrated by a harness upgrade;
    migrate them explicitly with `bb-init-workspace.py <program_id>
@@ -49,13 +50,18 @@ contains.
    operator-gated.
 3. Run the initializer script for the hand-written layer instead of
    freehanding files:
+   From the repository root:
    ```bash
-   python .codex/skills/bb-huge/scripts/bb-init-workspace.py <program_id>
+   python .claude/skills/bb-huge/scripts/bb-init-workspace.py <program_id>
    ```
    It writes the hand-written/local layer: `CLAUDE.local.md`, `README.md`,
-   `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, `Rewards.txt`, `scope.yaml`,
+   `COPILOT.md`, `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, `Rewards.txt`, `scope.yaml`,
    `notes.md`, and `recon/`/`findings/`/`reports/` — idempotent, skips files that
-   already exist unless `--force`. For a legacy workspace, add
+   already exist unless `--force`. To add/repair the Copilot bootstrap across
+   existing workspaces without changing their scope or context architecture, run
+   the following from the repository root:
+   `python .claude/skills/bb-huge/scripts/bb-init-workspace.py --all-workspaces`.
+   For a legacy workspace, add
    `--migrate-context` once to create the canonical context/bootstrap layer.
    Validate any v2 workspace read-only with
    `bb-init-workspace.py --workspace <path> --check`. Pass `--scope-file`/`--out-of-scope-file`/
@@ -89,7 +95,7 @@ prioritization, and 403/429 handling: your active harness's
 
 Once a workspace exists, `cd programs/<slug>/` (or dispatch a specialist
 there). In v2 workspaces, `CONTEXT.md` is the canonical execution context;
-`CLAUDE.md` and `AGENTS.md` are thin provider bootstraps, while
+`CLAUDE.md`, `AGENTS.md`, and `COPILOT.md` are provider bootstraps, while
 `CLAUDE.local.md` is the preserved local overlay. Load `agent-modules/*.md` only
 when the trigger in `CONTEXT.md` fires. Legacy workspaces keep their previous
 layout until migrated with the one-time current-state migration command. Do not duplicate program instructions here.

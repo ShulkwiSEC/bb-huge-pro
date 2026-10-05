@@ -7,7 +7,8 @@ PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
 moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
 files: either legacy `CLAUDE.md` or (for v2 workspaces) `CONTEXT.md`, thin
-`CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, shared `agent-modules`,
+`CLAUDE.md`/`AGENTS.md`, a Copilot `COPILOT.md` bootstrap,
+`.agent-context-manifest.json`, shared `agent-modules`,
 `PROGRESS.md` and harness/data symlinks. Never recreate
 or move those by hand.
 
@@ -17,6 +18,10 @@ Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and 
 layout of every existing program workspace (e.g. programs/nournet/). It is
 idempotent: existing hand-written files are left untouched unless --force is
 passed.
+
+`--all-workspaces` additively installs/refreshes the managed Copilot bootstrap
+and provider-awareness blocks in every initialized workspace without changing
+program scope or migrating its context architecture.
 
 Usage:
     python bb-init-workspace.py <program_id>
@@ -118,9 +123,23 @@ SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
   follow-up remain operator-only.
 {SPECIALIST_PIPELINE_END}"""
 
-AGENT_CONTEXT_VERSION = "2.1"
+AGENT_CONTEXT_VERSION = "3.0"
 AGENT_CONTEXT_MANIFEST = ".agent-context-manifest.json"
 AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:managed-agent-bootstrap -->"
+LEGACY_AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:copilot-compatible-legacy-agent-bootstrap -->"
+COPILOT_WORKSPACE_START = "<!-- bb-huge:copilot-workspace:start -->"
+COPILOT_WORKSPACE_END = "<!-- bb-huge:copilot-workspace:end -->"
+COPILOT_PROVIDER_START = "<!-- bb-huge:copilot-provider:start -->"
+COPILOT_PROVIDER_END = "<!-- bb-huge:copilot-provider:end -->"
+COPILOT_PROVIDER_BLOCK = f"""{COPILOT_PROVIDER_START}
+## GitHub Copilot CLI
+Copilot uses the native instructions, MCP configuration, hooks, and specialist
+profiles linked under `.github/`. Read this workspace's `COPILOT.md` bootstrap
+before work; it directs to the authoritative `CONTEXT.md` or legacy `CLAUDE.md`
+and exact scope. Attribute Copilot-authored Portal mutations as `copilot`.
+Claude, Codex, OpenCode, and Copilot share the same program scope and operator
+gates; always use the actual provider identity.
+{COPILOT_PROVIDER_END}"""
 REQUIRED_CONTEXT_MODULES = (
     "HUNTING_CORE.md", "MEMORY.md", "PORTAL.md", "RECON.md",
     "CONTINUITY.md", "REPORTING.md", "SWARM.md",
@@ -145,9 +164,33 @@ def agent_bootstrap() -> str:
 # Agent bootstrap gate
 Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
 `CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
+Copilot sessions also read `./COPILOT.md` for their provider-specific bootstrap.
 Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
-Use the actual runtime provider identity (`codex` or `opencode`) for provider-authored portal mutations.
+Use the actual runtime provider identity (`claude`, `codex`, `opencode`, or `copilot`) for provider-authored portal mutations.
+
+{COPILOT_PROVIDER_BLOCK}
 """
+
+
+def legacy_agent_bootstrap() -> str:
+    return f"""{LEGACY_AGENT_BOOTSTRAP_MARKER}
+# Program workspace provider bootstrap
+Before bounty work, read `COPILOT.md` when using Copilot, then read `CONTEXT.md`
+if present or otherwise read `CLAUDE.md` and `scope.yaml` for the authoritative
+program authorization and scope. Use the actual provider identity for Portal
+mutations. Provider configuration and named Copilot profiles are linked under
+`.github/`; shared policy remains in the canonical bb-huge harness.
+
+{COPILOT_PROVIDER_BLOCK}
+"""
+
+
+def render_copilot_md() -> str:
+    repo_root = Path(__file__).resolve().parents[4]
+    source = repo_root / ".claude" / "provider-contexts" / "copilot-workspace.md"
+    if not source.is_file():
+        raise RuntimeError(f"missing Copilot workspace bootstrap source: {source}")
+    return source.read_text(encoding="utf-8")
 
 
 def _read_context_source(name: str) -> str:
@@ -189,7 +232,7 @@ def _sha256(path: Path) -> str:
 
 def _write_context_manifest(workspace: Path, p: dict) -> None:
     files = {}
-    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md", "COPILOT.md"):
         path = workspace / rel
         if path.is_file():
             files[rel] = _sha256(path)
@@ -233,6 +276,7 @@ def migrate_context(p: dict, workspace: Path) -> None:
         temporary = workspace / f".{filename}.tmp"
         temporary.write_text(content, encoding="utf-8")
         temporary.replace(workspace / filename)
+    ensure_copilot_workspace(workspace)
     _write_context_manifest(workspace, p)
 
 
@@ -266,11 +310,16 @@ def check_workspace(workspace: Path) -> list[str]:
     agents = workspace / "AGENTS.md"
     if not agents.is_file() or AGENT_BOOTSTRAP_MARKER not in agents.read_text(encoding="utf-8", errors="replace"):
         problems.append("AGENTS.md is not the managed v2 bootstrap")
+    copilot = workspace / "COPILOT.md"
+    if not copilot.is_file() or COPILOT_WORKSPACE_START not in copilot.read_text(encoding="utf-8", errors="replace"):
+        problems.append("COPILOT.md is missing its managed workspace bootstrap")
     context = workspace / "CONTEXT.md"
     if not context.is_file():
         problems.append("missing CONTEXT.md")
 
     expected = manifest.get("files") or {}
+    if "COPILOT.md" not in expected:
+        problems.append("manifest missing hash: COPILOT.md")
     for rel, digest in sorted(expected.items()):
         path = workspace / rel
         if not path.is_file():
@@ -460,9 +509,7 @@ def render_notes(p: dict) -> str:
 
 
 def render_agents_md(p: dict) -> str:
-    """Codex/OpenCode harness context. Both harnesses read AGENTS.md; the portal
-    only generates the Claude-facing CLAUDE.md, so this file gives the other two
-    harnesses the same authorization + scope contract."""
+    """Generate provider context for Codex, OpenCode, and Copilot via AGENTS.md."""
     in_scope = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
     in_scope = "\n".join(f"- {d.lstrip('- ').strip()}" for d in in_scope)
     out_scope = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
@@ -497,9 +544,9 @@ No subdomain wildcard beyond the list above unless the operator explicitly grant
 - Vulnerability must demonstrate security impact on an in-scope asset.
 - {report_reference}
 
-## Your identity (tri-harness)
-Sign your work with YOUR OWN provider name: Codex -> `codex`, OpenCode ->
-`opencode`. Set it as the `agent` argument on every bb-huge MCP call
+## Your identity (provider-specific)
+Sign your work with YOUR OWN provider name: Claude -> `claude`, Codex ->
+`codex`, OpenCode -> `opencode`, Copilot -> `copilot`. Set it as the `agent` argument on every bb-huge MCP call
 (bb_log_observation / bb_log_hypothesis / bb_create_finding / bb_ask_operator).
 Never sign as another provider.
 
@@ -518,6 +565,8 @@ sees it via `bb_get_recon_summary`/`bb_list_assets`/`bb_list_endpoints`.
 {RECON_NAV_BLOCK}
 
 {SPECIALIST_PIPELINE_BLOCK}
+
+{COPILOT_PROVIDER_BLOCK}
 
 ## Memory Protocol (query before you build, write before you leave)
 Four modules, gated by where you are in the hunt, not by session boot alone.
@@ -619,8 +668,112 @@ def merge_recon_navigation_block(text: str) -> str:
     return text.rstrip() + "\n\n" + RECON_NAV_BLOCK + "\n"
 
 
+def _merge_marked_block(text: str, block: str, start: str, end: str) -> str:
+    if start in text and end in text:
+        before, rest = text.split(start, 1)
+        _, after = rest.split(end, 1)
+        prefix = before.rstrip()
+        suffix = after.lstrip("\n")
+        return (prefix + "\n\n" if prefix else "") + block.strip() + (
+            "\n\n" + suffix if suffix else "\n"
+        )
+    return text.rstrip() + "\n\n" + block + "\n"
+
+
+def merge_copilot_provider_block(text: str) -> str:
+    return _merge_marked_block(
+        text, COPILOT_PROVIDER_BLOCK, COPILOT_PROVIDER_START, COPILOT_PROVIDER_END
+    )
+
+
+def merge_copilot_workspace_block(text: str) -> str:
+    return _merge_marked_block(
+        text, render_copilot_md(), COPILOT_WORKSPACE_START, COPILOT_WORKSPACE_END
+    )
+
+
+def ensure_copilot_workspace(workspace: Path) -> bool:
+    """Add/update only the managed Copilot blocks, preserving local content."""
+    changed = False
+    copilot = workspace / "COPILOT.md"
+    previous = copilot.read_text(encoding="utf-8") if copilot.is_file() else ""
+    if not previous:
+        merged = render_copilot_md()
+    elif COPILOT_WORKSPACE_START in previous and COPILOT_WORKSPACE_END in previous:
+        merged = merge_copilot_workspace_block(previous)
+    else:
+        merged = previous.rstrip() + "\n\n" + render_copilot_md()
+    if merged != previous:
+        copilot.write_text(merged, encoding="utf-8")
+        changed = True
+
+    agents = workspace / "AGENTS.md"
+    if agents.is_file():
+        previous = agents.read_text(encoding="utf-8")
+        merged = merge_copilot_provider_block(previous)
+        if merged != previous:
+            agents.write_text(merged, encoding="utf-8")
+            changed = True
+    else:
+        agents.write_text(legacy_agent_bootstrap(), encoding="utf-8")
+        changed = True
+
+    context = workspace / "CONTEXT.md"
+    if context.is_file():
+        previous = context.read_text(encoding="utf-8")
+        merged = merge_copilot_provider_block(previous)
+        if merged != previous:
+            context.write_text(merged, encoding="utf-8")
+            changed = True
+
+    claude = workspace / "CLAUDE.md"
+    if claude.is_file() and claude.read_text(encoding="utf-8").strip() != "@CONTEXT.md":
+        previous = claude.read_text(encoding="utf-8")
+        merged = merge_copilot_provider_block(previous)
+        if merged != previous:
+            claude.write_text(merged, encoding="utf-8")
+            changed = True
+    if _refresh_context_manifest(workspace):
+        changed = True
+    return changed
+
+
+def _refresh_context_manifest(workspace: Path) -> bool:
+    manifest_path = workspace / AGENT_CONTEXT_MANIFEST
+    if not manifest_path.is_file():
+        return False
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = manifest.setdefault("files", {})
+    changed = False
+    for rel in ("AGENTS.md", "COPILOT.md", "CONTEXT.md"):
+        path = workspace / rel
+        if path.is_file():
+            digest = _sha256(path)
+            if files.get(rel) != digest:
+                files[rel] = digest
+                changed = True
+    if changed:
+        temporary = workspace / f".{AGENT_CONTEXT_MANIFEST}.tmp"
+        temporary.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        temporary.replace(manifest_path)
+    return changed
+
+
+def sync_all_copilot_workspaces(root: Path) -> tuple[int, int]:
+    if not root.is_dir():
+        raise RuntimeError(f"programs root does not exist: {root}")
+    workspaces = [
+        path for path in sorted(root.iterdir())
+        if path.is_dir() and not path.name.startswith(".")
+        and ((path / "CLAUDE.md").is_file() or (path / "CONTEXT.md").is_file())
+    ]
+    changed = sum(ensure_copilot_workspace(path) for path in workspaces)
+    return len(workspaces), changed
+
+
 FILES = {
     "AGENTS.md": (render_agents_md, None),
+    "COPILOT.md": (lambda _p: render_copilot_md(), None),
     "CLAUDE.local.md": (render_claude_local, None),
     "README.md": (render_readme, "readme_file"),
     "Scope.txt": (render_scope_txt, "scope_file"),
@@ -645,6 +798,8 @@ def main() -> None:
     parser.add_argument("program_id", type=int, nargs="?")
     parser.add_argument("--workspace", help="workspace path for read-only --check")
     parser.add_argument("--check", action="store_true", help="read-only validation of a v2 workspace")
+    parser.add_argument("--all-workspaces", action="store_true",
+                        help="add/refresh Copilot context in every initialized workspace without API access")
     parser.add_argument("--migrate-context", action="store_true", help="explicitly migrate a legacy workspace to context v2")
     parser.add_argument("--force", action="store_true", help="overwrite existing hand-written files")
     parser.add_argument("--scope-file")
@@ -657,6 +812,14 @@ def main() -> None:
 
     if args.selftest:
         _selftest()
+        return
+
+    if args.all_workspaces:
+        if args.program_id is not None or args.workspace or args.check or args.migrate_context:
+            parser.error("--all-workspaces cannot be combined with a program ID or workspace operation")
+        count, changed = sync_all_copilot_workspaces(programs_root())
+        print(f"workspaces: {count}")
+        print(f"updated:    {changed}")
         return
 
     if args.check:
@@ -695,10 +858,18 @@ def main() -> None:
     # Existing hand-written files are never overwritten wholesale — only the
     # managed, marker-delimited blocks below are merged in place (idempotent).
     context_v2 = (workspace / AGENT_CONTEXT_MANIFEST).is_file() and (workspace / "CONTEXT.md").is_file()
-    mergers = {"CLAUDE.local.md": merge_recon_navigation_block}
+    mergers = {
+        "CLAUDE.local.md": merge_recon_navigation_block,
+        "COPILOT.md": merge_copilot_workspace_block,
+        "AGENTS.md": merge_copilot_provider_block,
+    }
     if not context_v2:
         mergers["AGENTS.md"] = lambda text: merge_recon_navigation_block(
-            merge_specialist_pipeline_block(merge_script_library_block(merge_current_work_block(text)))
+            merge_copilot_provider_block(
+                merge_specialist_pipeline_block(
+                    merge_script_library_block(merge_current_work_block(text))
+                )
+            )
         )
 
     created, updated, skipped = [], [], []
@@ -719,6 +890,7 @@ def main() -> None:
         dest.write_text(build_content(filename, program, args), encoding="utf-8")
         created.append(filename)
 
+    ensure_copilot_workspace(workspace)
     if context_v2:
         _write_context_manifest(workspace, program)
 
@@ -750,7 +922,7 @@ def _selftest() -> None:
     assert RECON_NAV_START in claude_local
     assert "NEXT_ACTIONS.generated.md" in claude_local
     agents = render_agents_md(sample)
-    assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
+    assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents and "copilot" in agents
     assert WORK_STATE_START in agents
     assert "## Memory Protocol" in agents
     assert "memory/kb/manifest.json" in agents
@@ -764,7 +936,9 @@ def _selftest() -> None:
     assert "bb script rate" in agents
     assert "## Scope Guard" in agents
     assert "## Hard Program Rules" in agents
-    assert "## Your identity (tri-harness)" in agents
+    assert "## Your identity (provider-specific)" in agents
+    assert COPILOT_PROVIDER_START in agents
+    assert COPILOT_WORKSPACE_START in render_copilot_md()
     assert merge_current_work_block("custom\n").startswith("custom\n")
     assert merge_script_library_block("custom\n").startswith("custom\n")
     assert merge_specialist_pipeline_block("custom\n").startswith("custom\n")

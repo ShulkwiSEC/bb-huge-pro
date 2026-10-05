@@ -19,7 +19,19 @@ GITIGNORE_END = "# bb-huge managed ignores: end"
 AGENT_CONTEXT_VERSION = "3.0"
 AGENT_CONTEXT_MANIFEST = ".agent-context-manifest.json"
 AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:managed-agent-bootstrap -->"
+LEGACY_AGENT_BOOTSTRAP_MARKER = "<!-- bb-huge:copilot-compatible-legacy-agent-bootstrap -->"
 AGENT_CONTEXT_MARKER = "> bb-huge context architecture v3."
+COPILOT_WORKSPACE_MARKER = "<!-- bb-huge:copilot-workspace:start -->"
+COPILOT_WORKSPACE_END = "<!-- bb-huge:copilot-workspace:end -->"
+COPILOT_PROVIDER_BLOCK = """<!-- bb-huge:copilot-provider:start -->
+## GitHub Copilot CLI
+Copilot uses the native instructions, MCP configuration, hooks, and specialist
+profiles linked under `.github/`. Read this workspace's `COPILOT.md` bootstrap
+before work; it directs to the authoritative `CONTEXT.md` or legacy `CLAUDE.md`
+and exact scope. Attribute Copilot-authored Portal mutations as `copilot`.
+Claude, Codex, OpenCode, and Copilot share the same program scope and operator
+gates; always use the actual provider identity.
+<!-- bb-huge:copilot-provider:end -->"""
 REQUIRED_CONTEXT_MODULES = (
     "HUNTING_CORE.md", "MEMORY.md", "PORTAL.md", "RECON.md",
     "CONTINUITY.md", "REPORTING.md", "SWARM.md",
@@ -32,6 +44,11 @@ secrets.md
 .opencode
 .agents
 .mcp.json
+.github/agents/
+.github/hooks/
+.github/copilot-instructions.md
+.github/mcp.json
+.github/bb-huge-mcp.py
 memory
 graphify-out
 *.log
@@ -69,6 +86,24 @@ def _ensure_symlink(link: Path, target: Path, *, directory: bool = False) -> Non
         raise RuntimeError(f"{link} exists and is not a symlink")
     else:
         link.symlink_to(Path(os.path.relpath(target, link.parent)), target_is_directory=directory)
+
+
+def _ensure_overlay(link: Path, target: Path) -> None:
+    """Link generated provider files while preserving workspace-owned siblings."""
+    if link.is_symlink():
+        if link.resolve() != target.resolve():
+            raise RuntimeError(f"{link} points to the wrong target")
+        return
+    if target.is_dir():
+        if link.exists() and not link.is_dir():
+            raise RuntimeError(f"{link} exists and is not a directory")
+        if not link.exists():
+            _ensure_symlink(link, target, directory=True)
+            return
+        for child in target.iterdir():
+            _ensure_overlay(link / child.name, child)
+        return
+    _ensure_symlink(link, target)
 
 
 def _ensure_program_git(workspace: Path) -> None:
@@ -178,7 +213,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 ## Workflow
 
-- Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
+- Load the active provider harness (`.claude/`, `.codex/`, `.opencode/`, or Copilot's native `.github/` profiles) and use the `bb-huge` MCP tools with program ID {program.id}. Copilot sessions read `COPILOT.md` before the canonical program context.
+- Attribute provider-authored Portal mutations to the actual runtime identity: `claude`, `codex`, `opencode`, or `copilot`.
+{COPILOT_PROVIDER_BLOCK}
 - Start or resume with the provider-neutral checklist in `.claude/skills/bb-huge/references/interactive-session-resume.md`.
 - If the operator supplied a terminal objective, keep it active across provider turns. A missing session, CAPTCHA, tool failure, empty queue, or blocked endpoint pauses only that branch: record it and rotate to independent in-scope work. Do not declare the hunt blocked, complete, exhausted, or finished without verified success or explicit operator approval; scope, policy, safety, authorization expiry, and legal boundaries still apply.
 - The top-level session is the lead orchestrator: route specialist work through
@@ -275,9 +312,49 @@ def _agent_bootstrap() -> str:
 # Agent bootstrap gate
 Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
 `CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
+Copilot sessions also read `./COPILOT.md` for their provider-specific bootstrap.
 Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
-Use the actual runtime provider identity (`codex` or `opencode`) for provider-authored portal mutations.
+Use the actual runtime provider identity (`claude`, `codex`, `opencode`, or `copilot`) for provider-authored portal mutations.
+
+{COPILOT_PROVIDER_BLOCK}
 """
+
+
+def _legacy_agent_bootstrap() -> str:
+    return f"""{LEGACY_AGENT_BOOTSTRAP_MARKER}
+# Program workspace provider bootstrap
+Before bounty work, read `COPILOT.md` when using Copilot, then read `CONTEXT.md`
+if present or otherwise read `CLAUDE.md` and `scope.yaml` for the authoritative
+program authorization and scope. Use the actual provider identity for Portal
+mutations. Provider configuration and named Copilot profiles are linked under
+`.github/`; shared policy remains in the canonical bb-huge harness.
+
+{COPILOT_PROVIDER_BLOCK}
+"""
+
+
+def _write_copilot_workspace(workspace: Path, harness_root: Path) -> None:
+    source = harness_root / "provider-contexts" / "copilot-workspace.md"
+    if not source.is_file():
+        raise RuntimeError(f"missing Copilot workspace bootstrap source: {source}")
+    destination = workspace / "COPILOT.md"
+    content = source.read_text(encoding="utf-8")
+    if destination.exists():
+        existing = destination.read_text(encoding="utf-8")
+        if COPILOT_WORKSPACE_MARKER not in existing or COPILOT_WORKSPACE_END not in existing:
+            merged = existing.rstrip() + "\n\n" + content
+        else:
+            start = existing.index(COPILOT_WORKSPACE_MARKER)
+            end = existing.index(COPILOT_WORKSPACE_END) + len(COPILOT_WORKSPACE_END)
+            before, after = existing[:start].rstrip(), existing[end:].lstrip("\n")
+            merged = (before + "\n\n" if before else "") + content.rstrip()
+            merged += "\n\n" + after if after else "\n"
+        if merged == existing:
+            return
+        content = merged
+    temporary = workspace / ".COPILOT.md.tmp"
+    temporary.write_text(content, encoding="utf-8")
+    temporary.replace(destination)
 
 
 def _sha256(path: Path) -> str:
@@ -286,7 +363,7 @@ def _sha256(path: Path) -> str:
 
 def _write_context_manifest(workspace: Path, program, context_dir: Path) -> None:
     files = {}
-    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md", "COPILOT.md"):
         path = workspace / rel
         if path.is_file():
             files[rel] = _sha256(path)
@@ -328,6 +405,7 @@ def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
         agents_tmp.write_text(_agent_bootstrap(), encoding="utf-8")
         agents_tmp.replace(agents)
 
+    _write_copilot_workspace(workspace, harness_root)
     _write_context_manifest(workspace, program, context_dir)
 
 
@@ -369,6 +447,7 @@ def ensure_program_workspace(program) -> Path:
 
     workspace.mkdir(parents=True, exist_ok=True)
     repo_root = harness_root.parent
+    _write_copilot_workspace(workspace, harness_root)
     graph_root = repo_root / "graphify-out"
     graph_root.mkdir(exist_ok=True)
     _ensure_symlink(workspace / ".claude", harness_root, directory=True)
@@ -378,7 +457,20 @@ def ensure_program_workspace(program) -> Path:
     opencode_root = repo_root / ".opencode"
     if opencode_root.is_dir():
         _ensure_symlink(workspace / ".opencode", opencode_root, directory=True)
-    _ensure_symlink(workspace / ".mcp.json", repo_root / ".mcp.json")
+    copilot_root = repo_root / ".github"
+    if copilot_root.is_dir():
+        copilot_workspace = workspace / ".github"
+        copilot_workspace.mkdir(exist_ok=True)
+        for name in ("agents", "hooks", "copilot-instructions.md", "mcp.json", "bb-huge-mcp.py"):
+            source = copilot_root / name
+            if source.exists():
+                _ensure_overlay(copilot_workspace / name, source)
+    mcp_source = repo_root / ".mcp.json"
+    mcp_link = workspace / ".mcp.json"
+    if mcp_source.is_file():
+        _ensure_symlink(mcp_link, mcp_source)
+    elif mcp_link.is_symlink() and mcp_link.resolve() == mcp_source:
+        mcp_link.unlink()
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
     _ensure_symlink(workspace / "bb-context", repo_root / "scripts" / "bb-context")
@@ -394,6 +486,11 @@ def ensure_program_workspace(program) -> Path:
         temporary = workspace / ".CLAUDE.md.tmp"
         temporary.write_text(_managed_prompt(program), encoding="utf-8")
         temporary.replace(prompt)
+        agents = workspace / "AGENTS.md"
+        if not agents.exists():
+            temporary = workspace / ".AGENTS.md.tmp"
+            temporary.write_text(_legacy_agent_bootstrap(), encoding="utf-8")
+            temporary.replace(agents)
 
     current_work = workspace / "PROGRESS.md"
     if not current_work.exists():
