@@ -5,10 +5,13 @@
 and a compact `PROGRESS.md` execution summary, so Git ignores them.
 
 Each workspace is initialized as an independent native Git repository and receives
-`.claude`, `.codex`, `.opencode`, `.mcp.json`, `memory`, and `graphify-out`
-symlinks, a managed `CLAUDE.md`, a preserved `CLAUDE.local.md`, and a
-`PROGRESS.md` file. That file holds only the active goal, completed work,
-decisions, open questions, blockers, next action, and critical references.
+`.claude`, `.codex`, `.opencode`, `.github`, `.mcp.json`, `memory`, and
+`graphify-out` links; a managed `CLAUDE.md`, `AGENTS.md`, and Copilot-specific
+`COPILOT.md` bootstrap; a preserved `CLAUDE.local.md`; and a `PROGRESS.md` file.
+`CONTEXT.md` (when present) or the legacy `CLAUDE.md` carries the authoritative
+program scope. `COPILOT.md` only routes Copilot into that context and its native
+profiles. `PROGRESS.md` holds only the active goal, completed work, decisions,
+open questions, blockers, next action, and critical references.
 
 For a focused task handoff, run `./bb-context assemble --task "<task>"` and
 provide only the required, explicitly retrieved Portal or Memory sources with

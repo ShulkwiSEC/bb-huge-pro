@@ -30,10 +30,12 @@ UPGRADE_EXPLAINER.md
 *tmp
 docs
 .cortexkit
+artifacts/
 programs/*
 !programs/README.md
 !programs/AGENTS.md
 !programs/CLAUDE.md
+!programs/COPILOT.md
 memory/programs/
 memory/graphify-out/
 memory/platforms/flagyard/

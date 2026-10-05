@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "bb-huge": {
+      "type": "local",
+      "command": "python3",
+      "args": [".github/bb-huge-mcp.py"],
+      "tools": ["*"]
+    }
+  }
+}

@@ -31,12 +31,14 @@ identity that matches it, and **never** under another provider's name:
 | Claude    | `claude`   |
 | Codex     | `codex`    |
 | OpenCode  | `opencode` |
+| Copilot CLI | `copilot` |
 
 Concretely: set `agent="<your identity>"` on `bb_create_finding`, `bb_log_observation`,
 `bb_log_hypothesis`, `bb_create_draft`, and `bb_ask_operator`, and use it as the researcher
 attribution in any Intigriti submission draft. If you are the Codex harness you are `codex` — do
 not sign as `claude` or `opencode`; if you are OpenCode you are `opencode`, not `claude`/`codex`;
-if you are Claude you are `claude`, not `codex`/`opencode`. One provider, one name, always your own.
+if you are Claude you are `claude`, not `codex`/`opencode`/`copilot`; if you are
+Copilot CLI you are `copilot`, not `claude`/`codex`/`opencode`. One provider, one name, always your own.
 
 ## Before you write
 - Read the program scope, exclusions, and bounty tiers; respect program rules (no automated

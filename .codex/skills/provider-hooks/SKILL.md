@@ -1,6 +1,6 @@
 ---
 name: provider-hooks
-description: Create, update, or review small deterministic repository hooks across Claude Code, Codex, and OpenCode using each provider's native mechanism.
+description: Create, update, or review small deterministic repository hooks across Claude Code, Codex, OpenCode, and GitHub Copilot CLI using each provider's native mechanism.
 ---
 
 # Provider Hooks
@@ -12,9 +12,10 @@ lifecycle. A Markdown rule is not an executable hook.
 
 - `.claude/` is the hand-authored source.
 - Never hand-edit generated `.codex/hooks/` or `.opencode/plugins/`.
-- Regenerate with `python scripts/sync_codex_harness.py` and
-  `python scripts/sync_opencode_harness.py`.
-- Preserve provider identity: `claude`, `codex`, or `opencode`.
+- Never hand-edit generated Copilot files under `.github/agents/`, `.github/hooks/`,
+  `.github/mcp.json`, or `.github/copilot-instructions.md`.
+- Regenerate every provider adapter with `python scripts/sync_harness.py`.
+- Preserve provider identity: `claude`, `codex`, `opencode`, or `copilot`.
 
 ## Hook admission test
 
@@ -42,6 +43,8 @@ Flask owns workspace mirror refresh after API mutations.
   scripts live in `.codex/hooks/` and resolve from `git rev-parse --show-toplevel`.
 - OpenCode: generate an ESM plugin under `.opencode/plugins/` with native flat
   exports such as `tool.execute.before`.
+- Copilot CLI: generate JSON hook definitions under `.github/hooks/`; native
+  `preToolUse` command hooks receive structured tool input and may deny a call.
 
 ## Write guards
 
@@ -49,12 +52,13 @@ Parse the provider's real structured-write payload. Fail closed only for known
 protected paths, write diagnostics to stderr, and use the provider's documented
 blocking mechanism. Do not claim coverage for arbitrary shell commands.
 
-The canonical guard blocks all repository `.codex/` and `.opencode/` paths,
-`.env*`, and `secrets.md`, while allowing edits to canonical `.claude/` sources.
+The canonical guard blocks generated `.codex/`, `.opencode/`, and Copilot
+`.github/` harness paths, `.env*`, and `secrets.md`, while allowing edits to
+canonical `.claude/` sources.
 
 ## Validation gate
 
-Run both sync generators with `--check`, the focused hook/parity tests,
+Run all sync generators with `--check`, the focused hook/parity tests,
 compilation, and `git diff --check`. Exercise one allowed and one blocked write
 for every provider adapter. Validate native discovery with installed providers
 where available and document any provider that could not be exercised.

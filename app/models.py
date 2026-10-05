@@ -39,6 +39,7 @@ AGENTS = [
     "claude",
     "codex",
     "opencode",
+    "copilot",
     "emmu",
     "manual",
     "other",

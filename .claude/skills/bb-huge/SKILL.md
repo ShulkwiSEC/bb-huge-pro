@@ -104,6 +104,8 @@ break the core loop.
 
 ## Mission Persistence Contract
 
+### Current Work State
+
 Keep `PROGRESS.md` readable and compact, with only these sections:
 
 ```markdown

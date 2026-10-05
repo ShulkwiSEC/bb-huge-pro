@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "create|edit|apply_patch|str_replace_editor",
+        "exec": "python3",
+        "args": [".claude/hooks/provider_write_guard.py", "--provider", "copilot"],
+        "cwd": ".",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

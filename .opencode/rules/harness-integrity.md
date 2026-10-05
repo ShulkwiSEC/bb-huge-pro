@@ -1,7 +1,7 @@
 # Harness integrity: use your own, report when it's broken
 
 This applies to every agent backend this project runs — Claude, Codex, OpenCode,
-and any provider added later. It covers two things: staying inside your own harness
+Copilot, and any provider added later. It covers two things: staying inside your own harness
 namespace, and what to do when you discover that namespace is broken, inconsistent,
 or missing something it should have.
 
@@ -15,16 +15,17 @@ for *this specific file*, not the bug the rest of this rule is about.
 
 ## Use your own harness, never borrow another provider's
 
-Each backend gets its own namespace at the repo root: Claude reads `.claude/`, Codex
-reads `.codex/`, OpenCode reads `.opencode/`, a future provider gets its own
-`.<provider>/`. `.claude/rules/`, `.claude/agents/`, `.claude/skills/`,
-`.claude/references/`, and `.claude/hooks/` are the single hand-authored source;
-each other provider's `rules/`, `agents/`, `skills/`, `references/`, and `hooks/` are
-**independent, regenerated copies** of that same content, not symlinks —
-`scripts/sync_codex_harness.py` and `scripts/sync_opencode_harness.py` copy them and
-rewrite operational `.claude/...` path references inside the prose to `.codex/...`
-or `.opencode/...`. Run `scripts/sync_harness.py` after editing any rule, agent,
-skill, reference, or hook under `.claude/` — the generated copies go stale otherwise,
+Each backend gets its own native namespace: Claude reads `.claude/`, Codex
+reads `.codex/`, OpenCode reads `.opencode/`, and Copilot reads `.github/agents/`,
+`.github/hooks/`, and native MCP/instruction files. `.claude/rules/`,
+`.claude/agents/`, `.claude/skills/`,
+`.claude/references/`, and `.claude/hooks/` are the single hand-authored source.
+Codex and OpenCode receive **independent, regenerated copies** of those trees,
+not symlinks; their generators rewrite operational `.claude/...` references to
+the provider's own namespace. Copilot receives generated native agent profiles,
+instructions, hooks, and MCP configuration in `.github/`. Run
+`scripts/sync_harness.py` after editing any rule, agent, skill, reference, or hook
+under `.claude/` — generated adapters go stale otherwise,
 the same "regenerate after any change" convention `scripts/build_memory_index.py`
 already uses elsewhere. (`.claude/` remaining the authoring source is expected and
 fine; the rule is about *runtime* references — what a running session is told to
@@ -33,7 +34,9 @@ load and run.)
 When you construct a prompt, a workspace brief, an instruction to yourself, or any
 other text that names a harness path, **name your own provider's path, not another
 provider's**. A Codex session loads `.codex/skills/...` and runs `.codex/hooks/...`;
-an OpenCode session loads `.opencode/skills/...` and runs `.opencode/hooks/...`. This
+an OpenCode session loads `.opencode/skills/...` and runs `.opencode/hooks/...`;
+Copilot uses `.github/agents/*.agent.md` and its native hook/MCP files while loading
+skills from the canonical `.claude/skills/` location supported by Copilot CLI. This
 rule exists because of a real, repeatedly-found bug: sessions whose own definitions
 said "load `.claude/skills/bb-huge/SKILL.md`" or "run `.claude/hooks/...`" — inherited
 from an earlier setup where a provider dir borrowed Claude's — read as depending on
