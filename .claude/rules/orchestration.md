@@ -96,7 +96,7 @@ compaction, interruption, and later sessions.
 
 At loop entry, read `PROGRESS.md` and reconcile it with current Portal records.
 At meaningful state transitions and before compaction, handoff, or yield, replace
-the file with the compact current work state. It contains the current objective,
+`PROGRESS.md` with the compact current work state. It contains the current objective,
 completed work, decisions, open questions, blockers, next action, and critical
 references—not a transcript or complete attempt history. The lead verifies worker
 results against authoritative Portal records and integrates validated outcomes.
