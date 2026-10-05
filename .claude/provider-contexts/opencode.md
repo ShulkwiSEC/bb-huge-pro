@@ -23,7 +23,7 @@ and hooks only from your own `.opencode/` harness — never another provider's (
 ## Execution
 
 Use the shared ReAct/OODA Observe → Orient → Decide → Act → Verify cycle. For
-active terminal objectives, recover Current Work State and continue bounded,
+active terminal objectives, recover `PROGRESS.md` and continue bounded,
 evidence-producing iterations until an explicit terminal state in
 `orchestration.md` applies: `completed`, `awaiting_input`, `stopped`, or
 `safety_stop`.

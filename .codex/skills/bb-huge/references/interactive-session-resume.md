@@ -1,7 +1,7 @@
 # Interactive session resume
 
-Use this checklist when starting or resuming a normal Claude, Codex, or OpenCode
-session. Portal records, Memory, and `PROGRESS.md` are the durable sources;
+Use this checklist when starting or resuming a normal Claude, Codex, OpenCode, or
+Copilot CLI session. Portal records, Memory, and `PROGRESS.md` are the durable sources;
 chat history is not.
 
 ## Build a compact situation report
