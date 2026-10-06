@@ -7,11 +7,11 @@ matching primary specialist exists in `.codex/coordinators.json`.
 
 ## Mandatory delegation (no inline specialist work)
 
-Specialist work MUST be delegated via the `Task` tool (`subagent_type=<role>`,
-e.g. `subagent_type=report-writer`) — never performed inline by the lead.
+Specialist work MUST be delegated through Codex's native agent mechanism, using
+the matching role from `.codex/agents/<role>.toml` — never performed inline by the lead.
 Writing a report, reproducing a finding, running a hunt checklist, or validating
 a hypothesis inline instead of dispatching the matching specialist is a rule
-violation. If the Task dispatch fails, record the exact error as the blocker;
+violation. If native Codex agent dispatch is unavailable or fails, record the exact error as the blocker;
 do not fall back to doing the work yourself except to preserve evidence.
 
 This mandate applies to live bounty work and findings entering the portal/report

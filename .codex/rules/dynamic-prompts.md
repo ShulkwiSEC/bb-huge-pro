@@ -49,7 +49,7 @@ every dispatch — different program = different context.
 
 ### CURRENT TASK (dynamic, from queue)
 The specific work item being dispatched. This is the most variable
-section — it changes with every Task tool call.
+section — it changes with every specialist dispatch.
 
 ## Cache boundary
 
