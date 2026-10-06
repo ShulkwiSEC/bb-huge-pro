@@ -169,6 +169,17 @@ def _rewrite(text: str) -> str:
     for source, placeholder in _CANONICAL_REFS.items():
         text = text.replace(source, placeholder)
     text = _REWRITE_RE.sub(".codex/", text)
+    text = text.replace(
+        "Specialist work MUST be delegated via the `Task` tool (`subagent_type=<role>`,\n"
+        "e.g. `subagent_type=report-writer`) — never performed inline by the lead.",
+        "Specialist work MUST be delegated through Codex's native agent mechanism, using\n"
+        "the matching role from `.codex/agents/<role>.toml` — never performed inline by the lead.",
+    )
+    text = text.replace(
+        "If the Task dispatch fails, record the exact error as the blocker;",
+        "If native Codex agent dispatch is unavailable or fails, record the exact error as the blocker;",
+    )
+    text = text.replace("every Task tool call", "every specialist dispatch")
     return text.replace("@@CANONICAL_ROOT@@", "`.claude/`").replace(
         "@@CANONICAL_HOOKS@@", "`.claude/hooks/`"
     )
