@@ -47,11 +47,13 @@ def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in SERVERS:
         sys.exit(f"usage: {Path(sys.argv[0]).name} <{'|'.join(SERVERS)}>")
     name = sys.argv[1]
-    server_dir = ROOT / "mcp_servers" / name
+    server_dir = ROOT / "mcp_servers" / (name if name == "h1-brain" else f"{name}-mcp")
     if not server_dir.is_dir():
         sys.exit(
             f"error: {server_dir} not found — run scripts/setup_platform_mcps.sh first."
         )
+    if name == "h1-brain" and not os.environ.get("H1_API_TOKEN"):
+        os.environ["H1_API_TOKEN"] = os.environ.get("H1_MCP_TOKEN", "")
     os.chdir(ROOT)
     os.execvp(SERVERS[name][0], SERVERS[name])
 

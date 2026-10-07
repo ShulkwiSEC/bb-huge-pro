@@ -2,13 +2,29 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
+import time
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import db
 from app.models import Program, PipelineJob
 
 from .checkpoint import _sha256_file, create_scope_runs, execute_run, load_state, scope_entries
+
+
+def _sqlite_busy(exc: OperationalError) -> bool:
+    return any(text in str(exc.orig).lower() for text in ("database is locked", "database table is locked"))
+
+
+def _retry_busy(action):
+    for attempt in range(5):
+        try:
+            return action()
+        except OperationalError as exc:
+            db.session.rollback()
+            if not _sqlite_busy(exc) or attempt == 4:
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def prepare_pipeline_jobs(program: Program, triggered_by: str, workflow: list[dict] | None = None, *, force_new: bool = False, selected_tool: str | None = None):
@@ -50,36 +66,49 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
         path = Path(state_path)
         from .recon.sync import push_pipeline, write_agent_mirror
         selected_tool = None
+        sync_deferred = False
 
         def on_progress(stage, event):
+            nonlocal sync_deferred
             # push_pipeline is cursor-based and idempotent, so firing it on
             # every commit (not just materialize) is what makes the portal
             # DB update in real time without a manual `bb recon sync`.
             if stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
-                push_pipeline(program, path)
+                try:
+                    _retry_busy(lambda: push_pipeline(program, path))
+                    sync_deferred = False
+                except OperationalError as exc:
+                    if not _sqlite_busy(exc):
+                        raise
+                    sync_deferred = True
+                    app.logger.warning("Pipeline portal sync deferred after SQLite contention job=%s", job_id)
             if event == "materialize" and stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
                 write_agent_mirror(program, path, stage)
 
         try:
             selected_tool = load_state(path).get("selected_tool")
             state = execute_run(path, scope_entries(program.scope_in, path.parents[2]), on_progress=on_progress)
+            if sync_deferred:
+                try:
+                    _retry_busy(lambda: push_pipeline(program, path))
+                except OperationalError as exc:
+                    if not _sqlite_busy(exc):
+                        raise
+                    app.logger.warning("Pipeline portal sync still busy job=%s; run can be resynced", job_id)
             active = next(
                 (name for name, detail in state["stages"].items() if detail["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}),
                 None,
             )
-            job.status = state["status"]
-            job.stage = active or "completed"
-            job.state_seq = state["state_seq"]
-            job.state_sha256 = _sha256_file(Path(state_path))
-            job.error = next(
+            status = state["status"]
+            stage = active or "completed"
+            state_seq = state["state_seq"]
+            state_sha256 = _sha256_file(path)
+            error = next(
                 (detail.get("error") for detail in state["stages"].values() if detail.get("error")),
                 None,
             )
-            if state["status"] in {"completed", "completed_with_errors", "failed", "killed"}:
-                job.finished_at = datetime.now(timezone.utc)
         except Exception as exc:
             db.session.rollback()
-            job = db.session.get(PipelineJob, job_id)
             from .checkpoint.state import mutate_state
             try:
                 def fail_unless_killed(state):
@@ -88,7 +117,21 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
                 state = mutate_state(path, fail_unless_killed)
             except (OSError, ValueError, RuntimeError):
                 state = None
-            job.status = "killed" if state and state["status"] == "killed" else "failed"
-            job.error = f"Pipeline orchestration failed: {exc}"
-            job.finished_at = datetime.now(timezone.utc)
-        db.session.commit()
+            status = "killed" if state and state["status"] == "killed" else "failed"
+            stage = None
+            state_seq = state_sha256 = None
+            error = f"Pipeline orchestration failed: {exc}"
+
+        def save_job():
+            current = db.session.get(PipelineJob, job_id)
+            current.status = status
+            if stage is not None:
+                current.stage = stage
+                current.state_seq = state_seq
+                current.state_sha256 = state_sha256
+            current.error = error
+            if status in {"completed", "completed_with_errors", "failed", "killed"}:
+                current.finished_at = datetime.now(timezone.utc)
+            db.session.commit()
+
+        _retry_busy(save_job)

@@ -8,10 +8,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from sqlalchemy.exc import OperationalError
+
 from app import create_app, db
 from app.models import Asset, Endpoint, Program, ReconEntry, ReconJob
 from app.pipelines import execute_run, mutate_state
-from app.pipelines.background import prepare_pipeline_jobs
+from app.pipelines.background import prepare_pipeline_jobs, run_pipeline_job
 from app.pipelines.checkpoint import SimulatedInterruption
 from app.pipelines.recon.sync import AGENT_MIRROR_FILES, detect_dual_edit, push_pipeline, write_agent_mirror
 from tests.test_api import TestConfig
@@ -161,6 +163,38 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.assertTrue(secrets)
         endpoints = (workspace / "recon" / "js_miner" / "endpoints.jsonl").read_text().splitlines()
         self.assertTrue(endpoints)
+
+    def test_worker_retries_busy_progress_sync_without_failing_scan(self):
+        pid, _, state_path = self._start_run()
+        with self.app.app_context():
+            job = ReconJob.query.filter_by(program_id=pid).first()
+            job_id = job.id
+
+        attempts = []
+        busy = OperationalError("UPDATE recon_jobs", {}, sqlite3.OperationalError("database is locked"))
+
+        def sync_once_busy(program, path):
+            attempts.append(path)
+            if len(attempts) == 1:
+                raise busy
+
+        def complete(path, scope, on_progress):
+            on_progress("discovery", "commit")
+            state = json.loads(path.read_text())
+            state["status"] = "completed"
+            for stage in state["stages"].values():
+                stage["status"] = "completed"
+            return state
+
+        with patch("app.pipelines.recon.sync.push_pipeline", side_effect=sync_once_busy), \
+             patch("app.pipelines.background.execute_run", side_effect=complete):
+            run_pipeline_job(self.app, job_id, str(state_path))
+
+        with self.app.app_context():
+            job = db.session.get(ReconJob, job_id)
+            self.assertEqual(job.status, "completed")
+            self.assertIsNone(job.error)
+        self.assertEqual(len(attempts), 2)
 
     def test_mirror_tree_dedups_across_a_resumed_run(self):
         pid, workspace, state_path = self._start_run()
