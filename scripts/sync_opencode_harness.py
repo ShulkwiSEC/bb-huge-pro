@@ -24,11 +24,12 @@ CLAUDE_DIR = REPO_ROOT / ".claude"
 OPENCODE_DIR = REPO_ROOT / ".opencode"
 SYNCED_DIRS = ("rules", "agents", "skills", "hooks", "references")
 STALE_DIRS = ()  # skills is now owned/regenerated, not force-deleted
-GENERATED_DIRS = ("plugins",)
+GENERATED_DIRS = ("plugins", "modes")
 SYNCED_FILES = ("coordinators.json",)
 GENERATED_FILES = ("context.md",)
 REQUIRED_FILES = ("opencode.json",)
 REQUIRED_TASK_ROLES = ("vulnerability-evaluator",)
+PRIMARY_AGENTS = ("bb-huge",)
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 _AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
 
@@ -82,6 +83,19 @@ def _generate() -> dict[Path, bytes]:
     desired[Path("context.md")] = _rewrite(
         (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
     ).encode()
+    for name in PRIMARY_AGENTS:
+        source = CLAUDE_DIR / "provider-contexts" / "opencode-modes" / f"{name}.md"
+        mode = _rewrite(
+            source.read_text() + "\n\n"
+            + (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
+        )
+        desired[Path("modes") / source.name] = mode.encode()
+        # OpenCode 1.x selects lead modes through primary agents. Keep the
+        # requested mode files and generate their runtime compatibility adapters.
+        adapter = re.sub(r"^tools:\n(?:  .*\n)*", "", mode, flags=re.MULTILINE)
+        desired[Path("agents") / source.name] = adapter.replace(
+            "---\n", "---\nmode: primary\n", 1
+        ).encode()
     desired[Path("plugins") / "bb-huge-write-guard.js"] = (
         CLAUDE_DIR / "provider-contexts" / "opencode-plugin.js"
     ).read_bytes()
@@ -134,15 +148,19 @@ def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
             if not leak.startswith(_ALLOWED):
                 problems.append(f"{rel} references another provider's harness: {leak}")
     for rel, content in desired.items():
-        if rel.parts[:1] != ("agents",) or rel.suffix != ".md":
+        if rel.parts[:1] not in (("agents",), ("modes",)) or rel.suffix != ".md":
             continue
         text = content.decode(errors="replace")
         name = re.search(r"^name:\s*(\S+)", text, re.MULTILINE)
         description = re.search(r"^description:\s*(\S.+)", text, re.MULTILINE)
+        is_mode = rel.parts[0] == "modes"
+        expected_mode = "primary" if rel.stem in PRIMARY_AGENTS else "subagent"
+        expected_permission = "allow" if rel.stem == "bb-huge" else "deny"
         if (not name or name.group(1) != rel.stem or not description
-                or re.search(r"^tools:", text, re.MULTILINE)
-                or not re.search(r"^mode:\s*subagent$", text, re.MULTILINE)
-                or not re.search(r'^  "\*": deny$', text, re.MULTILINE)):
+                or (not is_mode and re.search(r"^tools:", text, re.MULTILINE))
+                or (not is_mode and not re.search(r"^mode:\s*" + expected_mode + r"$", text, re.MULTILINE))
+                or (is_mode and (rel.stem not in PRIMARY_AGENTS or not re.search(r"^tools:", text, re.MULTILINE)))
+                or not re.search(r'^  "\*": ' + expected_permission + r"$", text, re.MULTILINE)):
             problems.append(f"invalid agent frontmatter: {rel}")
     return problems
 
