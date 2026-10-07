@@ -20,7 +20,7 @@ class OpsSafetyTests(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/t.db"
             UPLOAD_FOLDER = f"{root}/up"; PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = f"{root}/.claude"; MAX_CONTENT_LENGTH = 999999
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude"); MAX_CONTENT_LENGTH = 999999
             ALLOWED_EXTENSIONS = {"txt"}
             SESSION_COOKIE_NAME = "s"; SESSION_COOKIE_HTTPONLY = True
             SESSION_COOKIE_SAMESITE = "Lax"; SESSION_COOKIE_SECURE = False

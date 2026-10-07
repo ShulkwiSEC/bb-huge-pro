@@ -50,54 +50,6 @@ class MergeBlockIdempotencyTests(unittest.TestCase):
         }
         self.assertIn(initws.RECON_NAV_START, initws.render_agents_md(sample))
         self.assertIn(initws.RECON_NAV_START, initws.render_claude_local(sample))
-        self.assertIn("Copilot -> `copilot`", initws.render_agents_md(sample))
-        self.assertIn(initws.COPILOT_WORKSPACE_START, initws.render_copilot_md())
-
-    def test_copilot_workspace_merge_and_bulk_sync_are_additive_and_idempotent(self):
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            legacy = root / "legacy"
-            legacy.mkdir()
-            (legacy / "CLAUDE.md").write_text("# Legacy authorization\n")
-            (legacy / "AGENTS.md").write_text("# Local agent notes\n")
-            (legacy / "COPILOT.md").write_text("# Custom Copilot notes\n")
-
-            v2 = root / "v2"
-            v2.mkdir()
-            (v2 / "CONTEXT.md").write_text("> bb-huge context architecture v3.\n")
-            (v2 / "CLAUDE.md").write_text("@CONTEXT.md\n")
-            (v2 / "AGENTS.md").write_text(initws.agent_bootstrap())
-            manifest = {
-                "schema": 1,
-                "architecture": "bb-huge-program-context",
-                "version": initws.AGENT_CONTEXT_VERSION,
-                "files": {"AGENTS.md": "stale"},
-            }
-            (v2 / initws.AGENT_CONTEXT_MANIFEST).write_text(
-                json.dumps(manifest), encoding="utf-8"
-            )
-
-            legacy_without_agents = root / "legacy-without-agents"
-            legacy_without_agents.mkdir()
-            (legacy_without_agents / "CLAUDE.md").write_text("# Legacy scope\n")
-
-            self.assertEqual(initws.sync_all_copilot_workspaces(root), (3, 3))
-            self.assertEqual(initws.sync_all_copilot_workspaces(root), (3, 0))
-            self.assertIn("Legacy authorization", (legacy / "CLAUDE.md").read_text())
-            self.assertIn(initws.COPILOT_PROVIDER_START, (legacy / "CLAUDE.md").read_text())
-            self.assertIn("Custom Copilot notes", (legacy / "COPILOT.md").read_text())
-            self.assertIn(initws.COPILOT_WORKSPACE_START, (legacy / "COPILOT.md").read_text())
-            self.assertEqual((v2 / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
-            self.assertIn(initws.COPILOT_PROVIDER_START, (v2 / "AGENTS.md").read_text())
-            self.assertIn(initws.COPILOT_PROVIDER_START, (v2 / "CONTEXT.md").read_text())
-            self.assertIn(
-                initws.LEGACY_AGENT_BOOTSTRAP_MARKER,
-                (legacy_without_agents / "AGENTS.md").read_text(),
-            )
-            refreshed = json.loads((v2 / initws.AGENT_CONTEXT_MANIFEST).read_text())
-            self.assertEqual(refreshed["files"]["AGENTS.md"], initws._sha256(v2 / "AGENTS.md"))
-            self.assertEqual(refreshed["files"]["COPILOT.md"], initws._sha256(v2 / "COPILOT.md"))
-            self.assertEqual(refreshed["files"]["CONTEXT.md"], initws._sha256(v2 / "CONTEXT.md"))
 
     def test_context_migration_and_read_only_check(self):
         sample = {

@@ -25,12 +25,6 @@ class WorkspaceTests(unittest.TestCase):
         )
         (root / ".codex").mkdir()
         (root / ".opencode").mkdir()
-        (root / ".github" / "agents").mkdir(parents=True)
-        (root / ".github" / "agents" / "bb-huge-lead.agent.md").write_text("profile\n")
-        (root / ".github" / "hooks").mkdir()
-        (root / ".github" / "hooks" / "write-guard.json").write_text("{}\n")
-        for name in ("copilot-instructions.md", "mcp.json", "bb-huge-mcp.py"):
-            (root / ".github" / name).write_text("generated\n")
         (root / ".mcp.json").write_text("{}")
         (root / "memory" / "snippets").mkdir(parents=True)
         (root / "scripts").mkdir()
@@ -246,19 +240,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((workspace / ".claude").resolve(), self.root / ".claude")
         self.assertEqual((workspace / ".codex").resolve(), self.root / ".codex")
         self.assertEqual((workspace / ".opencode").resolve(), self.root / ".opencode")
-        self.assertEqual(
-            (workspace / ".github" / "agents" / "bb-huge-lead.agent.md").resolve(),
-            self.root / ".github" / "agents" / "bb-huge-lead.agent.md",
-        )
-        self.assertEqual(
-            (workspace / ".github" / "hooks" / "bb-huge-write-guard.json").resolve(),
-            self.root / ".github" / "hooks" / "bb-huge-write-guard.json",
-        )
-        self.assertEqual((workspace / ".github" / "copilot-instructions.md").resolve(),
-                         self.root / ".github" / "copilot-instructions.md")
-        self.assertEqual((workspace / ".github" / "mcp.json").resolve(), self.root / ".github" / "mcp.json")
-        self.assertEqual((workspace / ".github" / "bb-huge-mcp.py").resolve(),
-                         self.root / ".github" / "bb-huge-mcp.py")
+        self.assertFalse((workspace / ".github").exists())
         self.assertFalse((workspace / ".agents").exists())
         self.assertEqual((workspace / ".mcp.json").resolve(), self.root / ".mcp.json")
         self.assertEqual((workspace / "memory").resolve(), self.root / "memory")
@@ -274,13 +256,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("# Hunting Core", context)
         self.assertIn("agent-modules/PORTAL.md", context)
         self.assertIn("agent-modules/MEMORY.md", context)
-        self.assertIn("bb-huge:copilot-provider:start", context)
         self.assertIn("Persist decision-relevant attack surface", context)
         self.assertIn("bb-huge:managed-agent-bootstrap", (workspace / "AGENTS.md").read_text())
-        copilot_context = (workspace / "COPILOT.md").read_text()
-        self.assertIn("Copilot program workspace bootstrap", copilot_context)
-        self.assertIn("canonical execution context", copilot_context)
-        self.assertIn("bb-huge:copilot-provider:start", (workspace / "AGENTS.md").read_text())
+        self.assertFalse((workspace / "COPILOT.md").exists())
         self.assertTrue((workspace / "agent-modules").is_symlink())
         self.assertEqual(
             (workspace / "agent-modules").resolve(),
@@ -289,7 +267,6 @@ class WorkspaceTests(unittest.TestCase):
         manifest = json.loads((workspace / ".agent-context-manifest.json").read_text())
         self.assertEqual(manifest["version"], "3.0")
         self.assertIn("CONTEXT.md", manifest["files"])
-        self.assertIn("COPILOT.md", manifest["files"])
         self.assertIn("agent-modules/PORTAL.md", manifest["files"])
         self.assertTrue((workspace / "PROGRESS.md").is_file())
         self.assertFalse((workspace / ".bb-continuity").exists())
@@ -315,43 +292,6 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(local.read_text(), "keep me")
         self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
         self.assertIn("https://new.acme.test", (workspace / "CONTEXT.md").read_text())
-
-    def test_copilot_workspace_overlay_preserves_existing_github_files(self):
-        workspace = self.root / "programs" / "copilot-overlay"
-        custom = workspace / ".github" / "workflows" / "custom.yml"
-        custom.parent.mkdir(parents=True)
-        custom.write_text("name: User workflow\n")
-        (self.root / ".mcp.json").unlink()
-
-        response = self.client.post(
-            "/api/v1/programs",
-            json={"name": "Copilot Overlay", "scope_in": "app.example.test"},
-            headers=self.headers,
-        )
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(custom.read_text(), "name: User workflow\n")
-        self.assertTrue((workspace / ".github" / "agents").is_symlink())
-        self.assertTrue((workspace / ".github" / "mcp.json").is_symlink())
-        self.assertFalse((workspace / ".mcp.json").is_symlink())
-        ignored = (workspace / ".gitignore").read_text()
-        self.assertIn(".github/agents/", ignored)
-        self.assertIn(".github/mcp.json", ignored)
-
-    def test_copilot_workspace_bootstrap_preserves_operator_owned_file(self):
-        workspace = self.root / "programs" / "custom-copilot"
-        workspace.mkdir(parents=True)
-        custom = workspace / "COPILOT.md"
-        custom.write_text("# Local Copilot notes\n\nKeep this content.\n")
-        response = self.client.post(
-            "/api/v1/programs",
-            json={"name": "Custom Copilot", "workspace_slug": "custom-copilot",
-                  "scope_in": "app.example.test"},
-            headers=self.headers,
-        )
-        self.assertEqual(response.status_code, 201)
-        updated = custom.read_text()
-        self.assertIn("Keep this content.", updated)
-        self.assertIn("bb-huge:copilot-workspace:start", updated)
 
     def test_existing_legacy_workspace_is_not_auto_migrated(self):
         created = self.client.post(

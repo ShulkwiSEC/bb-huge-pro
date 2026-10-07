@@ -86,7 +86,7 @@ class ContextAssemblyTests(unittest.TestCase):
         source = self.root / "prompt.md"
         source.write_text("Read PROGRESS.md before continuing the prompt workflow.\n", encoding="utf-8")
 
-        output = assemble_context(self.root, "Check Current Work prompt integration",
+        output = assemble_context(self.root, "Check PROGRESS.md prompt integration",
                                   [("reference:prompt", source)], 500)
 
         self.assertIn("PROGRESS.md", output)

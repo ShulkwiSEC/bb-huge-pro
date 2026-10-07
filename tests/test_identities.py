@@ -26,7 +26,7 @@ class IdentityTests(unittest.TestCase):
         db_path = os.path.join(self.tmpdir.name, "test.db")
         upload_dir = os.path.join(self.tmpdir.name, "uploads")
         programs_root = os.path.join(self.tmpdir.name, "programs")
-        harness_root = os.path.join(self.tmpdir.name, ".claude")
+        harness_root = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
         os.makedirs(upload_dir, exist_ok=True)
         os.makedirs(harness_root, exist_ok=True)
 

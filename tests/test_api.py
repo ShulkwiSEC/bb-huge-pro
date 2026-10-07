@@ -83,11 +83,11 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(finding["victory_message"], "I swapped the tenant-scoped invoice ID and recovered another account's PDF.")
         self.assertEqual(notify.call_args.args[0].id, finding["id"])
 
-    def test_finding_creation_recognizes_copilot_identity_and_enforces_signal_pipeline(self):
+    def test_finding_creation_enforces_signal_pipeline_for_provider(self):
         response = self._post_json("/api/v1/findings", {
-            "title": "Copilot-authored test record",
+            "title": "Provider-authored test record",
             "target": "app.example.test",
-            "agent": "copilot",
+            "agent": "claude",
         })
 
         self.assertEqual(response.status_code, 409)

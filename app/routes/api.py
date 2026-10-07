@@ -3434,7 +3434,6 @@ def create_inbox_message():
         if program_id is not None and finding.program_id != program_id:
             return jsonify({"error": "finding does not belong to program"}), 400
         program_id = program_id or finding.program_id
-
     options = []
     for option in data.get("options", []):
         if isinstance(option, str) and option.strip():

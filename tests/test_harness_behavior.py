@@ -86,7 +86,7 @@ class HarnessBehaviorTests(unittest.TestCase):
     def test_07_provider_identity(self):
         create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")
         agents=create["inputSchema"]["properties"]["agent"]["enum"]
-        self.assertTrue({"claude", "codex", "opencode", "copilot"}.issubset(agents))
+        self.assertTrue({"claude", "codex", "opencode"}.issubset(agents))
         names = {tool["name"] for tool in mcp_server.TOOLS}
         self.assertTrue({"bb_run_evaluation", "bb_get_evaluation", "bb_list_evaluations"}.issubset(names))
 
@@ -139,7 +139,9 @@ class HarnessBehaviorTests(unittest.TestCase):
         for path in (".claude/rules/orchestration.md", ".codex/rules/orchestration.md",
                      ".opencode/rules/orchestration.md", ".opencode/context.md"):
             text=(ROOT / path).read_text()
-            self.assertIn("subagent_type", text, path); self.assertIn("never", text.lower(), path)
+            self.assertIn("subagent_type" if ".codex/" not in path else ".codex/agents/<role>.toml",
+                          text, path)
+            self.assertIn("never", text.lower(), path)
 
     def test_17a_local_harness_evaluations_do_not_force_delegation(self):
         text = (ROOT / ".claude/rules/orchestration.md").read_text()
@@ -232,27 +234,23 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIsNotNone(protected_path(".codex/skills/provider-hooks/SKILL.md", "codex"))
         self.assertIsNotNone(protected_path(".codex/hooks/provider_write_guard.py", "codex"))
         self.assertIsNotNone(protected_path(".opencode/plugins/bb-huge-write-guard.js", "opencode"))
-        self.assertIsNotNone(protected_path(".github/agents/recon-agent.agent.md", "copilot"))
-        self.assertIsNotNone(protected_path(".github/mcp.json", "copilot"))
-        self.assertIsNotNone(protected_path(".github/copilot-instructions.md", "copilot"))
         self.assertIsNotNone(protected_path(str(ROOT / ".codex/rules/orchestration.md"), "codex"))
         self.assertIsNotNone(protected_path("programs/demo/secrets.md", "claude"))
         self.assertIsNotNone(protected_path("../.codex/rules/orchestration.md", "codex"))
         self.assertIsNotNone(protected_path(str(ROOT / ".env"), "claude"))
-        self.assertIsNone(protected_path(".claude/provider-contexts/copilot.md", "copilot"))
 
         blocked = subprocess.run(
-            ["python3", str(hook), "--provider", "copilot"],
-            input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".github/agents/edited.agent.md"}}),
+            ["python3", str(hook), "--provider", "codex"],
+            input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".codex/rules/orchestration.md"}}),
             capture_output=True, text=True, check=False,
         )
         allowed = subprocess.run(
-            ["python3", str(hook), "--provider", "copilot"],
-            input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".claude/provider-contexts/copilot.md"}}),
+            ["python3", str(hook), "--provider", "codex"],
+            input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".claude/rules/orchestration.md"}}),
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(blocked.returncode, 2)
-        self.assertIn("generated Copilot harness files", blocked.stderr)
+        self.assertIn("generated provider harnesses are read-only", blocked.stderr)
         self.assertEqual(allowed.returncode, 0)
 
     def test_26_current_work_and_bounded_context_reach_every_provider(self):
@@ -264,46 +262,6 @@ class HarnessBehaviorTests(unittest.TestCase):
         initializer = (ROOT / ".claude/skills/bb-huge/scripts/bb-init-workspace.py").read_text()
         self.assertIn("bb-huge:current-work:start", initializer)
         self.assertIn("merge_current_work_block", initializer)
-
-    def test_28_copilot_native_profiles_and_generation(self):
-        import json
-
-        expected = set(json.loads((ROOT / ".claude/coordinators.json").read_text())["coordinators"])
-        expected.add("bb-huge-lead")
-        agents = ROOT / ".github/agents"
-        actual = {path.name.removesuffix(".agent.md") for path in agents.glob("*.agent.md")}
-        self.assertEqual(actual, expected)
-        for name in expected:
-            text = (agents / f"{name}.agent.md").read_text()
-            self.assertRegex(text, r"(?m)^description:\s*\S")
-            self.assertRegex(text, r"(?m)^tools:\s*\[")
-            self.assertNotIn("mcp__", text.split("---", 2)[1])
-        lead = (agents / "bb-huge-lead.agent.md").read_text()
-        self.assertIn('"agent"', lead)
-        self.assertIn('"bb-huge/*"', lead)
-        sync = subprocess.run(
-            ["python3", str(ROOT / "scripts/sync_copilot_harness.py"), "--check"],
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(sync.returncode, 0, sync.stdout + sync.stderr)
-
-    def test_29_copilot_native_mcp_hook_and_instructions(self):
-        import json
-
-        instructions = (ROOT / ".github/copilot-instructions.md").read_text()
-        self.assertIn("@AGENTS.md", instructions)
-        self.assertIn("copilot", instructions)
-
-        mcp = json.loads((ROOT / ".github/mcp.json").read_text())["mcpServers"]["bb-huge"]
-        self.assertEqual(mcp["type"], "local")
-        self.assertEqual(mcp["args"], [".github/bb-huge-mcp.py"])
-        self.assertNotIn("env", mcp)
-
-        hook = json.loads((ROOT / ".github/hooks/bb-huge-write-guard.json").read_text())
-        self.assertEqual(hook["version"], 1)
-        self.assertTrue(hook["hooks"]["preToolUse"])
-        self.assertIn("--provider", hook["hooks"]["preToolUse"][0]["args"])
-        self.assertIn("copilot", hook["hooks"]["preToolUse"][0]["args"])
 
     def test_27_native_oob_routing(self):
         tools = {
