@@ -65,9 +65,11 @@ to you; they do not become independent leads or spawn uncontrolled nested teams.
 | Final triage, safe reproduction and platform drafts | report-writer |
 | Immutable runs/drafts, authoritative evaluation and retest | vulnerability-evaluator |
 
-Default to one specialist; use at most three workers for independent task keys
-with disjoint outputs. Claim before dispatch; renew/release with the same owner.
-Assemble each packet with `scripts/bb-context assemble` (or `bb-context assemble`
+Prefer concurrent batches for independent task keys: start up to three specialists
+without waiting for earlier siblings to finish, then collect and review the batch
+together. Use fewer for coupled, trivial, or review-heavy work. Claim every task
+before dispatch; renew/release with the same owner. Assemble each packet with
+`scripts/bb-context assemble` (or `bb-context assemble`
 when installed globally), an explicit task and token budget,
 exact scope, authentication labels, hypothesis/control, expected evidence, rate
 limits, stop conditions, artifact paths and an exact deliverable. Give minimum
@@ -220,8 +222,10 @@ evidence-producing iterations until an explicit terminal state in
 Route specialist work through the Task tool with `subagent_type=<role>` from
 `.opencode/coordinators.json`; never perform matching specialist work inline.
 Claim each portal task immediately before
-dispatch. Use at most three workers for independent task keys with disjoint
-write paths. Re-call `bb_claim_work_item` with the same stable owner to renew
+dispatch. Launch independent workers concurrently as a batch without waiting
+for sibling results; use at most three workers for independent task keys with
+disjoint write paths, then collect and verify the batch. Re-call
+`bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
 Read `PROGRESS.md` at resume, reconcile its next action against Portal state,

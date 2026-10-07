@@ -214,9 +214,14 @@ reasoning is rejected.
    - `web3-auditor`: in-scope smart-contract analysis.
    - `report-writer`: final triage, safe reproduction, drafts, lifecycle verdict,
      and platform-ready finding rewrite.
-3. Default to one foreground specialist. Use at most three parallel workers only
-   for independent items or falsifiable branches. Workflows are only for a finite,
-   repeatable batch with explicit inputs, evidence, aggregation, and stop conditions.
+3. Batch independent task keys and falsifiable branches, then dispatch their
+   specialists concurrently instead of waiting for each worker before launching
+   the next. Start up to three workers in parallel when there are enough
+   independent tasks and the lead can review their results; use fewer for coupled,
+   trivial, or review-heavy work. Claim every Portal item and assemble every
+   bounded packet before dispatch. Collect the batch results, verify them, then
+   plan the next wave. Workflows are only for finite, repeatable batches with
+   explicit inputs, evidence, aggregation, and stop conditions.
 
 ## Ownership
 

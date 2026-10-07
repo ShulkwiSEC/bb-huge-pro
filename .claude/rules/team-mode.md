@@ -17,6 +17,8 @@ recommended next action. They do not claim sibling work, release another owner's
 finding lifecycle, contact platforms, or submit reports. The lead verifies every result against the
 Portal and renews/releases claims using the original owner.
 
-Keep parallelism limited to independent items the lead can review. Use ordinary task-scoped output
-paths when a worker must create an artifact; do not create private continuity stores, worker refs,
-task ledgers, special staging indexes, or distributed mission state.
+Dispatch independent tasks as a concurrent batch: start each worker without waiting for sibling
+workers to finish, then collect and review the batch together. Keep parallelism limited to
+independent items the lead can review. Use ordinary task-scoped output paths when a worker must
+create an artifact; do not create private continuity stores, worker refs, task ledgers, special
+staging indexes, or distributed mission state.
