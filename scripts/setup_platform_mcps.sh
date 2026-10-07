@@ -56,6 +56,7 @@ cat <<'NOTE'
 
 Done. Next:
   1. Add tokens to .env or your shell rc (exported):
+       H1_USERNAME=...                  H1_API_TOKEN=...  # or existing H1_MCP_TOKEN
        BUGCROWD_API_USERNAME=...  BUGCROWD_API_PASSWORD=...
        INTIGRITI_API_TOKEN=...             # Intigriti (required even to start)
        YWH_PAT=...                         # YesWeHack
