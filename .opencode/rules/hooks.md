@@ -6,7 +6,7 @@ provider may stop. The interactive provider session owns those decisions.
 
 When creating, changing, or reviewing hooks, load
 `.opencode/skills/provider-hooks/SKILL.md`. `.claude/` is the hand-authored source;
-regenerate `.codex/`, `.opencode/`, and Copilot's `.github/` adapter after edits
+regenerate `.codex/` and `.opencode/` after edits
 with `scripts/sync_harness.py`.
 
 ## Admission test
@@ -32,11 +32,11 @@ shared memory rule and `script-library` skill.
 
 **Structured write guard** blocks provider file-write tools from modifying:
 
-- generated `.codex/`, `.opencode/`, and Copilot `.github/` harness files;
+- generated `.codex/` and `.opencode/` harness files;
 - `.env` files; and
 - `secrets.md` files.
 
-The canonical `.claude/` source remains editable. Claude, Codex, and Copilot invoke
+The canonical `.claude/` source remains editable. Claude and Codex invoke
 their provider-aware `provider_write_guard.py` through native pre-tool hooks. The
 OpenCode plugin implements the same check directly.
 

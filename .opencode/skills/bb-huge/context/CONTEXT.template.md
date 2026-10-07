@@ -51,14 +51,4 @@ The provider-neutral `agent-modules/` symlink points at the canonical shared bb-
 Do not preload all support modules. Do not bulk-read memory or JSONL corpora.
 
 ## Provider identity
-Use the actual runtime identity on provider-authored portal mutations: Claude=`claude`, Codex=`codex`, OpenCode=`opencode`, Copilot=`copilot`. Never sign as another provider.
-
-<!-- bb-huge:copilot-provider:start -->
-## GitHub Copilot CLI
-Copilot uses the native instructions, MCP configuration, hooks, and specialist
-profiles linked under `.github/`. Read this workspace's `COPILOT.md` bootstrap
-before work; it directs to the authoritative `CONTEXT.md` or legacy `CLAUDE.md`
-and exact scope. Attribute Copilot-authored Portal mutations as `copilot`.
-Claude, Codex, OpenCode, and Copilot share the same program scope and operator
-gates; always use the actual provider identity.
-<!-- bb-huge:copilot-provider:end -->
+Use the actual runtime identity on provider-authored portal mutations: Claude=`claude`, Codex=`codex`, OpenCode=`opencode`. Never sign as another provider.

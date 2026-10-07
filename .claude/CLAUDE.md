@@ -1,6 +1,6 @@
 # bbhunt — Working Rules
 
-This harness is optimized for battlefield use: one mission, one scope, one proof path, and clean handoff. The source-of-truth remains `.claude/`; `.codex/`, `.opencode/`, and Copilot's `.github/` adapter are generated from it. The local `~/.copilot/harness/` supplies Copilot CLI's user-level execution, mission, and safety instructions.
+This harness is optimized for battlefield use: one mission, one scope, one proof path, and clean handoff. The source-of-truth remains `.claude/`; `.codex/` and `.opencode/` are generated from it.
 
 ## Platforms & report style
 Two platforms in use. Pick style by where the report goes:
@@ -41,10 +41,8 @@ owns continuation; hooks never inject hunting directions.
 The workspace `.git/` versions artifacts separately and Git commits require operator
 authorization. Claim each task before parallel dispatch, renew long claims with the
 same owner, and yield only with an explicit terminal state and resumable next action.
-In program workspaces, Copilot reads `COPILOT.md` as its provider bootstrap, then
-follows the same authoritative `CONTEXT.md` (or legacy `CLAUDE.md`) and exact scope
-as Claude, Codex, and OpenCode. Keep those provider entry points aligned through
-the workspace initializer rather than creating a second program-policy source.
+In program workspaces, all providers follow the authoritative `CONTEXT.md` (or
+legacy `CLAUDE.md`) and exact scope.
 
 ## Operator Inbox
 Use `bb_list_inbox` at session start to recover answered requests. Use

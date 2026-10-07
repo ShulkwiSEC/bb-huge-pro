@@ -1,9 +1,7 @@
 # Bug Bounty Lifecycle Curriculum
 
 The competency map for every provider. The current headless gym
-(`scripts/bb_gym.py`) trains and scores Claude, Codex, and OpenCode against it;
-Copilot follows the same standards and is covered by native-profile and
-provider-parity checks, but is not yet part of that live-provider gym.
+(`scripts/bb_gym.py`) trains and scores Claude, Codex, and OpenCode against it.
 "Ready to hunt real black-box apps" = meets the ready-bar in each row,
 weighted for a live-target hunt where offense dominates. Scored by the gym
 (`scripts/bb_gym.py`) against these exact weights.

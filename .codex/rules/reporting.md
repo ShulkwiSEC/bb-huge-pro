@@ -3,7 +3,7 @@
 The `report-writer` agent owns final triage, safe reproduction, and report rewriting.
 Do not treat a generated context pack or an earlier agent's confidence as validation.
 
-**All providers (Claude, Codex, OpenCode, Copilot) must follow identical report standards.**
+**All providers (Claude, Codex, OpenCode) must follow identical report standards.**
 The provider name affects only agent attribution — never report quality, structure,
 or evidence requirements.
 

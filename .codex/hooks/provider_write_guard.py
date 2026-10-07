@@ -25,7 +25,7 @@ def protected_path(path: str, provider: str) -> str | None:
     normalized = str(PurePosixPath(path.replace("\\", "/").removeprefix("./")))
     while normalized.startswith("../"):
         normalized = normalized[3:]
-    for marker in (".claude/", ".codex/", ".opencode/", ".github/", "programs/"):
+    for marker in (".claude/", ".codex/", ".opencode/", "programs/"):
         embedded = f"/{marker}"
         if embedded in normalized:
             normalized = marker + normalized.split(embedded, 1)[1]
@@ -37,16 +37,12 @@ def protected_path(path: str, provider: str) -> str | None:
         return None
     if normalized.startswith((".codex/", ".opencode/")):
         return "generated provider harnesses are read-only; edit .claude/ and run scripts/sync_harness.py"
-    if normalized.startswith((".github/agents/", ".github/hooks/")) or normalized in {
-        ".github/mcp.json", ".github/copilot-instructions.md"
-    }:
-        return "generated Copilot harness files are read-only; edit .claude/ and run scripts/sync_harness.py"
     return None
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=("claude", "codex", "opencode", "copilot"), required=True)
+    parser.add_argument("--provider", choices=("claude", "codex", "opencode"), required=True)
     args = parser.parse_args()
     try:
         payload = json.load(sys.stdin)

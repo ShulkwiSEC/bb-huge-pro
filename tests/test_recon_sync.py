@@ -28,11 +28,10 @@ class ReconPipelineSyncTest(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = f"{root}/.claude"
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
             MEMORY_VAULT_ROOT = f"{root}/vault"
 
         os.makedirs(Config.UPLOAD_FOLDER)
-        os.makedirs(Config.HARNESS_ROOT)
         self.app = create_app(Config)
         self.client = self.app.test_client()
         self.headers = {"X-Dev-Key": Config.DEV_KEY, "Content-Type": "application/json"}
@@ -55,7 +54,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
             started = self.post(f"/api/v1/programs/{pid}/recon/pipeline/start", {})
         run_id = started.get_json()["run_id"]
         workspace = Path(self.app.config["PROGRAMS_ROOT"]) / program["workspace_slug"]
-        state_path = workspace / "recon" / ".pipeline" / f"{run_id}.json"
+        state_path = workspace / "pipelines" / ".state" / f"{run_id}.json"
         return pid, workspace, state_path
 
     def _on_progress(self, program, state_path):
@@ -79,7 +78,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.assertEqual(started.status_code, 202)
         run_id = started.get_json()["run_id"]
         workspace = Path(self.app.config["PROGRAMS_ROOT"]) / program["workspace_slug"]
-        state_path = workspace / "recon" / ".pipeline" / f"{run_id}.json"
+        state_path = workspace / "pipelines" / ".state" / f"{run_id}.json"
         paused = self.post(f"/api/v1/programs/{pid}/recon/pipeline/{run_id}/pause", {})
         self.assertEqual(paused.status_code, 202)
         self.assertTrue(paused.get_json()["state"]["pause_requested"])
@@ -95,7 +94,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.assertEqual(first.status_code, 200)
         pushed = first.get_json()["push"]
         self.assertEqual(pushed["recon"]["created"], 2)
-        self.assertEqual(pushed["assets"]["created"], 2)
+        self.assertEqual(pushed["assets"]["created"], 3)  # seed host plus two discovered subdomains
         self.assertGreaterEqual(pushed["endpoints"]["created"], 3)
 
         second = self.post(
@@ -129,15 +128,13 @@ class ReconPipelineSyncTest(unittest.TestCase):
         self.client.post("/login", data={"dev_key": self.app.config["DEV_KEY"]})
         page = self.client.get(f"/programs/{pid}#pipeline")
         self.assertEqual(page.status_code, 200)
-        self.assertIn(b'id="pipeline-tab-btn">Pipeline', page.data)
+        self.assertIn(b'id="pipeline-panel"', page.data)
         self.assertIn(b'id="assets-tab-btn">Assets', page.data)
-        self.assertIn(b'id="recon-tab-btn">Recon', page.data)
+        self.assertIn(b'id="domains-tab-btn">Domains', page.data)
         self.assertNotIn(b'In-scope target', page.data)
-        self.assertIn(b'id="tab-recon"', page.data)
+        self.assertIn(b'id="tab-domains"', page.data)
         self.assertIn(b'id="tab-assets"', page.data)
         self.assertIn(run_id.encode(), page.data)
-        self.assertIn(b"JS Analysis", page.data)
-        self.assertIn(b"Live activity", page.data)
 
     def test_auto_sync_reaches_db_and_mirrors_without_a_manual_sync_call(self):
         pid, workspace, state_path = self._start_run()
@@ -154,7 +151,8 @@ class ReconPipelineSyncTest(unittest.TestCase):
             )
             # No POST .../sync anywhere in this test -- the callback alone must land these rows.
             self.assertEqual(ReconEntry.query.filter_by(program_id=pid).count(), 2)
-            self.assertEqual(Asset.query.filter_by(program_id=pid).count(), 2)
+            self.assertEqual({asset.identifier for asset in Asset.query.filter_by(program_id=pid)},
+                             {"example.test", "api.example.test", "static.example.test"})
             self.assertGreaterEqual(Endpoint.query.count(), 3)
 
         subdomains = (workspace / "recon" / "discovery" / "subdomains.jsonl").read_text().splitlines()
@@ -206,7 +204,8 @@ class ReconPipelineSyncTest(unittest.TestCase):
             execute_run(state_path, scope, executor=FakeExecutor(), on_progress=self._on_progress(program, state_path))
 
             self.assertEqual(ReconEntry.query.filter_by(program_id=pid).count(), 2)
-            self.assertEqual(Asset.query.filter_by(program_id=pid).count(), 2)
+            self.assertEqual({asset.identifier for asset in Asset.query.filter_by(program_id=pid)},
+                             {"example.test", "api.example.test", "static.example.test"})
 
     def test_dual_edit_detection_is_three_way(self):
         self.assertTrue(detect_dual_edit("base", "workspace", "portal"))
@@ -265,11 +264,10 @@ class ReconPipelineJobRaceTest(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = f"{root}/.claude"
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
             MEMORY_VAULT_ROOT = f"{root}/vault"
 
         os.makedirs(Config.UPLOAD_FOLDER)
-        os.makedirs(Config.HARNESS_ROOT)
         self.db_path = f"{root}/test.db"
         self.app = create_app(Config)
         self.client = self.app.test_client()

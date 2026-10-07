@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the repo's provider harnesses and the custom Copilot harness into zip files."""
+"""Package the repo's provider harnesses into zip files."""
 
 from __future__ import annotations
 
@@ -9,14 +9,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO / "artifacts" / "harness-packages"
-HOME = Path.home()
-COPILOT_HARNESS = HOME / ".copilot" / "harness"
 
 PACKAGES = [
     ("claude", REPO / ".claude", "bb-huge-claude-harness"),
     ("opencode", REPO / ".opencode", "bb-huge-opencode-harness"),
     ("codex", REPO / ".codex", "bb-huge-codex-harness"),
-    ("copilot", COPILOT_HARNESS, "bb-huge-copilot-harness"),
 ]
 
 

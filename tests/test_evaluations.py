@@ -21,7 +21,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = f"{root}/.claude"
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
             MAX_CONTENT_LENGTH = 999999
             ALLOWED_EXTENSIONS = {"txt", "py"}
             SESSION_COOKIE_NAME = "session"
