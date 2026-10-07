@@ -31,8 +31,10 @@ evidence-producing iterations until an explicit terminal state in
 Route specialist work through the Task tool with `subagent_type=<role>` from
 `.opencode/coordinators.json`; never perform matching specialist work inline.
 Claim each portal task immediately before
-dispatch. Use at most three workers for independent task keys with disjoint
-write paths. Re-call `bb_claim_work_item` with the same stable owner to renew
+dispatch. Launch independent workers concurrently as a batch without waiting
+for sibling results; use at most three workers for independent task keys with
+disjoint write paths, then collect and verify the batch. Re-call
+`bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
 Read `PROGRESS.md` at resume, reconcile its next action against Portal state,

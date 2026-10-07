@@ -65,9 +65,11 @@ to you; they do not become independent leads or spawn uncontrolled nested teams.
 | Final triage, safe reproduction and platform drafts | report-writer |
 | Immutable runs/drafts, authoritative evaluation and retest | vulnerability-evaluator |
 
-Default to one specialist; use at most three workers for independent task keys
-with disjoint outputs. Claim before dispatch; renew/release with the same owner.
-Assemble each packet with `scripts/bb-context assemble` (or `bb-context assemble`
+Prefer concurrent batches for independent task keys: start up to three specialists
+without waiting for earlier siblings to finish, then collect and review the batch
+together. Use fewer for coupled, trivial, or review-heavy work. Claim every task
+before dispatch; renew/release with the same owner. Assemble each packet with
+`scripts/bb-context assemble` (or `bb-context assemble`
 when installed globally), an explicit task and token budget,
 exact scope, authentication labels, hypothesis/control, expected evidence, rate
 limits, stop conditions, artifact paths and an exact deliverable. Give minimum
