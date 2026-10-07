@@ -4,6 +4,7 @@ agent has a parsable definition in all three harnesses and
 that the generated trees are not stale. Run the sync scripts if this fails."""
 
 import json
+import fnmatch
 import re
 import importlib.util
 import subprocess
@@ -195,6 +196,72 @@ class HarnessParityTests(unittest.TestCase):
             )
             invalid = {Path("coordinators.json"): b'{"coordinators": []}', invalid_agent[0]: invalid_agent[1]}
             self.assertTrue(module._validation_problems(invalid))
+
+    @unittest.skipUnless(shutil.which("opencode"), "OpenCode is not installed")
+    def test_opencode_primary_mode_permissions_and_handoffs(self):
+        expected = {"bb-huge": set(self.coordinators)}
+        self.assertEqual({p.stem for p in (REPO / ".opencode/modes").glob("*.md")}, {"bb-huge"})
+        for old in ("hunt-unauthenticated", "hunt-authenticated", "assess"):
+            self.assertFalse((REPO / f".opencode/agents/{old}.md").exists())
+        for name, roles in expected.items():
+            with self.subTest(mode=name), tempfile.TemporaryFile(mode="w+") as output:
+                result = subprocess.run(
+                    ["opencode", "debug", "agent", name, "--pure"], cwd=REPO,
+                    stdout=output, stderr=subprocess.PIPE, text=True, timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                output.seek(0)
+                agent = json.load(output)
+            self.assertEqual(agent["mode"], "primary")
+            self.assertTrue(agent["tools"]["task"])
+            self.assertTrue(agent["tools"]["webfetch"])
+
+            def action(tool, argument="*"):
+                matches = [rule["action"] for rule in agent["permission"]
+                           if fnmatch.fnmatchcase(tool, rule["permission"])
+                           and fnmatch.fnmatchcase(argument, rule["pattern"])]
+                return matches[-1]
+
+            for role in self.coordinators + ["general", "explore"] + list(expected):
+                self.assertEqual(action("task", role), "allow")
+            for tool in ("bash", "read", "write", "edit", "apply_patch", "question",
+                         "browser_navigate", "cloakbrowser_browser_navigate",
+                         "bb-huge_bb_create_finding", "bugbounty.sa_submit_report"):
+                self.assertEqual(action(tool), "allow", tool)
+            self.assertEqual(action("bash", "bb-context assemble --task review --token-budget 2000"), "allow")
+            self.assertEqual(action("edit", "app/models.py"), "allow")
+            self.assertEqual(action("edit", "programs/hyves/findings/poc.html"), "allow")
+            self.assertEqual(action("browser_navigate"), "allow")
+            self.assertEqual(action("cloakbrowser_browser_navigate"), "allow")
+            self.assertEqual(action("edit", "PROGRESS.md"), "allow")
+            self.assertEqual(action("edit", str(REPO / "PROGRESS.md")), "allow")
+            self.assertEqual(action("bb-huge_bb_get_program_brief"), "allow")
+            self.assertEqual(action("bb-huge_bb_create_finding"), "allow")
+            self.assertEqual(action("bugbounty.sa_submit_report"), "allow")
+            mode = REPO / f".opencode/modes/{name}.md"
+            self.assertTrue(mode.is_file())
+            text = mode.read_text()
+            self.assertIn("tools:", text)
+            self.assertIn('  "*": true', text)
+            self.assertIn("You are the lead orchestrator", text)
+            self.assertIn("Verify artifacts and Portal", text)
+            self.assertIn("Workers return", text)
+            adapter = (REPO / f".opencode/agents/{name}.md").read_text()
+            self.assertEqual(text.split("---", 2)[2], adapter.split("---", 2)[2])
+            for phase in ("Reconnaissance and anonymous hunting", "Authenticated hunting",
+                          "Controlled proof and impact", "Assessment and report preparation"):
+                self.assertIn(phase, text)
+            for term in ("without session cookies", "distinct controlled attacker/victim identities",
+                         "self_registration_allowed", "TRIAGED", "Reference map"):
+                self.assertIn(term, text)
+            for role in self.coordinators:
+                self.assertIn(role, text)
+            for reference in re.findall(r"`(\.opencode/[^`<>]+)`", text):
+                self.assertTrue((REPO / reference).exists(), reference)
+            for term in ("PROGRESS.md", "bb-context assemble", "scope", "confidence",
+                         "mutation accounting", "operator approval", ".opencode/rules/handoffs.md"):
+                self.assertIn(term, text)
+            self.assertNotIn(".claude/rules/", text)
 
     def test_generated_harnesses_not_stale(self):
         for script in ("sync_codex_harness.py", "sync_opencode_harness.py"):
