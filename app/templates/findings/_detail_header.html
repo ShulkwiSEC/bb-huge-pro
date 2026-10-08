@@ -3,6 +3,8 @@
     <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
     <div class="finding-actions">
       <a href="{{ url_for('findings.download_report', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a standalone HTML report" download>Export HTML</a>
+      <a href="{{ url_for('findings.download_report_md', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a Markdown (.md) report" download>Export MD</a>
+      <button type="button" class="btn btn-ghost btn-sm" data-copy-md="{{ url_for('findings.download_report_md', fid=finding.id) }}" title="Copy the report as Markdown to the clipboard">Copy MD</button>
       {% if finding.inspectiv_submission_uuid %}
       <span class="btn btn-ghost btn-sm" title="Already submitted to Inspectiv: {{ finding.inspectiv_submission_uuid }}">&#10003; Inspectiv</span>
       {% else %}
