@@ -37,7 +37,16 @@ MIGRATION_PATTERN_OPERATIONS = "20260915_pattern_operations"
 MIGRATION_AUTONOMOUS_VULN_EVAL = "20260918_autonomous_vuln_eval"
 MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL = "20260918_autonomous_vuln_eval_final"
 MIGRATION_RECON_PIPELINE = "20260918_recon_pipeline"
+MIGRATION_FINDING_INSPECTIV_SUBMISSION = "20261005_finding_inspectiv_submission"
 
+
+def _migration_finding_inspectiv_submission(conn):
+    inspector = inspect(conn)
+    if "findings" not in inspector.get_table_names():
+        return
+    columns = {column["name"] for column in inspector.get_columns("findings")}
+    _add_column_if_missing(conn, columns, "inspectiv_submission_uuid", "ALTER TABLE findings ADD COLUMN inspectiv_submission_uuid VARCHAR(64)")
+    _add_column_if_missing(conn, columns, "inspectiv_submitted_at", "ALTER TABLE findings ADD COLUMN inspectiv_submitted_at DATETIME")
 
 def run_migrations():
     with db.engine.begin() as conn:
@@ -97,6 +106,7 @@ def _migrations():
         (MIGRATION_AUTONOMOUS_VULN_EVAL, _migration_autonomous_vuln_eval),
         (MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL, _migration_autonomous_vuln_eval_final),
         (MIGRATION_RECON_PIPELINE, _migration_recon_pipeline),
+        (MIGRATION_FINDING_INSPECTIV_SUBMISSION, _migration_finding_inspectiv_submission),
         ("20261003_portal_write_performance", _migration_portal_write_performance),
     ]
 

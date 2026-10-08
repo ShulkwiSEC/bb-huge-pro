@@ -244,7 +244,7 @@ def _generate() -> dict[Path, bytes]:
         name: profile + shlex.join([
             "/usr/bin/python3", str(REPO_ROOT / "scripts" / "run_platform_mcp.py"), name
         ])
-        for name in ("bugcrowd", "yeswehack", "intigriti")
+        for name in ("bugcrowd", "yeswehack", "intigriti", "inspectiv")
     }
     desired[Path("config.toml")] = (
         b'model_reasoning_effort = "medium"\n\n'
