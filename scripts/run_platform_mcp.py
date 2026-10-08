@@ -3,7 +3,7 @@
 loaded, so all three harnesses (Claude/Codex/OpenCode) start it the same way and
 tokens never live in a tracked config file.
 
-Usage: run_platform_mcp.py <h1-brain|bugcrowd|yeswehack|intigriti>
+Usage: run_platform_mcp.py <h1-brain|bugcrowd|yeswehack|intigriti|inspectiv>
 
 Download/clone the servers first with scripts/setup_platform_mcps.sh. These are
 third-party, read-only intel servers — bb-huge never auto-submits externally.
@@ -39,6 +39,13 @@ SERVERS = {
         "uv", "run", "--no-project",
         "--with", "mcp<2", "--with", "httpx", "--with", "pydantic",
         "python", str(ROOT / "mcp_servers" / "intigriti-mcp" / "server.py"),
+    ],
+    # In-repo server (authored here, not a third-party clone). Reads
+    # INSPECTIV_API_TOKEN from .env; API: api.bounty.inspectiv.com (Token auth).
+    "inspectiv": [
+        "uv", "run", "--no-project",
+        "--with", "mcp<2", "--with", "httpx", "--with", "pydantic",
+        "python", str(ROOT / "mcp_servers" / "inspectiv-mcp" / "server.py"),
     ],
 }
 

@@ -8,7 +8,11 @@
       <h1 class="page-title">Programs</h1>
       <p class="programs-intro">Choose a program and continue where you left off.</p>
     </div>
-    <div class="program-add"><a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add Program</a></div>
+    <div class="program-add">
+      <form method="POST" action="{{ url_for('programs.sync_inspectiv') }}" class="inline-sync" style="display:inline" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Syncing&hellip;'">
+        <button type="submit" class="btn btn-ghost" title="Pull all Inspectiv programs and their scopes into the portal (~15s)">&#8635; Sync Inspectiv</button>
+      </form>
+      <a href="{{ url_for('programs.add_program') }}" class="btn btn-primary">+ Add Program</a></div>
   </div>
   {% if programs %}
   <form class="programs-controls" id="programs-controls" role="search" aria-label="Filter programs">

@@ -50,6 +50,7 @@ PLATFORMS = [
     "Bugcrowd",
     "Intigriti",
     "YesWeHack",
+    "Inspectiv",
     "Synack",
     "private",
     "other",
@@ -745,6 +746,8 @@ class Finding(db.Model):
     victory_message = db.Column(db.Text, nullable=False, default="")
     resolution_code = db.Column(db.String(40), nullable=True)
     resolution_note = db.Column(db.Text, nullable=True)
+    inspectiv_submission_uuid = db.Column(db.String(64), nullable=True)
+    inspectiv_submitted_at = db.Column(db.DateTime, nullable=True)
     _tags = db.Column("tags", db.Text, nullable=False, default="[]")
     _related_finding_ids = db.Column("related_finding_ids", db.Text, nullable=False, default="[]")
     claimed_by = db.Column(db.String(50), nullable=True)
@@ -816,6 +819,8 @@ class Finding(db.Model):
             "victory_message": self.victory_message,
             "resolution_code": self.resolution_code,
             "resolution_note": self.resolution_note,
+            "inspectiv_submission_uuid": self.inspectiv_submission_uuid,
+            "inspectiv_submitted_at": self.inspectiv_submitted_at.isoformat() if self.inspectiv_submitted_at else None,
             "tags": self.tags,
             "related_finding_ids": self.related_finding_ids,
             "claimed_by": self.claimed_by,

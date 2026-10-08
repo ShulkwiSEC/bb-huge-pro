@@ -3,6 +3,11 @@
     <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
     <div class="finding-actions">
       <a href="{{ url_for('findings.download_report', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a standalone HTML report" download>Export HTML</a>
+      {% if finding.inspectiv_submission_uuid %}
+      <span class="btn btn-ghost btn-sm" title="Already submitted to Inspectiv: {{ finding.inspectiv_submission_uuid }}">&#10003; Inspectiv</span>
+      {% else %}
+      <button type="button" class="btn btn-ghost btn-sm" data-open-inspectiv title="Submit this finding as a report to an Inspectiv program">Submit &rarr; Inspectiv</button>
+      {% endif %}
       <button type="button" class="btn btn-ghost btn-sm" data-open-share>Share</button>
       <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit finding</a>
     </div>
