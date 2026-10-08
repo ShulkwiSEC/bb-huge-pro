@@ -10,6 +10,7 @@ gates from `SKILL.md`.
 | `full-web-assessment.md` | ranked web surface has multiple independent hypotheses |
 | `authz-sweep.md` | controlled identities support ownership/role/tenant tests |
 | `api-assessment.md` | API/GraphQL/mobile-client operations are known |
+| `google-api-key-assessment.md` | an `AIza...` Google API key or Firebase config is found |
 | `confirm-and-report.md` | a hypothesis has a reproducible positive signal |
 
 Default parallelism is at most three independent branches. One hypothesis has one active owner.

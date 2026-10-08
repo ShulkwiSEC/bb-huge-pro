@@ -35,6 +35,19 @@ subfinder amass "$HOME/.go/bin/httpx" katana gau waybackurls hydra medusa john h
 Use `"$HOME/.go/bin/httpx"` for ProjectDiscovery httpx on this host. Bare
 `httpx` resolves to `/usr/bin/httpx`, the unrelated Python HTTP client.
 
+## Vendored in-repo (always available)
+- **firevault_keycheck** — Google/Firebase `AIza...` key attack battery A–M (project
+  identification, RTDB read/write, anonymous/email signup + idToken escalation,
+  Firestore, sendOobCode, IdP probe, Remote Config, Gemini, TTS). Derived from FireVault.
+  ```bash
+  python3 .opencode/skills/google-api-key-abuse/scripts/firevault_keycheck.py -k AIza... \
+      --rtdb-url https://<p>-default-rtdb.firebaseio.com --app-id 1:<num>:android:<hash> \
+      --out $OUT_FIREVAULT.json
+  ```
+  Output is a lead, not a finding — manually reproduce each `success: true` with a raw
+  request/response pair. Methodology: `.opencode/skills/google-api-key-abuse/`, playbook
+  `playbooks/google-api-key-assessment.md`.
+
 ## Install-if-missing (record in memory/tools/)
 ```bash
 # ProjectDiscovery + tomnomnom (Go)

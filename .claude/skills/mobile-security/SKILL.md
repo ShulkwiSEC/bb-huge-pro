@@ -50,3 +50,5 @@ Strong evidence shows backend access, account control, token theft, local secret
 ## References
 
 Read `references/advanced-methodology.md` only when the task needs deeper deeplink, WebView, storage, mobile API, hardcoded secret, confirmation, or remediation checks.
+
+When a Google/Firebase `AIza...` key turns up in app strings, `google-services.json`, or a manifest, switch to [google-api-key-abuse](../google-api-key-abuse/SKILL.md) for the full A–M attack battery that one key enables.

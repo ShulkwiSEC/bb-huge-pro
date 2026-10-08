@@ -1,0 +1,4 @@
+interface:
+  display_name: "Google API Key Abuse"
+  short_description: "Firebase/Google AIza key attack battery (A–M)"
+  default_prompt: "Use $google-api-key-abuse to run the full attack battery against the discovered Google/Firebase API key and report every unauthorized capability it unlocks."
