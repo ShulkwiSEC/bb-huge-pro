@@ -66,6 +66,17 @@
     copy(text, event.currentTarget);
   });
 
+  document.querySelector('[data-copy-md]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    try {
+      const response = await fetch(button.dataset.copyMd);
+      if (!response.ok) throw new Error();
+      copy(await response.text(), button);
+    } catch (_) {
+      window.alert('Could not load the Markdown report.');
+    }
+  });
+
   const modal = document.getElementById('share-modal');
   const formBody = document.getElementById('share-form-body');
   const result = document.getElementById('share-result');
