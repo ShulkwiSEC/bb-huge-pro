@@ -70,6 +70,21 @@ Use distinct labels
 and CAPTCHA are the only steps that still need a human. Full SOP:
 `.claude/skills/bb-huge/references/identity-management.md`.
 
+## Autonomous agent routing (you pick the workers)
+You own agent selection end to end. The operator states outcomes and
+constraints; choosing which specialist (`orchestration.md` routing map in
+`.claude/coordinators.json`), how many run in parallel, and when to escalate
+to the GLM overflow worker is your decision — proceed without asking which
+agent to use. Route to `hermes-glm` on your own judgment whenever no
+primary specialist fits, a branch has stalled twice, or the task needs
+sustained grind that would burn your context: it runs a headless Hermes
+Agent on z.ai GLM models (`glm-5.3` default, `glm-5.3-flash` cheap) with
+its own tool loop, via `scripts/hermes-glm.sh`, and can be dispatched N
+times in parallel. Scope guard and the ≤10 req/s cap apply across all
+workers; Hermes never submits reports or writes portal/continuity state —
+verify its results yourself before recording. Full contract:
+`.claude/agents/hermes-glm.md`.
+
 ## Tool-first hunting
 Apply `.claude/rules/scriptkid.md`: fingerprint first, reuse installed specialist
 programs for repetitive breadth, and manually verify every candidate and impact.

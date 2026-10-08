@@ -5,6 +5,12 @@ Current Work State, cross-specialist review, operator questions, and the final
 summary. It does not perform specialist hunting or write reports inline when a
 matching primary specialist exists in `.opencode/coordinators.json`.
 
+The lead selects every owner and worker itself from the routing map below.
+The operator supplies objectives, scope, and approvals — never per-task agent
+assignments. When the lead hesitates over which specialist fits, it decides by
+vulnerability class and evidence needed, and routes to `hermes-glm` (the GLM
+overflow worker) whenever no primary specialist matches or a branch has stalled.
+
 ## Mandatory delegation (no inline specialist work)
 
 Specialist work MUST be delegated via the `Task` tool (`subagent_type=<role>`,
@@ -214,6 +220,23 @@ reasoning is rejected.
    - `web3-auditor`: in-scope smart-contract analysis.
    - `report-writer`: final triage, safe reproduction, drafts, lifecycle verdict,
      and platform-ready finding rewrite.
+   - `hermes-glm`: autonomous GLM overflow worker — a headless Hermes Agent on
+     z.ai GLM models driven through `scripts/hermes-glm.sh` (full contract:
+     `.opencode/agents/hermes-glm.md`). Route to it on the lead's own judgment,
+     with no operator prompt required, when any of these hold:
+     - the bounded task matches no primary specialist (general heavy lifting:
+       corpus digestion, tool-output triage, boilerplate grind);
+     - the same branch has stalled twice — dispatch a fresh GLM pass for a
+       second line of attack (payload/bypass generation, WAF evasion drafts,
+       creative-chain brainstorming) while the lead re-orients;
+     - the task needs sustained iteration that would burn the lead's context
+       (large JS/log analysis, long multi-step pipelines);
+     - extra parallel capacity is wanted for independent in-scope items —
+       dispatch it N times concurrently, keeping the combined ≤10 req/s cap.
+     It returns evidence to the lead like the recon/validator specialists:
+     it never submits reports and never mutates portal, lifecycle, progress,
+     or continuity state. The lead verifies its output before recording
+     anything, exactly as for any other specialist.
 3. Default to one foreground specialist. Use at most three parallel workers only
    for independent items or falsifiable branches. Workflows are only for a finite,
    repeatable batch with explicit inputs, evidence, aggregation, and stop conditions.

@@ -21,6 +21,7 @@
     "business-logic-hunter",
     "race-condition-hunter",
     "js-recon-hunter",
-    "exposure-hunter"
+    "exposure-hunter",
+    "hermes-glm"
   ]
 }
