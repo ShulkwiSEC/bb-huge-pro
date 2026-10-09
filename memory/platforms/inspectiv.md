@@ -12,9 +12,9 @@ rewards. Severity is assigned by triage from demonstrated impact — there is no
 field in the submission.
 
 ## Testing conduct (affects bounty eligibility)
-- **`X-Inspectiv-Tester: <username>` header on every testing request** — missing it can
-  make a valid report ineligible for a bounty. Load the identity's Inspectiv username
-  before hunting.
+- **`X-Inspectiv-Tester: shulkwisec` header on every testing request** — missing it can
+  make a valid report ineligible for a bounty. `shulkwisec` is this operator's Inspectiv
+  tester username (see "Operator tester identity" below).
 - Rate limit ≤ 10 req/s, no bursts > 10s, no high-volume traffic. (The portal sync paces
   at 0.12s/req for this reason.)
 - No create/delete/mass-modify of records; sandbox org when available; never touch data
@@ -76,3 +76,12 @@ Full reusable playbook: `.claude/skills/bb-huge/references/inspectiv-program-ini
 
 Reference programs initialized this way: `programs/bigcommerce/` (id 33, VPN+signup,
 broad scope) and `programs/ftrack/` (id 34, no VPN, authenticated-only, two tenants).
+
+## Operator tester identity (this machine)
+The `X-Inspectiv-Tester` username for this operator/machine is **`shulkwisec`**.
+Send `X-Inspectiv-Tester: shulkwisec` on every testing request to any Inspectiv
+program (missing it voids bounty eligibility). This is a username, not a secret —
+it does not grant access by itself; account credentials are still per-program
+(request via programs@inspectiv.com). When initializing a new Inspectiv program,
+fill the header with `shulkwisec` rather than leaving the `{researcher-username}`
+placeholder.
