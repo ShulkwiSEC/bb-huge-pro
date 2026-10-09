@@ -112,7 +112,7 @@ TOOLS = [
     {
         "name": "bb_create_finding",
         "description": (
-            "Create a finding from an approved hypothesis. Programmatic discoveries must first use "
+            "Create an unconfirmed draft from a currently approved hypothesis; never retry a rejected promotion here. Programmatic discoveries must first use "
             "bb_log_observation, promotion, and evaluation; confirmed status requires exact-draft readiness."
         ),
         "inputSchema": {

@@ -16,6 +16,26 @@ immutable canonical draft with `bb_create_draft`, then call
 `bb_evaluate_vulnerability`. Only its current decision may enter a terminal triage
 state. Never use status, bulk, web, import, or MCP paths to bypass that decision.
 
+If hypothesis promotion returns `EVALUATION_REQUIRED`, keep the candidate as a
+hypothesis and resolve the missing or stale validation evidence. Never retry via
+`bb_create_finding`, omit the hypothesis link, impersonate `manual`/`other`, or
+use an import to evade the rejection. A successful create call or finding ID is
+not proof of validation. Hunters and leads return evidence and missing proof;
+the report-writer owns validated promotion and report preparation.
+
+Before calling a report complete or submission-ready, verify the persisted
+profile-specific TestRuns, canonical ReportDraft, and current `TRIAGED` evaluation
+for that exact draft. Return their IDs and the report/artifact paths in the
+handoff. A DRAFT finding, rough description/PoC, or exported HTML is not a finished
+report. Label incomplete exports `DRAFT — NOT VALIDATED` and list missing proof;
+do not fill gaps with plausible prose. Formatting and role assignment do not
+establish validity.
+
+When the operator asks to stop and report progress, return a factual status
+summary with observed evidence, unresolved claims, and the next action. That
+request does not authorize promoting a hypothesis or presenting an unfinished
+draft as a confirmed vulnerability or submission-ready report.
+
 Use the profile selected by the core: `HTTP_DIFFERENTIAL`, `AUTHORIZATION`,
 `PASSIVE_EXPOSURE`, `CLIENT_SIDE`, `MOBILE`, `BINARY`, or `SOURCE_CODE`. HTTP pairs
 and executable scripts are required only when that profile calls for them. Every
@@ -68,6 +88,11 @@ Place this as the first paragraph of Summary/Description on every platform.
   impact. Redact credentials and unrelated personal data.
 - Apply the 7-Question Gate and four validation gates. A version banner, scanner
   claim, theoretical chain, status code alone, or unverified CVE is not confirmation.
+- Establish the intended behavior, violated security boundary, and demonstrated
+  attacker benefit. Public signup, anonymous onboarding, a returned token, or
+  accepted input alone does not establish unauthorized access. Distinguish an
+  application being received from an account being approved or privileged action
+  becoming available; support the claimed consequence with persisted evidence.
 - Never weaken scope, safety, privacy, rate-limit, or approval rules to obtain proof.
 - If fresh reproduction is unsafe or blocked, leave the finding in `debugging` and
   record the exact blocker. Do not manufacture a submission-ready report.

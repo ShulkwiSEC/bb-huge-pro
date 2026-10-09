@@ -1260,13 +1260,35 @@ def create_retest(finding, data):
     return row
 
 
+def report_readiness(finding, draft=None):
+    """Use the latest decision for the latest draft; never revive an older approval."""
+    from .evaluation import evaluation_is_stale, latest_evaluation
+    latest_draft = ReportDraft.query.filter_by(finding_id=finding.id).order_by(
+        ReportDraft.version.desc(), ReportDraft.id.desc()).first()
+    draft = draft or latest_draft
+    evaluation = latest_evaluation(finding, "triage")
+    missing = []
+    if not draft:
+        missing.append("DRAFT_REQUIRED")
+    elif not latest_draft or draft.id != latest_draft.id:
+        missing.append("LATEST_DRAFT_REQUIRED")
+    if (not evaluation or not draft or evaluation.report_draft_id != draft.id
+            or evaluation.decision != "TRIAGED" or evaluation.ruleset_version != RULESET_VERSION
+            or evaluation_is_stale(evaluation)):
+        missing.append("CURRENT_EXACT_DRAFT_EVALUATION_REQUIRED")
+    if finding.lifecycle_state != "TRIAGED":
+        missing.append("TRIAGED_STATE_REQUIRED")
+    return evaluation, missing
+
+
 def canonical_report_sections(finding):
-    """Return final report content from the current evaluated immutable draft."""
-    from .evaluation import latest_evaluation
-    evaluation = latest_evaluation(finding, "triage", current_only=True)
-    if not evaluation or evaluation.decision != "TRIAGED" or not evaluation.report_draft:
-        return {"title": finding.title, "description": finding.description or "", "poc": finding.poc or "",
-                "canonical": False, "draft_id": None, "body": {}}
+    """Return final report content only from the current evaluated immutable draft."""
+    evaluation, missing = report_readiness(finding)
+    if missing:
+        warning = "**DRAFT — NOT VALIDATED**\n\nMissing requirements: " + ", ".join(missing) + "."
+        return {"title": finding.title, "description": warning + "\n\n" + (finding.description or ""),
+                "poc": finding.poc or "", "canonical": False, "draft_id": None, "body": {},
+                "missing_requirements": missing}
     body = evaluation.report_draft.canonical
     steps = "\n".join(f"{index}. {step}" for index, step in enumerate(body.get("reproduction_steps") or [], 1))
     severity = evaluation.result.get("severity") or body.get("severity") or {}

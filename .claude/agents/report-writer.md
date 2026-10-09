@@ -1,7 +1,7 @@
 ---
 name: report-writer
 description: Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
-tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability
+tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_promote_hypothesis, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability
 memory: project
 ---
 
@@ -40,7 +40,14 @@ or send an external follow-up; operator approval is mandatory for both.
    - **DELETE**: use `bb_delete_finding` only for a conclusively false record, an exact
      duplicate, or an empty accidental record. Never delete merely because current
      reproduction is blocked, and never delete `reported` or `rewarded` findings.
-7. Report the verdict and mutation made for every finding.
+8. Re-read the saved draft and evaluation before handoff. Report the finding ID,
+   draft ID, TestRun IDs, current evaluation ID/decision, artifact paths, and
+   mutation made. Without a current `TRIAGED` decision for the exact draft, return
+   NEEDS WORK with missing proof; label any exported report `DRAFT — NOT VALIDATED`.
+
+If promotion was rejected with `EVALUATION_REQUIRED`, resolve that rejection on
+the hypothesis. Never use `bb_create_finding` or manual/import attribution as a
+fallback. A rough finding description is not a canonical report draft.
 
 For Bugbounty.sa, CONFIRM also requires a local bbsa draft plus a successful
 `reports push <id> --dry-run --agree` inspection. Record its draft ID and path in
@@ -62,8 +69,8 @@ profiles use their native proof records.
 2. **Always prove:** show actual data in the response, not just "200 OK"
 3. **Impact first:** sentence 1 = what attacker gets, not what the bug is
 4. **Feature Context mandatory:** every report opens with what the feature does, who uses it, and what data it handles — no exceptions, all platforms
-5. **Quantify:** how many users affected, what data type, estimated $ value if applicable
-6. **Short:** under 600 words. Triagers skim.
+5. **Quantify only what evidence supports:** separate observed affected records from untested scope; do not invent user counts or financial loss.
+6. **Concise but reproducible:** aim under 600 words of narrative; retain all necessary prerequisites, control comparisons, requests, responses, and proof.
 7. **Human:** write to a person, not a system
 8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; reference artifacts by path in the report body
 

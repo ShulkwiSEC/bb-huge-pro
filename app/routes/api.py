@@ -538,19 +538,24 @@ def create_finding():
 
     hypothesis_id = data.get("hypothesis_id")
     agent = data.get("agent", "manual")
-    if agent not in {"manual", "other"} and not hypothesis_id:
+    import_reason = data.get("manual_import_reason")
+    if not hypothesis_id and (not isinstance(import_reason, str) or not import_reason.strip()):
         return jsonify({
             "error": {
                 "code": "SIGNAL_PIPELINE_REQUIRED",
-                "message": "Programmatic discoveries must be recorded as observations and promoted through an approved hypothesis.",
-                "fix": "Create an observation, promote it to a hypothesis, run validation evaluation, then promote the approved hypothesis.",
+                "message": "Finding creation requires an approved hypothesis or explicit unvalidated import provenance.",
+                "fix": "Promote an approved hypothesis. For a legacy/manual record only, supply manual_import_reason; the import remains an unvalidated draft.",
                 "transient": False,
             }
         }), 409
     if hypothesis_id:
+        from ..services.evaluation import hypothesis_promotion_problem
         hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
         if data.get("program_id") and hypothesis.program_id != data["program_id"]:
             return jsonify({"error": "hypothesis_id does not belong to program_id"}), 400
+        problem = hypothesis_promotion_problem(hypothesis)
+        if problem:
+            return jsonify(problem), 409
 
     finding = Finding(
         title=data["title"].strip(),
@@ -566,13 +571,19 @@ def create_finding():
         description=data.get("description", ""),
         poc=data.get("poc", ""),
         victory_message=data.get("victory_message", ""),
-        program_id=data.get("program_id") or None,
+        program_id=hypothesis.program_id if hypothesis_id else data.get("program_id") or None,
         hypothesis_id=hypothesis_id or None,
         related_finding_ids=_parse_id_list(data.get("related_finding_ids")),
         tags=data.get("tags", []),
     )
     db.session.add(finding)
     db.session.flush()
+    if not hypothesis_id:
+        db.session.add(Note(finding_id=finding.id, agent=agent, content=(
+            "Manual/import provenance — DRAFT — NOT VALIDATED. "
+            "This record has no approved hypothesis and is not a confirmed finding.\n\n"
+            + import_reason.strip()
+        )))
     if status == "debugging":
         from ..services.vuln_eval import apply_legacy_status
         apply_legacy_status(finding, "debugging", agent, "api", commit=False)
@@ -617,7 +628,13 @@ def update_finding(fid):
     if "hypothesis_id" in data:
         hypothesis_id = data["hypothesis_id"]
         if hypothesis_id:
-            Hypothesis.query.get_or_404(hypothesis_id)
+            from ..services.evaluation import hypothesis_promotion_problem
+            hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
+            if hypothesis.program_id != finding.program_id:
+                return jsonify({"error": "hypothesis_id does not belong to program_id"}), 400
+            problem = hypothesis_promotion_problem(hypothesis)
+            if problem:
+                return jsonify(problem), 409
         finding.hypothesis_id = hypothesis_id or None
 
     for field, allowed in [
@@ -3561,7 +3578,7 @@ def recover_stale_claims():
 @api_key_required
 def prepare_submission(fid):
     from ..services.submit_guard import decide_submission
-    from ..services.evaluation import latest_evaluation
+    from ..services.vuln_eval import report_readiness
 
     finding = Finding.query.get_or_404(fid)
     data = request.get_json(silent=True) or {}
@@ -3577,12 +3594,11 @@ def prepare_submission(fid):
             },
             "required_decision": "READY_FOR_SUBMISSION",
         }), 409
-    current_evaluation = latest_evaluation(finding, "triage", current_only=True, draft=draft)
-    if (finding.lifecycle_state != "TRIAGED" or not current_evaluation
-            or current_evaluation.decision != "TRIAGED"
-            or current_evaluation.ruleset_version != "vuln-eval-2"):
+    current_evaluation, missing = report_readiness(finding, draft)
+    if missing:
         return jsonify({"error": {"code": "EVALUATION_REQUIRED",
-                                  "message": "Submission requires a current TRIAGED vuln-eval-2 decision for this exact draft."}}), 409
+                                  "message": "Submission requires a current TRIAGED vuln-eval-2 decision for the latest draft.",
+                                  "missing_requirements": missing}}), 409
 
     # 2) platform: explicit override, else the program's platform.
     platform = data.get("platform")

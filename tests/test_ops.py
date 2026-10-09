@@ -60,7 +60,7 @@ class OpsSafetyTests(unittest.TestCase):
         prog = self._prog(name="Submit Co")
         pid = prog["id"]
         f = self.c.post("/api/v1/findings", json={
-            "title": "IDOR on /api/orders", "target": "api.example.com",
+            "manual_import_reason": "Synthetic test fixture", "title": "IDOR on /api/orders", "target": "api.example.com",
             "severity": "high", "program_id": pid, "platform": "HackerOne",
             "description": "d", "poc": "p",
         }, headers=self.h).get_json()

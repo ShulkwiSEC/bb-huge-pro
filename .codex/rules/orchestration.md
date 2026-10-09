@@ -167,8 +167,12 @@ reasoning is rejected.
    - `bb_log_hypothesis` = stronger candidate, specific chain identified.
      "This endpoint returns PII — IF attacker can obtain UUIDs via [X], this
      is an IDOR."
-   - `bb_create_finding` = confirmed, standalone impact, triage-passed.
-     "Attacker can access any user's data by [specific chain that works]."
+   - Evidence-backed candidates go to `report-writer` for validated hypothesis
+     promotion and draft preparation under `.codex/rules/reporting.md`.
+     `bb_create_finding` creates a draft record; it does not confirm a vulnerability.
+     After `EVALUATION_REQUIRED`, preserve the hypothesis and resolve the missing
+     evidence. Never route around rejection through direct creation, manual/import
+     attribution, or another mutation path.
    When in doubt, log as observation. Promoting up is easy; demoting a finding
    wastes trust.
 

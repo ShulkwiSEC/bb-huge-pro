@@ -46,7 +46,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
             "name": "Program", "scope_in": "api.example.test", "scope_out": "admin.example.test",
         }).get_json()
         finding = self.post("/api/v1/findings", {
-            "program_id": program["id"], "title": "IDOR exposes another user's invoice",
+            "manual_import_reason": "Synthetic test fixture", "program_id": program["id"], "title": "IDOR exposes another user's invoice",
             "target": target, "severity": "low", "status": "debugging", "cwe": "CWE-639",
         }).get_json()
         return program, finding
@@ -381,6 +381,48 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
         self.assertEqual(current["lifecycle_state"], "REOPENED")
 
+    def test_new_draft_invalidates_report_readiness_on_all_surfaces(self):
+        from app.models import Finding
+        from app.services.vuln_eval import canonical_report_sections
+        _, finding, runs, evaluation = self._evaluate()
+        fid = finding["id"]
+        with self.app.app_context():
+            content = canonical_report_sections(db.session.get(Finding, fid))
+            self.assertTrue(content["canonical"])
+            old_draft_id = content["draft_id"]
+        new_draft = self._draft(fid, [f"test-run:{row['id']}" for row in runs])
+        self.assertNotEqual(new_draft["id"], old_draft_id)
+        with self.app.app_context():
+            content = canonical_report_sections(db.session.get(Finding, fid))
+            self.assertFalse(content["canonical"])
+            self.assertIn("DRAFT — NOT VALIDATED", content["description"])
+        for draft_id in (old_draft_id, new_draft["id"]):
+            blocked = self.post(f"/api/v1/findings/{fid}/prepare-submission", {"report_draft_id": draft_id})
+            self.assertEqual(blocked.status_code, 409)
+        with self.client.session_transaction() as session:
+            session["authenticated"] = True
+        for path in (f"/findings/{fid}", f"/findings/{fid}/report.html"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("DRAFT — NOT VALIDATED", response.get_data(as_text=True))
+
+    def test_stale_latest_decision_does_not_revive_an_older_approval(self):
+        from app.models import Finding, VulnerabilityEvaluation
+        from app.services.vuln_eval import canonical_report_sections
+        _, finding, _, result = self._evaluate()
+        with self.app.app_context():
+            approved = db.session.get(VulnerabilityEvaluation, result["evaluation_id"])
+            values = {attr.key: getattr(approved, attr.key)
+                      for attr in VulnerabilityEvaluation.__mapper__.column_attrs
+                      if attr.key not in {"id", "created_at"}}
+            values.update(decision="NOT_APPLICABLE", subject_fingerprint="stale-test-fingerprint")
+            db.session.add(VulnerabilityEvaluation(**values))
+            db.session.commit()
+            content = canonical_report_sections(db.session.get(Finding, finding["id"]))
+            self.assertFalse(content["canonical"])
+        response = self.post(f"/api/v1/findings/{finding['id']}/prepare-submission", {})
+        self.assertEqual(response.status_code, 409)
+
     def test_current_evaluation_becomes_stale_after_new_test_run(self):
         _, finding, runs, evaluation = self._evaluate()
         current = self.client.get(f"/api/v1/evaluations/{evaluation['evaluation_id']}", headers=self.headers).get_json()
@@ -391,6 +433,10 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         })
         stale = self.client.get(f"/api/v1/evaluations/{evaluation['evaluation_id']}", headers=self.headers).get_json()
         self.assertTrue(stale["stale"])
+        from app.models import Finding
+        from app.services.vuln_eval import canonical_report_sections
+        with self.app.app_context():
+            self.assertFalse(canonical_report_sections(db.session.get(Finding, finding["id"]))["canonical"])
         refs = [f"test-run:{row['id']}" for row in [*runs, added]]
         draft = self._draft(finding["id"], refs)
         replacement = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
