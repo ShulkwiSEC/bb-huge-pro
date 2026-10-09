@@ -218,6 +218,11 @@ reasoning is rejected.
    - `web3-auditor`: in-scope smart-contract analysis.
    - `report-writer`: final triage, safe reproduction, drafts, lifecycle verdict,
      and platform-ready finding rewrite.
+   - `vulnerability-evaluator`: NOT an independent route — it is a lifecycle stage
+     of `report-writer`. Dispatch it only to fulfill `report-writer`'s evaluation
+     step (its CONFIRM/NEEDS WORK handoff), never as a standalone branch; it
+     returns the evaluation to `report-writer` and never writes or submits
+     reports.
 3. Batch independent task keys and falsifiable branches, then dispatch their
    specialists concurrently instead of waiting for each worker before launching
    the next. Start up to three workers in parallel when there are enough
@@ -236,6 +241,9 @@ reasoning is rejected.
 - Recon, validation, chaining, and Web3 specialists return evidence to the lead.
   The report-writer is the only specialist allowed to make final finding verdicts,
   snapshot drafts, and rewrite submission fields under `.codex/rules/reporting.md`.
+  Only `report-writer` may initiate the `vulnerability-evaluator`; the evaluator is
+  part of the report-writer's lifecycle, not a peer — the lead dispatches it only on
+  report-writer's evaluation handoff.
   This ownership concerns bounty findings, not synthetic/local harness evaluations.
 - The `identity-manager` is the only specialist that provisions accounts and mutates
   identity/session state (`bb_provision_identity`, `bb_save_session`, identity

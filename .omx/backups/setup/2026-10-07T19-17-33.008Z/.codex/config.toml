@@ -1,0 +1,46 @@
+model_reasoning_effort = "medium"
+
+[features]
+browser_use = true
+browser_use_external = true
+browser_use_full_cdp_access = true
+enable_request_compression = true
+goals = true
+hooks = false
+memories = true
+multi_agent = true
+prevent_idle_sleep = true
+remote_compaction_v2 = true
+shell_snapshot = true
+skill_search = true
+unified_exec = true
+unified_exec_tty = true
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 3
+default_subagent_reasoning_effort = "medium"
+
+[mcp_servers.bb-huge]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
+
+[mcp_servers.cloakbrowser]
+command = "npx"
+args = ["-y", "cloakbrowser-mcp@latest"]
+
+[mcp_servers.h1-brain]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"]
+
+[mcp_servers.bugcrowd]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py bugcrowd"]
+
+[mcp_servers.yeswehack]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py yeswehack"]
+
+[mcp_servers.intigriti]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"]
