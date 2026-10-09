@@ -51,10 +51,8 @@ graphify-out
 PROGRESS.md
 codex-session-*.md
 *-session-*.transcript.md
-.omx/
 .omx-state-locks/
 .omx-state-locks.identity.json
-.codex/*
 !.codex/agents/
 !.codex/agents/**
 !.codex/skills/

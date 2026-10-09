@@ -36,6 +36,7 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 [mcp_servers.cloakbrowser]
 command = "npx"
 args = ["-y", "cloakbrowser-mcp@latest"]
+startup_timeout_sec = 15
 
 [mcp_servers.h1-brain]
 command = "/usr/bin/zsh"
@@ -56,43 +57,3 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 [mcp_servers.inspectiv]
 command = "/usr/bin/zsh"
 args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py inspectiv"]
-
-[shell_environment_policy.set]
-USE_OMX_EXPLORE_CMD = "0"
-
-# ============================================================
-# oh-my-codex (OMX) Configuration
-# Managed by omx setup - manual edits preserved on next setup
-# ============================================================
-
-# OMX-owned Codex hook trust state
-# Trusts only setup-managed native hook wrappers.
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:post_compact:0:0"]
-trusted_hash = "sha256:022824cf3dcfeaf7017b4d9fff85ce94c42cd91167bbc702916e3b0a4875cf34"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:post_tool_use:0:0"]
-trusted_hash = "sha256:946f358051bb72c4be3456864c81b2da2e74280f3d965104357edbfb28310768"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:pre_compact:0:0"]
-trusted_hash = "sha256:6cf505695eb5eece648b6174b19a5cd7d52995bedb9de6269965b39ff5239924"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:pre_tool_use:0:0"]
-trusted_hash = "sha256:c4a153d063d04ec4c7065d95dd1349c9838ae54e9d59226bf36e3121d59eda27"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:session_start:0:0"]
-trusted_hash = "sha256:597d22e9ebad17616615131e17fefa81584afea6c0c86aeae33d6372d0f59826"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:stop:0:0"]
-trusted_hash = "sha256:8d908cff2b279eb4fe931b3d879933fae28238cd3e09213731c9081c3fd49470"
-
-[hooks.state."/data/Work/bb-huge/.codex/hooks.json:user_prompt_submit:0:0"]
-trusted_hash = "sha256:94abdfa73a37cde607f5e2a8a8ecec66dfb7f80ebd45ccbcef06f5ca0cd87c2c"
-# End OMX-owned Codex hook trust state
-
-# OMX TUI StatusLine (Codex CLI v0.101.0+)
-[tui]
-# omx:managed-status-line
-status_line = ["model-with-reasoning", "git-branch", "context-remaining", "total-input-tokens", "total-output-tokens", "five-hour-limit", "weekly-limit"]
-
-# ============================================================
-# End oh-my-codex

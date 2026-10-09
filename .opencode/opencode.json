@@ -2,7 +2,11 @@
   "$schema": "https://opencode.ai/config.json",
   "plugin": [
     "@cortexkit/opencode-magic-context@latest",
-    "@prevalentware/opencode-goal-plugin"
+    "@prevalentware/opencode-goal-plugin",
+    "@zenobius/opencode-skillful",
+    "@plannotator/opencode@latest",
+    "opencode-conductor-plugin",
+    "opencode-pty"
   ],
   "permission": {
     "*": "allow",
