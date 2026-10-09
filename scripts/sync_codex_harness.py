@@ -44,7 +44,7 @@ CODEX_DIR = REPO_ROOT / ".codex"
 SYNCED_DIRS = ["rules", "skills", "hooks", "references"]
 SYNCED_FILES = ["coordinators.json", "mcp-catalog.json"]
 GENERATED_DIRS = ["agents"]
-GENERATED_FILES = ["config.toml"]
+GENERATED_FILES = ["config.toml", "prompts/bb-huge.md"]
 STALE_DIRS = ["native-agents"]
 
 # Rewrite every ".claude/X" to ".codex/X" except these two prefixes, which
@@ -180,8 +180,17 @@ def _rewrite(text: str) -> str:
         "If native Codex agent dispatch is unavailable or fails, record the exact error as the blocker;",
     )
     text = text.replace("every Task tool call", "every specialist dispatch")
-    return text.replace("@@CANONICAL_ROOT@@", "`.claude/`").replace(
-        "@@CANONICAL_HOOKS@@", "`.claude/hooks/`"
+    # The shared orchestrator persona is authored in Claude's Task/`.md` terms;
+    # Codex dispatches specialists natively and its agent files are `.toml`.
+    text = text.replace(
+        "Delegate specialist work through Task with `subagent_type=<role>`.",
+        "Delegate specialist work through Codex's native agent mechanism (role `<role>`).",
+    )
+    text = text.replace("`.codex/agents/<role>.md`", "`.codex/agents/<role>.toml`")
+    return (
+        text.replace("@@CANONICAL_ROOT@@", "`.claude/`")
+        .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`")
+        .replace("@@PROVIDER@@", "codex")
     )
 
 
@@ -233,6 +242,14 @@ def _generate() -> dict[Path, bytes]:
         source = CLAUDE_DIR / name
         if source.is_file():
             desired[Path(name)] = source.read_bytes()
+
+    # Codex has no "mode"; its lead-orchestrator equivalent is a custom prompt
+    # (/prompts:bb-huge) generated from the shared canonical persona so all three
+    # providers stay in parity. Strip the OpenCode mode frontmatter, keep the body.
+    persona = (CLAUDE_DIR / "provider-contexts" / "orchestrator.md").read_text()
+    if persona.startswith("---"):
+        persona = persona.split("---", 2)[2].lstrip("\n")
+    desired[Path("prompts/bb-huge.md")] = _rewrite(persona).encode()
 
     # A project config layer is required for the installed role loader to scan
     # .codex/agents/. This empty table changes no operator policy.

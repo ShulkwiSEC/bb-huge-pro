@@ -46,7 +46,8 @@ def _rewrite(text: str) -> str:
         text = text.replace(source, placeholder)
     text = _REWRITE_RE.sub(".opencode/", text)
     text = (text.replace("@@CANONICAL_ROOT@@", "`.claude/`")
-                .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`"))
+                .replace("@@CANONICAL_HOOKS@@", "`.claude/hooks/`")
+                .replace("@@PROVIDER@@", "opencode"))
     return text.replace("mcp__bb-huge__", "bb-huge_")
 
 
@@ -84,16 +85,16 @@ def _generate() -> dict[Path, bytes]:
         (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
     ).encode()
     for name in PRIMARY_AGENTS:
-        source = CLAUDE_DIR / "provider-contexts" / "opencode-modes" / f"{name}.md"
+        source = CLAUDE_DIR / "provider-contexts" / "orchestrator.md"
         mode = _rewrite(
             source.read_text() + "\n\n"
             + (CLAUDE_DIR / "provider-contexts" / "opencode.md").read_text()
         )
-        desired[Path("modes") / source.name] = mode.encode()
+        desired[Path("modes") / f"{name}.md"] = mode.encode()
         # OpenCode 1.x selects lead modes through primary agents. Keep the
         # requested mode files and generate their runtime compatibility adapters.
         adapter = re.sub(r"^tools:\n(?:  .*\n)*", "", mode, flags=re.MULTILINE)
-        desired[Path("agents") / source.name] = adapter.replace(
+        desired[Path("agents") / f"{name}.md"] = adapter.replace(
             "---\n", "---\nmode: primary\n", 1
         ).encode()
     desired[Path("plugins") / "bb-huge-write-guard.js"] = (

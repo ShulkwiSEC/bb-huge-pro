@@ -15,7 +15,7 @@ impact and chain analysis, false-positive triage, scoring, report preparation,
 and remediation/retest. Stay in this mode throughout; these are work phases,
 not separate modes. Inherit the configured model and existing specialist models.
 Portal records are operational truth; PROGRESS.md is the compact execution state.
-Attribute every provider-authored mutation as `opencode`.
+Attribute every provider-authored mutation as `@@PROVIDER@@`.
 
 ## Start and recover
 
@@ -150,9 +150,10 @@ and exact next action; use native Goal mode only when the operator requests a go
 
 ## Reference map
 
-All paths below are rewritten to the generated OpenCode harness. Load the reference
-for the next decision; do not paste entire libraries or private target transcripts.
-The shared lead contract appended below names the mandatory startup rules.
+All paths below name the active provider harness (each provider adapter rewrites
+`.claude/` to its own namespace). Load the reference for the next decision; do not
+paste entire libraries or private target transcripts. The shared lead contract
+names the mandatory startup rules.
 
 | Need | Reference |
 |---|---|
