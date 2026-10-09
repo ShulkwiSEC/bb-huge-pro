@@ -5,10 +5,12 @@
       <a href="{{ url_for('findings.download_report', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a standalone HTML report" download>Export HTML</a>
       <a href="{{ url_for('findings.download_report_md', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a Markdown (.md) report" download>Export MD</a>
       <button type="button" class="btn btn-ghost btn-sm" data-copy-md="{{ url_for('findings.download_report_md', fid=finding.id) }}" title="Copy the report as Markdown to the clipboard">Copy MD</button>
+      {% if finding.program and (finding.program.platform or "")|lower == "inspectiv" %}
       {% if finding.inspectiv_submission_uuid %}
       <span class="btn btn-ghost btn-sm" title="Already submitted to Inspectiv: {{ finding.inspectiv_submission_uuid }}">&#10003; Inspectiv</span>
       {% else %}
       <button type="button" class="btn btn-ghost btn-sm" data-open-inspectiv title="Submit this finding as a report to an Inspectiv program">Submit &rarr; Inspectiv</button>
+      {% endif %}
       {% endif %}
       <button type="button" class="btn btn-ghost btn-sm" data-open-share>Share</button>
       <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit finding</a>

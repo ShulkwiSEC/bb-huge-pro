@@ -294,7 +294,12 @@ def _generate() -> dict[Path, bytes]:
         + f'args = ["-fc", {json.dumps(platform_commands["yeswehack"])}]\n\n'.encode()
         + b"[mcp_servers.intigriti]\n"
         b'command = "/usr/bin/zsh"\n'
-        + f'args = ["-fc", {json.dumps(platform_commands["intigriti"])}]\n'.encode()
+        + f'args = ["-fc", {json.dumps(platform_commands["intigriti"])}]\n\n'.encode()
+        # Inspectiv — in-repo server (mcp_servers/inspectiv-mcp); read-only intel,
+        # submit_report is operator-gated. Needs INSPECTIV_API_TOKEN.
+        + b"[mcp_servers.inspectiv]\n"
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(platform_commands["inspectiv"])}]\n'.encode()
     )
 
     agents = CLAUDE_DIR / "agents"

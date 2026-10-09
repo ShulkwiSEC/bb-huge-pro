@@ -1,7 +1,4 @@
-# oh-my-codex top-level settings (must be before any [table])
 model_reasoning_effort = "medium"
-developer_instructions = "You have oh-my-codex installed. AGENTS.md is the orchestration brain and main control surface. Follow AGENTS.md for skill/keyword routing, $name workflow invocation, and role-specialized subagents; when the native surface exposes `agent_type` role routing, set `agent_type` to an installed role and never omit it for OMX work. When it reports `role_routing_unavailable` and adapted Ralplan authority is requested, do not fabricate `agent_type`; run `omx ralplan preflight --json` and stop on `unsupported_documented_leader_proof`. Ordinary work remains under its own workflow gates. Never fake the role via a prompt label or infer authority from session/thread/pointer/transcript/cwd state. Use outcome-first, concise progress updates: state the target result, constraints, validation evidence, and stop condition before adding process detail. Native subagents live in .codex/agents and may handle independent parallel subtasks within one Codex session or team pane. Skills load from .codex/skills, not native-agent TOMLs. Treat installed prompts as narrower execution surfaces under AGENTS.md authority."
-model = "gpt-6-astra"
 
 [features]
 browser_use = true
@@ -10,7 +7,7 @@ browser_use_full_cdp_access = true
 enable_request_compression = true
 goals = true
 hooks = true
-memories = true
+memories = false
 multi_agent = true
 prevent_idle_sleep = true
 remote_compaction_v2 = true
@@ -18,6 +15,14 @@ shell_snapshot = true
 skill_search = true
 unified_exec = true
 unified_exec_tty = true
+
+[hooks]
+[[hooks.PreToolUse]]
+matcher = "^(Write|Edit|MultiEdit|ApplyPatch|apply_patch)$"
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = '/usr/bin/python3 "$(git rev-parse --show-toplevel)/.codex/hooks/provider_write_guard.py" --provider codex'
+timeout = 10
 
 [agents]
 enabled = true
@@ -31,7 +36,6 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 [mcp_servers.cloakbrowser]
 command = "npx"
 args = ["-y", "cloakbrowser-mcp@latest"]
-startup_timeout_sec = 15
 
 [mcp_servers.h1-brain]
 command = "/usr/bin/zsh"

@@ -344,6 +344,7 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
         "bugcrowd": "report-style-bugcrowd.md (Markdown; VRT drives P1–P5 severity)",
         "intigriti": "the intigriti rule + intigriti-report-writing.md reference",
         "yeswehack": "report-style-yeswehack.md (plus the official ywh:write/ywh:triage/ywh:gotchas skills)",
+        "inspectiv": "report-style-inspectiv.md (Markdown supported; triage-assigned severity, mandatory PoC, X-Inspectiv-Tester header on all traffic)",
     }
     ref = refs.get(key)
     if ref:

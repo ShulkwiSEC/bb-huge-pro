@@ -34,6 +34,7 @@ Before starting the 7-step sequence, determine the **platform** and route accord
 |----------|-------------|---------------------|
 | **HackerOne** | h1-brain (`hack()`, `search_programs()`, `fetch_program_scopes()`) | Full — scope, tech stack, auth info, attack briefing, disclosed reports |
 | **Intigriti** | Intigriti API (`get_program_details()`, `get_program_domains()`) | Partial — scope from API, credentials need user |
+| **Inspectiv** | Inspectiv API (`GET /api/programs/{uuid}/` → `details` markdown) | Full — scope, tiers, RoE, exclusions, logo; credentials need user |
 | **Bugcrowd / Other** | Web search, disclosed reports | Minimal — ask user for most fields |
 
 **Rule:** If h1-brain has data → autofill. No exceptions. Never ask "what tech stack?"
@@ -155,6 +156,30 @@ Read it before running an Intigriti init. Summary:
 ```
 
 **Only escalate to user for**: credentials, API keys, focus areas.
+
+#### Inspectiv Autofill Protocol
+
+**Full step-by-step playbook: `references/inspectiv-program-init.md`** (find the
+UUID, pull `details`, create/assets/context/self-hosted-logo/workspace, clean
+scope.yaml, report-import check). Read it before running an Inspectiv init. Summary:
+
+```
+1. API 403s a default UA — use `requests` with User-Agent "Mozilla/5.0" and
+   Authorization: Token <INSPECTIV_API_TOKEN from .env>.
+2. GET /api/programs/short-list/?search=<name> → uuid; name = title minus
+   "(Updated M.DD)" (company_name is the parent org, NOT the program name).
+3. GET /api/programs/{uuid}/ → the `details` markdown is the real scope/RoE;
+   `domains[]` is only registrable domains, NOT the asset list. Parse `details`.
+4. Capture PER-PROGRAM behaviour: X-Inspectiv-Tester header (always required),
+   VPN (varies — BigCommerce yes, ftrack no), self-signup (usually none; creds via
+   programs@inspectiv.com), tiers, and program-specific exclusions AND inverted
+   inclusions (classes normally OOS that are IN scope for this program).
+5. Self-host the `image` logo now — the signed S3 URL expires (~30 min).
+6. Create (match sync notes shape) → logo → assets → context → workspace, then
+   OVERWRITE the script-generated scope.yaml with clean host entries.
+7. GET /api/submissions/list/?program=<uuid> → count>0 means ask before importing.
+```
+```
 
 #### Unknown Platform Fallback (last resort — minimize this path)
 
