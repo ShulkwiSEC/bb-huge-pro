@@ -676,11 +676,10 @@ ENFORCEMENT_MODES = {"off", "advisory", "validation", "submission", "full"}
 
 
 def enforcement_mode():
-    """Legacy intake-gate rollout control.
+    """Legacy submission-gate rollout control.
 
-    `full` (default) blocks both legacy promotion gates; `validation` and
-    `submission` enable one, `advisory` blocks neither, and `off` disables the
-    legacy evaluator. This setting never disables the v2 lifecycle core.
+    Hypothesis promotion always requires current validation. The retained modes
+    control only the legacy submission gate and never disable the v2 lifecycle core.
     """
     from flask import current_app, has_app_context
     if not has_app_context():
@@ -689,19 +688,13 @@ def enforcement_mode():
     return mode if mode in ENFORCEMENT_MODES else "full"
 
 
-def validation_gate_enforced():
-    return enforcement_mode() in {"validation", "full"}
-
-
 def submission_gate_enforced():
     return enforcement_mode() in {"submission", "full"}
 
 
 def hypothesis_promotion_problem(hypothesis):
-    if not validation_gate_enforced():
-        return None
-    evaluation = latest_evaluation(hypothesis, "validation", current_only=True)
-    if evaluation and evaluation.decision == "APPROVE":
+    evaluation = latest_evaluation(hypothesis, "validation")
+    if evaluation and evaluation.decision == "APPROVE" and not evaluation_is_stale(evaluation):
         return None
     return {
         "error": {

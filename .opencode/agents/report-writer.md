@@ -18,6 +18,7 @@ permission:
   "bb-huge_bb_list_drafts": allow
   "bb-huge_bb_list_findings": allow
   "bb-huge_bb_list_sessions": allow
+  "bb-huge_bb_promote_hypothesis": allow
   "bb-huge_bb_record_test_run": allow
   "bb-huge_bb_update_finding": allow
   "grep": allow
@@ -63,7 +64,14 @@ or send an external follow-up; operator approval is mandatory for both.
    - **DELETE**: use `bb_delete_finding` only for a conclusively false record, an exact
      duplicate, or an empty accidental record. Never delete merely because current
      reproduction is blocked, and never delete `reported` or `rewarded` findings.
-7. Report the verdict and mutation made for every finding.
+8. Re-read the saved draft and evaluation before handoff. Report the finding ID,
+   draft ID, TestRun IDs, current evaluation ID/decision, artifact paths, and
+   mutation made. Without a current `TRIAGED` decision for the exact draft, return
+   NEEDS WORK with missing proof; label any exported report `DRAFT — NOT VALIDATED`.
+
+If promotion was rejected with `EVALUATION_REQUIRED`, resolve that rejection on
+the hypothesis. Never use `bb_create_finding` or manual/import attribution as a
+fallback. A rough finding description is not a canonical report draft.
 
 For Bugbounty.sa, CONFIRM also requires a local bbsa draft plus a successful
 `reports push <id> --dry-run --agree` inspection. Record its draft ID and path in
@@ -85,8 +93,8 @@ profiles use their native proof records.
 2. **Always prove:** show actual data in the response, not just "200 OK"
 3. **Impact first:** sentence 1 = what attacker gets, not what the bug is
 4. **Feature Context mandatory:** every report opens with what the feature does, who uses it, and what data it handles — no exceptions, all platforms
-5. **Quantify:** how many users affected, what data type, estimated $ value if applicable
-6. **Short:** under 600 words. Triagers skim.
+5. **Quantify only what evidence supports:** separate observed affected records from untested scope; do not invent user counts or financial loss.
+6. **Concise but reproducible:** aim under 600 words of narrative; retain all necessary prerequisites, control comparisons, requests, responses, and proof.
 7. **Human:** write to a person, not a system
 8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; reference artifacts by path in the report body
 

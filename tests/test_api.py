@@ -72,7 +72,7 @@ class V2ApiTests(unittest.TestCase):
     @patch("app.utils.notify_finding_created")
     def test_finding_creation_persists_victory_message_and_notifies(self, notify):
         response = self._post_json("/api/v1/findings", {
-            "title": "Cross-tenant invoice access",
+            "manual_import_reason": "Synthetic test fixture", "title": "Cross-tenant invoice access",
             "target": "api.example.test",
             "severity": "high",
             "victory_message": "I swapped the tenant-scoped invoice ID and recovered another account's PDF.",
@@ -93,11 +93,30 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.get_json()["error"]["code"], "SIGNAL_PIPELINE_REQUIRED")
 
+    def test_manual_attribution_is_not_import_provenance(self):
+        payload = {"title": "Imported record", "target": "app.example.test"}
+        for reason in (None, "", "  ", True, {}):
+            for agent in ("codex", "manual", "other"):
+                response = self._post_json("/api/v1/findings", {
+                    **payload, "agent": agent, "manual_import_reason": reason,
+                })
+                self.assertEqual(response.status_code, 409)
+        created = self._post_json("/api/v1/findings", {
+            **payload, "agent": "codex", "manual_import_reason": "Historical operator-provided draft",
+        })
+        self.assertEqual(created.status_code, 201)
+        finding = self._get(f"/api/v1/findings/{created.get_json()['id']}").get_json()
+        self.assertEqual(finding["lifecycle_state"], "DRAFT")
+        self.assertIsNone(finding["current_evaluation"])
+        self.assertEqual(finding["notes"][0]["agent"], "codex")
+        self.assertIn("Historical operator-provided draft", finding["notes"][0]["content"])
+        self.assertIn("NOT VALIDATED", finding["notes"][0]["content"])
+
     def test_finding_update_rejects_invalid_program_and_allows_reassignment(self):
         original = self._post_json("/api/v1/programs", {"name": "Original Program"}).get_json()
         replacement = self._post_json("/api/v1/programs", {"name": "Replacement Program"}).get_json()
         finding = self._post_json("/api/v1/findings", {
-            "program_id": original["id"], "title": "Linked finding", "target": "app.test",
+            "program_id": original["id"], "manual_import_reason": "Synthetic test fixture", "title": "Linked finding", "target": "app.test",
         }).get_json()
         path = f"/api/v1/findings/{finding['id']}"
 
@@ -268,7 +287,7 @@ class V2ApiTests(unittest.TestCase):
         pid = program["id"]
         finding = self._post_json(
             "/api/v1/findings",
-            {"program_id": pid, "title": "Original title", "target": "app.test",
+            {"program_id": pid, "manual_import_reason": "Synthetic test fixture", "title": "Original title", "target": "app.test",
              "status": "debugging"},
         ).get_json()
         fid = finding["id"]
@@ -407,7 +426,7 @@ class V2ApiTests(unittest.TestCase):
             "/api/v1/findings",
             {
                 "program_id": pid,
-                "title": "IDOR in profile endpoint",
+                "manual_import_reason": "Synthetic test fixture", "title": "IDOR in profile endpoint",
                 "target": "api.example.test",
                 "severity": "high",
                 "status": "debugging",
@@ -439,7 +458,7 @@ class V2ApiTests(unittest.TestCase):
             "/api/v1/findings",
             {
                 "program_id": pid,
-                "title": "SQL Injection in Search",
+                "manual_import_reason": "Synthetic test fixture", "title": "SQL Injection in Search",
                 "target": "api.example.test",
                 "severity": "critical",
                 "status": "debugging",
@@ -483,12 +502,13 @@ class V2ApiTests(unittest.TestCase):
                 burn_after_reading=False
             )
             self.assertIn("# Security Research Report — SQL Injection in Search", mock_send.call_args[1]["text"])
+            self.assertIn("DRAFT — NOT VALIDATED", mock_send.call_args[1]["text"])
 
     def test_finding_detail_renders_every_component_tab(self):
         finding = self._post_json(
             "/api/v1/findings",
             {
-                "title": "Componentized finding",
+                "manual_import_reason": "Synthetic test fixture", "title": "Componentized finding",
                 "target": "app.example.test",
                 "severity": "medium",
                 "status": "debugging",

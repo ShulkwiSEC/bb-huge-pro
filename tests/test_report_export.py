@@ -96,6 +96,7 @@ class ReportExportTests(unittest.TestCase):
     def test_download_is_standalone_branded_attachment(self):
         response = self.client.get(f"/findings/{self.fid}/report.html")
         assert response.status_code == 200
+        assert "DRAFT — NOT VALIDATED" in response.get_data(as_text=True)
         assert response.mimetype == "text/html"
         assert response.headers["Content-Disposition"] == (
             f'attachment; filename="bb-huge-finding-{self.fid}-stored_xss_in_profile_bio.html"'

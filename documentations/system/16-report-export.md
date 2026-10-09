@@ -4,6 +4,23 @@ Every finding can be downloaded as one self-contained, bb-huge-branded HTML
 dossier. The in-portal Writeup tab renders with the same function, so the
 operator sees exactly what a triager will receive.
 
+Report content is submission-ready only when the latest draft has the latest,
+current `TRIAGED` evaluation from `vuln-eval-2` and the finding is still TRIAGED.
+`report_readiness()` supplies the same check to export and submission preparation.
+A replacement draft, stale evidence, or later rejection cannot reuse an older
+approval. Unvalidated HTML, shared Markdown, and portal previews display
+`DRAFT — NOT VALIDATED` with missing requirements; exporting does not validate
+or submit a finding.
+
+REST creation (`POST /api/v1/findings`) with `hypothesis_id` uses the same mandatory
+current-APPROVE gate as hypothesis promotion, regardless of caller attribution or
+legacy advisory settings. Attaching a hypothesis later uses this gate too.
+Without a hypothesis, compatibility imports must provide a nonempty
+`manual_import_reason`; it is saved in a provenance note under the caller's actual
+agent name. Such imports remain unvalidated drafts. Declaring `manual` or `other`
+alone is insufficient. Provenance is an audit trail, not proof or authorization
+to mark a report ready. The session-authenticated manual UI remains available.
+
 Prior art: `/data/Work/oh-my-ctf` challenge writeup export
 (`src/oh_my_ctf/web/writeups.py`, `templates/writeup_download.html`,
 `templates/_writeup_enhancements.html`, `tests/test_writeups.py`). The Markdown

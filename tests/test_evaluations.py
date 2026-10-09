@@ -221,6 +221,61 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(promoted.status_code, 201)
         self.assertEqual(promoted.get_json()["finding"]["status"], "debugging")
 
+    def test_rejected_promotion_cannot_be_bypassed_by_direct_creation(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        payload = {"title": "Anonymous onboarding", "target": "api.example.test",
+                   "program_id": program["id"], "hypothesis_id": hypothesis["id"],
+                   "description": "HTTP 201, registration pending", "poc": "Submit a form"}
+        for mode in ("full", "advisory", "submission", "validation"):
+            self.app.config["EVALUATION_ENFORCEMENT"] = mode
+            rejected = self.client.post(f"/api/v1/hypotheses/{hypothesis['id']}/promote",
+                                        json=payload, headers=self.headers)
+            self.assertEqual(rejected.status_code, 409)
+            for agent in ("codex", "claude", "opencode", "manual", "other"):
+                with self.subTest(mode=mode, agent=agent):
+                    response = self.client.post("/api/v1/findings", headers=self.headers,
+                        json={**payload, "agent": agent, "manual_import_reason": "Legacy import"})
+                    self.assertEqual(response.status_code, 409)
+                    self.assertEqual(response.get_json()["error"]["code"], "EVALUATION_REQUIRED")
+        from app.models import Finding
+        with self.app.app_context():
+            self.assertEqual(Finding.query.count(), 0)
+
+    def test_direct_creation_requires_current_approval_and_keeps_program_link(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        asset, endpoint, artifacts = self.prepare_validation_inputs(program["id"], hypothesis["id"])
+        approved = self.client.post("/api/v1/evaluations/run", headers=self.headers, json={
+            "hypothesis_id": hypothesis["id"], "phase": "validation",
+            "facts": self.valid_facts(asset, endpoint, artifacts),
+        })
+        self.assertEqual(approved.get_json()["decision"], "APPROVE")
+        payload = {"title": "Validated candidate", "target": "api.example.test",
+                   "agent": "codex", "hypothesis_id": hypothesis["id"]}
+        created = self.client.post("/api/v1/findings", headers=self.headers, json=payload)
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.get_json()["program_id"], program["id"])
+        self.assertEqual(created.get_json()["lifecycle_state"], "DRAFT")
+        self.client.patch(f"/api/v1/hypotheses/{hypothesis['id']}", headers=self.headers,
+                          json={"impact_hypothesis": "Changed, unvalidated consequence"})
+        stale = self.client.post("/api/v1/findings", headers=self.headers, json=payload)
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(stale.get_json()["error"]["code"], "EVALUATION_REQUIRED")
+
+    def test_import_cannot_attach_an_unvalidated_hypothesis_later(self):
+        program = self.create_program()
+        hypothesis = self.create_hypothesis(program["id"])
+        created = self.client.post("/api/v1/findings", headers=self.headers, json={
+            "title": "Legacy record", "target": "api.example.test", "program_id": program["id"],
+            "manual_import_reason": "Historical operator-provided draft", "agent": "codex",
+        }).get_json()
+        response = self.client.patch(f"/api/v1/findings/{created['id']}", headers=self.headers,
+                                     json={"hypothesis_id": hypothesis["id"]})
+        self.assertEqual(response.status_code, 409)
+        saved = self.client.get(f"/api/v1/findings/{created['id']}", headers=self.headers).get_json()
+        self.assertIsNone(saved["hypothesis_id"])
+
     def test_submission_readiness_is_bound_to_the_exact_draft(self):
         program, finding, asset, endpoint, artifacts = self.approve_and_promote()
         script = self.client.post(
@@ -423,21 +478,6 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(response.get_json()["decision"], "APPROVE")
         self.assertEqual(response.get_json()["evaluator"]["type"], "deterministic")
 
-    def test_advisory_mode_records_without_blocking(self):
-        self.app.config["EVALUATION_ENFORCEMENT"] = "advisory"
-        program = self.create_program()
-        hypothesis = self.create_hypothesis(program["id"])
-        # Rollout flags no longer weaken the shared terminal-state gate.
-        promoted = self.client.post(
-            f"/api/v1/hypotheses/{hypothesis['id']}/promote",
-            json={"target": "api.example.test"}, headers=self.headers)
-        self.assertEqual(promoted.status_code, 201)
-        finding_id = promoted.get_json()["finding"]["id"]
-        confirmed = self.client.patch(
-            f"/api/v1/findings/{finding_id}/status",
-            json={"status": "confirmed"}, headers=self.headers)
-        self.assertEqual(confirmed.status_code, 409)
-
     def test_demonstrated_behavior_without_consequence_needs_validation(self):
         program = self.create_program()
         hypothesis = self.create_hypothesis(program["id"])
@@ -509,28 +549,6 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         )
         self.assertEqual(bad.status_code, 400)
 
-    def test_gates_enable_separately(self):
-        program = self.create_program()
-
-        # submission-only: promotion is open, confirmation is gated.
-        self.app.config["EVALUATION_ENFORCEMENT"] = "submission"
-        hyp = self.create_hypothesis(program["id"])
-        promoted = self.client.post(
-            f"/api/v1/hypotheses/{hyp['id']}/promote",
-            json={"target": "api.example.test"}, headers=self.headers)
-        self.assertEqual(promoted.status_code, 201)
-        blocked = self.client.patch(
-            f"/api/v1/findings/{promoted.get_json()['finding']['id']}/status",
-            json={"status": "confirmed"}, headers=self.headers)
-        self.assertEqual(blocked.status_code, 409)
-
-        # validation-only: promotion is gated.
-        self.app.config["EVALUATION_ENFORCEMENT"] = "validation"
-        hyp2 = self.create_hypothesis(program["id"])
-        gated = self.client.post(
-            f"/api/v1/hypotheses/{hyp2['id']}/promote",
-            json={"target": "api.example.test"}, headers=self.headers)
-        self.assertEqual(gated.status_code, 409)
 
 
 if __name__ == "__main__":
