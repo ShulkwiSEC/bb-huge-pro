@@ -3,7 +3,7 @@
 This harness is optimized for battlefield use: one mission, one scope, one proof path, and clean handoff. The source-of-truth remains `.claude/`; `.codex/` and `.opencode/` are generated from it.
 
 ## Platforms & report style
-Two platforms in use. Pick style by where the report goes:
+Pick style by where the report goes (full routing list in `.claude/rules/reporting.md`):
 
 - **Bugbounty.sa** — NOT Markdown. Report fields are a Quill rich-text editor
   storing HTML; pasted Markdown renders as literal `**asterisks**`. Write the
@@ -15,8 +15,14 @@ Two platforms in use. Pick style by where the report goes:
   Load `.claude/references/report-style-bugbountysa.txt` before writing.
 - **HackerOne** — Markdown IS supported; use it. Load
   `.claude/references/report-style-hackerone.md` before writing.
+- **Inspectiv** — Markdown IS supported. Severity is triage-assigned (two-tier:
+  Inspectiv then the customer), so there is no severity field — demonstrate impact.
+  PoC must be a demonstrated video + screenshots + exploit code. Send
+  `X-Inspectiv-Tester: <username>` on every testing request (missing it voids bounty
+  eligibility) and stay ≤10 req/s. Load
+  `.claude/references/report-style-inspectiv.md` before writing.
 
-Both: PoC/exploit code is mandatory, one vuln per report, no raw scanner
+All: PoC/exploit code is mandatory, one vuln per report, no raw scanner
 output as the body, must show impact on the in-scope asset.
 
 ## Memory & token discipline

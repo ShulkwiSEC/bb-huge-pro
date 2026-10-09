@@ -60,6 +60,8 @@ Before testing or writing, read:
     `.opencode/skills/bb-huge/references/intigriti-report-writing.md`
   - YesWeHack: `.opencode/references/report-style-yeswehack.md` (plus the official
     `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
+  - Inspectiv: `.opencode/references/report-style-inspectiv.md` (Markdown supported;
+    severity is triage-assigned, PoC video+screenshots+code mandatory, two-tier triage)
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the
     program policy before choosing a format. Never guess from a generic template.
