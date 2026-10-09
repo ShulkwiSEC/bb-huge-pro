@@ -1,0 +1,245 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1791562538247,
+  "projectRoot": "/data/Work/bb-huge",
+  "techStack": {
+    "languages": [
+      {
+        "name": "Python",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "requirements.txt"
+        ]
+      }
+    ],
+    "frameworks": [],
+    "packageManager": "pip",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": "snake_case",
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "app",
+      "assets",
+      "docs",
+      "scripts",
+      "tests"
+    ],
+    "gitBranches": {
+      "defaultBranch": "main",
+      "branchingStrategy": null
+    }
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "__pycache__": {
+      "path": "__pycache__",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1791562538234,
+      "keyFiles": [
+        "config.cpython-312.pyc"
+      ]
+    },
+    "app": {
+      "path": "app",
+      "purpose": "Application code",
+      "fileCount": 8,
+      "lastAccessed": 1791562538235,
+      "keyFiles": [
+        "__init__.py",
+        "inspectiv.py",
+        "migrations.py",
+        "models.py",
+        "reports.py"
+      ]
+    },
+    "assets": {
+      "path": "assets",
+      "purpose": "Static assets",
+      "fileCount": 0,
+      "lastAccessed": 1791562538236,
+      "keyFiles": []
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 0,
+      "lastAccessed": 1791562538238,
+      "keyFiles": []
+    },
+    "documentations": {
+      "path": "documentations",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1791562538239,
+      "keyFiles": [
+        "hunter-guide.md"
+      ]
+    },
+    "graphify-out": {
+      "path": "graphify-out",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1791562538239,
+      "keyFiles": [
+        "graph.json",
+        "manifest.json"
+      ]
+    },
+    "instance": {
+      "path": "instance",
+      "purpose": null,
+      "fileCount": 16,
+      "lastAccessed": 1791562538240,
+      "keyFiles": [
+        "bb_huge.db",
+        "bb_huge.db-shm",
+        "bb_huge.db-wal",
+        "bb_huge.db.dockersnapshot-20260911-001212",
+        "bb_huge.db.hostbak-20260911-001212"
+      ]
+    },
+    "mcp_servers": {
+      "path": "mcp_servers",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1791562538240,
+      "keyFiles": []
+    },
+    "memory": {
+      "path": "memory",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1791562538240,
+      "keyFiles": [
+        "MEMORY.md",
+        "programs.md",
+        "rebuild.sh"
+      ]
+    },
+    "programs": {
+      "path": "programs",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1791562538241,
+      "keyFiles": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md"
+      ]
+    },
+    "scripts": {
+      "path": "scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 23,
+      "lastAccessed": 1791562538241,
+      "keyFiles": [
+        "bb-context",
+        "bb-patterns",
+        "bb_gym.py",
+        "bb_train.py",
+        "benchmark_portal.py"
+      ]
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 39,
+      "lastAccessed": 1791562538241,
+      "keyFiles": [
+        "findings_design_fixture.py",
+        "findings_list.browser.js",
+        "test_api.py",
+        "test_bb_gym.py",
+        "test_bb_recon_cli.py"
+      ]
+    },
+    "app/routes": {
+      "path": "app/routes",
+      "purpose": "Route handlers",
+      "fileCount": 7,
+      "lastAccessed": 1791562538245,
+      "keyFiles": [
+        "__init__.py",
+        "api.py",
+        "auth.py"
+      ]
+    },
+    "app/services": {
+      "path": "app/services",
+      "purpose": "Business logic services",
+      "fileCount": 8,
+      "lastAccessed": 1791562538245,
+      "keyFiles": [
+        "__init__.py",
+        "context_assembly.py",
+        "cve_lookup.py"
+      ]
+    },
+    "app/static": {
+      "path": "app/static",
+      "purpose": "Static files",
+      "fileCount": 7,
+      "lastAccessed": 1791562538246,
+      "keyFiles": [
+        "apple-touch-icon.png",
+        "favicon-96x96.png",
+        "favicon.ico"
+      ]
+    },
+    "assets/scripts": {
+      "path": "assets/scripts",
+      "purpose": "Build/utility scripts",
+      "fileCount": 3,
+      "lastAccessed": 1791562538246,
+      "keyFiles": [
+        "bb-install-tools.sh",
+        "update-skills.ps1",
+        "update-skills.sh"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "scripts/sync_codex_harness.py",
+      "accessCount": 7,
+      "lastAccessed": 1791563235913,
+      "type": "file"
+    },
+    {
+      "path": "scripts/sync_opencode_harness.py",
+      "accessCount": 3,
+      "lastAccessed": 1791563155742,
+      "type": "file"
+    },
+    {
+      "path": ".claude/provider-contexts/orchestrator.md",
+      "accessCount": 2,
+      "lastAccessed": 1791563140350,
+      "type": "file"
+    },
+    {
+      "path": ".claude/provider-contexts/opencode-modes/bb-huge.md",
+      "accessCount": 1,
+      "lastAccessed": 1791562766967,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}
