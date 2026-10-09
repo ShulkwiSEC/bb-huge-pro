@@ -1207,3 +1207,153 @@ def delete_recon(rid):
     db.session.commit()
     flash("Recon entry deleted.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#" + _recon_tab(r.category))
+
+
+def _sync_inspectiv_assets(program, scope_in_text):
+    """Upsert one Asset per in-scope domain for a synced Inspectiv program."""
+    seen = {a.identifier: a for a in program.assets}
+    count = 0
+    for line in (scope_in_text or "").splitlines():
+        domain = line.strip()
+        if not domain:
+            continue
+        kind = "subdomain" if domain.count(".") > 1 else "domain"
+        existing = seen.get(domain)
+        if existing:
+            if not existing.active:
+                existing.active = True
+                existing.deprecated_at = None
+            continue
+        db.session.add(Asset(
+            program_id=program.id,
+            kind=kind,
+            identifier=domain,
+            environment="prod",
+            notes="Imported from Inspectiv program scope",
+            active=True,
+        ))
+        count += 1
+    return count
+
+
+# ── Inspectiv program sync ────────────────────────────────────────────────────
+
+
+@programs_bp.route("/programs/sync/inspectiv", methods=["POST"])
+@login_required
+def sync_inspectiv():
+    """Pull every Inspectiv program (and its scope) into local Program rows.
+
+    Upsert key: program name. A same-named program on another platform is left
+    untouched and reported as skipped. Runs a couple of requests per program
+    (~10-20 s for the full catalog); scope_in is refreshed on re-sync.
+    """
+    import time as _time
+
+    from .. import inspectiv as inspectiv_api
+    from ..workspaces import ensure_program_workspace
+
+    try:
+        summaries = list(inspectiv_api.iter_all_programs())
+    except inspectiv_api.InspectivError as e:
+        flash(str(e), "error")
+        return redirect(url_for("programs.list_programs"))
+
+    def listing_name(row):
+        """Program name = listing title without the '(Updated …)' suffix;
+        company_name is only the parent org (Razer has 7 distinct programs)."""
+        import re as _re
+
+        title = _re.sub(r"\s*\(Updated[^)]*\)\s*$", "", (row.get("title") or "").strip())
+        return title or (row.get("company_name") or "").strip()
+
+    created = updated = skipped = failed = 0
+    for row in summaries:
+        name = listing_name(row)
+        uuid = row.get("uuid") or ""
+        if not name or not uuid:
+            continue
+
+        existing = Program.query.filter_by(name=name).first()
+        if existing and (existing.platform or "").lower() != "inspectiv":
+            skipped += 1
+            continue
+
+        scope_in = ""
+        detail = {}
+        try:
+            detail = inspectiv_api.get_program_detail(uuid)
+            scope_in = "\n".join(detail.get("domains") or [])
+        except inspectiv_api.InspectivError:
+            failed += 1  # still record the program, just without scope
+        _time.sleep(0.12)  # stay under the 10 req/s cap
+
+        payout = detail.get("payout_range") or row.get("payout_range") or ""
+        notes = (
+            f"Inspectiv UUID: {uuid}\n"
+            f"Company: {row.get('company_name')}\n"
+            f"Listing: {row.get('title')}\n"
+            f"Payout range: {payout}\n"
+            f"Status: {row.get('status')}\n"
+            f"Bounties — critical {detail.get('critical')} / high {detail.get('high')}"
+            f" / medium {detail.get('medium')} / low {detail.get('low')}"
+        )
+        program_url = f"https://app.inspectiv.com/programs/{uuid}"
+        summary = (row.get("short_description") or "").strip()
+
+        if existing:
+            existing.program_url = program_url
+            existing.scope_in = scope_in
+            existing.summary = summary
+            existing.notes = notes
+            existing.active = bool(row.get("active")) and not row.get("frozen")
+            _sync_inspectiv_assets(existing, scope_in)
+            updated += 1
+            continue
+
+        program = Program(
+            name=name,
+            workspace_slug=choose_sync_workspace_slug(name),
+            platform="Inspectiv",
+            program_url=program_url,
+            scope_in=scope_in,
+            summary=summary,
+            notes=notes,
+            active=bool(row.get("active")) and not row.get("frozen"),
+        )
+        db.session.add(program)
+        try:
+            db.session.commit()
+            _sync_inspectiv_assets(program, scope_in)
+            ensure_program_workspace(program)
+            created += 1
+        except Exception:
+            db.session.rollback()
+            failed += 1
+
+    db.session.commit()
+    flash(
+        f"Inspectiv sync: {created} new, {updated} updated, "
+        f"{skipped} skipped (name used by another platform), {failed} failed.",
+        "success" if not failed else "error",
+    )
+    return redirect(url_for("programs.list_programs"))
+
+
+def choose_sync_workspace_slug(name):
+    """Unique kebab slug for a synced program (falls back to -2, -3, …)."""
+    from ..workspaces import choose_workspace_slug
+
+    base = slugify_sync(name) or "inspectiv-program"
+    candidate = base
+    n = 2
+    while Program.query.filter_by(workspace_slug=candidate).first():
+        candidate = f"{base}-{n}"
+        n += 1
+    return candidate
+
+
+def slugify_sync(name):
+    import re as _re
+
+    return _re.sub(r"-{2,}", "-", _re.sub(r"[^a-z0-9]+", "-", name.lower())).strip("-")

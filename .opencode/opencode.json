@@ -99,6 +99,16 @@
         "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"
       ],
       "enabled": true
+    },
+    "inspectiv": {
+      "type": "local",
+      "comment": "In-repo Inspectiv MCP (mcp_servers/inspectiv-mcp): programs, scopes, submissions. Needs INSPECTIV_API_TOKEN.",
+      "command": [
+        "/usr/bin/zsh",
+        "-fc",
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py inspectiv"
+      ],
+      "enabled": true
     }
   },
   "lsp": false,
