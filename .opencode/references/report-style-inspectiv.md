@@ -79,7 +79,7 @@ and **unvalidated automated-scanner output**. Confidentiality: never publish or 
 finding outside the Inspectiv platform.
 
 ## Testing conduct (enforced — affects eligibility)
-- **`X-Inspectiv-Tester: <your-username>` header on EVERY testing request.** Testing
+- **`X-Inspectiv-Tester: shulkwisec` header on EVERY testing request** (this operator's tester username is `shulkwisec`). Testing
   without it can make an otherwise valid report **ineligible for a bounty**.
 - Rate limit ≤ **10 req/s**, no sustained bursts > 10s; no high-volume traffic.
 - Do not create, delete, or mass-modify records; use a sandbox org when one exists; never

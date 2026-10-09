@@ -18,8 +18,8 @@ Pick style by where the report goes (full routing list in `.claude/rules/reporti
 - **Inspectiv** — Markdown IS supported. Severity is triage-assigned (two-tier:
   Inspectiv then the customer), so there is no severity field — demonstrate impact.
   PoC must be a demonstrated video + screenshots + exploit code. Send
-  `X-Inspectiv-Tester: <username>` on every testing request (missing it voids bounty
-  eligibility) and stay ≤10 req/s. Load
+  `X-Inspectiv-Tester: shulkwisec` on every testing request (this operator's tester
+  username; missing it voids bounty eligibility) and stay ≤10 req/s. Load
   `.claude/references/report-style-inspectiv.md` before writing.
 
 All: PoC/exploit code is mandatory, one vuln per report, no raw scanner

@@ -69,8 +69,9 @@ Conduct. Extract, because these vary PER PROGRAM:
 - **Scope asset table** — the real in-scope list, each with its tier and auth
   category (Black Box = self-signup allowed / Authenticated = request creds /
   Unauthenticated). A `*.x` row is a true wildcard; specific hosts are not.
-- **RoE** — `X-Inspectiv-Tester: {username}` header is ALWAYS required. **VPN is
-  per-program**: some (BigCommerce) mandate the Inspectiv US VPN + a fixed source
+- **RoE** — `X-Inspectiv-Tester: {username}` header is ALWAYS required. For this
+  operator/machine the username is **`shulkwisec`** (fill the header concretely,
+  not with the placeholder). **VPN is per-program**: some (BigCommerce) mandate the Inspectiv US VPN + a fixed source
   IP and US-only traffic; others (ftrack) have no VPN at all. Record which.
 - **Self-signup** — most programs are authenticated-only (creds via
   `programs@inspectiv.com`, subject "<Program> Credentials Request"). When signup
