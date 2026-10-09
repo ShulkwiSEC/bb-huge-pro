@@ -30,7 +30,7 @@ from ..models import (
     AGENTS,
     FIELDS,
 )
-from ..reports import bugbounty_sa_fields, render_report
+from ..reports import bugbounty_sa_fields, finding_markdown, render_report
 from .auth import login_required
 from ..ui_fragments import requested_fragment, fragment_response
 
@@ -383,6 +383,18 @@ def download_report(fid):
         headers={"Content-Disposition": f'attachment; filename="bb-huge-finding-{finding.id}-{slug}.html"'},
     )
 
+
+@findings_bp.route("/findings/<int:fid>/report.md")
+@login_required
+def download_report_md(fid):
+    finding = Finding.query.get_or_404(fid)
+    markdown_report = finding_markdown(finding, generated_at=datetime.now(timezone.utc))
+    slug = secure_filename(finding.title.lower())[:60] or "report"
+    return Response(
+        markdown_report,
+        mimetype="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="bb-huge-finding-{finding.id}-{slug}.md"'},
+    )
 
 @findings_bp.route("/findings/<int:fid>/share", methods=["POST"])
 @login_required

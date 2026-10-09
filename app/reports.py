@@ -4,6 +4,7 @@ Ported from oh-my-ctf's writeup renderer. Findings routinely carry raw XSS
 payloads, so the rendered HTML is sanitized before it reaches any browser.
 """
 
+from datetime import datetime, timezone
 from html import escape
 
 import markdown
@@ -102,6 +103,48 @@ def bugbounty_sa_fields(source: str) -> list[dict]:
             ),
         })
     return fields
+
+
+def finding_markdown(finding, generated_at=None) -> str:
+    """Assemble a portable, paste-ready Markdown report from a finding.
+
+    Returns raw Markdown source (not HTML): description and poc are already
+    Markdown, so they pass through verbatim for HackerOne/Intigriti/etc.
+    """
+    def _fact(label, value):
+        return (label, value) if value not in (None, "") else None
+
+    cvss = f"{finding.cvss:.1f}" if finding.cvss is not None else None
+    facts = [
+        _fact("Severity", finding.severity),
+        _fact("Status", finding.status),
+        _fact("CWE", finding.cwe),
+        _fact("CVSS", cvss),
+        _fact("Target", finding.target),
+        _fact("Program", finding.program.name if finding.program else None),
+        _fact("Platform", finding.platform),
+        _fact("Researcher", finding.agent),
+        _fact("Confidence", finding.confidence),
+        _fact("Discovered", finding.created_at.strftime("%Y-%m-%d") if finding.created_at else None),
+        _fact("Updated", finding.updated_at.strftime("%Y-%m-%d") if finding.updated_at else None),
+        _fact("Tags", ", ".join(finding.tags) if finding.tags else None),
+    ]
+    lines = [f"# {finding.title}", ""]
+    lines.append("| Field | Value |")
+    lines.append("|---|---|")
+    for label, value in (f for f in facts if f):
+        lines.append(f"| {label} | {str(value).replace('|', '\\|')} |")
+    lines.append("")
+    if finding.description:
+        lines += ["## Description", "", finding.description.rstrip(), ""]
+    if finding.poc:
+        lines += ["## Proof of Concept", "", finding.poc.rstrip(), ""]
+    if not finding.description and not finding.poc:
+        lines += ["_No description or proof of concept has been recorded for this finding._", ""]
+    stamp = (generated_at or datetime.now(timezone.utc)).strftime("%Y-%m-%d %H:%M UTC")
+    lines += ["---", "", f"Finding #{finding.id} · Generated {stamp} by bb-huge · "
+              "Confidential — share only with the program's triage team."]
+    return "\n".join(lines) + "\n"
 
 
 def render_report(source: str) -> str:

@@ -120,6 +120,41 @@ class ReportExportTests(unittest.TestCase):
         assert self.client.get(f"/findings/{self.fid}/report.html").status_code in (302, 401)
 
 
+    def test_markdown_export_is_paste_ready_attachment(self):
+        response = self.client.get(f"/findings/{self.fid}/report.md")
+        assert response.status_code == 200
+        assert response.mimetype == "text/markdown"
+        assert response.headers["Content-Disposition"] == (
+            f'attachment; filename="bb-huge-finding-{self.fid}-stored_xss_in_profile_bio.md"'
+        )
+        body = response.get_data(as_text=True)
+        assert body.startswith("# Stored XSS in /profile <bio>")
+        assert "| Severity | high |" in body and "| CVSS | 8.1 |" in body
+        assert "## Description" in body and "## Proof of Concept" in body
+        assert "```html" in body  # poc markdown is emitted raw, not rendered
+        assert f"Finding #{self.fid} \u00b7 Generated" in body or "by bb-huge" in body
+
+    def test_markdown_builder_handles_pipe_and_missing_fields(self):
+        from app.reports import finding_markdown
+        with self.app.app_context():
+            finding = Finding(title="Weird | title", target="t.test", severity="low")
+            db.session.add(finding)
+            db.session.commit()
+            md = finding_markdown(finding)
+        assert md.startswith("# Weird | title")
+        assert "| Weird \\| title |" not in md  # title heading is not a table cell
+        assert "no description or proof of concept" in md.lower()
+
+    def test_detail_page_links_markdown_export(self):
+        page = self.client.get(f"/findings/{self.fid}").get_data(as_text=True)
+        assert f'href="/findings/{self.fid}/report.md"' in page
+        assert f'data-copy-md="/findings/{self.fid}/report.md"' in page
+
+    def test_markdown_export_requires_login(self):
+        with self.client.session_transaction() as session:
+            session.clear()
+        assert self.client.get(f"/findings/{self.fid}/report.md").status_code in (302, 401)
+
 if __name__ == "__main__":
     unittest.main()
 
