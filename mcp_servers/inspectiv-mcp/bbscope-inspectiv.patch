@@ -1,0 +1,221 @@
+diff --git a/cmd/poll_inspectiv.go b/cmd/poll_inspectiv.go
+new file mode 100644
+index 0000000..1c9dcd1
+--- /dev/null
++++ b/cmd/poll_inspectiv.go
+@@ -0,0 +1,32 @@
++package cmd
++
++import (
++	"github.com/spf13/cobra"
++	"github.com/sw33tLie/bbscope/v2/pkg/platforms"
++	inspectivplatform "github.com/sw33tLie/bbscope/v2/pkg/platforms/inspectiv"
++	"github.com/sw33tLie/bbscope/v2/pkg/whttp"
++)
++
++// poll inspectiv: Inspectiv bug bounty platform (api.bounty.inspectiv.com)
++var pollInspectivCmd = &cobra.Command{
++	Use:   "inspectiv",
++	Short: "Poll Inspectiv programs",
++	RunE: func(cmd *cobra.Command, _ []string) error {
++		token, _ := cmd.Flags().GetString("token") // Token is CLI-only, not from config
++		proxy, _ := rootCmd.Flags().GetString("proxy")
++		if proxy != "" {
++			whttp.SetupProxy(proxy)
++		}
++
++		poller := inspectivplatform.NewPoller(token)
++		if err := poller.Authenticate(cmd.Context(), platforms.AuthConfig{Token: token, Proxy: proxy}); err != nil {
++			return err
++		}
++		return runPollWithPollers(cmd, []platforms.PlatformPoller{poller})
++	},
++}
++
++func init() {
++	pollCmd.AddCommand(pollInspectivCmd)
++	pollInspectivCmd.Flags().StringP("token", "t", "", "Inspectiv researcher API token (app.inspectiv.com Settings → API Token)")
++}
+diff --git a/pkg/platforms/inspectiv/poller.go b/pkg/platforms/inspectiv/poller.go
+new file mode 100644
+index 0000000..dabee7e
+--- /dev/null
++++ b/pkg/platforms/inspectiv/poller.go
+@@ -0,0 +1,177 @@
++package inspectiv
++
++import (
++	"context"
++	"fmt"
++	"slices"
++	"strconv"
++	"strings"
++
++	"github.com/sw33tLie/bbscope/v2/pkg/platforms"
++	"github.com/sw33tLie/bbscope/v2/pkg/scope"
++	"github.com/sw33tLie/bbscope/v2/pkg/whttp"
++	"github.com/tidwall/gjson"
++)
++
++const (
++	apiBaseURL   = "https://api.bounty.inspectiv.com/api"
++	appBaseURL   = "https://app.inspectiv.com/programs/"
++	listPageSize = 25
++)
++
++type Poller struct {
++	token  string
++	bbpSet map[string]bool // tracks which program UUIDs pay bounties
++}
++
++func NewPoller(token string) *Poller {
++	return &Poller{token: token, bbpSet: map[string]bool{}}
++}
++
++func (p *Poller) Name() string { return "inspectiv" }
++
++// Authenticate requires a researcher API token from the Inspectiv dashboard
++// (Settings -> API Token); the API answers 401 to unauthenticated requests.
++func (p *Poller) Authenticate(ctx context.Context, cfg platforms.AuthConfig) error {
++	if cfg.Token == "" {
++		return fmt.Errorf("an Inspectiv API token is required (get yours from app.inspectiv.com Settings → API Token)")
++	}
++	p.token = cfg.Token
++	return nil
++}
++
++func (p *Poller) authHeaders() []whttp.WHTTPHeader {
++	return []whttp.WHTTPHeader{{Name: "Authorization", Value: "Token " + p.token}}
++}
++
++// payoutRangeMax parses "0 - 500" into 500.
++func payoutRangeMax(payoutRange string) float64 {
++	parts := strings.Split(payoutRange, "-")
++	if len(parts) < 2 {
++		return 0
++	}
++	max, err := strconv.ParseFloat(strings.TrimSpace(parts[len(parts)-1]), 64)
++	if err != nil {
++		return 0
++	}
++	return max
++}
++
++func (p *Poller) ListProgramHandles(ctx context.Context, opts platforms.PollOptions) ([]string, error) {
++	p.bbpSet = map[string]bool{}
++
++	private := "false"
++	if opts.PrivateOnly {
++		private = "true"
++	}
++
++	var handles []string
++	page := 1
++	totalPages := 1
++
++	for page <= totalPages {
++		res, err := whttp.SendHTTPRequest(&whttp.WHTTPReq{
++			Method:  "GET",
++			URL:     fmt.Sprintf("%s/programs/short-list/?page=%d&search=&all=true&private=%s&favorites=false", apiBaseURL, page, private),
++			Headers: p.authHeaders(),
++		}, nil)
++		if err != nil {
++			return nil, err
++		}
++		if res.StatusCode == 401 {
++			return nil, fmt.Errorf("authentication failed (HTTP 401): check your Inspectiv API token")
++		}
++		if res.StatusCode != 200 {
++			return nil, fmt.Errorf("short-list request failed with status code %d", res.StatusCode)
++		}
++
++		data := gjson.GetMany(res.BodyString, "results.#.uuid", "results.#.active", "results.#.frozen", "results.#.payout_range")
++		uuids := data[0].Array()
++		active := data[1].Array()
++		frozen := data[2].Array()
++		payouts := data[3].Array()
++
++		for i := range uuids {
++			if !active[i].Bool() || frozen[i].Bool() {
++				continue
++			}
++			isBBP := payoutRangeMax(payouts[i].Str) > 0
++			if opts.BountyOnly && !isBBP {
++				continue
++			}
++			uuid := uuids[i].Str
++			handles = append(handles, uuid)
++			if isBBP {
++				p.bbpSet[uuid] = true
++			}
++		}
++
++		totalPages = int(gjson.Get(res.BodyString, "total_pages").Int())
++		page++
++	}
++
++	return handles, nil
++}
++
++// categorize maps an Inspectiv scope entry onto bbscope's unified categories.
++func categorize(target string) string {
++	switch {
++	case strings.Contains(target, "*"):
++		return "wildcard"
++	case strings.HasPrefix(target, "http://"), strings.HasPrefix(target, "https://"):
++		return "url"
++	case strings.Contains(target, "/"):
++		return "cidr"
++	default:
++		return "url" // bare domain / host: web target
++	}
++}
++
++func (p *Poller) FetchProgramScope(ctx context.Context, handle string, opts platforms.PollOptions) (scope.ProgramData, error) {
++	pData := scope.ProgramData{Url: appBaseURL + handle}
++
++	res, err := whttp.SendHTTPRequest(&whttp.WHTTPReq{
++		Method:  "GET",
++		URL:     fmt.Sprintf("%s/programs/%s/", apiBaseURL, handle),
++		Headers: p.authHeaders(),
++	}, nil)
++	if err != nil {
++		return pData, err
++	}
++	if res.StatusCode != 200 {
++		return pData, fmt.Errorf("program detail request failed with status code %d", res.StatusCode)
++	}
++
++	description := gjson.Get(res.BodyString, "short_description").Str
++
++	// The bounty table in the detail response is authoritative for BBP status.
++	isBBP := p.bbpSet[handle]
++	if !isBBP {
++		for _, tier := range []string{"critical", "high", "medium", "low"} {
++			if gjson.Get(res.BodyString, tier).Float() > 0 {
++				isBBP = true
++				break
++			}
++		}
++	}
++
++	selectedCategories := scope.GetAllStringsForCategories(opts.Categories)
++
++	for _, domain := range gjson.Get(res.BodyString, "domains").Array() {
++		target := domain.Str
++		category := categorize(target)
++
++		if selectedCategories != nil && !slices.Contains(selectedCategories, category) {
++			continue
++		}
++
++		pData.InScope = append(pData.InScope, scope.ScopeElement{
++			Target:      target,
++			Description: description,
++			Category:    category,
++			IsBBP:       isBBP,
++		})
++	}
++
++	return pData, nil
++}

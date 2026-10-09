@@ -923,3 +923,82 @@ def _handle_artifacts(finding):
                 media_type=f.mimetype,
             )
             db.session.add(artifact)
+
+
+# ── Inspectiv report submission ───────────────────────────────────────────────
+
+
+@findings_bp.route("/findings/<int:fid>/inspectiv/programs")
+@login_required
+def inspectiv_programs(fid):
+    """Program picker data for the Submit-to-Inspectiv modal (proxied server-side
+    so the API token never reaches the browser)."""
+    from .. import inspectiv as inspectiv_api
+
+    Finding.query.get_or_404(fid)
+    try:
+        programs, meta = inspectiv_api.list_programs(
+            search=request.args.get("search", "").strip()
+        )
+    except inspectiv_api.InspectivError as e:
+        return jsonify({"error": str(e)}), e.status_code or 502
+    return jsonify({"programs": programs, "meta": meta})
+
+
+@findings_bp.route("/findings/<int:fid>/inspectiv/submit", methods=["POST"])
+@login_required
+def inspectiv_submit(fid):
+    """Submit this finding as a report to an Inspectiv program.
+
+    Body (JSON): program_uuid, title + optional report fields; dry_run=true
+    previews the exact payload without sending anything to Inspectiv.
+    """
+    from .. import inspectiv as inspectiv_api
+
+    finding = Finding.query.get_or_404(fid)
+    data = request.get_json(silent=True) or {}
+    program_uuid = (data.get("program_uuid") or "").strip()
+    title = (data.get("title") or "").strip()
+    dry_run = bool(data.get("dry_run"))
+    if not program_uuid or not title:
+        return jsonify({"error": "A program and a title are required."}), 400
+    if finding.inspectiv_submission_uuid and not dry_run:
+        return jsonify(
+            {
+                "error": (
+                    "This finding was already submitted to Inspectiv "
+                    f"({finding.inspectiv_submission_uuid})."
+                )
+            }
+        ), 409
+
+    vuln_types = data.get("vulnerability_types")
+    if isinstance(vuln_types, str):
+        vuln_types = [t.strip() for t in vuln_types.split(",") if t.strip()]
+
+    payload = {
+        "program_uuid": program_uuid,
+        "title": title,
+        "description": data.get("description"),
+        "details": data.get("details"),
+        "steps_to_reproduce": data.get("steps_to_reproduce"),
+        "remediation": data.get("remediation"),
+        "references": data.get("references"),
+        "vulnerable_location": data.get("vulnerable_location"),
+        "domain": data.get("domain"),
+        "vulnerability_types": vuln_types,
+    }
+    try:
+        result = inspectiv_api.submit_report(payload, dry_run)
+    except inspectiv_api.InspectivError as e:
+        return jsonify({"error": str(e)}), e.status_code or 502
+
+    if not dry_run:
+        finding.inspectiv_submission_uuid = str(result.get("submission_uuid") or "")
+        finding.inspectiv_submitted_at = datetime.now(timezone.utc)
+        if finding.status in ("discovered", "debugging", "confirmed"):
+            finding.status = "reported"
+        finding.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
+        result["finding_status"] = finding.status
+    return jsonify(result)

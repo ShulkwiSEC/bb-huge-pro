@@ -34,6 +34,7 @@ download_archive() {  # github repo dir
 clone https://github.com/sebastianolaru3008/yeswehack-mcp yeswehack-mcp
 clone https://github.com/0x1337c0d3/Bugcrowd-MCP       bugcrowd-mcp
 clone https://github.com/jdc94/mcp-intigriti-server    intigriti-mcp
+# inspectiv-mcp is authored in-repo (mcp_servers/inspectiv-mcp) — no clone needed
 download_archive PatrikFehrenbach/h1-brain             h1-brain
 
 echo "== pre-warming YesWeHack deps (uv --locked)"

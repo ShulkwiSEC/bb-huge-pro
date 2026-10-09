@@ -49,6 +49,10 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 command = "/usr/bin/zsh"
 args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"]
 
+[mcp_servers.inspectiv]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py inspectiv"]
+
 [shell_environment_policy.set]
 USE_OMX_EXPLORE_CMD = "0"
 
