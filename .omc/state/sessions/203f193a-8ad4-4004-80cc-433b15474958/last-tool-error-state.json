@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"git commit -q -F - <<'EOF' && echo \\\"=== committed ===\\\" && git log --oneline -1\\nSingle-source the lead-orchestrator persona across all three providers\\n\\nRename .claude/provider-contexts...",
+  "error": "Exit code 1\n/data/Work/bb-huge/.venv/bin/python: No module named pytest",
+  "timestamp": "2026-10-09T21:37:48.807Z",
+  "retry_count": 1
+}
