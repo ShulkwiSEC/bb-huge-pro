@@ -150,9 +150,10 @@ and exact next action; use native Goal mode only when the operator requests a go
 
 ## Reference map
 
-All paths below are rewritten to the generated OpenCode harness. Load the reference
-for the next decision; do not paste entire libraries or private target transcripts.
-The shared lead contract appended below names the mandatory startup rules.
+All paths below name the active provider harness (each provider adapter rewrites
+`.opencode/` to its own namespace). Load the reference for the next decision; do not
+paste entire libraries or private target transcripts. The shared lead contract
+names the mandatory startup rules.
 
 | Need | Reference |
 |---|---|
