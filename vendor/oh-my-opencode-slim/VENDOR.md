@@ -4,6 +4,29 @@
 - **Commit**: `43791019a2618566ac904776178b93b1e173e2c7` (2026-10-09, "perf(council): first-hit injection + terse block + 5-language triggers (#1497)")
 - **License**: MIT (c) 2025 — see `LICENSE` in this directory, copied verbatim.
 - **Fetched**: 2026-10-10, via `git clone --depth 1` of the upstream repo.
+- **Baseline-role audit (per the operator's "inspect before changing" instruction)**:
+  at this commit, `src/agents/` defines exactly six specialist roles —
+  `explorer`, `librarian`, `oracle`, `designer`, `fixer`, `observer` — plus a
+  non-role `orchestrator`/`council`/`councillor`/`council-agents` dispatch
+  layer. **No `Dreamer` role exists in this codebase at this commit** (grepped
+  `src/agents/`, `src/config/agent-roles.ts`, and the full repo for
+  `[Dd]reamer`: no hits). The closest conceptual match for "creative
+  hypothesis generation" is `oracle` (strategic advisor) or `observer`
+  (open-ended visual analysis); neither is a literal match, so nothing was
+  renamed or silently substituted for an upstream role that doesn't exist —
+  see the role-mapping table in
+  `documentations/system/21-opencode-persona-roster.md` for what was
+  actually adapted.
+- **`.gitignore` / `.git/info/exclude` audit**: checked the root
+  `.gitignore`, `.git/info/exclude`, and `.opencode/.gitignore` for any rule
+  that would swallow `vendor/`, `.opencode/agent/` (singular), or
+  `.opencode/coordinators-local.json`. None exists (`.opencode/.gitignore`
+  only excludes `node_modules/`, which is correct — this vendored subset
+  deliberately carries no `node_modules`). Confirmed empirically with
+  `git check-ignore -v` against every new path (no output = not ignored) and
+  `git push --dry-run origin main` (reported `0e4a477..92ce500  main -> main`
+  with no rejection) — i.e. the commit is push-ready; it was not actually
+  pushed, since remote pushes need explicit operator authorization.
 
 ## What's here and why
 

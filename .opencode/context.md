@@ -30,6 +30,21 @@ evidence-producing iterations until an explicit terminal state in
 
 Route specialist work through the Task tool with `subagent_type=<role>` from
 `.opencode/coordinators.json`; never perform matching specialist work inline.
+A second, OpenCode-only roster lives beside it: `.opencode/coordinators-local.json`
+lists `explorer`/`librarian`/`oracle`/`designer`/`fixer`/`observer` —
+generic dev-support personas adapted from `oh-my-opencode-slim` (see
+`documentations/system/21-opencode-persona-roster.md`), dispatched the same
+way (`subagent_type=<name>`) for tasks with no bounty-hunting specialist fit:
+fast read-only search (`explorer`), external CVE/advisory/exploit research
+(`librarian`), strategic hunt/chain-priority advice (`oracle`), PoC
+evidence-table layout advice (`designer`, advisory-only — never writes a
+report; that stays `report-writer`'s job), a bounded PoC/exploit-script
+implementer (`fixer`), and visual evidence analysis of screenshots/recordings
+(`observer`). The four core security functions a security framework needs —
+Reconnaissance, Vulnerability Analysis, PoC Verification, and Reports
+Management — are already first-class, ready-to-use roles in the main roster
+(`recon-agent`; the `*-hunter` specialists; `vulnerability-evaluator`;
+`report-writer`) rather than duplicated under the OpenCode-only names.
 Claim each portal task immediately before
 dispatch. Launch independent workers concurrently as a batch without waiting
 for sibling results; use at most three workers for independent task keys with
