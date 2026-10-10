@@ -1,4 +1,4 @@
-# OpenCode-only persona roster (explorer/librarian/oracle/designer/fixer/observer + recon/vuln-analysis/poc-verification/reports-management)
+# OpenCode-only persona roster (bb-explorer/bb-librarian/bb-oracle/bb-designer/bb-fixer/bb-observer + recon/vuln-analysis/poc-verification/reports-management)
 
 OpenCode has a second, smaller agent roster beside the shared bug-bounty
 hunting coordinators. It is adapted from the general-purpose OpenCode plugin
@@ -32,12 +32,18 @@ toward security engineering:
 
 | Upstream role | bb-huge persona | File | Mapping decision |
 |---|---|---|---|
-| Explorer (fast codebase search, read-only) | Attack-surface/evidence explorer | `.opencode/agent/explorer.md` | Direct mapping — search recon data, source, JS bundles instead of a generic codebase. |
-| Librarian (external docs/library research) | Vulnerability research librarian | `.opencode/agent/librarian.md` | Direct mapping — CVE/advisory/exploit-DB research, wired to the existing `bb_recon_cve_lookup` tool and `memory/kb/` corpora instead of generic library docs. |
-| Oracle (strategic advisor, read-only) | Hunt-strategy oracle | `.opencode/agent/oracle.md` | Direct mapping — EV/chaining/triage judgment calls, explicitly deferring the lifecycle verdict to `report-writer`/`vulnerability-evaluator` per the reporting hard rule. |
-| Designer (UI/UX implementer, writes files) | Evidence-presentation advisor | `.opencode/agent/designer.md` | **Judgment call, narrowed on two axes.** Not portal UI (that's `ux-lead`/`ux-web-architect`/`ux-cli-architect`'s job already) and not a report writer (`.claude/rules/reporting.md`: "only `report-writer` writes, creates, edits, repairs, or hands off report drafts"). Reframed as advisory-only: recommends how to lay out multi-image PoC evidence (step tables, before/after pairs, captions per `.opencode/rules/report-images.md`); `report-writer` applies the recommendation. Permission dropped from read+write to read-only to make that boundary load-bearing, not just stated. |
-| Fixer (bounded implementer, writes files) | PoC/exploit-script implementer | `.opencode/agent/fixer.md` | Direct mapping — writes and runs the `poc_<id>_<slug>.py`/`.sh` artifact `.opencode/rules/reporting.md` already requires. Explicitly no portal-mutation tools: hands the script + run output back to the caller, same "implement, don't decide" posture as upstream. |
-| Observer (visual analysis, read-only, vision model) | Visual evidence analyst | `.opencode/agent/observer.md` | Direct mapping — Burp/DevTools/terminal-recording frame analysis feeding `.opencode/rules/report-images.md`'s evidence requirement, same OCR-exact / no-paraphrase behavior as upstream. |
+| Explorer (fast codebase search, read-only) | Attack-surface/evidence explorer | `.opencode/agent/bb-explorer.md` | Direct mapping — search recon data, source, JS bundles instead of a generic codebase. |
+| Librarian (external docs/library research) | Vulnerability research librarian | `.opencode/agent/bb-librarian.md` | Direct mapping — CVE/advisory/exploit-DB research, wired to the existing `bb_recon_cve_lookup` tool and `memory/kb/` corpora instead of generic library docs. |
+| Oracle (strategic advisor, read-only) | Hunt-strategy oracle | `.opencode/agent/bb-oracle.md` | Direct mapping — EV/chaining/triage judgment calls, explicitly deferring the lifecycle verdict to `report-writer`/`vulnerability-evaluator` per the reporting hard rule. |
+| Designer (UI/UX implementer, writes files) | Evidence-presentation advisor | `.opencode/agent/bb-designer.md` | **Judgment call, narrowed on two axes.** Not portal UI (that's `ux-lead`/`ux-web-architect`/`ux-cli-architect`'s job already) and not a report writer (`.claude/rules/reporting.md`: "only `report-writer` writes, creates, edits, repairs, or hands off report drafts"). Reframed as advisory-only: recommends how to lay out multi-image PoC evidence (step tables, before/after pairs, captions per `.opencode/rules/report-images.md`); `report-writer` applies the recommendation. Permission dropped from read+write to read-only to make that boundary load-bearing, not just stated. |
+| Fixer (bounded implementer, writes files) | PoC/exploit-script implementer | `.opencode/agent/bb-fixer.md` | Direct mapping — writes and runs the `poc_<id>_<slug>.py`/`.sh` artifact `.opencode/rules/reporting.md` already requires. Explicitly no portal-mutation tools: hands the script + run output back to the caller, same "implement, don't decide" posture as upstream. |
+| Observer (visual analysis, read-only, vision model) | Visual evidence analyst | `.opencode/agent/bb-observer.md` | Direct mapping — Burp/DevTools/terminal-recording frame analysis feeding `.opencode/rules/report-images.md`'s evidence requirement, same OCR-exact / no-paraphrase behavior as upstream. |
+
+**Naming note (added after the initial adaptation — see "Collision with the
+live global plugin" below):** the File column above uses the current,
+corrected `bb-`-prefixed filenames. The personas were originally created
+under the bare upstream names (`explorer.md`, etc.) and renamed once the
+collision was found; `git log --follow` on each file shows the rename.
 
 ## The four requested core-security-function entry points
 
@@ -154,7 +160,7 @@ the sync script never touches. The six personas live there:
 
 ```
 .opencode/agent/
-  explorer.md  librarian.md  oracle.md  designer.md  fixer.md  observer.md
+  bb-explorer.md  bb-librarian.md  bb-oracle.md  bb-designer.md  bb-fixer.md  bb-observer.md
 ```
 
 `.opencode/coordinators-local.json` is a sibling manifest (same shape as
@@ -164,13 +170,68 @@ a directory listing.
 
 `.opencode/opencode.json` (hand-maintained, not regenerated — the sync
 script only patches specific keys via `_update_required_config`) got six new
-`agent.build.permission.task` entries (`explorer`/`librarian`/`oracle`/
-`designer`/`fixer`/`observer`: `allow`) so the default "build" primary agent
+`agent.build.permission.task` entries (`bb-explorer`/`bb-librarian`/`bb-oracle`/
+`bb-designer`/`bb-fixer`/`bb-observer`: `allow`) so the default "build" primary agent
 can dispatch them via the `Task` tool, matching the existing
 `*-hunter`/`recon-agent`/etc. entries already there. The dedicated `bb-huge`
 primary mode needs no such edit — its own frontmatter already carries
 `permission: "*": allow`, which covers `task` unconditionally (verified via
 `opencode debug agent bb-huge --pure`).
+
+### Collision with the live global plugin (found and fixed 2026-10-10)
+
+`oh-my-opencode-slim` is not only a reference source under `vendor/` — it is
+also installed as a real, running OpenCode plugin, globally, outside this
+repo (`~/.config/opencode/opencode.jsonc`'s `plugin` list, configured by
+`~/.config/opencode/oh-my-opencode-slim.json`). That live plugin registers
+its own unmodified agents under the bare names `explorer`/`librarian`/
+`oracle`/`designer`/`fixer`/`observer`, plus a primary `orchestrator`.
+
+`opencode debug config` surfaced two problems from this, both outside what
+`sync_opencode_harness.py --check`/the unit tests could ever catch (neither
+touches global config or plugin-merge behavior):
+
+1. **`orchestrator` stayed visible as a second primary mode** next to
+   `bb-huge` — the operator-reported symptom ("why do I still see
+   Orchestrator instead of bb-huge"). Fixed by adding
+   `"agent": {"orchestrator": {"disable": true}}` to this project's
+   `.opencode/opencode.json` — scoped to this project only, the global
+   plugin still works normally elsewhere on the machine. `bb-huge` has no
+   adapted counterpart to rename into, by design (see "Orchestrator/council
+   pattern — deliberately not ported" above); disabling the collision is the
+   correct fix, not a rename, since the plugin's agent `name` is hardcoded in
+   its compiled JS, not a config field.
+2. **The five colliding personas leaked `model`/`variant`** from the global
+   plugin's preset config (`~/.config/opencode/oh-my-opencode-slim.json`,
+   e.g. `"fixer": {"model": "openai/gpt-6-luna", "variant": "high", ...}`).
+   OpenCode merges an agent's config by name across every source
+   (plugins + project files) field by field — our project files correctly
+   won on `prompt`/`permission`/`description` (verified: the resolved prompt
+   text was ours, not the plugin's), but any field we hadn't set ourselves,
+   `model`/`variant`, fell through to that external, non-git-tracked,
+   per-operator-machine file. That is exactly the "external global path...
+   that cannot be tracked by Git" dependency the operator's goal said to
+   avoid, just discovered one layer deeper than the vendored-source check.
+   The 4 front-door personas (`recon`/`vuln-analysis`/`poc-verification`/
+   `reports-management`) never had this problem — their names don't collide
+   with anything the plugin registers, confirmed by zero extra fields in the
+   same `opencode debug config` dump.
+
+   Patching the leaked fields one at a time wouldn't be robust (a future
+   preset switch, e.g. to the `opencode-go` preset shown in the same global
+   config file, assigns different models to the same names, and would leak
+   again). The root-cause fix was renaming all six adapted personas off the
+   collision entirely: `explorer→bb-explorer`, `librarian→bb-librarian`,
+   `oracle→bb-oracle`, `designer→bb-designer`, `fixer→bb-fixer`,
+   `observer→bb-observer` (filenames, frontmatter `name:`, the
+   `coordinators-local.json` list, and the `opencode.json` task-permission
+   keys all updated together). `observer` had no live collision under the
+   operator's current `openai` preset but was renamed anyway — it does
+   collide under the same file's `opencode-go` preset, so leaving it bare
+   would only have deferred the same bug to the next preset switch.
+
+   Verified via `opencode debug config` after the rename: none of the six
+   `bb-`-prefixed entries carry a `model` or `variant` key anymore.
 
 ## Pure drop-in extensibility, verified empirically
 
@@ -210,9 +271,11 @@ edits stay optional extras for `build`-mode discoverability.
   `GENERATED_DIRS` / `SYNCED_FILES` / `GENERATED_FILES` lists include
   `.opencode/agent/`, `.opencode/coordinators-local.json`, or
   `.opencode/opencode.json`, so they're invisible to the diff).
-- `opencode debug agent explorer --pure` (and the other five) resolves with
-  the expected `mode: subagent` and tool permissions (e.g. `fixer` has
-  `bash`/`edit: true`, `explorer`/`observer` have them `false`).
+- `opencode debug agent bb-explorer --pure` (and the other five) resolves
+  with the expected `mode: subagent` and tool permissions (e.g. `bb-fixer`
+  has `bash`/`edit: true`, `bb-explorer`/`bb-observer` have them `false`),
+  and — after the rename — with no `model`/`variant` key leaked in from the
+  global plugin preset (see "Collision with the live global plugin" above).
 - `opencode debug agent build --pure` confirms the Task-tool permission rule
   for each of the six names evaluates to `allow`.
 - `python -m unittest discover -s tests` — unaffected; the two pre-existing

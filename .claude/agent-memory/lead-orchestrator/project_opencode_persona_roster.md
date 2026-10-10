@@ -1,11 +1,11 @@
 ---
 name: project-opencode-persona-roster
-description: "OpenCode-only persona roster (explorer/librarian/oracle/designer/fixer/observer) vendored from oh-my-opencode-slim, added 2026-10-10, commit 92ce500; lives in .opencode/agent/ (singular), never synced to .claude/.codex."
+description: "OpenCode-only persona roster (bb-explorer/bb-librarian/bb-oracle/bb-designer/bb-fixer/bb-observer) vendored from oh-my-opencode-slim, added 2026-10-10, commit 92ce500; lives in .opencode/agent/ (singular), never synced to .claude/.codex. Renamed with a bb- prefix same day after discovering a live global-plugin name collision — see the final section below."
 metadata:
   node_type: memory
   type: project
   originSessionId: c3b0e4e0-b43f-409d-927b-b8c980adef3b
-  modified: 2026-10-10T13:39:34.986Z
+  modified: 2026-10-10T15:50:46.042Z
 ---
 
 Per operator `/goal`, dispatched `dev-lifecycle-architect` to adapt the
@@ -45,3 +45,34 @@ Key facts for future sessions:
   unresumable (agent process had exited), so the lead finished the small
   remaining pieces (one stale cross-reference, trackability check, commit)
   directly rather than re-running the whole task.
+
+**Later same day — live global-plugin collision found and fixed.** The
+operator ran `opencode agent list`/`opencode debug config` and reported
+seeing `Orchestrator` as a mode instead of `bb-huge`. Root cause:
+`oh-my-opencode-slim` is also installed as a real, running OpenCode plugin
+GLOBALLY (`~/.config/opencode/opencode.jsonc` + `oh-my-opencode-slim.json`,
+outside this repo entirely, not git-tracked, operator-machine-specific) — it
+registers its own unmodified `orchestrator`/`explorer`/`librarian`/`oracle`/
+`designer`/`fixer`/`observer` agents. OpenCode merges agent config by name
+across plugins + project files, field by field. Two fixes, both in this
+project only:
+1. `orchestrator` had no adapted counterpart to collide with — added
+   `"agent": {"orchestrator": {"disable": true}}` to `.opencode/opencode.json`.
+2. The 5 personas that DID share a name with the plugin's own agents
+   (explorer/librarian/oracle/designer/fixer — observer not yet collided
+   under the operator's current preset but would under another one in the
+   same global file) were silently inheriting `model`/`variant` from that
+   external preset file, since our project files never set those fields.
+   Root-cause fix (not a per-field patch): renamed all six to a `bb-`
+   prefix (`bb-explorer` etc.) — files, frontmatter `name:`,
+   `coordinators-local.json`, and `opencode.json`'s task-permission keys —
+   removing the name collision outright. Verified via `opencode debug
+   agent <name> --pure` on all six: zero leaked `model`/`variant` fields
+   post-rename, and `orchestrator` no longer resolves at all.
+
+Lesson for any future vendoring-into-OpenCode work: check `opencode debug
+config` / `opencode agent list` for name collisions against anything
+globally installed on the operator's machine, not just this repo's own
+`.opencode/`. A same-named project agent only overrides the fields it
+explicitly sets — unset fields silently inherit from whatever else defines
+that same name, including config that isn't git-tracked at all.
