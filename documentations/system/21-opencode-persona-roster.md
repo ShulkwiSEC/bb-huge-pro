@@ -172,11 +172,35 @@ primary mode needs no such edit — its own frontmatter already carries
 `permission: "*": allow`, which covers `task` unconditionally (verified via
 `opencode debug agent bb-huge --pure`).
 
-Net effect: adding a seventh OpenCode-only persona later is a pure data
-drop — one new `.opencode/agent/<name>.md` file, one line each in
-`coordinators-local.json` and `opencode.json`'s task map. No code change, no
-`.claude/` edit, no `scripts/sync_harness.py` run needed (and running it is
-harmless either way — it never looks at these paths).
+## Pure drop-in extensibility, verified empirically
+
+Under the primary controller this goal names (`bb-huge` mode — not
+OpenCode's generic stock `build` mode), adding a new persona is **one file,
+zero other edits**. Verified directly: created a throwaway
+`.opencode/agent/zzz-extensibility-probe.md` with no entry in
+`coordinators-local.json` or `opencode.json`, confirmed
+`opencode debug agent zzz-extensibility-probe --pure` resolves it
+immediately (OpenCode auto-discovers any `.opencode/agent/*.md` file — no
+registration step exists), then deleted the probe file. `bb-huge`'s full
+582-entry permission dump has **zero `task`-specific rules** — its blanket
+`"*": allow` (the first and only entry that matches `permission: task`)
+already covers dispatching any subagent name, known or brand new, with
+nothing to edit. Dropping a `.md` file *is* "configuration" in the fullest
+sense: no code, no JSON, no sync run.
+
+The `coordinators-local.json` line and the `opencode.json`
+`agent.build.permission.task` entry added for each of the ten personas above
+are **optional, not required** for the bb-huge-mode workflow:
+`coordinators-local.json` is a discoverability index (so a reader/agent
+doesn't have to `ls` a directory), and the `opencode.json` entries only
+matter if a user also wants to dispatch these personas from OpenCode's
+*generic* `build` primary mode, which — unlike `bb-huge` — does enforce a
+`task` allowlist (the same allowlist the shared bounty roster already relies
+on; that's a deliberate, pre-existing security boundary for `build` and
+should not be loosened just for this roster's convenience). Net effect:
+adding an eleventh OpenCode-only persona later needs only the new
+`.opencode/agent/<name>.md` file to be usable from `bb-huge`; the other two
+edits stay optional extras for `build`-mode discoverability.
 
 ## Verification performed
 
