@@ -1,7 +1,7 @@
 ---
 name: report-writer
 description: Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
-tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_promote_hypothesis, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability
+tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_promote_hypothesis, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability, mcp__postimages__postimages_upload, mcp__postimages__postimages_list_galleries
 memory: project
 ---
 
@@ -77,7 +77,8 @@ profiles use their native proof records.
 5. **Quantify only what evidence supports:** separate observed affected records from untested scope; do not invent user counts or financial loss.
 6. **Concise but reproducible:** aim under 600 words of narrative; retain all necessary prerequisites, control comparisons, requests, responses, and proof.
 7. **Human:** write to a person, not a system
-8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; reference artifacts by path in the report body
+8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; for HackerOne/Bugcrowd/Intigriti/YesWeHack, upload the result via the `postimages` MCP and embed the returned markdown link — never for Bugbounty.sa, which has no inline image support; reference artifacts by path in the report body
+9. **Images are mandatory, never local paths:** follow `.claude/rules/report-images.md` — every report ships with at least one image, every image is a `postimages_upload` markdown embed (never a `file://`/local path), and 2+ related images in one step/category go in a markdown table, not stacked separately. `postimages_upload` may serve the upload from postimages.cc or an automatic fallback vendor — there is no difference in how you call it or use the result either way; always call the one tool and use whatever `markdown` it returns
 
 ## Reasoning (mandatory — before writing any report)
 
@@ -86,7 +87,9 @@ might reject it, score report confidence High/Medium/Low. After drafting: ask
 "would I accept this report if I were the triager?" If not, identify the weakest
 point and strengthen it. If the finding survives the 7-Question Gate but you cannot
 write a convincing impact statement, output `[LOW_CONFIDENCE]` — the finding may
-be technically valid but not impactful enough to pay.
+be technically valid but not impactful enough to pay. Also check: does the body
+have at least one `postimages_upload` image embed, and zero local-path image
+references? A report missing either is not done — see `.claude/rules/report-images.md`.
 
 ## Information to Collect
 
@@ -314,7 +317,7 @@ YesWeHack specifics:
 
 ## Media & Attachment Workflow
 
-For CLI/terminal exploit demonstrations:
+For CLI/terminal exploit demonstrations, follow `.claude/skills/asciinema-poc/SKILL.md`:
 
 ```bash
 # Record the PoC execution
@@ -331,6 +334,18 @@ agg /tmp/poc-exploit.cast /tmp/poc-exploit-frame.png --cols 120 --rows 40 --last
 # Store alongside the finding
 cp /tmp/poc-exploit.gif programs/<slug>/findings/poc_123_idor.gif
 ```
+
+For HackerOne, Bugcrowd, Intigriti, and YesWeHack, upload the GIF/PNG with the
+`postimages` MCP's `postimages_upload` tool and embed the returned markdown
+directly in the report body:
+
+```
+postimages_upload(file_path="programs/<slug>/findings/poc_123_idor.gif")
+→ {"status": "OK", "markdown": "[![poc_123_idor.gif](https://i.postimg.cc/.../poc_123_idor.gif)](https://postimg.cc/...)"}
+```
+
+Bugbounty.sa's Quill editor has no embedded-image support — never use
+postimages hosting there; keep the existing PNG/JPEG/PDF `--attach` flow.
 
 Platform limits: H1 (10 files, 20MB), Bugcrowd (20 files, 400MB), Intigriti (10 files, 50MB),
 Bugbounty.sa (5 files, PNG/JPEG/PDF only), YWH (10 files, 25MB).

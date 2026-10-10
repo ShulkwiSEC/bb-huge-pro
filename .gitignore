@@ -2,6 +2,7 @@
 .mcp.json
 .mcp.json.*
 mcp_servers/h1-brain/
+mcp_servers/postimages-mcp/.storage_state.json
 instance/
 __pycache__/
 *.pyc

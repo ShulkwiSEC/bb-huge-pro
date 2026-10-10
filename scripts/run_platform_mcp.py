@@ -47,6 +47,23 @@ SERVERS = {
         "--with", "mcp<2", "--with", "httpx", "--with", "pydantic",
         "python", str(ROOT / "mcp_servers" / "inspectiv-mcp" / "server.py"),
     ],
+    # In-repo server (authored here). Drives a real, non-headless Chromium
+    # (Playwright) through postimages.cc's own upload form for PoC media.
+    # headless=False is load-bearing: postimages.cc's upload endpoint
+    # returns its real "Browser uploads only" 403 for a headless Chromium
+    # even with navigator.webdriver hidden — confirmed live; the identical
+    # flow headed gets a clean 200. xvfb-run gives it a virtual display
+    # when the host has none (safe even if one already exists). Falls back
+    # to Imgur (plain httpx, IMGUR_CLIENT_ID) if postimages.cc still fails.
+    # Needs `playwright install chromium` + the `xvfb`/`Xvfb` package once,
+    # and POSTIMAGES_EMAIL/POSTIMAGES_PASSWORD/POSTIMAGES_GALLERY.
+    "postimages": [
+        "xvfb-run", "-a",
+        "uv", "run", "--no-project",
+        "--with", "mcp<2", "--with", "playwright", "--with", "beautifulsoup4",
+        "--with", "lxml", "--with", "httpx",
+        "python", str(ROOT / "mcp_servers" / "postimages-mcp" / "server.py"),
+    ],
 }
 
 

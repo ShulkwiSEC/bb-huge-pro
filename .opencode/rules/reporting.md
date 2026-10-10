@@ -13,6 +13,13 @@ submission and follow-up always require explicit operator approval, by anyone.
 The provider name affects only agent attribution — never report quality, structure,
 or evidence requirements.
 
+**Images are mandatory, not optional — see `.opencode/rules/report-images.md`.** Every
+report embeds images via the `postimages` MCP (never a local path), uses a markdown
+table for 2+ related images, and ships with at least one image. Read that file
+before writing the PoC/Impact sections. `postimages_upload` is one tool regardless
+of which vendor serves a given upload (postimages.cc, or its automatic fallback) —
+never branch on vendor; call the tool once and use whatever `markdown` it returns.
+
 ## Authoritative evaluation contract
 
 The portal's `vuln-eval-2` core is the only lifecycle authority. Provider prose,
@@ -46,6 +53,21 @@ Use the profile selected by the core: `HTTP_DIFFERENTIAL`, `AUTHORIZATION`,
 `PASSIVE_EXPOSURE`, `CLIENT_SIDE`, `MOBILE`, `BINARY`, or `SOURCE_CODE`. HTTP pairs
 and executable scripts are required only when that profile calls for them. Every
 hard-gate fact must be `DERIVED` or `CORROBORATED` from persisted test runs.
+
+To supply CVSS justification on `bb_evaluate_vulnerability` (required any time a
+severity/CVSS claim is made, including re-evaluating after an edit to an already-
+`TRIAGED` finding's `description`/`poc`), nest each metric directly under
+`severity.metrics.<METRIC>` for all of `AV`/`AC`/`PR`/`UI`/`S`/`C`/`I`/`A`, each
+shaped `{value, reason, evidence_refs: [...]}` citing the backing test-run/
+artifact IDs (verified against `app/services/vuln_eval.py::_severity()` —
+there is no separate top-level `assertions` param for this; a generic
+`assertions` entry only produces an informational ASSERTED fact and plays no
+role in severity validation). `root_cause` needs `weakness_class`,
+`security_control`, `root_cause`, `sink_or_boundary`, `affected_feature`, and
+`remediation_unit`. Omitting either shape produces `NOT_APPLICABLE` /
+`UNSUPPORTED_SEVERITY_CLAIM` — that is the evaluator rejecting an
+underspecified claim, not a tool bug; fix the payload shape and re-call rather
+than treating it as a blocker.
 
 ## Required inputs
 
@@ -166,6 +188,46 @@ requirement and does not replace the profile's decisive control and consequence 
 - Store the script path + run command + observed output in the finding's `poc`
   field and attach/upload the script file so the operator and triager can rerun it.
 
+## White-box / source-code findings — mandatory fields
+
+Every white-box (`SOURCE_CODE` profile, or any finding whose primary evidence is
+reading a repo rather than live traffic) report must state these fields explicitly,
+in addition to the normal report body — do not bury them in prose where a triager
+or the lead has to dig for them:
+
+1. **Vulnerable component** — the exact repo/package/binary (e.g.
+   `github.com/bigcommerce/stencil-cli`), not just "the theme" or "the SDK".
+2. **File path** — the exact path within that component.
+3. **Vulnerable line(s)/function** — exact line numbers and the function/handler
+   name, not a paraphrase of the logic.
+4. **PoC script** — `poc_<finding-id>_<slug>.py` (or `.sh`/`.mjs`/language-appropriate)
+   per the Reproduction artifact rules above, even for a source-only result: a
+   standalone harness that imports/reproduces the specific vulnerable code and
+   demonstrates the condition, not just a transcript of reading the source.
+5. **Tested vs. static-only — state this explicitly, do not let it default to
+   implied.** One of:
+   - `TESTED — executed PoC` (the PoC script above was actually run, against the
+     real code or a faithful isolated reproduction of it, and its real output is
+     pasted into the report).
+   - `STATIC ANALYSIS ONLY — not executed` (the conclusion rests on reading the
+     source; name the exact fact that execution would resolve and why it wasn't
+     run).
+   A finding that mixes the two (e.g. the sink is executed-confirmed but the
+   triggering condition — like a closed-source dependency's real behavior — is
+   still static/assumed) must say so per-claim, not with one blanket label.
+6. **Exposure scope — admit the real blast radius, don't default to worst-case.**
+   State plainly which of these applies, with the reasoning:
+   - Limited to a single file or a bounded set of files/paths.
+   - Limited to one process/service's local filesystem or memory (e.g. a local
+     dev-tool's own working directory), not the wider server/network.
+   - Unbounded / full host or server compromise (RCE, arbitrary file write
+     anywhere, full filesystem read).
+   - Network-reachable vs. loopback-only vs. requires an already-authenticated
+     session — state the actual reachable surface, since this directly drives
+     CVSS `AV`/`S` and the severity claim. Never let a locally-scoped bug read as
+     a full-server claim, and never undersell a bug that genuinely does reach
+     further than one file.
+
 ## Asciinema media workflow (recommended for CLI PoCs)
 
 For terminal/CLI exploit demonstrations, record with asciinema and convert:
@@ -180,6 +242,15 @@ agg /tmp/poc.cast /tmp/poc.gif --cols 120 --rows 40
 Store the GIF/video alongside the finding in the filesystem mirror.
 Platform limits: H1/Bugcrowd/Intigriti/YWH accept GIF/MP4; Bugbounty.sa accepts
 PNG/JPEG/PDF only (use `agg --last-frame-only` for a static screenshot).
+
+For HackerOne, Bugcrowd, Intigriti, and YesWeHack — whose report bodies
+support Markdown images — upload the produced GIF/PNG with the `postimages`
+MCP's `postimages_upload` tool and paste the returned `markdown` field
+(`[![alt](direct_url)](page_url)`) directly into the report body at the PoC
+step. Bugbounty.sa's Quill editor forbids embedded images entirely, so do
+NOT use postimages hosting there — keep the existing PNG/JPEG/PDF `--attach`
+flow unchanged for that platform. Full pipeline and the one-time
+account/gallery setup: load `.opencode/skills/asciinema-poc/SKILL.md`.
 
 ## Filesystem mirror (mandatory — portal alone is not enough)
 

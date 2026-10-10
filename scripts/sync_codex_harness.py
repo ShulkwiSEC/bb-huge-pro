@@ -261,7 +261,7 @@ def _generate() -> dict[Path, bytes]:
         name: profile + shlex.join([
             "/usr/bin/python3", str(REPO_ROOT / "scripts" / "run_platform_mcp.py"), name
         ])
-        for name in ("bugcrowd", "yeswehack", "intigriti", "inspectiv")
+        for name in ("bugcrowd", "yeswehack", "intigriti", "inspectiv", "postimages")
     }
     desired[Path("config.toml")] = (
         b'model_reasoning_effort = "medium"\n\n'
@@ -316,7 +316,12 @@ def _generate() -> dict[Path, bytes]:
         # submit_report is operator-gated. Needs INSPECTIV_API_TOKEN.
         + b"[mcp_servers.inspectiv]\n"
         b'command = "/usr/bin/zsh"\n'
-        + f'args = ["-fc", {json.dumps(platform_commands["inspectiv"])}]\n'.encode()
+        + f'args = ["-fc", {json.dumps(platform_commands["inspectiv"])}]\n\n'.encode()
+        # Postimages — in-repo server (mcp_servers/postimages-mcp); hosts PoC media
+        # (GIF/PNG) for report embeds. Needs POSTIMAGES_EMAIL/POSTIMAGES_PASSWORD/POSTIMAGES_GALLERY.
+        + b"[mcp_servers.postimages]\n"
+        b'command = "/usr/bin/zsh"\n'
+        + f'args = ["-fc", {json.dumps(platform_commands["postimages"])}]\n'.encode()
     )
 
     agents = CLAUDE_DIR / "agents"
