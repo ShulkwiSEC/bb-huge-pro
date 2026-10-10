@@ -217,15 +217,63 @@
   },
   "hotPaths": [
     {
+      "path": "mcp_servers/postimages-mcp/server.py",
+      "accessCount": 76,
+      "lastAccessed": 1791635525033,
+      "type": "file"
+    },
+    {
+      "path": "mcp_servers/postimages-mcp/README.md",
+      "accessCount": 39,
+      "lastAccessed": 1791635508302,
+      "type": "file"
+    },
+    {
+      "path": "mcp_servers/postimages-mcp/test_server.py",
+      "accessCount": 15,
+      "lastAccessed": 1791633633443,
+      "type": "file"
+    },
+    {
       "path": "scripts/sync_codex_harness.py",
+      "accessCount": 10,
+      "lastAccessed": 1791622722303,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agents/report-writer.md",
+      "accessCount": 9,
+      "lastAccessed": 1791628387242,
+      "type": "file"
+    },
+    {
+      "path": "scripts/run_platform_mcp.py",
       "accessCount": 7,
-      "lastAccessed": 1791563235913,
+      "lastAccessed": 1791627376739,
+      "type": "file"
+    },
+    {
+      "path": ".claude/rules/reporting.md",
+      "accessCount": 6,
+      "lastAccessed": 1791628408840,
       "type": "file"
     },
     {
       "path": "scripts/sync_opencode_harness.py",
+      "accessCount": 5,
+      "lastAccessed": 1791622729941,
+      "type": "file"
+    },
+    {
+      "path": ".claude/skills/asciinema-poc/SKILL.md",
+      "accessCount": 5,
+      "lastAccessed": 1791628368691,
+      "type": "file"
+    },
+    {
+      "path": ".claude/rules/report-images.md",
       "accessCount": 3,
-      "lastAccessed": 1791563155742,
+      "lastAccessed": 1791626523257,
       "type": "file"
     },
     {
@@ -235,9 +283,87 @@
       "type": "file"
     },
     {
+      "path": ".mcp.json",
+      "accessCount": 2,
+      "lastAccessed": 1791622678043,
+      "type": "file"
+    },
+    {
+      "path": "memory/architecture/repo-architecture.md",
+      "accessCount": 2,
+      "lastAccessed": 1791623152840,
+      "type": "file"
+    },
+    {
       "path": ".claude/provider-contexts/opencode-modes/bb-huge.md",
       "accessCount": 1,
       "lastAccessed": 1791562766967,
+      "type": "file"
+    },
+    {
+      "path": "mcp_servers/inspectiv-mcp/server.py",
+      "accessCount": 1,
+      "lastAccessed": 1791622331436,
+      "type": "file"
+    },
+    {
+      "path": "mcp_servers/inspectiv-mcp/README.md",
+      "accessCount": 1,
+      "lastAccessed": 1791622331750,
+      "type": "file"
+    },
+    {
+      "path": ".codex/config.toml",
+      "accessCount": 1,
+      "lastAccessed": 1791622336550,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/opencode.json",
+      "accessCount": 1,
+      "lastAccessed": 1791622336931,
+      "type": "file"
+    },
+    {
+      "path": ".env.example",
+      "accessCount": 1,
+      "lastAccessed": 1791622337578,
+      "type": "file"
+    },
+    {
+      "path": "scripts/sync_harness.py",
+      "accessCount": 1,
+      "lastAccessed": 1791622344288,
+      "type": "file"
+    },
+    {
+      "path": ".claude/skills/webhook-oob/SKILL.md",
+      "accessCount": 1,
+      "lastAccessed": 1791622347781,
+      "type": "file"
+    },
+    {
+      "path": ".claude/hooks/provider_write_guard.py",
+      "accessCount": 1,
+      "lastAccessed": 1791622690391,
+      "type": "file"
+    },
+    {
+      "path": "documentations/system/05-memory.md",
+      "accessCount": 1,
+      "lastAccessed": 1791623076449,
+      "type": "file"
+    },
+    {
+      "path": "documentations/system/17-adding-a-platform.md",
+      "accessCount": 1,
+      "lastAccessed": 1791623090334,
+      "type": "file"
+    },
+    {
+      "path": "memory/architecture/platform-mcp-wiring.md",
+      "accessCount": 1,
+      "lastAccessed": 1791623148349,
       "type": "file"
     }
   ],

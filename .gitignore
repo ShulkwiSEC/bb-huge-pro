@@ -54,6 +54,11 @@ codex-session-*.md
 *-session-*.transcript.md
 .omx-state-locks/
 .omx-state-locks.identity.json
+
+# Transient lock/tmp artifacts from in-flight session-end bookkeeping —
+# never meaningful to commit, unlike the harness state files beside them.
+.omc/state/session-end-jobs/*.lock
+.omc/state/session-end-jobs/*.tmp.*
 !.codex/agents/
 !.codex/agents/**
 !.codex/skills/
