@@ -1,4 +1,4 @@
-# OpenCode-only persona roster (explorer/librarian/oracle/designer/fixer/observer)
+# OpenCode-only persona roster (explorer/librarian/oracle/designer/fixer/observer + recon/vuln-analysis/poc-verification/reports-management)
 
 OpenCode has a second, smaller agent roster beside the shared bug-bounty
 hunting coordinators. It is adapted from the general-purpose OpenCode plugin
@@ -39,6 +39,32 @@ toward security engineering:
 | Fixer (bounded implementer, writes files) | PoC/exploit-script implementer | `.opencode/agent/fixer.md` | Direct mapping — writes and runs the `poc_<id>_<slug>.py`/`.sh` artifact `.opencode/rules/reporting.md` already requires. Explicitly no portal-mutation tools: hands the script + run output back to the caller, same "implement, don't decide" posture as upstream. |
 | Observer (visual analysis, read-only, vision model) | Visual evidence analyst | `.opencode/agent/observer.md` | Direct mapping — Burp/DevTools/terminal-recording frame analysis feeding `.opencode/rules/report-images.md`'s evidence requirement, same OCR-exact / no-paraphrase behavior as upstream. |
 
+## The four requested core-security-function entry points
+
+The operator's goal also asked for "suggested core security personas (e.g.,
+Reconnaissance, Vulnerability Analysis, PoC Verification, and Reports
+Management) as ready-to-use modes alongside the adapted default roles." These
+exist as four more files in the same directory:
+
+| Name | File | Hands off to |
+|---|---|---|
+| Reconnaissance | `.opencode/agent/recon.md` | `recon-agent` (pipeline) and/or `js-recon-hunter` (bundle depth) |
+| Vulnerability Analysis | `.opencode/agent/vuln-analysis.md` | the matching `*-hunter` (16 vuln-class specialists + `web3-auditor`) |
+| PoC Verification | `.opencode/agent/poc-verification.md` | `vulnerability-evaluator` (authoritative) and/or `validator` (fast gate) |
+| Reports Management | `.opencode/agent/reports-management.md` | `report-writer` (sole report-writing authority) |
+
+Each is a **thin advisory front door, not a reimplementation**: read-only
+(`read`/`glob`/`grep`/`skill` only — no `edit`, `bash`, or `task`), its entire
+output is "dispatch X because Y." The underlying implementation stays exactly
+where it already lived — `recon-agent`, the `*-hunter` roster,
+`vulnerability-evaluator`/`validator`, `report-writer` — so the four
+requested names exist and are genuinely ready to use without duplicating
+~20 existing specialists' logic. Verified directly (not relayed from a
+sub-agent): `opencode debug agent <name> --pure` for all four resolves
+`mode: subagent` with exactly that read-only permission set, and
+`opencode debug agent build --pure` shows `task` → `allow` for all four
+names.
+
 ### Orchestrator/council pattern — deliberately not ported
 
 Upstream's `orchestrator.ts` is its own 431-line primary-agent prompt-builder,
@@ -73,10 +99,18 @@ restated here only as the audit trail, not duplicated as new prose.
 `oh-my-opencode-slim`'s own baseline, read in full before adapting anything
 (`src/agents/role-definitions.ts`, `role-prompts.ts`): exactly six roles —
 `explorer`, `librarian`, `oracle`, `designer`, `fixer`, `observer` — plus the
-non-role `orchestrator`/`council` dispatch layer. **No `Dreamer` role exists
-at the vendored commit** (verified by grep; see
-`vendor/oh-my-opencode-slim/VENDOR.md`). Nothing was renamed or quietly
-substituted to manufacture a match for a role that isn't actually upstream.
+non-role `orchestrator`/`council` dispatch layer. **No `Dreamer` role has
+ever existed in this repository.** Checked exhaustively, not just at the
+vendored commit: unshallowed the clone to its full history (2,922 commits,
+tags `v2.2.4`-`v3.0.3`) and ran `git log --all -i --grep="dreamer"` (zero
+commit messages) and `git log --all -i -S"dreamer"` (zero commits ever
+added or removed that string, across every branch and tag) — plus a plain
+`grep -ril dreamer` over the full working tree and the companion app's
+persona asset list (`council/designer/explorer/fixer/librarian/observer/
+oracle/orchestrator/question/unknown` — no `dreamer` image either). There is
+nothing to retain or adapt because there is nothing upstream to find; the
+operator's goal text names a role this project has never had. Nothing was
+renamed or quietly substituted to manufacture a match.
 
 ## Wired into the lead orchestrator
 
