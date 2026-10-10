@@ -15,4 +15,5 @@ compact `PROGRESS.md`, and private artifacts. The shared `memory/` tree holds
 reusable knowledge. Both are visible in the repository-root Obsidian vault;
 Graphify indexes safe, non-ignored repository content into `graphify-out/`.
 
-See [[knowledge-capture]], [[hunt-lifecycle]], [[program-workspaces]], and [[finding-report-export]].
+See [[knowledge-capture]], [[hunt-lifecycle]], [[program-workspaces]], [[finding-report-export]],
+and [[platform-mcp-wiring]] (which per-harness config file is generated vs hand-edited).

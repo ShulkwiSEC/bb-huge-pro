@@ -36,7 +36,6 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 [mcp_servers.cloakbrowser]
 command = "npx"
 args = ["-y", "cloakbrowser-mcp@latest"]
-startup_timeout_sec = 15
 
 [mcp_servers.h1-brain]
 command = "/usr/bin/zsh"
@@ -57,3 +56,7 @@ args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/p
 [mcp_servers.inspectiv]
 command = "/usr/bin/zsh"
 args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py inspectiv"]
+
+[mcp_servers.postimages]
+command = "/usr/bin/zsh"
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py postimages"]
