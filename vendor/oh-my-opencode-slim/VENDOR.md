@@ -38,9 +38,22 @@
 ## What's here and why
 
 Only `src/agents/*` — the six specialist-role prompts/permissions and the
-council/orchestrator helper types that `.opencode/agent/{explorer,librarian,
-oracle,designer,fixer,observer}.md` were adapted from (see
-`documentations/system/21-opencode-persona-roster.md`). Kept for attribution
+council/orchestrator helper types that `.opencode/agent/{bb-explorer,bb-librarian,
+bb-oracle,bb-designer,bb-fixer,bb-observer}.md` were adapted from (see
+`documentations/system/21-opencode-persona-roster.md`). The adapted copies
+carry a `bb-` prefix, deliberately NOT matching these upstream role names —
+`oh-my-opencode-slim` is also installed as a real, live global OpenCode
+plugin on this machine (`~/.config/opencode/`, outside this repo), which
+registers its own unmodified agents under the bare names
+(`explorer`/`librarian`/`oracle`/`designer`/`fixer`/`observer`/`orchestrator`).
+A same-named project agent only overrides the fields it sets (prompt,
+permission, description); anything it leaves unset — `model`/`variant` for
+these five — fell through to that external plugin's preset config, an
+untracked dependency this project's own git-tracking rule forbids. Renaming
+removes the collision outright rather than patching it field by field.
+`orchestrator` has no adapted counterpart (bb-huge fills that role under its
+own name) and is disabled for this project directly in `.opencode/opencode.json`
+(`agent.orchestrator.disable: true`). Kept for attribution
 and so a future diff against upstream is possible without re-cloning.
 
 Not vendored, deliberately: the companion Rust desktop app (`companion/`),

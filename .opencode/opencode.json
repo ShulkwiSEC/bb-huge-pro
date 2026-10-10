@@ -142,19 +142,22 @@
           "web3-auditor": "allow",
           "report-writer": "allow",
           "vulnerability-evaluator": "allow",
-          "explorer": "allow",
-          "librarian": "allow",
-          "oracle": "allow",
-          "designer": "allow",
-          "fixer": "allow",
-          "observer": "allow",
           "recon": "allow",
           "vuln-analysis": "allow",
           "poc-verification": "allow",
-          "reports-management": "allow"
+          "reports-management": "allow",
+          "bb-explorer": "allow",
+          "bb-librarian": "allow",
+          "bb-oracle": "allow",
+          "bb-designer": "allow",
+          "bb-fixer": "allow",
+          "bb-observer": "allow"
         },
         "todowrite": "allow"
       }
+    },
+    "orchestrator": {
+      "disable": true
     }
   }
 }

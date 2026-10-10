@@ -222,16 +222,25 @@ evidence-producing iterations until an explicit terminal state in
 Route specialist work through the Task tool with `subagent_type=<role>` from
 `.opencode/coordinators.json`; never perform matching specialist work inline.
 A second, OpenCode-only roster lives beside it: `.opencode/coordinators-local.json`
-lists `explorer`/`librarian`/`oracle`/`designer`/`fixer`/`observer` —
+lists `bb-explorer`/`bb-librarian`/`bb-oracle`/`bb-designer`/`bb-fixer`/`bb-observer` —
 generic dev-support personas adapted from `oh-my-opencode-slim` (see
 `documentations/system/21-opencode-persona-roster.md`), dispatched the same
 way (`subagent_type=<name>`) for tasks with no bounty-hunting specialist fit:
-fast read-only search (`explorer`), external CVE/advisory/exploit research
-(`librarian`), strategic hunt/chain-priority advice (`oracle`), PoC
-evidence-table layout advice (`designer`, advisory-only — never writes a
+fast read-only search (`bb-explorer`), external CVE/advisory/exploit research
+(`bb-librarian`), strategic hunt/chain-priority advice (`bb-oracle`), PoC
+evidence-table layout advice (`bb-designer`, advisory-only — never writes a
 report; that stays `report-writer`'s job), a bounded PoC/exploit-script
-implementer (`fixer`), and visual evidence analysis of screenshots/recordings
-(`observer`). The same roster also carries four ready-to-use entry points
+implementer (`bb-fixer`), and visual evidence analysis of screenshots/recordings
+(`bb-observer`). These carry a `bb-` prefix deliberately: the live, globally
+installed `oh-my-opencode-slim` plugin registers its own unmodified agents
+under the bare names (`explorer`, `librarian`, `oracle`, `designer`, `fixer`,
+`observer`, plus a primary `orchestrator` — disabled for this project via
+`.opencode/opencode.json`'s `agent.orchestrator.disable`). OpenCode merges
+config by agent name across every source (plugins + project files), field by
+field — our project files win on prompt/permission/description, but any field
+we don't set (e.g. `model`/`variant`) silently falls through to that global,
+non-git-tracked plugin preset. The `bb-` prefix removes the name collision
+entirely rather than patching it field-by-field. The same roster also carries four ready-to-use entry points
 named after the operator-requested core security functions — `recon`,
 `vuln-analysis`, `poc-verification`, `reports-management` — each a thin
 advisory front door that immediately hands off to the real pre-existing
