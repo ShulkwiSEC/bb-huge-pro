@@ -8,6 +8,10 @@
     "opencode-conductor-plugin",
     "opencode-pty"
   ],
+  "compaction": {
+    "auto": false,
+    "prune": false
+  },
   "permission": {
     "*": "allow",
     "question": "deny"
