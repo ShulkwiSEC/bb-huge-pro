@@ -3320,6 +3320,7 @@ def similarity_check():
 @api_bp.post("/findings/<int:fid>/notes")
 @api_key_required
 def add_note(fid):
+    Finding.query.get_or_404(fid)
     data = request.get_json(force=True) or {}
     err = _require_fields(data, "content")
     if err:
