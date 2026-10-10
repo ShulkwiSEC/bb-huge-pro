@@ -61,17 +61,32 @@ or send an external follow-up; operator approval is mandatory for both.
    - Authentication state (public, authenticated, role-gated)
    This becomes the first paragraph of every report. No exceptions.
 5. Reproduce the issue with the smallest safe request permitted by program policy.
-6. Apply the 7-Question Gate and four validation gates.
-7. Choose one verdict:
-   - **CONFIRM**: create an immutable canonical `bb_create_draft`, ensure the
-     field-aware TestRuns exist, then call `bb_evaluate_vulnerability`.
+6. **Capture and embed visual evidence (mandatory, do this before writing prose):**
+   For a CLI/terminal reproduction, record it with `asciinema rec`, convert with
+   `agg` to GIF (or PNG for Bugbounty.sa), and follow
+   `.opencode/skills/asciinema-poc/SKILL.md` end to end. For a browser-driven
+   PoC, capture the equivalent screenshot(s) of the request/response or
+   resulting state. Mirror the artifact to
+   `programs/<slug>/findings/poc_<finding-id>_<slug>.<ext>`, then — on every
+   platform except Bugbounty.sa — call the `postimages` MCP's
+   `postimages_upload` on that artifact and keep the returned `markdown` field
+   to paste directly into the draft body in step 8. Follow
+   `.opencode/rules/report-images.md` for when prose needs a single embed vs. a
+   markdown table (2+ related images). Do not draft prose before this step has
+   a `markdown` string in hand (or, for Bugbounty.sa, the attached PNG/JPEG
+   path) — an image-less draft gets written once, not twice.
+7. Apply the 7-Question Gate and four validation gates.
+8. Choose one verdict:
+   - **CONFIRM**: create an immutable canonical `bb_create_draft` — its body
+     includes the `markdown` embed(s) from step 6 — ensure the field-aware
+     TestRuns exist, then call `bb_evaluate_vulnerability`.
    - **NEEDS WORK**: add the exact missing proof as structured evaluation input and rerun the core.
    - **REJECT**: submit the evidence to `bb_evaluate_vulnerability`; only its structured
      OUT_OF_SCOPE, DUPLICATE, INFORMATIVE, or NOT_APPLICABLE decision closes the lifecycle.
    - **DELETE**: use `bb_delete_finding` only for a conclusively false record, an exact
      duplicate, or an empty accidental record. Never delete merely because current
      reproduction is blocked, and never delete `reported` or `rewarded` findings.
-8. Re-read the saved draft and evaluation before handoff. Report the finding ID,
+9. Re-read the saved draft and evaluation before handoff. Report the finding ID,
    draft ID, TestRun IDs, current evaluation ID/decision, artifact paths, and
    mutation made. Without a current `TRIAGED` decision for the exact draft, return
    NEEDS WORK with missing proof; label any exported report `DRAFT — NOT VALIDATED`.
