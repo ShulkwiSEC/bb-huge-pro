@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 import mcp_server
 from app import create_app, db
-from app.models import Finding, Hypothesis, ReconJob, WebhookConfig
+from app.models import Finding, Hypothesis, Note, Program, ReconJob, WebhookConfig
 from sqlalchemy.exc import LegacyAPIWarning
 
 warnings.filterwarnings("ignore", category=LegacyAPIWarning)
@@ -111,6 +111,37 @@ class V2ApiTests(unittest.TestCase):
         self.assertEqual(finding["notes"][0]["agent"], "codex")
         self.assertIn("Historical operator-provided draft", finding["notes"][0]["content"])
         self.assertIn("NOT VALIDATED", finding["notes"][0]["content"])
+
+    def test_notes_require_a_finding_and_are_deleted_with_it(self):
+        missing = self._post_json("/api/v1/findings/999/notes", {"content": "orphan"})
+        self.assertEqual(missing.status_code, 404)
+        with self.app.app_context():
+            self.assertEqual(Note.query.count(), 0)
+
+        with self.app.app_context():
+            first_program = Program(name="First", workspace_slug="first")
+            second_program = Program(name="Second", workspace_slug="second")
+            first = Finding(program=first_program, title="First finding", target="first.test")
+            db.session.add_all((first_program, second_program, first))
+            db.session.commit()
+            first_id = first.id
+            second_program_id = second_program.id
+
+        created = self._post_json(
+            f"/api/v1/findings/{first_id}/notes", {"content": "first program only"}
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.delete(
+            f"/api/v1/findings/{first_id}", headers=self.headers
+        ).status_code, 200)
+
+        with self.app.app_context():
+            self.assertEqual(Note.query.filter_by(finding_id=first_id).count(), 0)
+            second = Finding(program_id=second_program_id, title="Second finding", target="second.test")
+            db.session.add(second)
+            db.session.commit()
+            self.assertEqual(second.id, first_id)
+            self.assertEqual(second.notes, [])
 
     def test_finding_update_rejects_invalid_program_and_allows_reassignment(self):
         original = self._post_json("/api/v1/programs", {"name": "Original Program"}).get_json()

@@ -9,7 +9,7 @@ surface, and the MCP tool catalog. Ground truth: `app/models.py`, `app/routes/`,
 |---|---|
 | `Program` | A bug-bounty program: scope, rules, platform, `self_registration_allowed` gate, brief/context |
 | `ReconEntry` | Recon rows (subdomains, params, credentials, tech) hanging off a Program |
-| `Note` | Freeform notes |
+| `Note` | Freeform notes owned by a Finding; missing parents are rejected and finding deletion cascades |
 | `TargetContext` | Saved per-program agent context (`bb_save_context`/`bb_get_context`) |
 | `WebhookConfig` | Discord/Telegram webhook config |
 | `InboxMessage` | Operator questions/answers (the durable human-in-the-loop channel) |
