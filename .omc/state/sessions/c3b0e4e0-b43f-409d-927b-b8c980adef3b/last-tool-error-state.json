@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"cd /data/Work/bb-huge\\nfor a in bb-explorer bb-librarian bb-oracle bb-designer bb-fixer bb-observer; do\\n  opencode debug agent \\\"$a\\\" --pure > \\\"/tmp/${a}_debug.json\\\" 2>&1\\ndone\\npython3...",
+  "error": "Exit code 1\nbb-explorer -> leaked fields: none\nbb-librarian -> leaked fields: none\nbb-oracle -> leaked fields: none\nbb-designer -> leaked fields: none\nbb-fixer -> leaked fields: none\nbb-observer -> leaked fields: none\n=== confirm orchestrator still gone ===\nAgent orchestrator not found, run 'opencode agent list' to get an agent list",
+  "timestamp": "2026-10-10T15:50:15.170Z",
+  "retry_count": 1
+}
