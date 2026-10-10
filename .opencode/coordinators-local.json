@@ -5,7 +5,11 @@
     "oracle",
     "designer",
     "fixer",
-    "observer"
+    "observer",
+    "recon",
+    "vuln-analysis",
+    "poc-verification",
+    "reports-management"
   ],
-  "note": "OpenCode-only extension roster, adapted from oh-my-opencode-slim (see vendor/oh-my-opencode-slim/VENDOR.md and documentations/system/18-opencode-persona-roster.md). Generic dev-support personas, not bug-bounty specialists: never synced to .claude/.codex coordinators.json, and not touched by scripts/sync_opencode_harness.py. Agent definitions live in .opencode/agent/<name>.md (singular; native OpenCode discovery, separate from the generated .opencode/agents/ roster). Dispatch via Task subagent_type=<name> same as the shared roster."
+  "note": "OpenCode-only extension roster, adapted from oh-my-opencode-slim (see vendor/oh-my-opencode-slim/VENDOR.md and documentations/system/21-opencode-persona-roster.md). explorer/librarian/oracle/designer/fixer/observer are generic dev-support personas re-skinned from upstream; recon/vuln-analysis/poc-verification/reports-management are thin advisory front-doors matching the operator's requested core-security-function names, each immediately handing off to the real pre-existing specialist (recon-agent+js-recon-hunter / the *-hunter roster / vulnerability-evaluator+validator / report-writer) rather than duplicating it. None of these are bug-bounty specialists with their own authority: never synced to .claude/.codex coordinators.json, and not touched by scripts/sync_opencode_harness.py. Agent definitions live in .opencode/agent/<name>.md (singular; native OpenCode discovery, separate from the generated .opencode/agents/ roster). Dispatch via Task subagent_type=<name> same as the shared roster."
 }

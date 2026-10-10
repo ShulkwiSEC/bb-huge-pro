@@ -147,7 +147,11 @@
           "oracle": "allow",
           "designer": "allow",
           "fixer": "allow",
-          "observer": "allow"
+          "observer": "allow",
+          "recon": "allow",
+          "vuln-analysis": "allow",
+          "poc-verification": "allow",
+          "reports-management": "allow"
         },
         "todowrite": "allow"
       }

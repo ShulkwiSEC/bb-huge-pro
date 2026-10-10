@@ -232,11 +232,13 @@ fast read-only search (`explorer`), external CVE/advisory/exploit research
 evidence-table layout advice (`designer`, advisory-only — never writes a
 report; that stays `report-writer`'s job), a bounded PoC/exploit-script
 implementer (`fixer`), and visual evidence analysis of screenshots/recordings
-(`observer`). The four core security functions a security framework needs —
-Reconnaissance, Vulnerability Analysis, PoC Verification, and Reports
-Management — are already first-class, ready-to-use roles in the main roster
-(`recon-agent`; the `*-hunter` specialists; `vulnerability-evaluator`;
-`report-writer`) rather than duplicated under the OpenCode-only names.
+(`observer`). The same roster also carries four ready-to-use entry points
+named after the operator-requested core security functions — `recon`,
+`vuln-analysis`, `poc-verification`, `reports-management` — each a thin
+advisory front door that immediately hands off to the real pre-existing
+specialist (`recon-agent`/`js-recon-hunter`; the `*-hunter` roster;
+`vulnerability-evaluator`/`validator`; `report-writer`) rather than
+duplicating it; they hold no lifecycle authority of their own.
 Claim each portal task immediately before
 dispatch. Launch independent workers concurrently as a batch without waiting
 for sibling results; use at most three workers for independent task keys with

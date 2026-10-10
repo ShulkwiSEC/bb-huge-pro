@@ -8,13 +8,20 @@
   at this commit, `src/agents/` defines exactly six specialist roles —
   `explorer`, `librarian`, `oracle`, `designer`, `fixer`, `observer` — plus a
   non-role `orchestrator`/`council`/`councillor`/`council-agents` dispatch
-  layer. **No `Dreamer` role exists in this codebase at this commit** (grepped
-  `src/agents/`, `src/config/agent-roles.ts`, and the full repo for
-  `[Dd]reamer`: no hits). The closest conceptual match for "creative
-  hypothesis generation" is `oracle` (strategic advisor) or `observer`
-  (open-ended visual analysis); neither is a literal match, so nothing was
-  renamed or silently substituted for an upstream role that doesn't exist —
-  see the role-mapping table in
+  layer. **No `Dreamer` role has ever existed in this repository, at any
+  point in its history.** Unshallowed the clone to full history (2,922
+  commits, tags `v2.2.4` through `v3.0.3`) and confirmed with both
+  `git log --all -i --grep="dreamer"` (zero matching commit messages, any
+  branch/tag) and `git log --all -i -S"dreamer"` (zero commits that ever
+  added or removed that string, i.e. it was never even introduced and later
+  deleted) — plus `grep -ril dreamer` over the full working tree, which also
+  checked the companion desktop app's persona asset filenames
+  (`council/designer/explorer/fixer/librarian/observer/oracle/orchestrator/
+  question/unknown.{jpg,mp4}` — no `dreamer` asset either). The closest
+  conceptual match for "creative hypothesis generation" is `oracle`
+  (strategic advisor) or `observer` (open-ended visual analysis); neither is
+  a literal match, and nothing was renamed or silently substituted for a
+  role that was never upstream to begin with — see the role-mapping table in
   `documentations/system/21-opencode-persona-roster.md` for what was
   actually adapted.
 - **`.gitignore` / `.git/info/exclude` audit**: checked the root
