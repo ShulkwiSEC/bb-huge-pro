@@ -24,6 +24,7 @@ not launch or manage provider SDK sessions.
 15. [Pre-submission vulnerability evaluation](../vulnerability-evaluation/README.md) *(planned)*
 16. [Training & evaluation gym](18-training-gym.md)
 17. [Recon engine (deterministic, resumable pipeline)](20-recon-engine.md)
+18. [OpenCode-only persona roster](21-opencode-persona-roster.md)
 
 For resuming a hunt in a fresh interactive provider session, use
 [`interactive-session-resume.md`](../../.claude/skills/bb-huge/references/interactive-session-resume.md).
