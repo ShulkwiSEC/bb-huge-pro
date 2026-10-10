@@ -1,0 +1,17 @@
+{
+  "session_id": "01a12509-c5b1-7ae3-a9e9-35093ac6a908",
+  "native_session_id": "01a12509-c5b1-7ae3-a9e9-35093ac6a908",
+  "started_at": "2026-10-10T08:59:34.449Z",
+  "cwd": "/data/Work/bb-huge",
+  "state_root": "/data/Work/bb-huge/.omx/state/sessions/01a12509-c5b1-7ae3-a9e9-35093ac6a908",
+  "pid": 1595869,
+  "platform": "linux",
+  "identity_schema_version": 2,
+  "process_identity": {
+    "platform": "linux",
+    "birth": "28502982",
+    "cmdline_hash": "71da16976778d66b4963a15fd91fe252f79821406cdf572873269aa72c1a944c"
+  },
+  "pid_start_ticks": 28502982,
+  "pid_cmdline": "/home/shulkwisec/.codex/packages/standalone/releases/0.162.1-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon"
+}

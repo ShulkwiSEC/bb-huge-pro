@@ -1,0 +1,253 @@
+{
+  "updatedAt": "2026-10-10T12:38:09.942Z",
+  "missions": [
+    {
+      "id": "session:9e670e3e-704f-412c-9fc9-4751099d04d3:none",
+      "source": "session",
+      "name": "none",
+      "objective": "Session mission",
+      "createdAt": "2026-10-10T08:52:05.687Z",
+      "updatedAt": "2026-10-10T12:38:09.942Z",
+      "status": "done",
+      "workerCount": 1,
+      "taskCounts": {
+        "total": 1,
+        "pending": 0,
+        "blocked": 0,
+        "inProgress": 0,
+        "completed": 1,
+        "failed": 0
+      },
+      "agents": [
+        {
+          "name": "dev-lifecycle-architect:aec53ed",
+          "role": "dev-lifecycle-architect",
+          "ownership": "aec53edefc0a5db2a",
+          "status": "done",
+          "currentStep": null,
+          "latestUpdate": "completed",
+          "completedSummary": null,
+          "updatedAt": "2026-10-10T12:38:09.942Z"
+        }
+      ],
+      "timeline": [
+        {
+          "id": "session-start:aec53edefc0a5db2a:2026-10-10T08:52:05.687Z",
+          "at": "2026-10-10T08:52:05.687Z",
+          "kind": "update",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "started dev-lifecycle-architect:aec53ed",
+          "sourceKey": "session-start:aec53edefc0a5db2a"
+        },
+        {
+          "id": "session-stop:a8eb6a2d08d665fc4:2026-10-10T08:52:39.007Z",
+          "at": "2026-10-10T08:52:39.007Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a8eb6a2d08d665fc4"
+        },
+        {
+          "id": "session-stop:a92606367c0c4576d:2026-10-10T08:53:12.584Z",
+          "at": "2026-10-10T08:53:12.584Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a92606367c0c4576d"
+        },
+        {
+          "id": "session-stop:a8292fb3d2c59b111:2026-10-10T08:53:44.904Z",
+          "at": "2026-10-10T08:53:44.904Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a8292fb3d2c59b111"
+        },
+        {
+          "id": "session-stop:a1829de7b730908ee:2026-10-10T08:54:17.776Z",
+          "at": "2026-10-10T08:54:17.776Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a1829de7b730908ee"
+        },
+        {
+          "id": "session-stop:a91df3f090fcdb9d7:2026-10-10T08:55:24.073Z",
+          "at": "2026-10-10T08:55:24.073Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a91df3f090fcdb9d7"
+        },
+        {
+          "id": "session-stop:adf4739b77b52685e:2026-10-10T08:56:26.687Z",
+          "at": "2026-10-10T08:56:26.687Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:adf4739b77b52685e"
+        },
+        {
+          "id": "session-stop:a6d3057f4ebb58411:2026-10-10T08:56:59.438Z",
+          "at": "2026-10-10T08:56:59.438Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a6d3057f4ebb58411"
+        },
+        {
+          "id": "session-stop:ab58aa371f242c8c4:2026-10-10T08:57:32.583Z",
+          "at": "2026-10-10T08:57:32.583Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:ab58aa371f242c8c4"
+        },
+        {
+          "id": "session-stop:aeb498816b490bfd9:2026-10-10T08:58:05.205Z",
+          "at": "2026-10-10T08:58:05.205Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:aeb498816b490bfd9"
+        },
+        {
+          "id": "session-stop:a846ffb5178c36538:2026-10-10T08:58:37.892Z",
+          "at": "2026-10-10T08:58:37.892Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a846ffb5178c36538"
+        },
+        {
+          "id": "session-stop:a390f1cb540186832:2026-10-10T08:59:10.869Z",
+          "at": "2026-10-10T08:59:10.869Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a390f1cb540186832"
+        },
+        {
+          "id": "session-stop:ab6b71de1bf47037b:2026-10-10T08:59:43.189Z",
+          "at": "2026-10-10T08:59:43.189Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:ab6b71de1bf47037b"
+        },
+        {
+          "id": "session-stop:a3a1492c9f718c932:2026-10-10T09:00:15.607Z",
+          "at": "2026-10-10T09:00:15.607Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a3a1492c9f718c932"
+        },
+        {
+          "id": "session-stop:a43ad7576f192a10c:2026-10-10T09:00:49.190Z",
+          "at": "2026-10-10T09:00:49.190Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a43ad7576f192a10c"
+        },
+        {
+          "id": "session-stop:aaa3eca78ef520b1d:2026-10-10T09:01:21.619Z",
+          "at": "2026-10-10T09:01:21.619Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:aaa3eca78ef520b1d"
+        },
+        {
+          "id": "session-stop:a1fc2befb704b8529:2026-10-10T09:02:23.800Z",
+          "at": "2026-10-10T09:02:23.800Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a1fc2befb704b8529"
+        },
+        {
+          "id": "session-stop:a6fadaf5553212848:2026-10-10T09:02:56.375Z",
+          "at": "2026-10-10T09:02:56.375Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a6fadaf5553212848"
+        },
+        {
+          "id": "session-stop:ade3811c4b9921fc4:2026-10-10T09:03:59.584Z",
+          "at": "2026-10-10T09:03:59.584Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:ade3811c4b9921fc4"
+        },
+        {
+          "id": "session-stop:aa9f2a4eb31bd8393:2026-10-10T09:04:31.994Z",
+          "at": "2026-10-10T09:04:31.994Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:aa9f2a4eb31bd8393"
+        },
+        {
+          "id": "session-stop:a95c325f00cd563f6:2026-10-10T09:05:04.445Z",
+          "at": "2026-10-10T09:05:04.445Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a95c325f00cd563f6"
+        },
+        {
+          "id": "session-stop:ad778f10a689d8038:2026-10-10T09:05:37.039Z",
+          "at": "2026-10-10T09:05:37.039Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:ad778f10a689d8038"
+        },
+        {
+          "id": "session-stop:ae999892e809f26dc:2026-10-10T09:06:10.025Z",
+          "at": "2026-10-10T09:06:10.025Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:ae999892e809f26dc"
+        },
+        {
+          "id": "session-stop:a8ea8fe5e1edf866f:2026-10-10T09:06:42.639Z",
+          "at": "2026-10-10T09:06:42.639Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a8ea8fe5e1edf866f"
+        },
+        {
+          "id": "session-stop:a79c8d083f935c956:2026-10-10T09:07:15.419Z",
+          "at": "2026-10-10T09:07:15.419Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a79c8d083f935c956"
+        },
+        {
+          "id": "session-stop:aec53edefc0a5db2a:2026-10-10T09:07:29.821Z",
+          "at": "2026-10-10T09:07:29.821Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:aec53edefc0a5db2a"
+        },
+        {
+          "id": "session-stop:a5c3ca07dd553a548:2026-10-10T12:38:09.942Z",
+          "at": "2026-10-10T12:38:09.942Z",
+          "kind": "completion",
+          "agent": "dev-lifecycle-architect:aec53ed",
+          "detail": "completed",
+          "sourceKey": "session-stop:a5c3ca07dd553a548"
+        }
+      ]
+    }
+  ]
+}
