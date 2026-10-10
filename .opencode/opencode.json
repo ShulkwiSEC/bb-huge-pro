@@ -141,7 +141,13 @@
           "chain-builder": "allow",
           "web3-auditor": "allow",
           "report-writer": "allow",
-          "vulnerability-evaluator": "allow"
+          "vulnerability-evaluator": "allow",
+          "explorer": "allow",
+          "librarian": "allow",
+          "oracle": "allow",
+          "designer": "allow",
+          "fixer": "allow",
+          "observer": "allow"
         },
         "todowrite": "allow"
       }
