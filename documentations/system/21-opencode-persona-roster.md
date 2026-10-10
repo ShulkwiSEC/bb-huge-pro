@@ -60,6 +60,42 @@ a synthesis-only `council` agent reconciles them). Neither was adapted:
 The vendored `orchestrator.ts`/`council*.ts` stay in `vendor/` purely as
 reference (type deps, pattern documentation) — not wired into the harness.
 
+## Baseline-agent audit (inspect-before-change)
+
+Every existing specialist's purpose is already documented in one place —
+the "Work | Existing specialist owner" table in
+`.claude/provider-contexts/orchestrator.md` (rendered into
+`.opencode/modes/bb-huge.md`): 22 rows, one per baseline specialist, from
+`recon-agent` through `vulnerability-evaluator`. That table predates this
+change and was read in full, unedited, before any new file was written —
+restated here only as the audit trail, not duplicated as new prose.
+
+`oh-my-opencode-slim`'s own baseline, read in full before adapting anything
+(`src/agents/role-definitions.ts`, `role-prompts.ts`): exactly six roles —
+`explorer`, `librarian`, `oracle`, `designer`, `fixer`, `observer` — plus the
+non-role `orchestrator`/`council` dispatch layer. **No `Dreamer` role exists
+at the vendored commit** (verified by grep; see
+`vendor/oh-my-opencode-slim/VENDOR.md`). Nothing was renamed or quietly
+substituted to manufacture a match for a role that isn't actually upstream.
+
+## Wired into the lead orchestrator
+
+`.claude/provider-contexts/opencode.md` — the OpenCode-exclusive section
+appended to the orchestrator persona by `scripts/sync_opencode_harness.py`
+(never shared with `.claude/`'s Claude-facing prompt or `.codex/`) — names
+`.opencode/coordinators-local.json` and all six personas explicitly,
+alongside an explicit statement that the goal's four requested core
+categories (Reconnaissance, Vulnerability Analysis, PoC Verification,
+Reports Management) are the pre-existing `recon-agent` / `*-hunter` roster /
+`vulnerability-evaluator` / `report-writer`, not new duplicate agents. Edit
+that canonical file, then run `scripts/sync_harness.py`, to change this —
+never hand-edit the generated `.opencode/modes/bb-huge.md`,
+`.opencode/context.md`, or `.opencode/agents/bb-huge.md` directly (all three
+are in `sync_opencode_harness.py`'s `GENERATED_DIRS`/`GENERATED_FILES` and
+get overwritten on the next sync). Verified post-sync: `.codex/` has zero
+references to `coordinators-local` or the six persona names — the addition
+is OpenCode-exclusive, as intended, confirmed by grep rather than assumed.
+
 ## Why OpenCode-only (not added to the shared roster)
 
 These six are generic dev-support personas with no bug-bounty function —
