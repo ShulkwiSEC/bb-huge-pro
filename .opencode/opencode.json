@@ -151,7 +151,10 @@
           "bb-oracle": "allow",
           "bb-designer": "allow",
           "bb-fixer": "allow",
-          "bb-observer": "allow"
+          "bb-observer": "allow",
+          "programs-management": "allow",
+          "bb-reasoning": "allow",
+          "gaps-hunter": "allow"
         },
         "todowrite": "allow"
       }
