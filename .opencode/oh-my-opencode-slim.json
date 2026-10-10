@@ -1,0 +1,178 @@
+{
+  "$schema": "https://unpkg.com/oh-my-opencode-slim@latest/oh-my-opencode-slim.schema.json",
+  "preset": "openai",
+  "presets": {
+    "openai": {
+      "orchestrator": {
+        "model": "openai/gpt-6-sol",
+        "variant": "high",
+        "skills": [
+          "*"
+        ],
+        "mcps": [
+          "*",
+          "!context7"
+        ]
+      },
+      "oracle": {
+        "model": "openai/gpt-6-astra",
+        "variant": "high",
+        "skills": [
+          "simplify"
+        ],
+        "mcps": []
+      },
+      "librarian": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": [],
+        "mcps": [
+          "context7",
+          "gh_grep"
+        ]
+      },
+      "explorer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "low",
+        "skills": [],
+        "mcps": []
+      },
+      "designer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "medium",
+        "skills": [],
+        "mcps": []
+      },
+      "fixer": {
+        "model": "openai/gpt-6-luna",
+        "variant": "high",
+        "skills": [],
+        "mcps": []
+      },
+      "programs-management": {
+        "model": "openai/gpt-5.6-sol",
+        "variant": "high"
+      },
+      "bb-reasoning": {
+        "model": "openai/gpt-6-sol",
+        "variant": "high"
+      },
+      "gaps-hunter": {
+        "model": "openai/gpt-5.6-luna"
+      }
+    },
+    "opencode-go": {
+      "orchestrator": {
+        "model": "opencode-go/minimax-m3",
+        "variant": "thinking",
+        "skills": [
+          "*"
+        ],
+        "mcps": [
+          "*",
+          "!context7"
+        ]
+      },
+      "oracle": {
+        "model": "opencode-go/qwen3.7-max",
+        "variant": "max",
+        "skills": [
+          "simplify"
+        ],
+        "mcps": []
+      },
+      "explorer": {
+        "model": "opencode-go/deepseek-v4-flash",
+        "variant": "high",
+        "skills": [],
+        "mcps": []
+      },
+      "librarian": {
+        "model": "opencode-go/deepseek-v4-flash",
+        "variant": "high",
+        "skills": [],
+        "mcps": [
+          "context7",
+          "gh_grep"
+        ]
+      },
+      "designer": {
+        "model": "opencode-go/kimi-k2.7-code",
+        "skills": [],
+        "mcps": []
+      },
+      "fixer": {
+        "model": "opencode-go/deepseek-v4-flash",
+        "variant": "high",
+        "skills": [],
+        "mcps": []
+      },
+      "observer": {
+        "model": "opencode-go/mimo-v2.5",
+        "skills": [],
+        "mcps": []
+      },
+      "programs-management": {
+        "model": "opencode/mimo-v2.6-flash-free"
+      },
+      "bb-reasoning": {
+        "model": "opencode/mimo-v2.6-flash-free"
+      },
+      "gaps-hunter": {
+        "model": "opencode/mimo-v2.6-flash-free"
+      }
+    }
+  },
+  "companion": {
+    "enabled": false,
+    "position": "bottom-right",
+    "size": "medium",
+    "gifPack": "default",
+    "loopStyle": "classic",
+    "speed": 1,
+    "debug": false
+  },
+  "agents": {
+    "programs-management": {
+      "description": "Bug-bounty program management coordinator: initialize and maintain programs across platforms, create and update bb-huge Portal program records, synchronize platform scope and metadata, and administer program workspaces.",
+      "permission": "allow",
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "orchestratorPrompt": "@programs-management handles program initialization, platform metadata, Portal records, scope, policy, rewards, assets, and workspace administration. Delegate hunting, vulnerability lifecycle decisions, and report writing to their existing specialists."
+    },
+    "bb-reasoning": {
+      "description": "Read-only recurring reasoning support for ambiguous, conflicting, misleading, or decision-heavy bb-huge situations; returns grounded insights and safe checks, never lifecycle verdicts or target actions.",
+      "permission": {
+        "*": "deny",
+        "read": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "skill": "allow"
+      },
+      "skills": [
+        "*"
+      ],
+      "mcps": [],
+      "orchestratorPrompt": "@bb-reasoning"
+    },
+    "gaps-hunter": {
+      "description": "Read-only advisory gap review for each evaluated report draft; aggressively surfaces plausible evidence, scope, impact, severity, reproducibility, duplication, stale-state, format, or redaction concerns without lifecycle authority.",
+      "permission": {
+        "*": "deny",
+        "read": "allow",
+        "glob": "allow",
+        "grep": "allow",
+        "skill": "allow"
+      },
+      "skills": [
+        "*"
+      ],
+      "mcps": [],
+      "orchestratorPrompt": "@gaps-hunter reviews the exact evaluated draft and evidence after vulnerability-evaluator returns, before report-writer final handoff; advisory rejection and downgrade risks only."
+    }
+  }
+}

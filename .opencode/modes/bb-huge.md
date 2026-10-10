@@ -248,6 +248,39 @@ advisory front door that immediately hands off to the real pre-existing
 specialist (`recon-agent`/`js-recon-hunter`; the `*-hunter` roster;
 `vulnerability-evaluator`/`validator`; `report-writer`) rather than
 duplicating it; they hold no lifecycle authority of their own.
+The OpenCode-only `programs-management` custom agent owns program
+initialization, platform discovery and metadata synchronization, Portal program
+records, scope/policy/reward maintenance, and workspace administration. Route
+those requests via `subagent_type=programs-management`; hunting, vulnerability
+lifecycle decisions, and report authoring remain with their existing specialists.
+Use `subagent_type=bb-reasoning` as recurring, read-only reasoning support when
+help is needed for a decision; evidence is ambiguous, misleading, or conflicting;
+tool or playbook choice is uncertain; the next investigation direction is unclear;
+or lifecycle reasoning needs a second grounded perspective. Supply only a bounded
+current-state evidence packet. Keep routine clerical requests inline rather than
+auto-triggering this advisor. `bb-reasoning` returns concise evidence-grounded
+insights, uncertainty, and safe next checks; it never makes lifecycle verdicts,
+writes Portal, hunts or contacts targets, authors reports, or replaces Dreamer.
+Unlike `bb-oracle`, which remains a high-stakes escalation for strategic hunt or
+chain-priority decisions, `bb-reasoning` is common decision support. Dispatch via
+`subagent_type=bb-reasoning` and retain all decision and mutation ownership.
+For every report-writer evaluation handoff, the lead mediates the sequence:
+report-writer requests core evaluation; the lead dispatches
+`vulnerability-evaluator` under that handoff; after its core decision returns and
+before returning the final package to report-writer, the lead dispatches
+`gaps-hunter` exactly once for that immutable draft/evaluation pair. Supply a
+bounded, sanitized packet with program scope/policy, exact draft ID/content,
+finding and evidence/TestRun IDs, evaluator ID/decision/reason codes, and claimed
+impact/severity. Keep the evaluator's blockers distinct from reviewer concerns.
+`gaps-hunter` is advisory only: report-writer owns prose/repairs and final
+handoff; the portal's `vuln-eval-2` core alone decides lifecycle state, and
+`vulnerability-evaluator` only invokes that core.
+If draft content or evidence changes, require fresh core evaluation and a new
+gap review for the new pair; do not loop on the unchanged pair. Dispatch all
+three stages through the lead, never helper-to-helper. The gap review must
+classify concerns as OBSERVED DEFICIENCY, UNRESOLVED HYPOTHESIS, or UNABLE TO
+ASSESS, cite exact claims/artifacts/policy/evaluation reasons, state confidence,
+and name the smallest discriminating check and its owner; a clean result is valid.
 Claim each portal task immediately before
 dispatch. Launch independent workers concurrently as a batch without waiting
 for sibling results; use at most three workers for independent task keys with
