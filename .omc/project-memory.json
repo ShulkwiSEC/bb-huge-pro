@@ -235,21 +235,33 @@
       "type": "file"
     },
     {
+      "path": ".claude/agents/report-writer.md",
+      "accessCount": 14,
+      "lastAccessed": 1791636095174,
+      "type": "file"
+    },
+    {
+      "path": "documentations/system/21-opencode-persona-roster.md",
+      "accessCount": 12,
+      "lastAccessed": 1791647388606,
+      "type": "file"
+    },
+    {
       "path": "scripts/sync_codex_harness.py",
       "accessCount": 10,
       "lastAccessed": 1791622722303,
       "type": "file"
     },
     {
-      "path": ".claude/agents/report-writer.md",
-      "accessCount": 9,
-      "lastAccessed": 1791628387242,
-      "type": "file"
-    },
-    {
       "path": "scripts/run_platform_mcp.py",
       "accessCount": 7,
       "lastAccessed": 1791627376739,
+      "type": "file"
+    },
+    {
+      "path": "vendor/oh-my-opencode-slim/VENDOR.md",
+      "accessCount": 7,
+      "lastAccessed": 1791647323956,
       "type": "file"
     },
     {
@@ -260,8 +272,8 @@
     },
     {
       "path": "scripts/sync_opencode_harness.py",
-      "accessCount": 5,
-      "lastAccessed": 1791622729941,
+      "accessCount": 6,
+      "lastAccessed": 1791637068457,
       "type": "file"
     },
     {
@@ -271,9 +283,27 @@
       "type": "file"
     },
     {
+      "path": ".claude/provider-contexts/opencode.md",
+      "accessCount": 4,
+      "lastAccessed": 1791647300937,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agent-memory/lead-orchestrator/project_opencode_persona_roster.md",
+      "accessCount": 4,
+      "lastAccessed": 1791647446434,
+      "type": "file"
+    },
+    {
       "path": ".claude/rules/report-images.md",
       "accessCount": 3,
       "lastAccessed": 1791626523257,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/opencode.json",
+      "accessCount": 3,
+      "lastAccessed": 1791639988485,
       "type": "file"
     },
     {
@@ -292,6 +322,36 @@
       "path": "memory/architecture/repo-architecture.md",
       "accessCount": 2,
       "lastAccessed": 1791623152840,
+      "type": "file"
+    },
+    {
+      "path": "scripts/sync_harness.py",
+      "accessCount": 2,
+      "lastAccessed": 1791637050418,
+      "type": "file"
+    },
+    {
+      "path": ".claude/hooks/provider_write_guard.py",
+      "accessCount": 2,
+      "lastAccessed": 1791637711093,
+      "type": "file"
+    },
+    {
+      "path": "documentations/system/README.md",
+      "accessCount": 2,
+      "lastAccessed": 1791638122229,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/modes/bb-huge.md",
+      "accessCount": 2,
+      "lastAccessed": 1791639629844,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agent-memory/lead-orchestrator/MEMORY.md",
+      "accessCount": 2,
+      "lastAccessed": 1791647454258,
       "type": "file"
     },
     {
@@ -319,33 +379,15 @@
       "type": "file"
     },
     {
-      "path": ".opencode/opencode.json",
-      "accessCount": 1,
-      "lastAccessed": 1791622336931,
-      "type": "file"
-    },
-    {
       "path": ".env.example",
       "accessCount": 1,
       "lastAccessed": 1791622337578,
       "type": "file"
     },
     {
-      "path": "scripts/sync_harness.py",
-      "accessCount": 1,
-      "lastAccessed": 1791622344288,
-      "type": "file"
-    },
-    {
       "path": ".claude/skills/webhook-oob/SKILL.md",
       "accessCount": 1,
       "lastAccessed": 1791622347781,
-      "type": "file"
-    },
-    {
-      "path": ".claude/hooks/provider_write_guard.py",
-      "accessCount": 1,
-      "lastAccessed": 1791622690391,
       "type": "file"
     },
     {
@@ -364,6 +406,60 @@
       "path": "memory/architecture/platform-mcp-wiring.md",
       "accessCount": 1,
       "lastAccessed": 1791623148349,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/agents/dev-lifecycle-architect.md",
+      "accessCount": 1,
+      "lastAccessed": 1791637058369,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/coordinators.json",
+      "accessCount": 1,
+      "lastAccessed": 1791637086250,
+      "type": "file"
+    },
+    {
+      "path": "tests/test_harness_parity.py",
+      "accessCount": 1,
+      "lastAccessed": 1791637451331,
+      "type": "file"
+    },
+    {
+      "path": "tests/test_harness_behavior.py",
+      "accessCount": 1,
+      "lastAccessed": 1791637451787,
+      "type": "file"
+    },
+    {
+      "path": "documentations/system/19-harness-research.md",
+      "accessCount": 1,
+      "lastAccessed": 1791638075553,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agent-memory/dev-lifecycle-architect/reference_opencode_agent_singular_discovery_dir.md",
+      "accessCount": 1,
+      "lastAccessed": 1791638166006,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agent-memory/dev-lifecycle-architect/project_opencode_persona_roster.md",
+      "accessCount": 1,
+      "lastAccessed": 1791638178272,
+      "type": "file"
+    },
+    {
+      "path": ".claude/agent-memory/dev-lifecycle-architect/MEMORY.md",
+      "accessCount": 1,
+      "lastAccessed": 1791638185994,
+      "type": "file"
+    },
+    {
+      "path": ".opencode/coordinators-local.json",
+      "accessCount": 1,
+      "lastAccessed": 1791639964774,
       "type": "file"
     }
   ],

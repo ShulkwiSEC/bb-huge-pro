@@ -125,7 +125,7 @@
       "enabled": true
     }
   },
-  "lsp": false,
+  "lsp": true,
   "formatter": false,
   "agent": {
     "build": {

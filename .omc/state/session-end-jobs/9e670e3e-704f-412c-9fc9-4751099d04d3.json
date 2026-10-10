@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "jobId": "4664ee72-da52-421a-830c-7ba4da4e51a1",
+  "sessionId": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+  "scopeKey": "4afbb1d09c142499551747b1b287152d037529b632661509c755d3603ffd7fe8",
+  "revision": 0,
+  "createdAt": "2026-10-10T12:52:27.402Z",
+  "updatedAt": "2026-10-10T12:52:27.402Z",
+  "producerGraceExpiresAt": "2026-10-10T12:52:57.403Z",
+  "bestEffortDeadlineAt": "2026-10-10T12:53:50.403Z",
+  "producers": {
+    "core": {
+      "state": "prepared",
+      "intentKey": "2f9552631d5f7c4195caba16fa56b2da3aefbff758448c9f30a616394aeafda4",
+      "payloadDigest": "2f9552631d5f7c4195caba16fa56b2da3aefbff758448c9f30a616394aeafda4"
+    },
+    "wiki": {
+      "state": "absent"
+    }
+  },
+  "actions": {
+    "foreground-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "9e04180b4032dca0126661dce675ffa905978b51a015a74f0fafaaad6688598d",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000
+    },
+    "wiki-capture": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "23ea23a541dc67ebc37a95d6c345e37907ee78ea56fa5ab405b61f1976870020",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000
+    },
+    "team-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "1908bad2162a06ab72f57efe6b0a11e72ce69747d52e8a7d836cdf61e846a6f4",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000
+    },
+    "python-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "b0568184f7ce160f7cf0292a2ccef2559a86e5293991979281296d23db4c2f3e",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000
+    },
+    "reply-cleanup": {
+      "class": "required",
+      "phase": "deferred-required",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "7750d057190e479734687b24f3425b314d6973e6dd50bc4813f11b3515fcc348",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 9000
+    },
+    "callback": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "454b74b6707d039a52d00fcbd8344c8d8377129cc33430384052b6023713848d",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000
+    },
+    "notification": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "9c0c1f2d76234e3011723a8b763ffefb9642c1c00e2ae74f792d4c625a39c05a",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000
+    },
+    "openclaw": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "90012ea5677715384a39aa709c7c92b80de4e1a92575e1fa32f0ec17954b0bf8",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000
+    },
+    "spawn-next": {
+      "class": "best-effort",
+      "phase": "deferred-best-effort",
+      "status": "pending",
+      "attempts": 0,
+      "idempotencyKey": "f54c709fe1b2f319a3c718cf6f4ff5552a51d1713c541cedf76758d5a049e70f",
+      "payload": {
+        "transcriptPath": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+        "cwd": "/data/Work/bb-huge",
+        "reason": "prompt_input_exit",
+        "input": {
+          "session_id": "9e670e3e-704f-412c-9fc9-4751099d04d3",
+          "transcript_path": "/home/shulkwisec/.claude/projects/-data-Work-bb-huge/9e670e3e-704f-412c-9fc9-4751099d04d3.jsonl",
+          "cwd": "/data/Work/bb-huge",
+          "prompt_id": "2183fae4-8919-4185-827d-15385729da85",
+          "hook_event_name": "SessionEnd",
+          "reason": "prompt_input_exit"
+        },
+        "initialTeamNames": [],
+        "openClawRouting": {}
+      },
+      "budgetMs": 2000
+    }
+  },
+  "owner": null,
+  "phase": "collecting"
+}
