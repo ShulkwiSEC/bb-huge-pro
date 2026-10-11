@@ -16,10 +16,10 @@ header automatically — no extra setup needed.
 
 | Tool | When to use |
 |------|-------------|
-| `bb_create_finding` | Manual/import compatibility path; programmatic work must promote an approved hypothesis |
+| `bb_create_finding_path` | Create a finding whose `report_path` points at an already-written workspace `.md` report; manual/import compatibility path otherwise, programmatic work must promote an approved hypothesis |
 | `bb_list_findings` | Search or review findings — filter by `field` |
-| `bb_get_finding` | Full details of one finding |
-| `bb_update_finding` | Add PoC, description, CWE, or any field |
+| `bb_get_finding` | Full details of one finding, including `report_path` and its live `report_content` |
+| `bb_update_finding_path` | Add/replace `report_path`, CWE, or any other field |
 | `bb_update_status` | Advance status through workflow |
 | `bb_delete_finding` | Remove a finding (use sparingly) |
 | `bb_bulk_update_status` | Update status of multiple findings at once |
@@ -57,11 +57,11 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_update_observation` | Update observation fields |
 | `bb_delete_observation` | Delete an observation |
 | `bb_log_hypothesis` | Stronger candidate before promotion |
-| `bb_update_hypothesis` | Update hypothesis fields |
+| `bb_update_hypothesis` | Update hypothesis fields, including `report_path` once the report is written |
 | `bb_delete_hypothesis` | Delete a hypothesis |
 | `bb_attach_http_pair` | Structured HTTP request/response as evidence |
 | `bb_promote_observation` | Convert observation → linked hypothesis |
-| `bb_promote_hypothesis` | Convert hypothesis → linked finding |
+| `bb_create_finding_path(hypothesis_id=...)` | Promote hypothesis → linked finding; no separate promote tool — it inherits the hypothesis's `report_path` |
 | `bb_run_evaluation` | Run deterministic intake, validation, or submission evaluation |
 | `bb_get_evaluation_manifest` | Resolve authoritative versions, states, profiles, reason codes, and limits |
 | `bb_record_test_run` | Persist one immutable field-aware execution record |

@@ -84,7 +84,7 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertEqual(waited["answer"], "go")
 
     def test_07_provider_identity(self):
-        create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding")
+        create=next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_create_finding_path")
         agents=create["inputSchema"]["properties"]["agent"]["enum"]
         self.assertTrue({"claude", "codex", "opencode"}.issubset(agents))
         names = {tool["name"] for tool in mcp_server.TOOLS}

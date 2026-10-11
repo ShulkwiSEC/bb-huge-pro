@@ -69,6 +69,13 @@ class V2ApiTests(unittest.TestCase):
     def _login(self):
         return self.client.post("/login", data={"dev_key": self.app.config["DEV_KEY"]}, follow_redirects=True)
 
+    def _write_report(self, workspace_slug, filename, title):
+        path = os.path.join(self.app.config["PROGRAMS_ROOT"], workspace_slug, "findings", filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"# {title}\n\n" + "Reproducible evidence and impact recorded for this synthetic test fixture.\n" * 5)
+        return f"findings/{filename}"
+
     @patch("app.utils.notify_finding_created")
     def test_finding_creation_persists_victory_message_and_notifies(self, notify):
         response = self._post_json("/api/v1/findings", {
@@ -146,8 +153,10 @@ class V2ApiTests(unittest.TestCase):
     def test_finding_update_rejects_invalid_program_and_allows_reassignment(self):
         original = self._post_json("/api/v1/programs", {"name": "Original Program"}).get_json()
         replacement = self._post_json("/api/v1/programs", {"name": "Replacement Program"}).get_json()
+        report_path = self._write_report(original["workspace_slug"], "linked-finding.md", "Linked finding")
         finding = self._post_json("/api/v1/findings", {
             "program_id": original["id"], "manual_import_reason": "Synthetic test fixture", "title": "Linked finding", "target": "app.test",
+            "report_path": report_path,
         }).get_json()
         path = f"/api/v1/findings/{finding['id']}"
 
@@ -316,10 +325,13 @@ class V2ApiTests(unittest.TestCase):
     def test_workspace_sync_reports_report_drift(self):
         program = self._post_json("/api/v1/programs", {"name": "Drift Target"}).get_json()
         pid = program["id"]
+        # Deliberately not <fid>-*.md, since the "missing hand report" assertion below
+        # requires the fid-prefixed glob under findings/ to find nothing yet.
+        report_path = self._write_report(program["workspace_slug"], "report-path-source.md", "Original title")
         finding = self._post_json(
             "/api/v1/findings",
             {"program_id": pid, "manual_import_reason": "Synthetic test fixture", "title": "Original title", "target": "app.test",
-             "status": "debugging"},
+             "status": "debugging", "report_path": report_path},
         ).get_json()
         fid = finding["id"]
         # Drift detection is the subject here, not the promotion gate: put the finding
@@ -453,6 +465,7 @@ class V2ApiTests(unittest.TestCase):
     def test_similarity_check(self):
         program = self._post_json("/api/v1/programs", {"name": "Example Program"}).get_json()
         pid = program["id"]
+        report_path = self._write_report(program["workspace_slug"], "idor-profile.md", "IDOR in profile endpoint")
         finding = self._post_json(
             "/api/v1/findings",
             {
@@ -462,8 +475,7 @@ class V2ApiTests(unittest.TestCase):
                 "severity": "high",
                 "status": "debugging",
                 "cwe": "CWE-639",
-                "description": "Changing profile id reveals another user's profile.",
-                "poc": "Swap ids",
+                "report_path": report_path,
             },
         ).get_json()
 
@@ -485,6 +497,7 @@ class V2ApiTests(unittest.TestCase):
         # Create a program and finding
         program = self._post_json("/api/v1/programs", {"name": "Test Share Prog"}).get_json()
         pid = program["id"]
+        report_path = self._write_report(program["workspace_slug"], "sql-injection-search.md", "SQL Injection in Search")
         finding = self._post_json(
             "/api/v1/findings",
             {
@@ -493,8 +506,7 @@ class V2ApiTests(unittest.TestCase):
                 "target": "api.example.test",
                 "severity": "critical",
                 "status": "debugging",
-                "description": "Exploit with sqlmap",
-                "poc": "sqlmap -u ...",
+                "report_path": report_path,
             },
         ).get_json()
         fid = finding["id"]

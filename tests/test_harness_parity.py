@@ -226,7 +226,7 @@ class HarnessParityTests(unittest.TestCase):
                 self.assertEqual(action("task", role), "allow")
             for tool in ("bash", "read", "write", "edit", "apply_patch", "question",
                          "browser_navigate", "cloakbrowser_browser_navigate",
-                         "bb-huge_bb_create_finding", "bugbounty.sa_submit_report"):
+                         "bb-huge_bb_create_finding_path", "bugbounty.sa_submit_report"):
                 self.assertEqual(action(tool), "allow", tool)
             self.assertEqual(action("bash", "bb-context assemble --task review --token-budget 2000"), "allow")
             self.assertEqual(action("edit", "app/models.py"), "allow")
@@ -236,7 +236,7 @@ class HarnessParityTests(unittest.TestCase):
             self.assertEqual(action("edit", "PROGRESS.md"), "allow")
             self.assertEqual(action("edit", str(REPO / "PROGRESS.md")), "allow")
             self.assertEqual(action("bb-huge_bb_get_program_brief"), "allow")
-            self.assertEqual(action("bb-huge_bb_create_finding"), "allow")
+            self.assertEqual(action("bb-huge_bb_create_finding_path"), "allow")
             self.assertEqual(action("bugbounty.sa_submit_report"), "allow")
             mode = REPO / f".opencode/modes/{name}.md"
             self.assertTrue(mode.is_file())

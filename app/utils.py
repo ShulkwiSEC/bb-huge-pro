@@ -149,6 +149,13 @@ def notify_finding_updated(finding, changes: list[str]):
 
 
 def _finding_summary(finding):
+    if finding.report_path:
+        from .workspaces import read_report_content
+        content, _error = read_report_content(finding.program, finding.report_path)
+        if content:
+            text = " ".join(line.strip("# -*\t") for line in content.splitlines() if line.strip())
+            if text:
+                return text[:700]
     for source in (finding.description, finding.poc):
         text = " ".join(line.strip("# -*\t") for line in source.splitlines() if line.strip())
         if text:

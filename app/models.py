@@ -672,6 +672,9 @@ class Hypothesis(db.Model):
     status = db.Column(db.String(20), nullable=False, default="open")
     agent = db.Column(db.String(50), nullable=False, default="manual")
     confidence = db.Column(db.String(20), nullable=False, default="medium")
+    # Path (relative to the program workspace) to the hand-written report .md file —
+    # the single source of truth for the report body once set. See resolve_report_path.
+    report_path = db.Column(db.String(500), nullable=True)
     claimed_by = db.Column(db.String(50), nullable=True)
     claimed_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
@@ -704,11 +707,18 @@ class Hypothesis(db.Model):
             "status": self.status,
             "agent": self.agent,
             "confidence": self.confidence,
+            "report_path": self.report_path,
             "claimed_by": self.claimed_by,
             "claimed_at": self.claimed_at.isoformat() if self.claimed_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        if self.report_path:
+            from .workspaces import read_report_content
+            content, error = read_report_content(self.program, self.report_path)
+            data["report_content"] = content
+            if error:
+                data["report_error"] = error
         from .services.evaluation import current_evaluation_summary
         data["current_evaluation"] = current_evaluation_summary(self)
         return data
@@ -744,6 +754,10 @@ class Finding(db.Model):
     confidence = db.Column(db.String(20), nullable=False, default="high")
     description = db.Column(db.Text, nullable=False, default="")
     poc = db.Column(db.Text, nullable=False, default="")
+    # Path (relative to the program workspace) to the hand-written report .md file —
+    # the single source of truth for the report body once set. See resolve_report_path.
+    # `description`/`poc` remain as a legacy fallback for findings created before this.
+    report_path = db.Column(db.String(500), nullable=True)
     victory_message = db.Column(db.Text, nullable=False, default="")
     resolution_code = db.Column(db.String(40), nullable=True)
     resolution_note = db.Column(db.Text, nullable=True)
@@ -817,6 +831,7 @@ class Finding(db.Model):
             "confidence": self.confidence,
             "description": self.description,
             "poc": self.poc,
+            "report_path": self.report_path,
             "victory_message": self.victory_message,
             "resolution_code": self.resolution_code,
             "resolution_note": self.resolution_note,
@@ -831,6 +846,12 @@ class Finding(db.Model):
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "notes": [note.to_dict() for note in self.notes],
         }
+        if self.report_path:
+            from .workspaces import read_report_content
+            content, error = read_report_content(self.program, self.report_path)
+            data["report_content"] = content
+            if error:
+                data["report_error"] = error
         from .services.evaluation import current_evaluation_summary
         data["current_evaluation"] = current_evaluation_summary(self)
         return data

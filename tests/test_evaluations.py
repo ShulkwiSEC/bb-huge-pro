@@ -49,6 +49,13 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         return response.get_json()
 
+    def write_report(self, program, filename="report.md", title="Synthetic report"):
+        path = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"], "findings", filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"# {title}\n\n" + "Reproducible evidence and impact recorded for this synthetic test fixture.\n" * 5)
+        return f"findings/{filename}"
+
     def create_hypothesis(self, program_id):
         response = self.client.post(
             f"/api/v1/programs/{program_id}/hypotheses",
@@ -169,9 +176,10 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             headers=self.headers,
         )
         self.assertEqual(evaluation.get_json()["decision"], "APPROVE")
+        report_path = self.write_report(program, "cross-user-invoice-read.md", "Cross-user invoice read")
         promoted = self.client.post(
             f"/api/v1/hypotheses/{hypothesis['id']}/promote",
-            json={"target": "api.example.test"},
+            json={"target": "api.example.test", "report_path": report_path},
             headers=self.headers,
         )
         self.assertEqual(promoted.status_code, 201)
@@ -213,9 +221,10 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(evaluation["decision"], "APPROVE")
         self.assertGreaterEqual(evaluation["technical_validity"]["confidence_score"], 70)
 
+        report_path = self.write_report(program, "cross-user-invoice-read.md", "Cross-user invoice read")
         promoted = self.client.post(
             f"/api/v1/hypotheses/{hypothesis['id']}/promote",
-            json={"target": "api.example.test", "status": "confirmed"},
+            json={"target": "api.example.test", "status": "confirmed", "report_path": report_path},
             headers=self.headers,
         )
         self.assertEqual(promoted.status_code, 201)
@@ -251,8 +260,9 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             "facts": self.valid_facts(asset, endpoint, artifacts),
         })
         self.assertEqual(approved.get_json()["decision"], "APPROVE")
+        report_path = self.write_report(program, "validated-candidate.md", "Validated candidate")
         payload = {"title": "Validated candidate", "target": "api.example.test",
-                   "agent": "codex", "hypothesis_id": hypothesis["id"]}
+                   "agent": "codex", "hypothesis_id": hypothesis["id"], "report_path": report_path}
         created = self.client.post("/api/v1/findings", headers=self.headers, json=payload)
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.get_json()["program_id"], program["id"])
@@ -266,9 +276,11 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
     def test_import_cannot_attach_an_unvalidated_hypothesis_later(self):
         program = self.create_program()
         hypothesis = self.create_hypothesis(program["id"])
+        report_path = self.write_report(program, "legacy-record.md", "Legacy record")
         created = self.client.post("/api/v1/findings", headers=self.headers, json={
             "title": "Legacy record", "target": "api.example.test", "program_id": program["id"],
             "manual_import_reason": "Historical operator-provided draft", "agent": "codex",
+            "report_path": report_path,
         }).get_json()
         response = self.client.patch(f"/api/v1/findings/{created['id']}", headers=self.headers,
                                      json={"hypothesis_id": hypothesis["id"]})

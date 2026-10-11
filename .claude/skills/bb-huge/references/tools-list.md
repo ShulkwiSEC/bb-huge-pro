@@ -2,10 +2,10 @@
 
 ### Findings Management
 
-* `bb_create_finding` — Create a new bug bounty finding. Parameters: `field` (web|mobile|binary|source_code), `program_id`, `title`, `target`, `severity`, `status`, `agent`, `cwe`, `cvss`, `description`, `poc`
+* `bb_create_finding_path` — Create a new bug bounty finding. Parameters: `field` (web|mobile|binary|source_code), `program_id`, `title`, `target`, `severity`, `status`, `agent`, `cwe`, `cvss`, `report_path` (path to the already-written workspace `.md` report; inherited from `hypothesis_id` when omitted)
 * `bb_list_findings` — List findings with filters/search. Filters: `q`, `severity`, `status`, `field`, `agent`, `limit`, `offset`
-* `bb_get_finding` — Retrieve full finding details. Response includes `field`
-* `bb_update_finding` — Update finding fields. Accepts `field`
+* `bb_get_finding` — Retrieve full finding details. Response includes `field`, `report_path`, and the live `report_content` read from that file
+* `bb_update_finding_path` — Update finding fields. Accepts `field`, `report_path`
 * `bb_update_status` — Quickly change finding status
 * `bb_delete_finding` — Delete a finding
 * `bb_get_stats` — Retrieve statistics by severity, status, agent, and field (`by_field` breakdown)
@@ -79,10 +79,10 @@ Self-register instead of stopping to ask the operator for a login. See
 * `bb_update_observation` — Update an existing observation's fields
 * `bb_delete_observation` — Delete an observation
 * `bb_log_hypothesis` — Log candidate vulnerabilities
-* `bb_update_hypothesis` — Update an existing hypothesis's fields
+* `bb_update_hypothesis` — Update an existing hypothesis's fields, including `report_path`
 * `bb_delete_hypothesis` — Delete a hypothesis
 * `bb_promote_observation` — Convert observation → hypothesis
-* `bb_promote_hypothesis` — Convert hypothesis → finding
+* `bb_create_finding_path(hypothesis_id=...)` — promotion has no separate tool; it inherits the hypothesis's `report_path`
 * `bb_check_existing_work` — Check for duplicate/redundant work. Parameters: `program_id`, `target`, `title`, `cwe`, `field`, `description`
 
 ### Vulnerability Evaluation

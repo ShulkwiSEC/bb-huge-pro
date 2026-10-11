@@ -448,12 +448,47 @@ def ensure_program_workspace(program) -> Path:
     return workspace
 
 
-def _program_workspace(program) -> Path:
+def program_workspace(program) -> Path:
     root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
     workspace = (root / program.workspace_slug).resolve()
     if workspace.parent != root:
         raise ValueError("program workspace escapes PROGRAMS_ROOT")
     return workspace
+
+
+def resolve_report_path(program, report_path: str) -> Path:
+    """Resolve report_path against this program's workspace; raise ValueError on any violation."""
+    if not report_path or not isinstance(report_path, str):
+        raise ValueError("report_path is required")
+    if os.path.isabs(report_path):
+        raise ValueError("report_path must be relative to the program workspace, not absolute")
+    if ".." in Path(report_path).parts:
+        raise ValueError("report_path must not contain '..' segments")
+    if not report_path.endswith(".md"):
+        raise ValueError("report_path must end in .md")
+    workspace = program_workspace(program)
+    resolved = (workspace / report_path).resolve()
+    if not resolved.is_relative_to(workspace):
+        raise ValueError("report_path escapes the program workspace")
+    if not resolved.is_file():
+        raise ValueError("report_path does not point to an existing file")
+    if resolved.stat().st_size < 200:
+        # ponytail: cheap floor against an empty/stub placeholder, not a content-quality check.
+        raise ValueError("report file must be at least 200 bytes")
+    return resolved
+
+
+def read_report_content(program, report_path: str | None) -> tuple[str | None, str | None]:
+    """Best-effort read for display; never raises. Returns (content, error)."""
+    if not report_path:
+        return None, None
+    if program is None:
+        return None, "report_path is set but the record has no linked program"
+    try:
+        path = resolve_report_path(program, report_path)
+        return path.read_text(encoding="utf-8"), None
+    except (ValueError, OSError) as exc:
+        return None, str(exc)
 
 
 def write_program_secrets(program, workspace: Path | None = None) -> None:
@@ -464,7 +499,7 @@ def write_program_secrets(program, workspace: Path | None = None) -> None:
     Personal single-operator portal: no vault by design."""
     from .models import Identity, AuthSession
 
-    workspace = workspace or _program_workspace(program)
+    workspace = workspace or program_workspace(program)
     if not SLUG_RE.fullmatch(program.workspace_slug or ""):
         return
     workspace.mkdir(parents=True, exist_ok=True)

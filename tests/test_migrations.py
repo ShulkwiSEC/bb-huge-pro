@@ -99,6 +99,92 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ReportPathMigrationTest(unittest.TestCase):
+    """Backfill must turn legacy inline description/poc into a workspace file and
+    point report_path at it, without touching rows whose workspace doesn't exist."""
+
+    def setUp(self):
+        from flask import Flask
+
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmpdir.cleanup)
+        self.programs_root = os.path.join(self.tmpdir.name, "programs")
+        os.makedirs(self.programs_root)
+
+        app = Flask(__name__)
+        app.config["PROGRAMS_ROOT"] = self.programs_root
+        self.ctx = app.app_context()
+        self.ctx.push()
+        self.addCleanup(self.ctx.pop)
+
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        self.addCleanup(os.unlink, tmp.name)
+        self.engine = create_engine(f"sqlite:///{tmp.name}")
+        self.addCleanup(self.engine.dispose)
+        with self.engine.begin() as conn:
+            conn.execute(text(
+                "CREATE TABLE programs (id INTEGER PRIMARY KEY, workspace_slug VARCHAR(100))"
+            ))
+            conn.execute(text(
+                "CREATE TABLE findings (id INTEGER PRIMARY KEY, program_id INTEGER, title VARCHAR(300), "
+                "description TEXT NOT NULL DEFAULT '', poc TEXT NOT NULL DEFAULT '')"
+            ))
+
+    def test_backfill_writes_a_workspace_file_and_sets_report_path(self):
+        from app.migrations import _migration_report_path
+
+        os.makedirs(os.path.join(self.programs_root, "acme"))
+        with self.engine.begin() as conn:
+            conn.execute(text("INSERT INTO programs (id, workspace_slug) VALUES (1, 'acme')"))
+            conn.execute(text(
+                "INSERT INTO findings (id, program_id, title, description, poc) "
+                "VALUES (7, 1, 'Legacy IDOR', 'Swap the id.', 'curl ...')"
+            ))
+            _migration_report_path(conn)
+            row = conn.execute(text("SELECT report_path FROM findings WHERE id = 7")).fetchone()
+
+        self.assertEqual(row[0], "findings/7-legacy-idor.md")
+        written = os.path.join(self.programs_root, "acme", "findings", "7-legacy-idor.md")
+        self.assertTrue(os.path.isfile(written))
+        content = open(written, encoding="utf-8").read()
+        self.assertIn("Swap the id.", content)
+        self.assertIn("## Proof of Concept", content)
+        self.assertIn("curl ...", content)
+
+    def test_backfill_skips_rows_with_no_workspace_on_disk(self):
+        from app.migrations import _migration_report_path
+
+        with self.engine.begin() as conn:
+            conn.execute(text("INSERT INTO programs (id, workspace_slug) VALUES (2, 'missing-ws')"))
+            conn.execute(text(
+                "INSERT INTO findings (id, program_id, title, description, poc) "
+                "VALUES (9, 2, 'No workspace', 'text', '')"
+            ))
+            _migration_report_path(conn)
+            row = conn.execute(text("SELECT report_path FROM findings WHERE id = 9")).fetchone()
+
+        self.assertIsNone(row[0])
+
+    def test_backfill_is_idempotent(self):
+        from app.migrations import _migration_report_path
+
+        os.makedirs(os.path.join(self.programs_root, "acme"))
+        with self.engine.begin() as conn:
+            conn.execute(text("INSERT INTO programs (id, workspace_slug) VALUES (1, 'acme')"))
+            conn.execute(text(
+                "INSERT INTO findings (id, program_id, title, description, poc) "
+                "VALUES (7, 1, 'Legacy IDOR', 'Swap the id.', '')"
+            ))
+            _migration_report_path(conn)
+            _migration_report_path(conn)
+            columns = {c["name"] for c in inspect(conn).get_columns("findings")}
+            row = conn.execute(text("SELECT report_path FROM findings WHERE id = 7")).fetchone()
+
+        self.assertIn("report_path", columns)
+        self.assertEqual(row[0], "findings/7-legacy-idor.md")
+
+
 class PortalPerformanceMigrationTests(unittest.TestCase):
     def test_existing_observations_receive_idempotency_columns_and_unique_index(self):
         from app.migrations import _migration_portal_write_performance

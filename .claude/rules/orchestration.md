@@ -149,7 +149,7 @@ reasoning is rejected.
    matter? List the specific missing piece (e.g., "need a UUID leak source —
    check JS bundles, API responses, error messages"). If you cannot name the
    missing piece, this is an observation — log it as `bb_log_observation`, not
-   `bb_log_hypothesis` or `bb_create_finding`.
+   `bb_log_hypothesis` or `bb_create_finding_path`.
 
 3. **Self-triage (quick validator gate).** Before every CONFIRM verdict, run the
    7-Question Gate mentally:
@@ -158,7 +158,7 @@ reasoning is rejected.
    - Q6: Can impact be proved beyond "technically possible"? (If you needed to
      use a UUID you already knew → attacker doesn't know it → KILL)
    - Q7: Is this on the never-submit list?
-   If any question fails, do NOT call `bb_create_finding`. Log as observation
+   If any question fails, do NOT call `bb_create_finding_path`. Log as observation
    or hypothesis with the specific missing piece noted.
 
 4. **Signal vs finding classification.**
@@ -169,7 +169,7 @@ reasoning is rejected.
      is an IDOR."
    - Evidence-backed candidates go to `report-writer` for validated hypothesis
      promotion and draft preparation under `.codex/rules/reporting.md`.
-     `bb_create_finding` creates a draft record; it does not confirm a vulnerability.
+     `bb_create_finding_path` creates a draft record; it does not confirm a vulnerability.
      After `EVALUATION_REQUIRED`, preserve the hypothesis and resolve the missing
      evidence. Never route around rejection through direct creation, manual/import
      attribution, or another mutation path.

@@ -1286,8 +1286,14 @@ def canonical_report_sections(finding):
     evaluation, missing = report_readiness(finding)
     if missing:
         warning = "**DRAFT — NOT VALIDATED**\n\nMissing requirements: " + ", ".join(missing) + "."
-        return {"title": finding.title, "description": warning + "\n\n" + (finding.description or ""),
-                "poc": finding.poc or "", "canonical": False, "draft_id": None, "body": {},
+        description, poc = finding.description or "", finding.poc or ""
+        if finding.report_path:
+            from ..workspaces import read_report_content
+            content, _error = read_report_content(finding.program, finding.report_path)
+            if content:
+                description, poc = content, ""
+        return {"title": finding.title, "description": warning + "\n\n" + description,
+                "poc": poc, "canonical": False, "draft_id": None, "body": {},
                 "missing_requirements": missing}
     body = evaluation.report_draft.canonical
     steps = "\n".join(f"{index}. {step}" for index, step in enumerate(body.get("reproduction_steps") or [], 1))

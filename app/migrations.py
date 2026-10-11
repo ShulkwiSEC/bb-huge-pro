@@ -2,6 +2,7 @@ import json
 import os
 import re
 import uuid
+from pathlib import Path
 
 from flask import current_app
 from sqlalchemy import inspect, text
@@ -38,6 +39,7 @@ MIGRATION_AUTONOMOUS_VULN_EVAL = "20260918_autonomous_vuln_eval"
 MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL = "20260918_autonomous_vuln_eval_final"
 MIGRATION_RECON_PIPELINE = "20260918_recon_pipeline"
 MIGRATION_FINDING_INSPECTIV_SUBMISSION = "20261005_finding_inspectiv_submission"
+MIGRATION_REPORT_PATH = "20261011_report_path"
 
 
 def _migration_finding_inspectiv_submission(conn):
@@ -47,6 +49,53 @@ def _migration_finding_inspectiv_submission(conn):
     columns = {column["name"] for column in inspector.get_columns("findings")}
     _add_column_if_missing(conn, columns, "inspectiv_submission_uuid", "ALTER TABLE findings ADD COLUMN inspectiv_submission_uuid VARCHAR(64)")
     _add_column_if_missing(conn, columns, "inspectiv_submitted_at", "ALTER TABLE findings ADD COLUMN inspectiv_submitted_at DATETIME")
+
+
+def _migration_report_path(conn):
+    """Add Finding/Hypothesis.report_path and backfill it from legacy inline
+    description/poc text where a workspace already exists on disk."""
+    inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
+    if "findings" in tables:
+        columns = {column["name"] for column in inspector.get_columns("findings")}
+        _add_column_if_missing(conn, columns, "report_path", "ALTER TABLE findings ADD COLUMN report_path VARCHAR(500)")
+    if "hypotheses" in tables:
+        columns = {column["name"] for column in inspector.get_columns("hypotheses")}
+        _add_column_if_missing(conn, columns, "report_path", "ALTER TABLE hypotheses ADD COLUMN report_path VARCHAR(500)")
+
+    if "findings" not in tables or "programs" not in tables:
+        return
+
+    from flask import current_app
+    from .workspaces import slugify
+
+    programs_root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
+    rows = conn.execute(text(
+        "SELECT f.id, f.title, f.description, f.poc, p.workspace_slug "
+        "FROM findings f JOIN programs p ON p.id = f.program_id "
+        "WHERE f.report_path IS NULL AND (f.description != '' OR f.poc != '')"
+    )).fetchall()
+    for fid, title, description, poc, workspace_slug in rows:
+        workspace = (programs_root / workspace_slug).resolve()
+        if not workspace.is_dir():
+            continue
+        try:
+            slug = slugify(title or "")
+        except ValueError:
+            slug = "finding"
+        findings_dir = workspace / "findings"
+        findings_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"{fid}-{slug}.md"
+        path = findings_dir / filename
+        if not path.exists():
+            body = description or ""
+            if poc:
+                body += f"\n\n## Proof of Concept\n\n{poc}"
+            path.write_text(body, encoding="utf-8")
+        conn.execute(
+            text("UPDATE findings SET report_path = :rp WHERE id = :id"),
+            {"rp": f"findings/{filename}", "id": fid},
+        )
 
 def run_migrations():
     with db.engine.begin() as conn:
@@ -108,6 +157,7 @@ def _migrations():
         (MIGRATION_RECON_PIPELINE, _migration_recon_pipeline),
         (MIGRATION_FINDING_INSPECTIV_SUBMISSION, _migration_finding_inspectiv_submission),
         ("20261003_portal_write_performance", _migration_portal_write_performance),
+        (MIGRATION_REPORT_PATH, _migration_report_path),
     ]
 
 
