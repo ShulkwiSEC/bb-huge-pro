@@ -188,9 +188,9 @@ class HarnessParityTests(unittest.TestCase):
             output.seek(0)
             agent = json.load(output)
         self.assertEqual(agent["mode"], "subagent")
-        self.assertFalse(agent["tools"]["task"])
+        self.assertTrue(agent["tools"]["task"])
         self.assertTrue(agent["tools"]["read"])
-        self.assertFalse(agent["tools"]["webfetch"])
+        self.assertTrue(agent["tools"]["webfetch"])
 
     def test_generators_detect_missing_extra_and_changed_files(self):
         for name in ("codex", "opencode"):
