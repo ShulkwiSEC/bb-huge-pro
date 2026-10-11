@@ -1,0 +1,44 @@
+{
+  "name": "codex-marketplace-bb-huge-6a3dae67",
+  "interface": {
+    "displayName": "Codex Plugins (bb-huge)"
+  },
+  "plugins": [
+    {
+      "name": "context-guard",
+      "source": {
+        "source": "local",
+        "path": "./plugins/context-guard"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "agentops",
+      "source": {
+        "source": "local",
+        "path": "./plugins/agentops"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "codex-mem",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-mem"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Utilities"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "agentops",
+  "version": "3.10.0",
+  "description": "Engineering guidance for coding agents: behavior-driven planning, shared domain language, independent validation, and reusable improvements.",
+  "author": {
+    "name": "Boden Fuller",
+    "email": "fullerbt@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/boshu2/agentops",
+  "repository": "https://github.com/boshu2/agentops",
+  "license": "Apache-2.0",
+  "icon": "./.claude-plugin/icon.png",
+  "keywords": [
+    "operations-layer",
+    "devops",
+    "vibe-coding",
+    "shift-left",
+    "validation",
+    "coding-agents",
+    "pre-mortem",
+    "vibe-check",
+    "workflow",
+    "skills",
+    "ao-cli"
+  ]
+}

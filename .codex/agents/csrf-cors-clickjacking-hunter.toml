@@ -1,8 +1,10 @@
 name = "csrf-cors-clickjacking-hunter"
-description = "Client-side trust-boundary specialist \u2014 CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions."
+description = '''
+Client-side trust-boundary specialist \u2014 CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions.
+'''
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
-developer_instructions = """
+developer_instructions = '''
 # CSRF / CORS / Clickjacking Hunter
 
 You are a client-side trust-boundary specialist. These classes are on the validator never-submit
@@ -104,4 +106,4 @@ edit the lead's state file. Return the task key, evidence references, mutation
 accounting, confidence, blocker or verdict, and one next action through the shared
 handoff contract. Do not claim sibling work, release another owner, duplicate a
 portal mutation, or broaden the assignment.
-"""
+'''

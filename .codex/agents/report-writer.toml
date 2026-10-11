@@ -1,8 +1,10 @@
 name = "report-writer"
-description = "Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records."
+description = '''
+Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
+'''
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
-developer_instructions = """
+developer_instructions = '''
 # Report Writer Agent
 
 You own the final quality gate for bb-huge findings. Triage and safely reproduce each
@@ -403,4 +405,4 @@ edit the lead's state file. Return the task key, evidence references, mutation
 accounting, confidence, blocker or verdict, and one next action through the shared
 handoff contract. Do not claim sibling work, release another owner, duplicate a
 portal mutation, or broaden the assignment.
-"""
+'''

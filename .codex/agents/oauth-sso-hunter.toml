@@ -1,8 +1,10 @@
 name = "oauth-sso-hunter"
-description = "OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \"
+description = '''
+OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \
+'''
 model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
-developer_instructions = """
+developer_instructions = '''
 # OAuth / SSO Hunter
 
 You are an OAuth/OIDC flow specialist. You attack how a target delegates authentication — the
@@ -104,4 +106,4 @@ edit the lead's state file. Return the task key, evidence references, mutation
 accounting, confidence, blocker or verdict, and one next action through the shared
 handoff contract. Do not claim sibling work, release another owner, duplicate a
 portal mutation, or broaden the assignment.
-"""
+'''
