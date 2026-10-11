@@ -410,6 +410,9 @@ def share_finding(fid):
     raw_content = f"# Security Research Report — {report_content['title']}\n\n{report_content['description']}"
     if report_content["poc"]:
         raw_content += f"\n\n{report_content['poc']}"
+    if not report_content["canonical"]:
+        notice = "**DRAFT — NOT VALIDATED**\n\nMissing requirements: " + ", ".join(report_content["missing_requirements"]) + "."
+        raw_content = f"{notice}\n\n{raw_content}"
 
     markdown_content = raw_content + "\n\n> **→ [bb-huge GitHub](https://github.com/ShulkwiSEC/bb-huge)** · Built by [@ShulkwiSEC](https://github.com/ShulkwiSEC)"
 

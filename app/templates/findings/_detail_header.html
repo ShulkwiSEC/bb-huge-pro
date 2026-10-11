@@ -32,6 +32,7 @@
     {% if finding.cwe %}<span><b>CWE</b> <code>{{ finding.cwe }}</code></span>{% endif %}
     {% if finding.program %}<span><b>Program</b> <a href="{{ url_for('programs.detail', pid=finding.program.id) }}">{{ finding.program.name }}</a></span>{% endif %}
     {% if finding.hypothesis %}<span><b>Source</b> Hypothesis #{{ finding.hypothesis.id }}</span>{% endif %}
+    {% if finding.report_path %}<span title="{{ finding.report_path }}"><b>Report file</b> <code>{{ finding.report_path }}</code></span>{% endif %}
   </div>
 
   <div class="finding-tags-row" aria-label="Tags">

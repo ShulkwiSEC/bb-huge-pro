@@ -15,7 +15,7 @@
     {% include "findings/report/_cover.html" %}
     {% include "findings/report/_facts.html" %}
     <div class="dossier-body">
-      {% set chapters = [('Description', report_content.description), ('Proof of Concept', report_content.poc)] | selectattr(1) | list %}
+      {% set chapters = [((finding.report_path and 'Report' or 'Description'), report_content.description), ('Proof of Concept', report_content.poc)] | selectattr(1) | list %}
       {% for title, source in chapters %}
       <section class="chapter">
         <header class="chapter-head"><span>{{ '%02d' | format(loop.index) }}</span><h2>{{ title }}</h2></header>

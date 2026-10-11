@@ -417,7 +417,10 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         with self.app.app_context():
             content = canonical_report_sections(db.session.get(Finding, fid))
             self.assertFalse(content["canonical"])
-            self.assertIn("DRAFT — NOT VALIDATED", content["description"])
+            self.assertTrue(content["missing_requirements"])
+            # report_path stays the authoritative content even when not yet re-validated.
+            self.assertIn("IDOR exposes another user's invoice", content["description"])
+            self.assertNotIn("DRAFT — NOT VALIDATED", content["description"])
         for draft_id in (old_draft_id, new_draft["id"]):
             blocked = self.post(f"/api/v1/findings/{fid}/prepare-submission", {"report_draft_id": draft_id})
             self.assertEqual(blocked.status_code, 409)
