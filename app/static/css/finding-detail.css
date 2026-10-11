@@ -28,7 +28,7 @@
 .finding-meta span { display:inline-flex; gap:5px; align-items:center; }
 .finding-meta b { color:#9696ae; font-size:10px; text-transform:uppercase; }
 .finding-meta a { color:var(--accent2); text-decoration:none; }
-.finding-meta code { color:var(--accent2); font-family:var(--code); }
+.finding-meta code { color:var(--accent2); font-family:var(--code); overflow-wrap:anywhere; }
 .finding-summary { display:grid; grid-template-columns:repeat(5,minmax(90px,1fr)) minmax(160px,1.2fr); border-top:1px solid var(--border); }
 .finding-summary > div { min-width:0; padding:12px 14px 12px 0; }
 .finding-summary > div + div { padding-left:14px; border-left:1px solid var(--border); }

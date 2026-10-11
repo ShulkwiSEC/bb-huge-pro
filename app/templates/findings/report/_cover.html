@@ -8,6 +8,7 @@
     <span class="chip">{{ finding.status }}</span>
     <span class="chip">{{ finding.field | replace('_', ' ') }}</span>
     {% if finding.cwe %}<span class="chip">{{ finding.cwe }}</span>{% endif %}
+    {% if not report_content.canonical %}<span class="chip chip-draft" title="Missing requirements: {{ report_content.missing_requirements|join(', ') }}.">DRAFT — NOT VALIDATED</span>{% endif %}
   </div>
   <h1>{{ report_content.title }}</h1>
   <p class="cover-target"><span aria-hidden="true">▸</span>{{ report_content.body.canonical_asset if report_content.canonical else finding.target }}</p>

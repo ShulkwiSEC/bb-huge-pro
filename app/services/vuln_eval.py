@@ -1297,20 +1297,27 @@ def report_readiness(finding, draft=None):
 
 
 def canonical_report_sections(finding):
-    """Return final report content only from the current evaluated immutable draft."""
+    """Return final report content. `report_path` is the single source of truth for
+    description/poc whenever it is set — regardless of evaluation state — because that
+    file IS the report per rules/reporting.md. `canonical`/`draft_id`/`missing_requirements`
+    still reflect the vuln-eval-2 readiness gate so templates can render their own status
+    badge, and for the synthetic reconstruction used by legacy records with no report_path."""
     evaluation, missing = report_readiness(finding)
-    if missing:
-        warning = "**DRAFT — NOT VALIDATED**\n\nMissing requirements: " + ", ".join(missing) + "."
-        description, poc = finding.description or "", finding.poc or ""
-        if finding.report_path:
-            from ..workspaces import read_report_content
-            content, _error = read_report_content(finding.program, finding.report_path)
-            if content:
-                description, poc = content, ""
-        return {"title": finding.title, "description": warning + "\n\n" + description,
-                "poc": poc, "canonical": False, "draft_id": None, "body": {},
-                "missing_requirements": missing}
-    body = evaluation.report_draft.canonical
+    canonical = not missing
+    body = evaluation.report_draft.canonical if canonical else {}
+    title = (body.get("title") or evaluation.report_draft.title) if canonical else None
+
+    if finding.report_path:
+        from ..workspaces import read_report_content
+        content, _error = read_report_content(finding.program, finding.report_path)
+        return {"title": title or finding.title, "description": content or "", "poc": "",
+                "canonical": canonical, "draft_id": evaluation.report_draft_id if canonical else None,
+                "body": body, "missing_requirements": missing}
+
+    if not canonical:
+        return {"title": finding.title, "description": finding.description or "", "poc": finding.poc or "",
+                "canonical": False, "draft_id": None, "body": {}, "missing_requirements": missing}
+
     steps = "\n".join(f"{index}. {step}" for index, step in enumerate(body.get("reproduction_steps") or [], 1))
     severity = evaluation.result.get("severity") or body.get("severity") or {}
     description = (
@@ -1324,9 +1331,8 @@ def canonical_report_sections(finding):
         f"## Severity\n\n{severity.get('label', '')} {severity.get('score', '')} — {severity.get('vector', '')}\n\n"
         f"## Remediation\n\n{body.get('remediation', '')}"
     )
-    return {"title": body.get("title") or evaluation.report_draft.title or finding.title,
-            "description": description, "poc": steps, "canonical": True,
-            "draft_id": evaluation.report_draft_id, "body": body}
+    return {"title": title or finding.title, "description": description, "poc": steps, "canonical": True,
+            "draft_id": evaluation.report_draft_id, "missing_requirements": missing, "body": body}
 
 
 def executive_report(program_id):
