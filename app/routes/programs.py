@@ -1238,6 +1238,107 @@ def _sync_inspectiv_assets(program, scope_in_text):
 
 # ── Inspectiv program sync ────────────────────────────────────────────────────
 
+_LOGO_CONTENT_TYPES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/svg+xml": ".svg",
+    "image/x-icon": ".ico",
+    "image/vnd.microsoft.icon": ".ico",
+}
+_INIT_SCRIPT = (
+    Path(__file__).resolve().parents[2]
+    / ".claude" / "skills" / "bb-huge" / "scripts" / "bb-init-workspace.py"
+)
+_init_module = None
+
+
+def _self_host_inspectiv_logo(program, image_url):
+    """Give program a same-origin logo at /static/logos/<slug>.<ext>.
+
+    Remote listing URLs are never stored (same reason as the bugbounty.sa
+    avatar: signed/expiring links go stale). Operator/agent-provided art for
+    the slug is reused as-is. Download failures leave the row untouched.
+    """
+    import requests
+
+    dest_dir = Path(current_app.root_path) / "static" / "logos"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    slug = program.workspace_slug
+    existing = sorted(p for p in dest_dir.glob(f"{slug}.*") if p.is_file())
+    if existing:
+        if not program.logo_url:
+            program.logo_url = f"/static/logos/{existing[0].name}"
+        return
+    if not image_url:
+        return
+    try:
+        resp = requests.get(image_url, timeout=15)
+        resp.raise_for_status()
+        if len(resp.content) > 3 * 1024 * 1024:
+            return
+        ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        ext = _LOGO_CONTENT_TYPES.get(ctype, ".png")
+    except Exception:
+        return
+    dest = dest_dir / f"{slug}{ext}"
+    dest.write_bytes(resp.content)
+    program.logo_url = f"/static/logos/{dest.name}"
+
+
+def _handwritten_init_module():
+    """Load bb-init-workspace.py (hyphenated filename) once, for its renderers."""
+    global _init_module
+    if _init_module is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("bb_init_workspace", _INIT_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _init_module = mod
+    return _init_module
+
+
+def _ensure_inspectiv_handwritten_layer(program):
+    """Fill the bb-init-workspace.py hand-written files (README.md, Scope.txt,
+    scope.yaml, notes.md, …) into a portal-created workspace.
+
+    Same contract as running the CLI without --force: existing files are never
+    touched, so agent-curated content in a synced workspace survives re-sync.
+    """
+    import argparse
+
+    mod = _handwritten_init_module()
+    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
+    if not (workspace / "CLAUDE.md").is_file():
+        return  # workspace not materialized yet; nothing safe to fill
+    for sub in ("recon", "findings", "reports"):
+        (workspace / sub).mkdir(exist_ok=True)
+    payload = {
+        "id": program.id,
+        "name": program.name,
+        "workspace_slug": program.workspace_slug,
+        "platform": program.platform,
+        "program_url": program.program_url or "",
+        "scope_in": program.scope_in or "",
+        "scope_out": program.scope_out or "",
+        "notes": program.notes or "",
+        "summary": program.summary or "",
+    }
+    args = argparse.Namespace(
+        scope_file=None, out_of_scope_file=None, policy_file=None,
+        rewards_file=None, readme_file=None,
+    )
+    manifest = getattr(mod, "AGENT_CONTEXT_MANIFEST", ".agent-context-manifest.json")
+    context_v2 = (workspace / manifest).is_file()
+    for filename, (render, _override) in mod.FILES.items():
+        if context_v2 and filename == "AGENTS.md":
+            continue  # managed by ensure_program_workspace in v2 workspaces
+        dest = workspace / filename
+        if dest.exists():
+            continue
+        dest.write_text(mod.build_content(filename, payload, args), encoding="utf-8")
+
 
 @programs_bp.route("/programs/sync/inspectiv", methods=["POST"])
 @login_required
@@ -1300,14 +1401,21 @@ def sync_inspectiv():
         )
         program_url = f"https://app.inspectiv.com/programs/{uuid}"
         summary = (row.get("short_description") or "").strip()
+        # Pre-signed S3 logo URL from the program detail; self-hosted below.
+        logo = detail.get("image") or ""
 
         if existing:
             existing.program_url = program_url
-            existing.scope_in = scope_in
+            # Keep the stored scope when the detail fetch failed (empty
+            # scope_in) so a re-sync never wipes curated scope data.
+            if scope_in:
+                existing.scope_in = scope_in
             existing.summary = summary
             existing.notes = notes
             existing.active = bool(row.get("active")) and not row.get("frozen")
-            _sync_inspectiv_assets(existing, scope_in)
+            _self_host_inspectiv_logo(existing, logo)
+            _sync_inspectiv_assets(existing, existing.scope_in)
+            _ensure_inspectiv_handwritten_layer(existing)
             updated += 1
             continue
 
@@ -1324,17 +1432,33 @@ def sync_inspectiv():
         db.session.add(program)
         try:
             db.session.commit()
+            _self_host_inspectiv_logo(program, logo)
             _sync_inspectiv_assets(program, scope_in)
             ensure_program_workspace(program)
+            _ensure_inspectiv_handwritten_layer(program)
+            db.session.commit()
             created += 1
         except Exception:
             db.session.rollback()
             failed += 1
 
+    # Logo backfill: fill program rows created by older syncs (logo_url empty)
+    # from already-self-hosted art or the listing image. Never overwrites.
+    _backfilled_logos = 0
+    for existing in Program.query.filter(Program.logo_url == "").all():
+        if (existing.platform or "").lower() != "inspectiv":
+            continue
+        before = existing.logo_url
+        _self_host_inspectiv_logo(existing, "")
+        if existing.logo_url and existing.logo_url != before:
+            _backfilled_logos += 1
     db.session.commit()
+
     flash(
         f"Inspectiv sync: {created} new, {updated} updated, "
-        f"{skipped} skipped (name used by another platform), {failed} failed.",
+        f"{skipped} skipped (name used by another platform), {failed} failed"
+        + (f", {_backfilled_logos} logo(s) backfilled" if _backfilled_logos else "")
+        + ".",
         "success" if not failed else "error",
     )
     return redirect(url_for("programs.list_programs"))
