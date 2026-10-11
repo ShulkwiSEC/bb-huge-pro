@@ -187,6 +187,60 @@
       "skillPath": "skills/file-path-traversal/SKILL.md",
       "computedHash": "63a5ee2f49de9075a1dc9c2e0640e575c0f1f5eb435a929580dadb280fff1d88"
     },
+    "hackenproof-all-reports-export": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-all-reports-export/skills/hackenproof-all-reports-export/SKILL.md",
+      "computedHash": "36038515afbd5aa2ad7eacbd7591a9aaa7784da8fc805403ec2d5ec076ca7414"
+    },
+    "hackenproof-bulk-triage": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-bulk-triage/skills/hackenproof-bulk-triage/SKILL.md",
+      "computedHash": "b0336cc9ec80dd5905e7d03fa2036da0445076c55177cd4a9235ae25d4d5988d"
+    },
+    "hackenproof-comment-templates": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-comment-templates/skills/hackenproof-comment-templates/SKILL.md",
+      "computedHash": "7a454bc67923b2912ae36b8d7a4faf56e2cfd82cf2cff3974c8b7c0ed7ac6c46"
+    },
+    "hackenproof-fix-verifier": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-fix-verifier/skills/hackenproof-fix-verifier/SKILL.md",
+      "computedHash": "22ffcf509eed85974438a98d4011adada7d5dc75e2dd8a598e9fd2be9390e480"
+    },
+    "hackenproof-poc-grader": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-poc-grader/skills/hackenproof-poc-grader/SKILL.md",
+      "computedHash": "54519dd42195d6581b8d574aef6cf5dba08d192d62508e2e245f9ed8d4fb7021"
+    },
+    "hackenproof-report-handoff": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-handoff/skills/hackenproof-report-handoff/SKILL.md",
+      "computedHash": "30cda8dbc495d4737e3d45bde8d357297de3cc0ad2d8990ea5384ecc1707097d"
+    },
+    "hackenproof-report-quality-scorer": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-report-quality-scorer/skills/hackenproof-report-quality-scorer/SKILL.md",
+      "computedHash": "54c17e54a5da640a1d6e2248f960c7f048f0420ca871684bfb4d5b851a62fbe4"
+    },
+    "hackenproof-triage-marketplace": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-triage/skills/hackenproof-triage-marketplace/SKILL.md",
+      "computedHash": "69eb0b46b38b11feebd8e8c989e5f996cebbfdb65b6ab292a1e21b15b715224e"
+    },
+    "hackenproof-triage-mistakes": {
+      "source": "hackenproof-public/skills",
+      "sourceType": "github",
+      "skillPath": "plugins/hackenproof-triage-mistakes/skills/hackenproof-triage-mistakes/SKILL.md",
+      "computedHash": "aaa4b4db9c969b72c6de950717e0ec936e1211b6dfb7f8333bf1078e4d8a37bb"
+    },
     "html-injection-testing": {
       "source": "zebbern/claude-code-guide",
       "sourceType": "github",
