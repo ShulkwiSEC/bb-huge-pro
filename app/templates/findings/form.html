@@ -210,6 +210,20 @@
       </div>
       {% endif %}
 
+      {% if program %}
+      <!-- Report (workspace file) -->
+      <div class="section-divider">Report</div>
+      <div class="form-group">
+        <label for="report_markdown">Report (Markdown) *</label>
+        <textarea id="report_markdown" name="report_markdown" required>{{ report_markdown_value or '' }}</textarea>
+        <div class="tiny" style="margin-top:4px;color:var(--muted)">
+          Saved as this finding's report file in the program workspace (<code>findings/{{ finding.report_path.split('/')[-1] if finding and finding.report_path else '...' }}</code>) — the same file agents read and write. Include your own <code>&num; Title</code> heading plus Feature Context, PoC, Impact, and Remediation sections.
+        </div>
+        {% if report_path_error %}
+        <div class="tiny" style="margin-top:4px;color:var(--danger,#e5484d)">{{ report_path_error }}</div>
+        {% endif %}
+      </div>
+      {% else %}
       <!-- Description -->
       <div class="section-divider">Description</div>
       <div class="form-group">
@@ -223,6 +237,7 @@
         <label>PoC / Steps to Reproduce (Markdown)</label>
         <textarea id="poc" name="poc">{{ finding.poc if finding else '' }}</textarea>
       </div>
+      {% endif %}
 
       <div class="form-group">
         <label>Victory message</label>
@@ -271,9 +286,11 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/easymde/2.18.0/easymde.min.js"></script>
 <script>
   const editors = {};
-  ['description','poc'].forEach(id => {
+  ['description','poc','report_markdown'].forEach(id => {
+    const element = document.getElementById(id);
+    if (!element) return;
     editors[id] = new EasyMDE({
-      element: document.getElementById(id),
+      element,
       spellChecker: false,
       autosave: { enabled: false },
       toolbar: ['bold','italic','heading','|','code','quote','unordered-list','ordered-list','|','link','image','|','preview','side-by-side','fullscreen'],

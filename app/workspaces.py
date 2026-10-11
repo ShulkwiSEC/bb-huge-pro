@@ -491,6 +491,37 @@ def read_report_content(program, report_path: str | None) -> tuple[str | None, s
         return None, str(exc)
 
 
+def write_report_file(
+    program, content: str, *, existing_path: str | None, prefix: str, record_id: int, title: str
+) -> tuple[str | None, str | None]:
+    """Materialize a human-typed report into the program workspace and return (rel_path, error).
+
+    Reuses `existing_path` if the record already has one (edits overwrite in place);
+    otherwise computes `findings/<prefix><record_id>-<slug>.md`, matching the
+    `findings/<finding-id>-<slug>.md` convention agents write to directly (see
+    rules/reporting.md). The write goes through the same `resolve_report_path`
+    boundary the API uses, so a web-typed report is indistinguishable on disk from
+    one an agent wrote.
+    """
+    if existing_path:
+        rel_path = existing_path
+    else:
+        try:
+            slug = slugify(title)[:80]
+        except ValueError:
+            slug = prefix or "report"
+        rel_path = f"findings/{prefix}{record_id}-{slug}.md"
+    workspace = program_workspace(program)
+    absolute = workspace / rel_path
+    absolute.parent.mkdir(parents=True, exist_ok=True)
+    absolute.write_text(content, encoding="utf-8")
+    try:
+        resolve_report_path(program, rel_path)
+    except ValueError as exc:
+        return None, str(exc)
+    return rel_path, None
+
+
 def write_program_secrets(program, workspace: Path | None = None) -> None:
     """Mirror the program's identities + captured sessions into a plaintext file
     the agent reads directly (no MCP round-trip). Regenerated from the DB on every

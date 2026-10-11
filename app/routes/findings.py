@@ -448,7 +448,13 @@ def share_finding(fid):
 def add_finding():
     if request.method == "POST":
         pid = request.form.get("program_id", type=int) or None
+        program = db.session.get(Program, pid) if pid else None
         requested_status = request.form.get("status", "discovered")
+        report_markdown = request.form.get("report_markdown", "").strip()
+        if program and not report_markdown:
+            flash("A program-linked finding requires a report before it can be saved.", "error")
+            return redirect(url_for("findings.add_finding", program_id=pid))
+
         finding = Finding(
             title=request.form["title"].strip(),
             target=request.form["target"].strip(),
@@ -460,14 +466,21 @@ def add_finding():
             field=request.form.get("field", "web"),
             cwe=request.form.get("cwe", "").strip() or None,
             cvss=_parse_float(request.form.get("cvss")),
-            description=request.form.get("description", ""),
-            poc=request.form.get("poc", ""),
+            description=request.form.get("description", "") if not program else "",
+            poc=request.form.get("poc", "") if not program else "",
             victory_message=request.form.get("victory_message", ""),
             program_id=pid,
             tags=request.form.get("tags", ""),
         )
         db.session.add(finding)
         db.session.flush()
+
+        if program and report_markdown:
+            error = _materialize_report(finding, report_markdown)
+            if error:
+                db.session.rollback()
+                flash(f"Could not save report: {error}", "error")
+                return redirect(url_for("findings.add_finding", program_id=pid))
 
         if requested_status == "debugging":
             from ..services.vuln_eval import apply_legacy_status
@@ -493,6 +506,8 @@ def add_finding():
         statuses=STATUSES,
         agents=AGENTS,
         fields=FIELDS,
+        report_markdown_value="",
+        report_path_error=None,
     )
 
 
@@ -618,12 +633,22 @@ def edit_finding(fid):
         finding.field = request.form.get("field", finding.field)
         finding.cwe = request.form.get("cwe", "").strip() or None
         finding.cvss = _parse_float(request.form.get("cvss"))
-        finding.description = request.form.get("description", "")
-        finding.poc = request.form.get("poc", "")
         finding.victory_message = request.form.get("victory_message", "")
-        finding.program_id = request.form.get("program_id", type=int) or None
         finding.tags = request.form.get("tags", "")
         finding.updated_at = datetime.now(timezone.utc)
+
+        if finding.program:
+            report_markdown = request.form.get("report_markdown", "").strip()
+            if not report_markdown:
+                flash("A program-linked finding requires a report before it can be saved.", "error")
+                return redirect(url_for("findings.edit_finding", fid=fid))
+            error = _materialize_report(finding, report_markdown)
+            if error:
+                flash(f"Could not save report: {error}", "error")
+                return redirect(url_for("findings.edit_finding", fid=fid))
+        else:
+            finding.description = request.form.get("description", "")
+            finding.poc = request.form.get("poc", "")
 
         _handle_artifacts(finding)
 
@@ -632,6 +657,17 @@ def edit_finding(fid):
         return redirect(url_for("findings.detail", fid=finding.id))
 
     program = finding.program
+    report_markdown_value = ""
+    report_path_error = None
+    if program:
+        if finding.report_path:
+            from ..workspaces import read_report_content
+            report_markdown_value, report_path_error = read_report_content(program, finding.report_path)
+            report_markdown_value = report_markdown_value or ""
+        elif finding.description or finding.poc:
+            report_markdown_value = finding.description or ""
+            if finding.poc:
+                report_markdown_value += ("\n\n" if report_markdown_value else "") + finding.poc
     return render_template(
         "findings/form.html",
         finding=finding,
@@ -640,6 +676,8 @@ def edit_finding(fid):
         statuses=STATUSES,
         agents=AGENTS,
         fields=FIELDS,
+        report_markdown_value=report_markdown_value,
+        report_path_error=report_path_error,
     )
 
 
@@ -831,6 +869,20 @@ def _parse_float(value):
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _materialize_report(finding, content):
+    """Write report markdown to the finding's workspace file; returns an error message or None."""
+    from ..workspaces import write_report_file
+
+    rel_path, error = write_report_file(
+        finding.program, content,
+        existing_path=finding.report_path, prefix="", record_id=finding.id, title=finding.title,
+    )
+    if error:
+        return error
+    finding.report_path = rel_path
+    return None
 
 
 def _tokenize(value):
