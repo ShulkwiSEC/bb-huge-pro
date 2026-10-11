@@ -118,7 +118,7 @@ profiles use their native proof records.
 5. **Quantify only what evidence supports:** separate observed affected records from untested scope; do not invent user counts or financial loss.
 6. **Concise but reproducible:** aim under 600 words of narrative; retain all necessary prerequisites, control comparisons, requests, responses, and proof.
 7. **Human:** write to a person, not a system
-8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; for HackerOne/Bugcrowd/Intigriti/YesWeHack, upload the result via the `postimages` MCP and embed the returned markdown link — never for Bugbounty.sa, which has no inline image support; reference artifacts by path in the report body
+8. **Media attachments:** record CLI PoCs with asciinema, convert to GIF/MP4 for platforms that support it; for every markdown-image-capable platform (the group listed in `.opencode/rules/report-images.md` rule 1), upload the result via the `postimages` MCP and embed the returned markdown link — never for Bugbounty.sa, which has no inline image support; reference artifacts by path in the report body
 9. **Images are mandatory, never local paths:** follow `.opencode/rules/report-images.md` — every report ships with at least one image, every image is a `postimages_upload` markdown embed (never a `file://`/local path), and 2+ related images in one step/category go in a markdown table, not stacked separately. `postimages_upload` may serve the upload from postimages.cc or an automatic fallback vendor — there is no difference in how you call it or use the result either way; always call the one tool and use whatever `markdown` it returns
 
 ## Reasoning (mandatory — before writing any report)
