@@ -191,6 +191,21 @@ def _surface_link_problem(program_id, asset_id=None, endpoint_id=None):
     return None
 
 
+def _validate_report_path(program, report_path):
+    """Resolve report_path against program's workspace. Returns an error response or None."""
+    if program is None:
+        return jsonify({"error": {
+            "code": "INVALID_REPORT_PATH",
+            "message": "report_path requires a program_id to resolve a workspace.",
+        }}), 400
+    from ..workspaces import resolve_report_path
+    try:
+        resolve_report_path(program, report_path)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "INVALID_REPORT_PATH", "message": str(exc)}}), 400
+    return None
+
+
 def _report_draft(finding, draft_id=None):
     if draft_id:
         return ReportDraft.query.filter_by(id=draft_id, finding_id=finding.id).first()
@@ -548,6 +563,7 @@ def create_finding():
                 "transient": False,
             }
         }), 409
+    hypothesis = None
     if hypothesis_id:
         from ..services.evaluation import hypothesis_promotion_problem
         hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
@@ -556,6 +572,22 @@ def create_finding():
         problem = hypothesis_promotion_problem(hypothesis)
         if problem:
             return jsonify(problem), 409
+
+    # The workspace report file is now the single source of truth for report
+    # content; description/poc in the request body are ignored rather than
+    # rejected, so a stray legacy caller mid-migration does not 500.
+    program_id = hypothesis.program_id if hypothesis_id else data.get("program_id") or None
+    report_path = data.get("report_path") or (hypothesis.report_path if hypothesis else None)
+    if report_path:
+        err = _validate_report_path(Program.query.get(program_id) if program_id else None, report_path)
+        if err:
+            return err
+    elif program_id:
+        return jsonify({"error": {
+            "code": "REPORT_PATH_REQUIRED",
+            "message": "A program-linked finding requires a report_path pointing at the written workspace file.",
+            "fix": "Write the full report to programs/<slug>/findings/<slug>.md first, then pass its path.",
+        }}), 400
 
     finding = Finding(
         title=data["title"].strip(),
@@ -568,10 +600,9 @@ def create_finding():
         cwe=data.get("cwe") or None,
         cvss=_parse_float(data.get("cvss")),
         confidence=confidence,
-        description=data.get("description", ""),
-        poc=data.get("poc", ""),
+        report_path=report_path,
         victory_message=data.get("victory_message", ""),
-        program_id=hypothesis.program_id if hypothesis_id else data.get("program_id") or None,
+        program_id=program_id,
         hypothesis_id=hypothesis_id or None,
         related_finding_ids=_parse_id_list(data.get("related_finding_ids")),
         tags=data.get("tags", []),
@@ -610,12 +641,14 @@ def update_finding(fid):
     previous_program_id = finding.program_id
 
     # Track which report fields changed for notification
-    report_fields = {"title", "description", "poc", "victory_message", "cwe", "cvss", "severity"}
+    report_fields = {"title", "report_path", "victory_message", "cwe", "cvss", "severity"}
     changed_fields = [f for f in report_fields if f in data and data[f] != getattr(finding, f, None)]
 
+    # description/poc are legacy columns; the workspace report file (report_path)
+    # is the source of truth now, so stray description/poc in the body are ignored.
     _apply_fields(finding, data, [
         "title", "target", "platform", "field", "agent", "cwe",
-        "description", "poc", "victory_message",
+        "victory_message",
     ])
 
     if "program_id" in data:
@@ -625,17 +658,31 @@ def update_finding(fid):
         _require_program(program_id)
         finding.program_id = program_id
 
+    hypothesis_for_report = None
     if "hypothesis_id" in data:
         hypothesis_id = data["hypothesis_id"]
         if hypothesis_id:
             from ..services.evaluation import hypothesis_promotion_problem
-            hypothesis = Hypothesis.query.get_or_404(hypothesis_id)
-            if hypothesis.program_id != finding.program_id:
+            hypothesis_for_report = Hypothesis.query.get_or_404(hypothesis_id)
+            if hypothesis_for_report.program_id != finding.program_id:
                 return jsonify({"error": "hypothesis_id does not belong to program_id"}), 400
-            problem = hypothesis_promotion_problem(hypothesis)
+            problem = hypothesis_promotion_problem(hypothesis_for_report)
             if problem:
                 return jsonify(problem), 409
         finding.hypothesis_id = hypothesis_id or None
+
+    if "report_path" in data or hypothesis_for_report is not None:
+        report_path = data.get("report_path") or (
+            hypothesis_for_report.report_path if hypothesis_for_report else None
+        )
+        if report_path:
+            program = db.session.get(Program, finding.program_id) if finding.program_id else None
+            err = _validate_report_path(program, report_path)
+            if err:
+                return err
+            finding.report_path = report_path
+        elif "report_path" in data:
+            finding.report_path = None
 
     for field, allowed in [
         ("severity", SEVERITIES),
@@ -2243,6 +2290,16 @@ def update_hypothesis(hid):
         "title", "weakness_hint", "cwe", "attack_path", "impact_hypothesis", "agent",
     ])
 
+    if "report_path" in data:
+        report_path = data["report_path"]
+        if report_path:
+            err = _validate_report_path(hypothesis.program, report_path)
+            if err:
+                return err
+            hypothesis.report_path = report_path
+        else:
+            hypothesis.report_path = None
+
     if "severity_hint" in data:
         severity_hint = data["severity_hint"]
         if severity_hint:
@@ -2324,6 +2381,19 @@ def promote_hypothesis(hid):
     if err:
         return err
 
+    # description/poc are legacy columns; the workspace report file is the source
+    # of truth now, so stray description/poc in the body are ignored.
+    report_path = data.get("report_path") or hypothesis.report_path
+    if not report_path:
+        return jsonify({"error": {
+            "code": "REPORT_PATH_REQUIRED",
+            "message": "Promoting a hypothesis requires a report_path pointing at the written workspace file.",
+            "fix": "Set it via bb_update_hypothesis(report_path=...) or pass report_path directly.",
+        }}), 400
+    err = _validate_report_path(hypothesis.program, report_path)
+    if err:
+        return err
+
     finding = Finding(
         program_id=hypothesis.program_id,
         hypothesis_id=hypothesis.id,
@@ -2339,8 +2409,7 @@ def promote_hypothesis(hid):
         cwe=data.get("cwe") or hypothesis.cwe,
         cvss=_parse_float(data.get("cvss")),
         confidence=confidence,
-        description=data.get("description", ""),
-        poc=data.get("poc", ""),
+        report_path=report_path,
         victory_message=data.get("victory_message", ""),
     )
     hypothesis.status = "promoted"

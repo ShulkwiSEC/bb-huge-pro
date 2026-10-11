@@ -27,10 +27,12 @@ from typing import Any
 # ── Silence ALL stderr output immediately ─────────────────────────────────────
 # gemini-cli (and most MCP clients) treat ANY non-JSON on stdout as a protocol
 # error and close the connection.  Route everything to a log file instead.
-_LOG_FILE = os.environ.get(
+"""_LOG_FILE = os.environ.get(
     "BB_MCP_LOG",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "mcp_server.log"),
-)
+)"""
+_LOG_FILE = '/tmp/mcp_server.log'
+
 logging.basicConfig(
     filename=_LOG_FILE,
     level=logging.DEBUG,
@@ -110,10 +112,14 @@ def _qs(params: dict) -> str:
 
 TOOLS = [
     {
-        "name": "bb_create_finding",
+        "name": "bb_create_finding_path",
         "description": (
-            "Create an unconfirmed draft from a currently approved hypothesis; never retry a rejected promotion here. Programmatic discoveries must first use "
-            "bb_log_observation, promotion, and evaluation; confirmed status requires exact-draft readiness."
+            "Create an unconfirmed draft from a currently approved hypothesis; never retry a rejected promotion here. "
+            "Write the full report to a .md file in the program workspace FIRST (see the Filesystem mirror rule), then "
+            "pass its path as report_path — that file becomes the single source of truth for the report body. Passing "
+            "hypothesis_id with no report_path inherits the hypothesis's own report_path (set via bb_update_hypothesis), "
+            "which is how promotion now works — there is no separate promote tool. Programmatic discoveries must first "
+            "use bb_log_observation, promotion, and evaluation; confirmed status requires exact-draft readiness."
         ),
         "inputSchema": {
             "type": "object",
@@ -169,13 +175,13 @@ TOOLS = [
                 },
                 "cwe": {"type": "string", "description": "CWE identifier e.g. CWE-79"},
                 "cvss": {"type": "number", "description": "CVSS score 0-10"},
-                "description": {
+                "report_path": {
                     "type": "string",
-                    "description": "Markdown description of the vulnerability",
-                },
-                "poc": {
-                    "type": "string",
-                    "description": "Markdown proof of concept and steps to reproduce",
+                    "description": (
+                        "Path to the already-written .md report file, relative to this program's workspace, "
+                        "e.g. findings/28-stencil-cli-path-traversal.md. Required unless hypothesis_id already "
+                        "carries one (set earlier via bb_update_hypothesis)."
+                    ),
                 },
                 "hypothesis_id": {"type": "integer", "description": "Approved source hypothesis ID"},
                 "victory_message": {
@@ -207,7 +213,10 @@ TOOLS = [
     },
     {
         "name": "bb_list_findings",
-        "description": "List findings with optional filters. Returns id, title, severity, status, agent, target.",
+        "description": (
+            "List findings with optional filters. Returns id, title, severity, status, agent, target, "
+            "report_path, and the live report_content read from that workspace file (if set)."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -244,7 +253,10 @@ TOOLS = [
     },
     {
         "name": "bb_get_finding",
-        "description": "Get full details of a finding by id.",
+        "description": (
+            "Get full details of a finding by id, including report_path and the live report_content "
+            "read from that workspace file (if set)."
+        ),
         "inputSchema": {
             "type": "object",
             "required": ["id"],
@@ -254,8 +266,12 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_update_finding",
-        "description": "Update any fields of an existing finding.",
+        "name": "bb_update_finding_path",
+        "description": (
+            "Update any fields of an existing finding. report_path replaces description/poc as the "
+            "report body source of truth — pass it to point (or re-point) the finding at an updated "
+            "workspace .md file; the previous file is left untouched."
+        ),
         "inputSchema": {
             "type": "object",
             "required": ["id"],
@@ -290,8 +306,10 @@ TOOLS = [
                 "ruleset_version": {"type": "string"},
                 "lifecycle_version": {"type": "string"},
                 "evidence_profile_version": {"type": "string"},
-                "description": {"type": "string"},
-                "poc": {"type": "string"},
+                "report_path": {
+                    "type": "string",
+                    "description": "Path to the already-written .md report file, relative to this program's workspace.",
+                },
                 "victory_message": {
                     "type": "string",
                     "description": "Short first-person technical account of how the agent proved the finding and its impact.",
@@ -446,7 +464,7 @@ TOOLS = [
         "name": "bb_search_similar",
         "description": (
             "Search for existing findings similar to what you're about to log. "
-            "Call this before bb_create_finding to avoid duplicates."
+            "Call this before bb_create_finding_path to avoid duplicates."
         ),
         "inputSchema": {
             "type": "object",
@@ -929,46 +947,6 @@ TOOLS = [
         },
     },
     {
-        "name": "bb_promote_hypothesis",
-        "description": "Promote a hypothesis into a linked finding once the issue is mature enough for the main findings list.",
-        "inputSchema": {
-            "type": "object",
-            "required": ["id"],
-            "properties": {
-                "id": {"type": "integer"},
-                "title": {"type": "string"},
-                "target": {"type": "string"},
-                "platform": {"type": "string"},
-                "severity": {
-                    "type": "string",
-                    "enum": ["critical", "high", "medium", "low", "informational"],
-                },
-                "status": {
-                    "type": "string",
-                    "enum": [
-                        "discovered",
-                        "debugging",
-                        "confirmed",
-                        "reported",
-                        "rewarded",
-                        "denied",
-                        "duplicate",
-                        "n/a",
-                    ],
-                },
-                "agent": {"type": "string"},
-                "cwe": {"type": "string"},
-                "cvss": {"type": "number"},
-                "confidence": {
-                    "type": "string",
-                    "enum": ["low", "medium", "high"],
-                },
-                "description": {"type": "string"},
-                "poc": {"type": "string"},
-            },
-        },
-    },
-    {
         "name": "bb_list_assets",
         "description": "List assets (domains, subdomains, API hosts, etc.) for a program.",
         "inputSchema": {
@@ -1248,7 +1226,11 @@ TOOLS = [
     },
     {
         "name": "bb_update_hypothesis",
-        "description": "Update an existing hypothesis's fields.",
+        "description": (
+            "Update an existing hypothesis's fields. Set report_path once the full report has been "
+            "written to a .md file in the program workspace — bb_create_finding_path(hypothesis_id=...) "
+            "inherits it automatically at promotion time, with no separate promote step."
+        ),
         "inputSchema": {
             "type": "object",
             "required": ["id"],
@@ -1278,6 +1260,10 @@ TOOLS = [
                 "confidence": {
                     "type": "string",
                     "enum": ["low", "medium", "high"],
+                },
+                "report_path": {
+                    "type": "string",
+                    "description": "Path to the already-written .md report file, relative to this program's workspace.",
                 },
             },
         },
@@ -2135,7 +2121,7 @@ def handle_tool_call(msg_id, params):
 
 
 def dispatch(name: str, args: dict) -> Any:
-    if name == "bb_create_finding":
+    if name == "bb_create_finding_path":
         return api_post("/findings", args)
 
     elif name == "bb_list_findings":
@@ -2145,7 +2131,7 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_get_finding":
         return api_get(f"/findings/{args['id']}")
 
-    elif name == "bb_update_finding":
+    elif name == "bb_update_finding_path":
         fid = args.pop("id")
         return api_patch(f"/findings/{fid}", args)
 
@@ -2479,10 +2465,6 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_promote_observation":
         oid = args.pop("id")
         return api_post(f"/observations/{oid}/promote", args)
-
-    elif name == "bb_promote_hypothesis":
-        hid = args.pop("id")
-        return api_post(f"/hypotheses/{hid}/promote", args)
 
     elif name == "bb_run_evaluation":
         return api_post("/evaluations/run", args)

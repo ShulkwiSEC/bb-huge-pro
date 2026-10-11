@@ -59,10 +59,14 @@ class OpsSafetyTests(unittest.TestCase):
     def test_prepare_submission_fails_closed_without_evaluated_draft(self):
         prog = self._prog(name="Submit Co")
         pid = prog["id"]
+        report_dir = os.path.join(self.app.config["PROGRAMS_ROOT"], prog["workspace_slug"], "findings")
+        os.makedirs(report_dir, exist_ok=True)
+        with open(os.path.join(report_dir, "idor-orders.md"), "w", encoding="utf-8") as fh:
+            fh.write("# IDOR on /api/orders\n\n" + "Reproducible evidence and impact for this synthetic test fixture.\n" * 5)
         f = self.c.post("/api/v1/findings", json={
             "manual_import_reason": "Synthetic test fixture", "title": "IDOR on /api/orders", "target": "api.example.com",
             "severity": "high", "program_id": pid, "platform": "HackerOne",
-            "description": "d", "poc": "p",
+            "report_path": "findings/idor-orders.md",
         }, headers=self.h).get_json()
         fid = f["id"]
         response = self.c.post(f"/api/v1/findings/{fid}/prepare-submission", json={}, headers=self.h)

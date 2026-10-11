@@ -41,13 +41,22 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
     def post(self, path, data):
         return self.client.post(path, json=data, headers=self.headers)
 
+    def _write_report(self, program, filename="report.md", title="IDOR exposes another user's invoice"):
+        path = os.path.join(self.app.config["PROGRAMS_ROOT"], program["workspace_slug"], "findings", filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f"# {title}\n\n" + "Reproducible evidence and impact recorded for this synthetic test fixture.\n" * 5)
+        return f"findings/{filename}"
+
     def _finding(self, target="api.example.test"):
         program = self.post("/api/v1/programs", {
             "name": "Program", "scope_in": "api.example.test", "scope_out": "admin.example.test",
         }).get_json()
+        report_path = self._write_report(program)
         finding = self.post("/api/v1/findings", {
             "manual_import_reason": "Synthetic test fixture", "program_id": program["id"], "title": "IDOR exposes another user's invoice",
             "target": target, "severity": "low", "status": "debugging", "cwe": "CWE-639",
+            "report_path": report_path,
         }).get_json()
         return program, finding
 

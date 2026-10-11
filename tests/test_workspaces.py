@@ -382,5 +382,104 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(registry["coordinators"].count(coordinator), 1)
 
 
+class ReportPathResolutionTests(unittest.TestCase):
+    """resolve_report_path is a security boundary (it serves file content back
+    through the API) — exercise every rejection path plus the happy path."""
+
+    def setUp(self):
+        from flask import Flask
+        from types import SimpleNamespace
+
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.programs_root = Path(self.tmpdir.name) / "programs"
+        self.programs_root.mkdir()
+
+        self.app = Flask(__name__)
+        self.app.config["PROGRAMS_ROOT"] = str(self.programs_root)
+        self.ctx = self.app.app_context()
+        self.ctx.push()
+
+        self.program = SimpleNamespace(workspace_slug="acme")
+        self.workspace = self.programs_root / "acme"
+        (self.workspace / "findings").mkdir(parents=True)
+
+    def tearDown(self):
+        self.ctx.pop()
+        self.tmpdir.cleanup()
+
+    def _write(self, relative, content="x" * 250):
+        path = self.workspace / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_happy_path_resolves_to_the_file(self):
+        from app.workspaces import resolve_report_path
+        written = self._write("findings/28-finding.md")
+        resolved = resolve_report_path(self.program, "findings/28-finding.md")
+        self.assertEqual(resolved, written.resolve())
+
+    def test_rejects_empty_and_non_string(self):
+        from app.workspaces import resolve_report_path
+        for bad in (None, "", 0, []):
+            with self.assertRaises(ValueError):
+                resolve_report_path(self.program, bad)
+
+    def test_rejects_absolute_path(self):
+        from app.workspaces import resolve_report_path
+        self._write("findings/28-finding.md")
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, str(self.workspace / "findings/28-finding.md"))
+
+    def test_rejects_traversal(self):
+        from app.workspaces import resolve_report_path
+        outside = Path(self.tmpdir.name) / "outside.md"
+        outside.write_text("x" * 250, encoding="utf-8")
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, "../outside.md")
+
+    def test_rejects_wrong_extension(self):
+        from app.workspaces import resolve_report_path
+        self._write("findings/28-finding.txt")
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, "findings/28-finding.txt")
+
+    def test_rejects_missing_file(self):
+        from app.workspaces import resolve_report_path
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, "findings/does-not-exist.md")
+
+    def test_rejects_undersized_file(self):
+        from app.workspaces import resolve_report_path
+        self._write("findings/stub.md", content="tiny")
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, "findings/stub.md")
+
+    def test_rejects_symlink_escape(self):
+        from app.workspaces import resolve_report_path
+        outside = Path(self.tmpdir.name) / "secret.md"
+        outside.write_text("x" * 250, encoding="utf-8")
+        link = self.workspace / "findings" / "escape.md"
+        link.symlink_to(outside)
+        with self.assertRaises(ValueError):
+            resolve_report_path(self.program, "findings/escape.md")
+
+    def test_read_report_content_never_raises(self):
+        from app.workspaces import read_report_content
+        content, error = read_report_content(self.program, "findings/does-not-exist.md")
+        self.assertIsNone(content)
+        self.assertIsNotNone(error)
+        content, error = read_report_content(None, "findings/x.md")
+        self.assertIsNone(content)
+        self.assertIsNotNone(error)
+        content, error = read_report_content(self.program, None)
+        self.assertIsNone(content)
+        self.assertIsNone(error)
+        self._write("findings/28-finding.md", content="y" * 250)
+        content, error = read_report_content(self.program, "findings/28-finding.md")
+        self.assertEqual(content, "y" * 250)
+        self.assertIsNone(error)
+
+
 if __name__ == "__main__":
     unittest.main()

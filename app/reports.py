@@ -135,11 +135,18 @@ def finding_markdown(finding, generated_at=None) -> str:
     for label, value in (f for f in facts if f):
         lines.append(f"| {label} | {str(value).replace('|', '\\|')} |")
     lines.append("")
-    if finding.description:
-        lines += ["## Description", "", finding.description.rstrip(), ""]
-    if finding.poc:
-        lines += ["## Proof of Concept", "", finding.poc.rstrip(), ""]
-    if not finding.description and not finding.poc:
+    report_text = None
+    if finding.report_path:
+        from .workspaces import read_report_content
+        report_text, _error = read_report_content(finding.program, finding.report_path)
+    if report_text:
+        lines += [report_text.rstrip(), ""]
+    elif finding.description or finding.poc:
+        if finding.description:
+            lines += ["## Description", "", finding.description.rstrip(), ""]
+        if finding.poc:
+            lines += ["## Proof of Concept", "", finding.poc.rstrip(), ""]
+    else:
         lines += ["_No description or proof of concept has been recorded for this finding._", ""]
     stamp = (generated_at or datetime.now(timezone.utc)).strftime("%Y-%m-%d %H:%M UTC")
     lines += ["---", "", f"Finding #{finding.id} · Generated {stamp} by bb-huge · "

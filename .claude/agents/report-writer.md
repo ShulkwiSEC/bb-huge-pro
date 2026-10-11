@@ -1,7 +1,7 @@
 ---
 name: report-writer
 description: Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
-tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_promote_hypothesis, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability, mcp__postimages__postimages_upload, mcp__postimages__postimages_list_galleries
+tools: Read, Grep, Bash, WebFetch, WebSearch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_list_findings, mcp__bb-huge__bb_get_finding, mcp__bb-huge__bb_create_finding_path, mcp__bb-huge__bb_update_hypothesis, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_list_sessions, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_list_drafts, mcp__bb-huge__bb_create_draft, mcp__bb-huge__bb_update_finding_path, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_delete_finding, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_attach_http_pair, mcp__bb-huge__bb_record_test_run, mcp__bb-huge__bb_evaluate_vulnerability, mcp__postimages__postimages_upload, mcp__postimages__postimages_list_galleries
 memory: project
 ---
 
@@ -66,8 +66,15 @@ or send an external follow-up; operator approval is mandatory for both.
    NEEDS WORK with missing proof; label any exported report `DRAFT — NOT VALIDATED`.
 
 If promotion was rejected with `EVALUATION_REQUIRED`, resolve that rejection on
-the hypothesis. Never use `bb_create_finding` or manual/import attribution as a
-fallback. A rough finding description is not a canonical report draft.
+the hypothesis. Never use manual/import attribution as a fallback. A rough
+finding description is not a canonical report draft.
+
+Promotion has no separate tool: write the full report to a workspace
+`.md` file first (see "Filesystem mirror" below), attach it to the hypothesis
+with `bb_update_hypothesis(report_path=...)` while you iterate, then call
+`bb_create_finding_path(hypothesis_id=...)` once the evaluation gate is
+satisfied — it inherits the hypothesis's `report_path` automatically and that
+single call both promotes and attaches the report.
 
 For Bugbounty.sa, CONFIRM also requires a local bbsa draft plus a successful
 `reports push <id> --dry-run --agree` inspection. Record its draft ID and path in
@@ -75,10 +82,12 @@ the handoff. The dry-run body fields must be rendered HTML, not raw Markdown, an
 its attachment paths must include the executed PoC plus the minimum sanitized
 evidence needed for independent verification.
 
-The finding itself is the deliverable: `description` must contain the complete
-platform-formatted, copy-ready report body, while `poc` keeps the exact standalone
-reproduction steps and evidence. Never leave a TRIAGED finding as notes or a draft
-that still requires the operator to assemble it. Every CONFIRM must include the
+The finding itself is the deliverable: its `report_path` must point at the
+workspace `.md` file containing the complete platform-formatted, copy-ready
+report body plus the exact standalone reproduction steps and evidence — that
+file is now the single source of truth (legacy `description`/`poc` columns are
+no longer written). Never leave a TRIAGED finding as notes or a draft that
+still requires the operator to assemble it. Every CONFIRM must include the
 decisive artifact for its evidence profile. A runnable script is expected for
 executable HTTP paths; passive exposure, client runtime, mobile, binary, and source
 profiles use their native proof records.

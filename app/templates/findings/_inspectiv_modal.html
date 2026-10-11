@@ -19,11 +19,11 @@
       </div>
       <div class="modal-field">
         <label for="inspectiv-description">Description</label>
-        <textarea id="inspectiv-description" rows="3">{{ finding.description }}</textarea>
+        <textarea id="inspectiv-description" rows="3">{{ report_content.description if report_content else finding.description }}</textarea>
       </div>
       <div class="modal-field">
         <label for="inspectiv-steps">Steps to reproduce</label>
-        <textarea id="inspectiv-steps" rows="4">{{ finding.poc }}</textarea>
+        <textarea id="inspectiv-steps" rows="4">{{ report_content.poc if report_content else finding.poc }}</textarea>
       </div>
       <div class="modal-grid">
         <div class="modal-field"><label for="inspectiv-location">Vulnerable location</label><input type="text" id="inspectiv-location" value="{{ finding.target }}"></div>

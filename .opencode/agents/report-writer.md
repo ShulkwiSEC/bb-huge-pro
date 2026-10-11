@@ -9,6 +9,7 @@ permission:
   "bb-huge_bb_attach_http_pair": allow
   "bb-huge_bb_check_existing_work": allow
   "bb-huge_bb_create_draft": allow
+  "bb-huge_bb_create_finding_path": allow
   "bb-huge_bb_delete_finding": allow
   "bb-huge_bb_evaluate_vulnerability": allow
   "bb-huge_bb_get_context": allow
@@ -18,9 +19,9 @@ permission:
   "bb-huge_bb_list_drafts": allow
   "bb-huge_bb_list_findings": allow
   "bb-huge_bb_list_sessions": allow
-  "bb-huge_bb_promote_hypothesis": allow
   "bb-huge_bb_record_test_run": allow
-  "bb-huge_bb_update_finding": allow
+  "bb-huge_bb_update_finding_path": allow
+  "bb-huge_bb_update_hypothesis": allow
   "grep": allow
   "mcp__postimages__postimages_list_galleries": allow
   "mcp__postimages__postimages_upload": allow
@@ -92,8 +93,15 @@ or send an external follow-up; operator approval is mandatory for both.
    NEEDS WORK with missing proof; label any exported report `DRAFT — NOT VALIDATED`.
 
 If promotion was rejected with `EVALUATION_REQUIRED`, resolve that rejection on
-the hypothesis. Never use `bb_create_finding` or manual/import attribution as a
-fallback. A rough finding description is not a canonical report draft.
+the hypothesis. Never use manual/import attribution as a fallback. A rough
+finding description is not a canonical report draft.
+
+Promotion has no separate tool: write the full report to a workspace
+`.md` file first (see "Filesystem mirror" below), attach it to the hypothesis
+with `bb_update_hypothesis(report_path=...)` while you iterate, then call
+`bb_create_finding_path(hypothesis_id=...)` once the evaluation gate is
+satisfied — it inherits the hypothesis's `report_path` automatically and that
+single call both promotes and attaches the report.
 
 For Bugbounty.sa, CONFIRM also requires a local bbsa draft plus a successful
 `reports push <id> --dry-run --agree` inspection. Record its draft ID and path in
@@ -101,10 +109,12 @@ the handoff. The dry-run body fields must be rendered HTML, not raw Markdown, an
 its attachment paths must include the executed PoC plus the minimum sanitized
 evidence needed for independent verification.
 
-The finding itself is the deliverable: `description` must contain the complete
-platform-formatted, copy-ready report body, while `poc` keeps the exact standalone
-reproduction steps and evidence. Never leave a TRIAGED finding as notes or a draft
-that still requires the operator to assemble it. Every CONFIRM must include the
+The finding itself is the deliverable: its `report_path` must point at the
+workspace `.md` file containing the complete platform-formatted, copy-ready
+report body plus the exact standalone reproduction steps and evidence — that
+file is now the single source of truth (legacy `description`/`poc` columns are
+no longer written). Never leave a TRIAGED finding as notes or a draft that
+still requires the operator to assemble it. Every CONFIRM must include the
 decisive artifact for its evidence profile. A runnable script is expected for
 executable HTTP paths; passive exposure, client runtime, mobile, binary, and source
 profiles use their native proof records.

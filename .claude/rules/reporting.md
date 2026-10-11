@@ -31,7 +31,7 @@ state. Never use status, bulk, web, import, or MCP paths to bypass that decision
 
 If hypothesis promotion returns `EVALUATION_REQUIRED`, keep the candidate as a
 hypothesis and resolve the missing or stale validation evidence. Never retry via
-`bb_create_finding`, omit the hypothesis link, impersonate `manual`/`other`, or
+`bb_create_finding_path`, omit the hypothesis link, impersonate `manual`/`other`, or
 use an import to evade the rejection. A successful create call or finding ID is
 not proof of validation. Hunters and leads return evidence and missing proof;
 the report-writer owns validated promotion and report preparation.
@@ -56,7 +56,7 @@ hard-gate fact must be `DERIVED` or `CORROBORATED` from persisted test runs.
 
 To supply CVSS justification on `bb_evaluate_vulnerability` (required any time a
 severity/CVSS claim is made, including re-evaluating after an edit to an already-
-`TRIAGED` finding's `description`/`poc`), nest each metric directly under
+`TRIAGED` finding's `report_path` file content), nest each metric directly under
 `severity.metrics.<METRIC>` for all of `AV`/`AC`/`PR`/`UI`/`S`/`C`/`I`/`A`, each
 shaped `{value, reason, evidence_refs: [...]}` citing the backing test-run/
 artifact IDs (verified against `app/services/vuln_eval.py::_severity()` —
@@ -132,8 +132,10 @@ Place this as the first paragraph of Summary/Description on every platform.
 
 ## Portal outcome
 
-- Programmatic discoveries always enter as observations. Legacy `APPROVE` may promote
-  a hypothesis into a draft finding but cannot authorize a v2 finding decision.
+- Programmatic discoveries always enter as observations. Promotion has no separate
+  tool: `bb_create_finding_path(hypothesis_id=...)` inherits the hypothesis's
+  `report_path` (set earlier via `bb_update_hypothesis`) automatically — the legacy
+  `APPROVE` decision it reads still cannot authorize a v2 finding decision on its own.
 - Submit a DRAFT for review, record profile-specific TestRuns, create the canonical
   `ReportDraft`, and run `bb_evaluate_vulnerability`. The core advances through
   SUBMITTED and UNDER_REVIEW to OUT_OF_SCOPE, DUPLICATE, INFORMATIVE,
@@ -167,11 +169,12 @@ Place this as the first paragraph of Summary/Description on every platform.
   evidence-backed CVSS vector and severity in Summary; never claim the agent or
   bbsa can set the platform severity badge.
 
-For a confirmed finding, `title` and `description` must be copy-ready for the chosen
-platform. The description includes summary, affected asset, severity justification,
-reproduction, proof, concrete impact, and remediation in that platform's syntax.
-The `poc` field stores the exact standalone steps and evidence for future re-testing.
-Use one root-cause vulnerability per report and only claims supported by evidence.
+For a confirmed finding, `title` and the `report_path` file content must be
+copy-ready for the chosen platform. That file includes summary, affected asset,
+severity justification, reproduction, proof, concrete impact, and remediation in
+that platform's syntax, plus the exact standalone PoC steps and evidence for
+future re-testing. Use one root-cause vulnerability per report and only claims
+supported by evidence.
 
 ## Reproduction artifact (field-aware)
 
@@ -188,8 +191,9 @@ requirement and does not replace the profile's decisive control and consequence 
   asserts the vulnerable condition, and exits 0 on reproduced / non-zero otherwise.
 - Actually execute it against the in-scope target to confirm it reproduces before
   marking confirmed; paste its real output into the report's Steps/PoC section.
-- Store the script path + run command + observed output in the finding's `poc`
-  field and attach/upload the script file so the operator and triager can rerun it.
+- Store the script path + run command + observed output in the `report_path`
+  file's PoC section and attach/upload the script file so the operator and
+  triager can rerun it.
 
 ## White-box / source-code findings — mandatory fields
 
@@ -263,7 +267,10 @@ persist to the program workspace at `programs/<workspace_slug>/` (create it with
 
 - `programs/<workspace_slug>/findings/<finding-id>-<slug>.md` — the complete report: title, platform body,
   CWE/CVSS/severity, exact requests/responses, PoC run command + real output,
-  impact, remediation, and links to every artifact below.
+  impact, remediation, and links to every artifact below. Set this exact path
+  as the finding's `report_path` (`bb_create_finding_path`/`bb_update_finding_path`)
+  — the stored record no longer carries its own `description`/`poc` text; this
+  file IS the report now, not a separately-remembered convention.
 - `programs/<workspace_slug>/findings/poc_<finding-id>_<slug>.py` (or `.sh`) — the executed PoC script itself.
 - `programs/<workspace_slug>/reports/<finding-id>-<slug>.md` — the copy-ready platform submission draft.
 - Screenshots, HARs, and raw evidence go beside the finding file (redacted per

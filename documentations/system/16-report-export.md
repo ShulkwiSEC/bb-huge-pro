@@ -52,6 +52,25 @@ app/static/brand/bb-huge-mark.webp               logo, base64-embedded into ever
 tests/test_report_export.py                      renderer, sanitizer, route, detail page, auth
 ```
 
+## Content source: `report_path` (2026-10-11)
+
+`Finding.report_path`/`Hypothesis.report_path` — a path to a hand-written
+`findings/<slug>.md` file inside the program workspace, resolved by
+`app/workspaces.py::resolve_report_path` (rejects absolute/`..`/non-`.md`/
+missing/undersized/symlink-escaping paths) — is now the single source of
+truth for report content. `POST`/`PATCH /api/v1/findings` and
+`POST /hypotheses/<id>/promote` no longer accept `description`/`poc` in the
+request body; those columns remain only as a read fallback for findings
+created before this change. `canonical_report_sections()`
+(`app/services/vuln_eval.py`) and `finding_markdown()` (this file) both prefer
+the resolved file's content over the legacy columns when `report_path` is set.
+`Finding.to_dict()`/`Hypothesis.to_dict()` expose the live file content as
+`report_content` (plus `report_error` on a resolution failure) so the API/MCP
+layer never needs a second round trip to read it. The MCP tools were renamed
+`bb_create_finding_path`/`bb_update_finding_path`; `bb_promote_hypothesis` was
+removed — promotion is `bb_create_finding_path(hypothesis_id=...)`, which
+inherits the hypothesis's `report_path` when none is passed explicitly.
+
 ## Renderer contract (`app/reports.py`)
 
 Python-Markdown + pymdown-extensions with oh-my-ctf's exact extension list and
@@ -59,7 +78,8 @@ config: tables, footnotes, attr_list, toc (heading ids), superfences with a
 Mermaid fence, highlight (Pygments, inline line numbers, `hl_lines`),
 inlinehilite, blocks admonition/details/tab/caption, tasklist, arithmatex.
 
-Authoring syntax that works in finding `description` and `poc`:
+Authoring syntax that works in the `report_path` file content (or, for legacy
+rows, the `description`/`poc` columns):
 
 ````markdown
 ```python {linenums="1" hl_lines="2"}
@@ -90,7 +110,9 @@ $\varphi(n)$
 
 For Bugbounty.sa findings, the Writeup tab renders the four submission fields
 from the `## Summary`, `## Proof of Concept`, `## Impact`, and `## Remediation`
-sections in `description`. It does not render the separate `poc` field again,
+sections in the resolved report body (`report_path` content, or legacy
+`description` for pre-migration rows). It does not render the separate `poc`
+field again,
 because that content belongs inside the platform's Proof of Concept section.
 The preview keeps Quill's submission markup but uses the portal's dark surfaces,
 typography, semantic colors, responsive spacing, and code treatment.
