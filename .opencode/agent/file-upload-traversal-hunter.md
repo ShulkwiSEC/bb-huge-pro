@@ -3,24 +3,7 @@ name: file-upload-traversal-hunter
 description: File-handling specialist — insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 

@@ -3,34 +3,7 @@ name: identity-manager
 description: Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_identity": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_delete_identity": allow
-  "bb-huge_bb_delete_session": allow
-  "bb-huge_bb_get_identity": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_list_identities": allow
-  "bb-huge_bb_list_sessions": allow
-  "bb-huge_bb_provision_identity": allow
-  "bb-huge_bb_read_inbox": allow
-  "bb-huge_bb_save_session": allow
-  "bb-huge_bb_update_identity": allow
-  "bb-huge_bb_update_session": allow
-  "browser_click": allow
-  "browser_navigate": allow
-  "browser_press_key": allow
-  "browser_screenshot": allow
-  "browser_select_option": allow
-  "browser_snapshot": allow
-  "browser_type": allow
-  "browser_wait": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
+  "*": allow
 memory: project
 ---
 

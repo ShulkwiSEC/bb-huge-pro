@@ -1,7 +1,7 @@
 ---
 name: ssrf-hunter
 description: Server-side request forgery specialist — in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata).
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon, mcp__bb-huge__bb_create_webhook, mcp__bb-huge__bb_generate_oob_payloads, mcp__bb-huge__bb_refresh_webhook, mcp__bb-huge__bb_list_webhook_callbacks, mcp__bb-huge__bb_get_webhook_callback
+tools: "*"
 memory: project
 ---
 

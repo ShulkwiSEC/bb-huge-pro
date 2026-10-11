@@ -3,13 +3,7 @@ name: deployment-architect
 description: Senior deployment/infrastructure owner for bb-huge (NOT hunting). Owns configuration, serving (waitress/Flask, Docker), migrations-on-startup, ports/secrets, healthchecks, observability, backups, and rollback. Use to deploy, containerize, diagnose a runtime/infra failure, or design operational changes. Works autonomously and confirms destructive or outward-facing actions.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "edit": allow
-  "glob": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
+  "*": allow
 memory: project
 ---
 

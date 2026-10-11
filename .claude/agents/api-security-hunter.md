@@ -1,7 +1,7 @@
 ---
 name: api-security-hunter
 description: API security specialist (OWASP API Top 10) — broken object/function-level authorization (BOLA/BFLA), mass assignment, excessive data exposure, rate-limit/resource abuse, and improper inventory (shadow/old API versions). Works from Swagger/OpenAPI, JS bundles, or observed traffic. Use on REST/JSON APIs, `/api/`, `/v1/`, mobile backends.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_search_endpoints, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon
+tools: "*"
 memory: project
 ---
 

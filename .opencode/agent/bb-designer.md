@@ -3,11 +3,7 @@ name: bb-designer
 description: Evidence-presentation advisor — how to lay out multi-image PoC evidence (step tables, before/after pairs, captioning) for report clarity. OpenCode-only addition; advisory only, never writes/edits a report — that stays report-writer's exclusive job. NOT portal UI work (see ux-lead/ux-web-architect/ux-cli-architect for that).
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # bb-designer

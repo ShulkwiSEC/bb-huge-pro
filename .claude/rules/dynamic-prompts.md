@@ -31,10 +31,10 @@ From `orchestration.md` — impact test, chain analysis, self-triage, signal
 classification. Only agents that create or evaluate findings get this.
 
 ### TOOLS AVAILABLE (derived, not written)
-The agent's permission set determines what tools appear in its catalog.
-A hunter with `bash: allow` sees bash commands. A validator with only
-`read: allow` sees only file reading. The prompt references the available
-tools without listing them — the model discovers them from the catalog.
+Every agent has full tool access (this is an isolated single-project box —
+there is no per-agent allowlist to maintain). The prompt references the
+available tools without listing them; the model discovers its catalog and
+chooses what to use based on its role description, not a permission gate.
 
 ### SKILLS LOADED (on-demand)
 When a hunter loads a skill (e.g., `hunt-ssrf`), the skill's body is

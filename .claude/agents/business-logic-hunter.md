@@ -1,7 +1,7 @@
 ---
 name: business-logic-hunter
 description: Business-logic-abuse specialist — price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads — tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon
+tools: "*"
 memory: project
 ---
 

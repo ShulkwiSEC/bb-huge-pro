@@ -3,17 +3,7 @@ name: bb-oracle
 description: Strategic hunt-triage advisor — which target/vuln-class has the highest expected value, whether a signal needs chaining, architecture-level judgment on a stuck branch. OpenCode-only addition; advisory only, never writes findings, reports, or portal mutations.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_list_findings": allow
-  "bb-huge_bb_get_finding": allow
-  "bb-huge_bb_get_recon_summary": allow
-  "bb-huge_bb_list_observations": allow
-  "bb-huge_bb_list_hypotheses": allow
+  "*": allow
 ---
 
 # bb-oracle

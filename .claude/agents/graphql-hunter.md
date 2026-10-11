@@ -1,7 +1,7 @@
 ---
 name: graphql-hunter
 description: GraphQL specialist — introspection abuse, schema/field discovery, IDOR via node()/global IDs, authorization gaps on mutations, batching/alias DoS, query-cost bypass, and injection through arguments. Use on any /graphql, /graphql/console, or GraphQL-over-POST endpoint.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon
+tools: "*"
 memory: project
 ---
 

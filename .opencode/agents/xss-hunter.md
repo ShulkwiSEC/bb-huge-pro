@@ -3,36 +3,7 @@ name: xss-hunter
 description: Cross-site scripting specialist — reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_webhook": allow
-  "bb-huge_bb_generate_oob_payloads": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_get_webhook_callback": allow
-  "bb-huge_bb_list_webhook_callbacks": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_refresh_webhook": allow
-  "bb-huge_bb_search_similar": allow
-  "browser_click": allow
-  "browser_navigate": allow
-  "browser_press_key": allow
-  "browser_screenshot": allow
-  "browser_snapshot": allow
-  "browser_type": allow
-  "browser_wait": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 
