@@ -345,6 +345,7 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
         "intigriti": "the intigriti rule + intigriti-report-writing.md reference",
         "yeswehack": "report-style-yeswehack.md (plus the official ywh:write/ywh:triage/ywh:gotchas skills)",
         "inspectiv": "report-style-inspectiv.md (Markdown supported; triage-assigned severity, mandatory PoC, X-Inspectiv-Tester header on all traffic)",
+        "hackenproof": "report-style-hackenproof.md (Markdown supported; own severity taxonomy, no Informational tier; no submission API/MCP -- web-dashboard-only)",
     }
     ref = refs.get(key)
     if ref:

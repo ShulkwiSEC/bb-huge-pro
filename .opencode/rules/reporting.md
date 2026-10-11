@@ -90,6 +90,9 @@ Before testing or writing, read:
     `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
   - Inspectiv: `.opencode/references/report-style-inspectiv.md` (Markdown supported;
     severity is triage-assigned, PoC video+screenshots+code mandatory, two-tier triage)
+  - HackenProof: `.opencode/references/report-style-hackenproof.md` (Markdown
+    supported; own severity taxonomy, no Informational tier; submission-target
+    only — no submission API/MCP, web-dashboard-only, operator-pasted)
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the
     program policy before choosing a format. Never guess from a generic template.

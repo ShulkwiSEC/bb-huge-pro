@@ -52,6 +52,7 @@ PLATFORMS = [
     "YesWeHack",
     "Inspectiv",
     "Synack",
+    "HackenProof",
     "private",
     "other",
 ]

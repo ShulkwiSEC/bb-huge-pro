@@ -17,9 +17,15 @@ MCP's `postimages_upload` tool first, then embedded with the markdown it returns
 [![poc-28-stencil-cli-path-traversal.gif](https://i.postimg.cc/pTL9Xth1/poc-28-stencil-cli-path-traversal.gif)](https://postimg.cc/yJ26vtTF)
 ```
 
-This applies on HackerOne, Bugcrowd, Intigriti, and YesWeHack. **Not Bugbounty.sa**
-— its Quill editor has no embedded-image support at all; keep using the PNG/JPEG/PDF
-`--attach` flow there instead (see `reporting.md`).
+This applies on HackerOne, Bugcrowd, Intigriti, YesWeHack, and HackenProof.
+**Not Bugbounty.sa** — its Quill editor has no embedded-image support at all;
+keep using the PNG/JPEG/PDF `--attach` flow there instead (see `reporting.md`).
+
+HackenProof's own editor also supports pasting an image directly into the body
+from the clipboard/file manager, as an alternative to a hosted link. Default to
+the `postimages_upload` markdown link there anyway — a `postimg.cc` link renders
+fine in that editor too, and keeps the artifact hosted/durable instead of living
+only inside the platform's own report body.
 
 `postimages_upload` is one stable tool with one contract — it hosts on
 postimages.cc by default and falls back to another vendor automatically if
@@ -52,7 +58,7 @@ Every cell's image URL is a `postimages_upload` `direct_url` (or the full
 `[![alt](direct_url)](page_url)` markdown) — the table is a layout wrapper around
 rule 1, not a substitute for it. Caption every cell (bold text row above, or the
 alt text) so the table reads standalone without the surrounding prose. This table
-layout is HackerOne/Bugcrowd/Intigriti/YesWeHack only — Bugbounty.sa's editor has
+layout is HackerOne/Bugcrowd/Intigriti/YesWeHack/HackenProof only — Bugbounty.sa's editor has
 no table support either (per `reporting.md`), so a multi-step PoC there stays as
 separate numbered PNG/JPEG attachments.
 

@@ -136,6 +136,7 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
         "intigriti": "`.claude/rules/intigriti.md` + `.claude/skills/bb-huge/references/intigriti-report-writing.md`",
         "yeswehack": "`.claude/references/report-style-yeswehack.md` (plus the official `ywh:write`/`ywh:triage`/`ywh:gotchas` skills)",
         "inspectiv": "`.claude/references/report-style-inspectiv.md` (Markdown supported; triage-assigned severity, mandatory PoC video+screenshots+code, `X-Inspectiv-Tester` header on all traffic)",
+        "hackenproof": "`.claude/references/report-style-hackenproof.md` (Markdown supported; own severity taxonomy, no Informational tier; no submission API/MCP — web-dashboard-only)",
     }
     ref = references.get(key)
     if ref:
