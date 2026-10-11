@@ -14,9 +14,9 @@ The interactive provider session owns reasoning. `mcp_server.py` is only the
 stdio-to-REST bridge, `app/routes/api.py` owns API behavior, portal records are
 durable operational truth, and `PROGRESS.md` is the compact execution state.
 Use `bb-context assemble` to build bounded task packets from it and explicitly
-retrieved Portal and Memory excerpts. `PROGRESS.md` stays compact. Each
-program workspace is an independent Git repository for durable artifacts.
-Preserve unrelated work and never Git-commit, push, submit a
+retrieved Portal and Memory excerpts. `PROGRESS.md` stays compact. Program
+workspace artifacts (findings, reports, recon) are plain files, not a Git
+repository. Preserve unrelated work and never Git-commit, push, submit a
 report, or contact a target without explicit operator authorization.
 
 For simultaneous work, rely on Portal claims and focused task handoffs. Workers return

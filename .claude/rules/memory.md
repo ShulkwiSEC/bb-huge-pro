@@ -119,5 +119,4 @@ refreshes the workspace mirror after successful API mutations, so providers do n
 run a second post-tool sync.
 Workers perform focused tasks and return concise evidence references to the lead.
 The lead verifies results and updates Portal, Memory when reusable, and
-`PROGRESS.md`. Git commits of workspace artifacts still require explicit
-operator authorization.
+`PROGRESS.md`.

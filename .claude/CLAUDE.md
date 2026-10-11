@@ -44,9 +44,10 @@ handoff, or yield. Assemble delegated task context from the state and explicitly
 retrieved relevant Portal/Memory excerpts with `bb-context assemble --task ...
 --token-budget ...`; do not pass transcripts or bulk sources. Native Goal mode
 owns continuation; hooks never inject hunting directions.
-The workspace `.git/` versions artifacts separately and Git commits require operator
-authorization. Claim each task before parallel dispatch, renew long claims with the
-same owner, and yield only with an explicit terminal state and resumable next action.
+Program workspace artifacts (findings, reports, recon) are plain files, not a Git
+repository; Git commits anywhere require operator authorization. Claim each task
+before parallel dispatch, renew long claims with the same owner, and yield only
+with an explicit terminal state and resumable next action.
 In program workspaces, all providers follow the authoritative `CONTEXT.md` (or
 legacy `CLAUDE.md`) and exact scope.
 

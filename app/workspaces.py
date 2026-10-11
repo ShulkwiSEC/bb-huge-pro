@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -90,7 +89,9 @@ def _ensure_overlay(link: Path, target: Path) -> None:
     _ensure_symlink(link, target)
 
 
-def _ensure_program_git(workspace: Path) -> None:
+def _write_workspace_ignore(workspace: Path) -> None:
+    """Write the workspace's .gitignore (so grep/rg/fd skip generated/symlinked
+    paths) without versioning the workspace itself: it's not a Git repo."""
     ignore = workspace / ".gitignore"
     text = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
     if GITIGNORE_START in text and GITIGNORE_END in text:
@@ -100,8 +101,6 @@ def _ensure_program_git(workspace: Path) -> None:
     else:
         text = text.rstrip() + ("\n\n" if text.strip() else "") + GITIGNORE_BLOCK + "\n"
     ignore.write_text(text, encoding="utf-8")
-    if not ((workspace / ".git").is_dir() or (workspace / ".git").is_file()):
-        subprocess.run(["git", "init", "--quiet", str(workspace)], check=True)
 
 
 def platform_report_guidance(platform: str | None) -> tuple[str, str]:
@@ -220,8 +219,8 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
   to build bounded specialist context.
 - Workers return focused results to the lead. The lead validates and integrates them into Portal,
   Memory when reusable, and `PROGRESS.md`; portal claims remain authoritative.
-- Use the workspace's native Git repository for versioning durable artifacts and never create a
-  Git commit without explicit operator authorization.
+- Workspace artifacts (findings, reports, recon) are plain files, not a Git repository. Never
+  create a Git commit anywhere without explicit operator authorization.
 - (recall) At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites; then read `memory/programs/{program.workspace_slug}/` for prior work on this exact target.
 - (fingerprint) Once recon names a technology/stack/CMS/WAF, check `memory/technologies/<tech>/{{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}}.md` before probing it — shared across every program on that stack.
 - (methodology) Before testing a vuln-class hypothesis: load the matching `hunt-<class>` skill (or closest tech-specific skill) plus `.claude/skills/bb-methodology/core/mindset.md` for the attack strategy, then grep `memory/kb/<source>/` (see `memory/kb/manifest.json`) for concrete payloads/technique notes and `graphify explain "<class> <tech>"` for cross-links. Only reach for a websearch or a retyped payload after that chain comes up empty.
@@ -410,6 +409,9 @@ def ensure_program_workspace(program) -> Path:
     opencode_root = repo_root / ".opencode"
     if opencode_root.is_dir():
         _ensure_symlink(workspace / ".opencode", opencode_root, directory=True)
+    agents_root = repo_root / ".agents"
+    if agents_root.is_dir():
+        _ensure_symlink(workspace / ".agents", agents_root, directory=True)
     mcp_source = repo_root / ".mcp.json"
     mcp_link = workspace / ".mcp.json"
     if mcp_source.is_file():
@@ -419,7 +421,7 @@ def ensure_program_workspace(program) -> Path:
     _ensure_symlink(workspace / "memory", repo_root / "memory", directory=True)
     _ensure_symlink(workspace / "graphify-out", graph_root, directory=True)
     _ensure_symlink(workspace / "bb-context", repo_root / "scripts" / "bb-context")
-    _ensure_program_git(workspace)
+    _write_workspace_ignore(workspace)
 
     if _context_v2_enabled(workspace):
         _write_context_v2(workspace, program, harness_root)
