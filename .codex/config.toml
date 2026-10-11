@@ -7,7 +7,7 @@ browser_use_full_cdp_access = true
 enable_request_compression = true
 goals = true
 hooks = true
-memories = true
+memories = false
 multi_agent = true
 prevent_idle_sleep = true
 remote_compaction_v2 = true
@@ -39,24 +39,24 @@ args = ["-y", "cloakbrowser-mcp@latest"]
 
 [mcp_servers.h1-brain]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py h1-brain"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"]
 
 [mcp_servers.bugcrowd]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py bugcrowd"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py bugcrowd"]
 
 [mcp_servers.yeswehack]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py yeswehack"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py yeswehack"]
 
 [mcp_servers.intigriti]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py intigriti"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py intigriti"]
 
 [mcp_servers.inspectiv]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py inspectiv"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py inspectiv"]
 
 [mcp_servers.postimages]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py postimages"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py postimages"]

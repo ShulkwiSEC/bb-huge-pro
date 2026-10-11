@@ -3,11 +3,7 @@ name: reports-management
 description: Ready-to-use Reports Management entry point — immediately hands off to report-writer, the sole owner of final triage, safe reproduction, drafts, and platform-ready rewriting; never writes, edits, or submits a report itself.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # Reports Management (ready-to-use entry point)

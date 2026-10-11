@@ -48,14 +48,17 @@ class HarnessParityTests(unittest.TestCase):
             fm = _frontmatter(claude)
             self.assertEqual(fm.get("name"), name)
             self.assertTrue(fm.get("description"))
+            self.assertEqual(fm.get("tools"), '"*"')
             native = tomllib.loads(codex.read_text())
             self.assertEqual(native["name"], name)
             self.assertTrue(native["description"])
-            self.assertIn(f"name: {name}", native["developer_instructions"])
+            self.assertFalse(native["developer_instructions"].lstrip().startswith("---"))
+            self.assertIn("developer_instructions = '''", codex.read_text())
             self.assertEqual(_frontmatter(opencode).get("tools"), None,
                              f"{opencode}: tools: must be stripped for OpenCode")
             self.assertEqual(_frontmatter(opencode).get("mode"), "subagent")
-            self.assertIn('  "*": deny', opencode.read_text())
+            self.assertIn('  "*": allow', opencode.read_text())
+            self.assertNotIn('  "\\"*\\"": allow', opencode.read_text())
 
     def test_every_agent_definition_has_matching_identity(self):
         for provider in (".claude", ".opencode"):
@@ -67,6 +70,16 @@ class HarnessParityTests(unittest.TestCase):
             {path.stem for path in (REPO / ".claude/agents").glob("*.md")},
             {path.stem for path in (REPO / ".codex/agents").glob("*.toml")},
         )
+
+    def test_every_opencode_subagent_has_wildcard_permission(self):
+        for directory in ("agents", "agent", "oh-my-opencode-slim"):
+            for path in (REPO / ".opencode" / directory).glob("*.md"):
+                text = path.read_text()
+                if "mode: subagent" not in text:
+                    continue
+                self.assertIn('permission:\n  "*": allow', text, path)
+                self.assertNotIn('  "*": deny', text, path)
+                self.assertNotIn('  "\\"*\\"": allow', text, path)
 
     def test_project_discovery_and_opencode_mcp_contracts(self):
         self.assertTrue((REPO / "AGENTS.md").is_file())

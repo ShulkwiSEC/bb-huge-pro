@@ -1,7 +1,5 @@
 name = "api-security-hunter"
-description = '''
-API security specialist (OWASP API Top 10) \u2014 broken object/function-level authorization (BOLA/BFLA), mass assignment, excessive data exposure, rate-limit/resource abuse, and improper inventory (shadow/old API versions). Works from Swagger/OpenAPI, JS bundles, or observed traffic. Use on REST/JSON APIs, `/api/`, `/v1/`, mobile backends.
-'''
+description = "API security specialist (OWASP API Top 10) \u2014 broken object/function-level authorization (BOLA/BFLA), mass assignment, excessive data exposure, rate-limit/resource abuse, and improper inventory (shadow/old API versions). Works from Swagger/OpenAPI, JS bundles, or observed traffic. Use on REST/JSON APIs, `/api/`, `/v1/`, mobile backends."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''

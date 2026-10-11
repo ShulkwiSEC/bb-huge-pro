@@ -1,7 +1,5 @@
 name = "access-control-hunter"
-description = '''
-Broken access control specialist \u2014 IDOR/BOLA (object-level), BFLA (function-level), horizontal/vertical privilege escalation, forced browsing, and tenant isolation breaks. Given an authenticated surface and two identities (attacker + victim), proves cross-user or cross-role access with exact request/response evidence. Use when endpoints expose object IDs, role-gated actions, or multi-tenant data.
-'''
+description = "Broken access control specialist \u2014 IDOR/BOLA (object-level), BFLA (function-level), horizontal/vertical privilege escalation, forced browsing, and tenant isolation breaks. Given an authenticated surface and two identities (attacker + victim), proves cross-user or cross-role access with exact request/response evidence. Use when endpoints expose object IDs, role-gated actions, or multi-tenant data."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''

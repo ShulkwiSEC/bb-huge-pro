@@ -1,17 +1,48 @@
 # Finding triage and submission-ready reports
 
-The `report-writer` agent owns final triage, safe reproduction, and report rewriting.
-Do not treat a generated context pack or an earlier agent's confidence as validation.
+The `vulnerability-evaluator` owns technical validation and calibrated classification.
+The `report-writer` owns independent evidence review, report drafting, and outcome
+prediction. Do not treat a generated context pack or an earlier agent's confidence
+as validation.
 
-**Report ownership boundary (hard rule):** only `report-writer` writes, creates,
-edits, repairs, or hands off report drafts. No other agent — including
-`vulnerability-evaluator` — may write or submit a report in any form, whatever the
-case; they evaluate evidence and hand report work back to `report-writer`. External
-submission and follow-up always require explicit operator approval, by anyone.
+**Report ownership (workflow role):** `report-writer` is the agent that writes,
+creates, edits, repairs, and hands off report drafts. Other agents — including
+`vulnerability-evaluator` — evaluate evidence and hand report work to
+`report-writer` rather than drafting it themselves. External submission and
+follow-up always require explicit operator approval, by anyone.
 
 **All providers (Claude, Codex, OpenCode) must follow identical report standards.**
 The provider name affects only agent attribution — never report quality, structure,
 or evidence requirements.
+
+## Standard validation and triage sequence
+
+Use the same sequence everywhere: **evaluator -> writer -> exact-draft core gate**.
+
+1. `vulnerability-evaluator` retrieves current scope, exclusions, policy/testing
+   limits, severity criteria, and rewards; analyzes root cause, exploitability,
+   permissions, prerequisites, production relevance, and claimed financial impact;
+   builds a production-equivalent local PoC using the real disputed security checks;
+   runs authorized positive and negative controls; and preserves immutable TestRuns,
+   artifacts, and a sanitized reproducible log.
+2. It returns exactly one technical classification — `CONFIRMED`, `CONDITIONAL`,
+   `INVALID`, or `INCONCLUSIVE` — with High/Medium/Low confidence, observed facts,
+   inferences, unknowns, material alternative explanations, and the smallest check
+   that would change the result. These labels never replace portal lifecycle state.
+3. `report-writer` performs an independent review of the raw evidence and program
+   terms. It may disagree with the classification, but cannot invent missing proof.
+   For supported evidence it writes the platform draft and records acceptance and
+   rejection predictions, a severity prediction, bounty range derived only from the
+   current reward table, confidence, strongest rejection case, and explicit
+   uncertainty. Without an applicable reward table, the range is `unknown`.
+4. The lead returns the writer's immutable exact draft to `vulnerability-evaluator`
+   for `bb_evaluate_vulnerability`. The writer may call it submission-ready only when
+   the newest exact draft has a current `TRIAGED` result.
+
+Never fabricate evidence, logs, identities, permissions, program terms, production
+results, severity, or payment. Never execute an unauthorized production exploit;
+use local equivalence and the smallest program-authorized production check. External
+submission and follow-up remain operator-only.
 
 **Images are mandatory, not optional — see `.codex/rules/report-images.md`.** Every
 report embeds images via the `postimages` MCP (never a local path), uses a markdown
@@ -34,7 +65,7 @@ hypothesis and resolve the missing or stale validation evidence. Never retry via
 `bb_create_finding_path`, omit the hypothesis link, impersonate `manual`/`other`, or
 use an import to evade the rejection. A successful create call or finding ID is
 not proof of validation. Hunters and leads return evidence and missing proof;
-the report-writer owns validated promotion and report preparation.
+the evaluator owns technical validation and the report-writer owns report preparation.
 
 Before calling a report complete or submission-ready, verify the persisted
 profile-specific TestRuns, canonical ReportDraft, and current `TRIAGED` evaluation

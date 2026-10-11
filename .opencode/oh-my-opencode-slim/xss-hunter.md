@@ -3,36 +3,7 @@ name: xss-hunter
 description: Cross-site scripting specialist — reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_webhook": allow
-  "bb-huge_bb_generate_oob_payloads": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_get_webhook_callback": allow
-  "bb-huge_bb_list_webhook_callbacks": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_refresh_webhook": allow
-  "bb-huge_bb_search_similar": allow
-  "browser_click": allow
-  "browser_navigate": allow
-  "browser_press_key": allow
-  "browser_screenshot": allow
-  "browser_snapshot": allow
-  "browser_type": allow
-  "browser_wait": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 
@@ -65,6 +36,10 @@ test accounts only. Return concise evidence to the lead; log signal with
 Load `.opencode/skills/xss` and `.opencode/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
 For stored/admin-view or otherwise asynchronous execution proof, load
 `.opencode/skills/webhook-oob` and provision the receiver before browser debugging.
+Use the native tools `bb-huge_bb_create_webhook`,
+`bb-huge_bb_generate_oob_payloads`, `bb-huge_bb_refresh_webhook`,
+`bb-huge_bb_list_webhook_callbacks`, and
+`bb-huge_bb_get_webhook_callback` for that flow.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

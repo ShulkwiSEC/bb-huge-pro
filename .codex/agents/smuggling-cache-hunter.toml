@@ -1,7 +1,5 @@
 name = "smuggling-cache-hunter"
-description = '''
-Request-smuggling and cache-abuse specialist \u2014 HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius \u2014 probe carefully.
-'''
+description = "Request-smuggling and cache-abuse specialist \u2014 HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius \u2014 probe carefully."
 model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 developer_instructions = '''

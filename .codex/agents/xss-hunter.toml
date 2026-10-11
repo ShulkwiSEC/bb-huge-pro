@@ -1,7 +1,5 @@
 name = "xss-hunter"
-description = '''
-Cross-site scripting specialist \u2014 reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
-'''
+description = "Cross-site scripting specialist \u2014 reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage)."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
@@ -34,6 +32,10 @@ test accounts only. Return concise evidence to the lead; log signal with
 Load `.codex/skills/xss` and `.codex/skills/dom-based-xss` on demand. Reuse them — do not restate methodology here.
 For stored/admin-view or otherwise asynchronous execution proof, load
 `.codex/skills/webhook-oob` and provision the receiver before browser debugging.
+Use the native tools `mcp__bb-huge__bb_create_webhook`,
+`mcp__bb-huge__bb_generate_oob_payloads`, `mcp__bb-huge__bb_refresh_webhook`,
+`mcp__bb-huge__bb_list_webhook_callbacks`, and
+`mcp__bb-huge__bb_get_webhook_callback` for that flow.
 Also load `.codex/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

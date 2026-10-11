@@ -35,6 +35,10 @@ with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-
 Load `.claude/skills/ssrf`, `.claude/skills/ssrf-nextjs-server-actions`, and
 `.claude/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
 Load `.claude/skills/webhook-oob` for blind or delayed proof.
+Use the native tools `mcp__bb-huge__bb_create_webhook`,
+`mcp__bb-huge__bb_generate_oob_payloads`, `mcp__bb-huge__bb_refresh_webhook`,
+`mcp__bb-huge__bb_list_webhook_callbacks`, and
+`mcp__bb-huge__bb_get_webhook_callback` for that flow.
 Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

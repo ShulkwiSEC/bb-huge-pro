@@ -37,6 +37,10 @@ with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-
 Load `.opencode/skills/ssrf`, `.opencode/skills/ssrf-nextjs-server-actions`, and
 `.opencode/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
 Load `.opencode/skills/webhook-oob` for blind or delayed proof.
+Use the native tools `bb-huge_bb_create_webhook`,
+`bb-huge_bb_generate_oob_payloads`, `bb-huge_bb_refresh_webhook`,
+`bb-huge_bb_list_webhook_callbacks`, and
+`bb-huge_bb_get_webhook_callback` for that flow.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

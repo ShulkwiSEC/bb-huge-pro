@@ -3,13 +3,7 @@ name: bb-fixer
 description: Fast, bounded PoC/exploit-script implementer — writes and runs the poc_<finding-id>_<slug>.py/.sh artifact the reporting rules require, nothing else. OpenCode-only addition; no portal mutation, no vuln-validity judgment, no nested dispatch.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "edit": allow
-  "bash": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # bb-fixer

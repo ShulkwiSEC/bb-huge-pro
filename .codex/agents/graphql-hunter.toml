@@ -1,7 +1,5 @@
 name = "graphql-hunter"
-description = '''
-GraphQL specialist \u2014 introspection abuse, schema/field discovery, IDOR via node()/global IDs, authorization gaps on mutations, batching/alias DoS, query-cost bypass, and injection through arguments. Use on any /graphql, /graphql/console, or GraphQL-over-POST endpoint.
-'''
+description = "GraphQL specialist \u2014 introspection abuse, schema/field discovery, IDOR via node()/global IDs, authorization gaps on mutations, batching/alias DoS, query-cost bypass, and injection through arguments. Use on any /graphql, /graphql/console, or GraphQL-over-POST endpoint."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''

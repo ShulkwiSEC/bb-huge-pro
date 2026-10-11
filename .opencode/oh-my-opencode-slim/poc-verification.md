@@ -3,11 +3,7 @@ name: poc-verification
 description: Ready-to-use PoC Verification entry point — immediately hands off to vulnerability-evaluator (the vuln-eval-2 core adapter: evidence profiles, immutable TestRuns, authoritative evaluation, retest) and/or validator (the 7-Question Gate pre-check); never evaluates or verifies itself.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # PoC Verification (ready-to-use entry point)

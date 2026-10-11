@@ -104,7 +104,7 @@
       "command": [
         "/usr/bin/zsh",
         "-fc",
-        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py h1-brain"
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py h1-brain"
       ],
       "enabled": true
     },
@@ -124,7 +124,7 @@
       "command": [
         "/usr/bin/zsh",
         "-fc",
-        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_platform_mcp.py postimages"
+        "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_platform_mcp.py postimages"
       ],
       "enabled": true
     }

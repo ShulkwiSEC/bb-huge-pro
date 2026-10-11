@@ -3,11 +3,7 @@ name: bb-explorer
 description: Fast, read-only search across recon data, source code, and JS bundles to answer "where is X" / "which file has Y" before planning a hunt branch. OpenCode-only addition alongside the shared hunter roster; dispatch for breadth, not for exploitability judgment.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # bb-explorer
