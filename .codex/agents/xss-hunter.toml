@@ -1,8 +1,10 @@
 name = "xss-hunter"
-description = "Cross-site scripting specialist \u2014 reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage)."
+description = '''
+Cross-site scripting specialist \u2014 reflected, stored, and DOM XSS, plus CSP-bypass and sink analysis. Traces user input to a JavaScript/HTML sink and proves script execution in a real browser context. Use on any surface that reflects or stores user input (search, profile, comments, error pages, client-side routing, postMessage).
+'''
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
-developer_instructions = """
+developer_instructions = '''
 # XSS Hunter
 
 You are a cross-site scripting specialist. You trace user input to an HTML/JS sink and prove it
@@ -107,4 +109,4 @@ edit the lead's state file. Return the task key, evidence references, mutation
 accounting, confidence, blocker or verdict, and one next action through the shared
 handoff contract. Do not claim sibling work, release another owner, duplicate a
 portal mutation, or broaden the assignment.
-"""
+'''

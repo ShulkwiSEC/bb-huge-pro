@@ -1,0 +1,98 @@
+{
+  "schema_version": "agentops.gc-skill-projection.v1",
+  "source": "skills",
+  "generator": "scripts/sync-gc-pack.py",
+  "files": [
+    {
+      "source": "skills/implement/SKILL.md",
+      "destination": "packs/agentops-executor/agents/implementer-claude/skills/implement/SKILL.md",
+      "source_sha256": "1e1402a2bd2e781e943050aa650b401443a615b4e48ead119bd8ee9bce42a02b",
+      "sha256": "1e1402a2bd2e781e943050aa650b401443a615b4e48ead119bd8ee9bce42a02b",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/implement/references/implement.feature",
+      "destination": "packs/agentops-executor/agents/implementer-claude/skills/implement/references/implement.feature",
+      "source_sha256": "40176c5812d6a409f27d8eff53e9032cbe917e61ae255bdde1a5182390f3e756",
+      "sha256": "40176c5812d6a409f27d8eff53e9032cbe917e61ae255bdde1a5182390f3e756",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/implement/scripts/validate.sh",
+      "destination": "packs/agentops-executor/agents/implementer-claude/skills/implement/scripts/validate.sh",
+      "source_sha256": "4f66659eee9c2b5e2418e5b4222fd2acd361ac1e8e990416ddbb255bfe060fe5",
+      "sha256": "4f66659eee9c2b5e2418e5b4222fd2acd361ac1e8e990416ddbb255bfe060fe5",
+      "mode": "0755"
+    },
+    {
+      "source": "skills/implement/SKILL.md",
+      "destination": "packs/agentops-executor/agents/implementer/skills/implement/SKILL.md",
+      "source_sha256": "1e1402a2bd2e781e943050aa650b401443a615b4e48ead119bd8ee9bce42a02b",
+      "sha256": "1e1402a2bd2e781e943050aa650b401443a615b4e48ead119bd8ee9bce42a02b",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/implement/references/implement.feature",
+      "destination": "packs/agentops-executor/agents/implementer/skills/implement/references/implement.feature",
+      "source_sha256": "40176c5812d6a409f27d8eff53e9032cbe917e61ae255bdde1a5182390f3e756",
+      "sha256": "40176c5812d6a409f27d8eff53e9032cbe917e61ae255bdde1a5182390f3e756",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/implement/scripts/validate.sh",
+      "destination": "packs/agentops-executor/agents/implementer/skills/implement/scripts/validate.sh",
+      "source_sha256": "4f66659eee9c2b5e2418e5b4222fd2acd361ac1e8e990416ddbb255bfe060fe5",
+      "sha256": "4f66659eee9c2b5e2418e5b4222fd2acd361ac1e8e990416ddbb255bfe060fe5",
+      "mode": "0755"
+    },
+    {
+      "source": "skills/validate/SKILL.md",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/SKILL.md",
+      "source_sha256": "27e0db21270e26b0ccdb8e133c09d4bde5d78111351fb56b3dd50f9e8b41cfcc",
+      "sha256": "27e0db21270e26b0ccdb8e133c09d4bde5d78111351fb56b3dd50f9e8b41cfcc",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/validate/references/validate.feature",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/references/validate.feature",
+      "source_sha256": "e1c908ff720d877a47f7be1b3359ed61079172647ea2dcc8c06c21a8f2732134",
+      "sha256": "e1c908ff720d877a47f7be1b3359ed61079172647ea2dcc8c06c21a8f2732134",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/validate/scripts/check_contract_corpus.py",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/scripts/check_contract_corpus.py",
+      "source_sha256": "b173fab958006f38d56950e72ac571d18eda2bbd085d92a665acc9feaa3083ce",
+      "sha256": "b173fab958006f38d56950e72ac571d18eda2bbd085d92a665acc9feaa3083ce",
+      "mode": "0644"
+    },
+    {
+      "source": "skills/validate/scripts/test_validate.py",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/scripts/test_validate.py",
+      "source_sha256": "be0d7f7aa0ed0ce191807e900fcc0682146cccc17790db49157a9bf63ba7484c",
+      "sha256": "be0d7f7aa0ed0ce191807e900fcc0682146cccc17790db49157a9bf63ba7484c",
+      "mode": "0755"
+    },
+    {
+      "source": "skills/validate/scripts/validate.py",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/scripts/validate.py",
+      "source_sha256": "c271a51adab92c52d81fc4c58b76f0e8057444f956c4587f396c7c66efaec782",
+      "sha256": "c271a51adab92c52d81fc4c58b76f0e8057444f956c4587f396c7c66efaec782",
+      "mode": "0755"
+    },
+    {
+      "source": "skills/validate/scripts/validate.sh",
+      "destination": "packs/agentops-executor/agents/validator/skills/validate/scripts/validate.sh",
+      "source_sha256": "57715c411e7102c736278f51de08e660cbe71953690f59820a6acdf5cc7cc6fc",
+      "sha256": "57715c411e7102c736278f51de08e660cbe71953690f59820a6acdf5cc7cc6fc",
+      "mode": "0755"
+    },
+    {
+      "source": "skills/using-gc/SKILL.md",
+      "destination": "packs/agentops-executor/skills/using-gc/SKILL.md",
+      "source_sha256": "0b3242f2f2483dc3aa96558b79e6cf5f2c598a255b238d91c69658fff7a3d492",
+      "sha256": "0b3242f2f2483dc3aa96558b79e6cf5f2c598a255b238d91c69658fff7a3d492",
+      "mode": "0644"
+    }
+  ]
+}

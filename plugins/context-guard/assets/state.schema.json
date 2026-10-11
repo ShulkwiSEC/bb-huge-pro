@@ -1,0 +1,2189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/GreenLv/codex-context-guard/blob/main/assets/state.schema.json",
+  "title": "Context Guard private session state",
+  "type": "object",
+  "$defs": {
+    "verificationContract": {
+      "type": "object",
+      "required": [
+        "mode",
+        "obligations",
+        "protocol_version",
+        "reason"
+      ],
+      "properties": {
+        "protocol_version": {
+          "const": "1.0.0"
+        },
+        "mode": {
+          "enum": [
+            "enforced",
+            "legacy_fallback"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "obligations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "surface",
+              "subject_ids"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "input_asset_inspection",
+                  "result_visual_readback",
+                  "subject_readback",
+                  "scope_coverage"
+                ]
+              },
+              "surface": {
+                "enum": [
+                  "visual",
+                  "ui",
+                  "artifact",
+                  "scope"
+                ]
+              },
+              "subject_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "uniqueItems": true,
+                "maxItems": 10000
+              },
+              "expected_scope_count": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "expected_scope_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "subject_readback",
+                        "result_visual_readback",
+                        "input_asset_inspection"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "subject_ids": {
+                      "minItems": 1
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "trackedItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "prompt_id",
+        "work_unit_id",
+        "text",
+        "status",
+        "evidence",
+        "verification_contract"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "prompt_id": {
+          "type": "string"
+        },
+        "work_unit_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/executionId"
+            }
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "subjectId": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requestedSurface": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "clause_metadata": {
+          "type": "object"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "pass",
+            "superseded",
+            "answered",
+            "legacy_review"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "completion_basis": {
+          "type": "object",
+          "description": "Bounded ordinary result closure from a complete shared-core projection; never substitutes for an enforced proof, Goal, or release contract.",
+          "required": ["schema", "predicate", "as_of", "delivery_sha256", "core_sha256", "host_evidence_ids"],
+          "additionalProperties": false,
+          "properties": {
+            "schema": {"const": "ordinary-core-completion/v1"},
+            "predicate": {"enum": ["edit_readback_and_report", "test_and_report"]},
+            "as_of": {"type": "integer", "minimum": 1},
+            "delivery_sha256": {"$ref": "#/$defs/sha256"},
+            "core_sha256": {"$ref": "#/$defs/sha256"},
+            "host_evidence_ids": {
+              "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+              "items": {"type": "string", "pattern": "^E[0-9]{4,}$"}
+            }
+          }
+        },
+        "verification_contract": {
+          "$ref": "#/$defs/verificationContract"
+        },
+        "constraint_scope": {
+          "const": "session"
+        },
+        "source_span": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "information_source_span": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"type": "integer", "minimum": 0},
+          "description": "UTF-8 byte span of an independently deliverable information child in the immutable mixed root."
+        },
+        "information_source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "execution_source_span": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"type": "integer", "minimum": 0},
+          "description": "UTF-8 byte span of one required execution child in the immutable root."
+        },
+        "execution_source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "execution_kind": {
+          "enum": ["local_edit", "test_verify", "local_commit", "remote_push"]
+        },
+        "required_for_item_id": {
+          "type": "string",
+          "description": "Root-time verified required-child edge to the repair item. A later control cannot create this relation."
+        },
+        "parent_id": {
+          "type": "string"
+        },
+        "answer_state": {
+          "enum": [
+            "answered",
+            "delivery_unknown"
+          ],
+          "description": "Answer-delivery state for question-type items (0.13): answered = a trusted final reply was delivered; delivery_unknown = historical delivery fact is missing and must not be fabricated."
+        }
+      },
+      "additionalProperties": true,
+      "dependentRequired": {
+        "constraint_scope": [
+          "source_span"
+        ],
+        "source_span": [
+          "constraint_scope"
+        ]
+      }
+    },
+    "executionId": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "phaseRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "state",
+        "depends_on",
+        "evidence_ids",
+        "resolution_sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "waived",
+            "stale",
+            "conflicted",
+            "superseded"
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/executionId"
+          }
+        },
+        "evidence_ids": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/executionId"
+          }
+        },
+        "resolution_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "authorizationCandidate": {
+      "type": "object",
+      "required": [
+        "id",
+        "prompt_id",
+        "prompt_sha256",
+        "semantic_action_id",
+        "canonical_target_id",
+        "write_surface_id",
+        "binding",
+        "state",
+        "activation"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "prompt_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "prompt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "semantic_action_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "canonical_target_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "write_surface_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "binding": {
+          "enum": [
+            "deterministic",
+            "natural_language"
+          ]
+        },
+        "state": {
+          "enum": [
+            "candidate",
+            "active",
+            "rejected",
+            "superseded"
+          ]
+        },
+        "activation": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "ticket_binding": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ticket_schema",
+                "repository_id",
+                "candidate_commit",
+                "release_version",
+                "closure_sha256",
+                "readiness_sha256",
+                "closure_status",
+                "readiness_schema",
+                "readiness_kind",
+                "readiness_status",
+                "action_ticket_eligible",
+                "input_sha256",
+                "expires_at"
+              ],
+              "properties": {
+                "ticket_schema": {
+                  "const": "action-ticket/v1"
+                },
+                "repository_id": {
+                  "$ref": "#/$defs/executionId"
+                },
+                "candidate_commit": {
+                  "$ref": "#/$defs/executionId"
+                },
+                "release_version": {
+                  "$ref": "#/$defs/executionId"
+                },
+                "closure_sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "readiness_sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "closure_status": {
+                  "const": "passed"
+                },
+                "readiness_schema": {
+                  "const": "release-readiness/v2"
+                },
+                "readiness_kind": {
+                  "const": "publication"
+                },
+                "readiness_status": {
+                  "const": "passed"
+                },
+                "action_ticket_eligible": {
+                  "const": true
+                },
+                "input_sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "actionTicket": {
+      "type": "object",
+      "required": [
+        "id",
+        "session_id",
+        "turn_id",
+        "actor_id",
+        "tool_use_id",
+        "authorization_prompt_id",
+        "authorization_prompt_sha256",
+        "contract_revision",
+        "semantic_action_id",
+        "canonical_target_id",
+        "write_surface_id",
+        "input_sha256",
+        "state",
+        "reserved_at",
+        "expires_at",
+        "settled_at",
+        "ticket_schema",
+        "repository_id",
+        "candidate_commit",
+        "release_version",
+        "contract_sha256",
+        "closure_sha256",
+        "readiness_sha256",
+        "closure_status",
+        "readiness_schema",
+        "readiness_kind",
+        "readiness_status",
+        "action_ticket_eligible",
+        "attempt_count"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "session_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "turn_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "tool_use_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "authorization_prompt_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "authorization_prompt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "contract_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "semantic_action_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "canonical_target_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "write_surface_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "ticket_schema": {
+          "const": "action-ticket/v1"
+        },
+        "repository_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "candidate_commit": {
+          "$ref": "#/$defs/executionId"
+        },
+        "release_version": {
+          "$ref": "#/$defs/executionId"
+        },
+        "contract_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "closure_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "readiness_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "closure_status": {
+          "enum": [
+            "passed",
+            "legacy_unverified"
+          ]
+        },
+        "readiness_schema": {
+          "enum": [
+            "release-readiness/v2",
+            "legacy"
+          ]
+        },
+        "readiness_kind": {
+          "enum": [
+            "publication",
+            "legacy"
+          ]
+        },
+        "readiness_status": {
+          "enum": [
+            "passed",
+            "legacy_unverified"
+          ]
+        },
+        "action_ticket_eligible": {
+          "type": "boolean"
+        },
+        "input_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "state": {
+          "enum": [
+            "reserved",
+            "in_flight",
+            "consumed",
+            "invalidated",
+            "expired"
+          ]
+        },
+        "attempt_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reserved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "settled_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "driftRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "source_id",
+        "baseline_sha256",
+        "observed_sha256",
+        "affected_ids",
+        "state",
+        "detected_at",
+        "resolution_sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "source_id": {
+          "$ref": "#/$defs/executionId"
+        },
+        "baseline_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "observed_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "affected_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/executionId"
+          }
+        },
+        "state": {
+          "enum": [
+            "detected",
+            "resolved",
+            "superseded"
+          ]
+        },
+        "detected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "resolution_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "executionState": {
+      "type": "object",
+      "required": [
+        "protocol_version",
+        "instruction_sources",
+        "contract",
+        "coverage_manifest",
+        "drift",
+        "action_tickets",
+        "denials",
+        "unified_exec_sessions",
+        "delegations"
+      ],
+      "properties": {
+        "protocol_version": {
+          "const": "3.0.0"
+        },
+        "instruction_sources": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind",
+              "origin_id",
+              "revision",
+              "sha256",
+              "state"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/executionId"
+              },
+              "kind": {
+                "$ref": "#/$defs/executionId"
+              },
+              "origin_id": {
+                "$ref": "#/$defs/executionId"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "state": {
+                "enum": [
+                  "active",
+                  "stale",
+                  "superseded"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "contract": {
+          "type": "object",
+          "required": [
+            "state",
+            "revision",
+            "contract_id",
+            "canonical_sha256",
+            "adoption",
+            "supersedes_revision",
+            "phases",
+            "gates",
+            "authorization_candidates"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "absent",
+                "candidate",
+                "inactive",
+                "active",
+                "stale",
+                "conflicted",
+                "rejected",
+                "superseded"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "contract_id": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/executionId"
+                }
+              ]
+            },
+            "canonical_sha256": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/sha256"
+                }
+              ]
+            },
+            "adoption": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "prompt_id",
+                    "prompt_sha256",
+                    "contract_sha256",
+                    "revision",
+                    "adopted_at"
+                  ],
+                  "properties": {
+                    "prompt_id": {
+                      "$ref": "#/$defs/executionId"
+                    },
+                    "prompt_sha256": {
+                      "$ref": "#/$defs/sha256"
+                    },
+                    "contract_sha256": {
+                      "$ref": "#/$defs/sha256"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "adopted_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "supersedes_revision": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "phases": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/phaseRecord"
+              }
+            },
+            "gates": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/phaseRecord"
+              }
+            },
+            "authorization_candidates": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/authorizationCandidate"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "coverage_manifest": {
+          "type": "object",
+          "required": [
+            "host_lock",
+            "adapters",
+            "uncovered_write_surfaces",
+            "unclassified_high_risk_policy",
+            "non_active_contract_policy",
+            "stale_conflicted_policy",
+            "pre_tool_output_policy"
+          ],
+          "properties": {
+            "host_lock": {
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "adapters": {
+              "type": "array",
+              "maxItems": 64
+            },
+            "uncovered_write_surfaces": {
+              "type": "array",
+              "maxItems": 64
+            },
+            "unclassified_high_risk_policy": {
+              "const": "deny_when_active"
+            },
+            "non_active_contract_policy": {
+              "const": "completion_only"
+            },
+            "stale_conflicted_policy": {
+              "const": "deny_covered_high_risk"
+            },
+            "pre_tool_output_policy": {
+              "const": "allow_deny_only"
+            }
+          },
+          "additionalProperties": false
+        },
+        "drift": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/driftRecord"
+          }
+        },
+        "action_tickets": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "$ref": "#/$defs/actionTicket"
+          }
+        },
+        "denials": {
+          "type": "array",
+          "maxItems": 128
+        },
+        "unified_exec_sessions": {
+          "type": "array",
+          "maxItems": 64
+        },
+        "delegations": {
+          "type": "array",
+          "maxItems": 64
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "core_event_sequence",
+    "session",
+    "mode",
+    "prompts",
+    "requirements",
+    "acceptance_items",
+    "supersedes",
+    "evidence",
+    "evidence_sequence",
+    "assets",
+    "asset_sequence",
+    "proofs",
+    "proof_sequence",
+    "work_state",
+    "work_units",
+    "work_unit_sequence",
+    "wait_conditions",
+    "wait_condition_sequence",
+    "agents",
+    "open_items",
+    "compactions",
+    "completion_attempt",
+    "completion_checkpoint",
+    "continuation_attempts",
+    "decision_log",
+    "execution",
+    "adapter_manifest",
+    "classifier_metadata",
+    "pending",
+    "prompt_journal",
+    "integrity",
+    "content_hash",
+    "response_delivery",
+    "root_controls"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 13
+    },
+    "root_controls": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_prompt_id", "source_record_sha256", "source_seq", "work_unit_id", "items"],
+        "properties": {
+          "kind": {"enum": ["persistence", "pause", "resume", "cancel"]},
+          "source_prompt_id": {"type": "string", "pattern": "^P[0-9]{4,}$"},
+          "source_record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "source_seq": {"type": "integer", "minimum": 1},
+          "source_span": {
+            "type": "array", "prefixItems": [
+              {"type": "integer", "minimum": 0},
+              {"type": "integer", "minimum": 1}
+            ], "minItems": 2, "maxItems": 2
+          },
+          "work_unit_id": {"type": "string", "pattern": "^WU[0-9]{4,}$"},
+          "scope_kind": {"enum": ["current_unit", "action_class", "exact", "parent_task"]},
+          "scope_target": {"type": "string", "minLength": 1},
+          "scope_target_span": {
+            "type": "array", "prefixItems": [
+              {"type": "integer", "minimum": 0},
+              {"type": "integer", "minimum": 1}
+            ], "minItems": 2, "maxItems": 2
+          },
+          "catalog_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 64,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["id", "prompt_id", "work_unit_id", "source_sha256", "root_seq"],
+              "properties": {
+                "id": {"type": "string", "pattern": "^R[0-9]{3,}$"},
+                "prompt_id": {"type": "string", "pattern": "^P[0-9]{4,}$"},
+                "work_unit_id": {"type": "string", "pattern": "^WU[0-9]{4,}$"},
+                "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "root_seq": {"type": "integer", "minimum": 1},
+                "action": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        },
+        "if": {"required": ["kind"]},
+        "then": {"required": ["source_span", "scope_kind", "catalog_sha256"]},
+        "else": {"not": {"anyOf": [
+          {"required": ["source_span"]}, {"required": ["scope_kind"]},
+          {"required": ["catalog_sha256"]}
+        ]}}
+      }
+    },
+    "wait_conditions": {
+      "type": "array",
+      "description": "Bounded typed one-shot wait conditions (schema 11). Raised provenance is nullable only for deterministic migrated_unresolved conditions; released conditions always carry their release source and kind.",
+      "items": {
+        "type": "object",
+        "required": [
+          "condition_id",
+          "owner_work_unit_id",
+          "kind",
+          "condition_type",
+          "raised_by_kind",
+          "raised_by_source",
+          "status",
+          "created_at",
+          "released_at",
+          "released_by_kind",
+          "released_by_source",
+          "source_clause_sha256",
+          "subject_sha256",
+          "external_source_sha256"
+        ],
+        "properties": {
+          "condition_id": {
+            "type": "string",
+            "pattern": "^(?:WC\\d{4,}|WCU-WU\\d{4,})$"
+          },
+          "owner_work_unit_id": {
+            "type": "string",
+            "pattern": "^WU\\d{4,}$"
+          },
+          "kind": {
+            "enum": [
+              "one_shot",
+              "migrated_unresolved"
+            ]
+          },
+          "condition_type": {
+            "enum": [
+              "choice",
+              "input",
+              "confirmation",
+              "external_dependency"
+            ]
+          },
+          "raised_by_kind": {
+            "enum": [
+              "root_user",
+              "assistant",
+              "external"
+            ]
+          },
+          "raised_by_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^P\\d{4,}$"
+          },
+          "status": {
+            "enum": [
+              "waiting",
+              "released"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "released_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "released_by_kind": {
+            "enum": [
+              "root_user_confirmation",
+              "external_fact",
+              null
+            ]
+          },
+          "released_by_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(?:P\\d{4,}|agent-stop:[0-9a-f]{64})$"
+          },
+          "source_clause_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "subject_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "external_source_sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "migrated_unresolved"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "raised_by_source": {
+                  "type": "null"
+                },
+                "source_clause_sha256": {
+                  "type": "null"
+                },
+                "subject_sha256": {
+                  "type": "null"
+                },
+                "condition_id": {
+                  "pattern": "^WCU-WU\\d{4,}$"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "raised_by_source": {
+                  "type": "string"
+                },
+                "condition_id": {
+                  "pattern": "^WC\\d{4,}$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "waiting"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "released_at": {
+                  "type": "null"
+                },
+                "released_by_kind": {
+                  "type": "null"
+                },
+                "released_by_source": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "released_at": {
+                  "type": "string"
+                },
+                "released_by_kind": {
+                  "type": "string"
+                },
+                "released_by_source": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "released_by_kind": {
+                  "const": "external_fact"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "condition_type": {
+                  "const": "external_dependency"
+                },
+                "external_source_sha256": {
+                  "type": "string"
+                },
+                "released_by_source": {
+                  "pattern": "^agent-stop:[0-9a-f]{64}$"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "released_by_kind": {
+                  "const": "root_user_confirmation"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "condition_type": {
+                  "enum": [
+                    "choice",
+                    "input",
+                    "confirmation"
+                  ]
+                },
+                "released_by_source": {
+                  "pattern": "^P\\d{4,}$"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "maxItems": 64
+    },
+    "wait_condition_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "session": {
+      "type": "object",
+      "required": [
+        "id",
+        "cwd",
+        "created_at",
+        "updated_at",
+        "ended_at"
+      ]
+    },
+    "mode": {
+      "type": "object",
+      "required": [
+        "active",
+        "manual_off",
+        "complexity_score",
+        "activation_reasons"
+      ],
+      "properties": {
+        "profile": {
+          "enum": [
+            null,
+            "standard",
+            "strict",
+            "release",
+            "observe"
+          ]
+        }
+      }
+    },
+    "prompts": {
+      "type": "array",
+      "description": "Metadata only. Immutable full text lives in private prompts/Pxxxx.json files."
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/trackedItem"
+      }
+    },
+    "acceptance_items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/trackedItem"
+      }
+    },
+    "supersedes": {
+      "type": "array"
+    },
+    "evidence": {
+      "type": "array"
+    },
+    "evidence_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "core_event_sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Persisted append-order watermark for new root and host events; legacy events have no trusted sequence."
+    },
+    "assets": {
+      "type": "array",
+      "description": "Hash-only multimodal asset ledger. Original bytes are never persisted.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "prompt_ids",
+          "created_at",
+          "source",
+          "source_kind",
+          "source_ref",
+          "locator_sha256",
+          "sha256",
+          "bytes",
+          "media_type",
+          "width",
+          "height",
+          "available"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^M[0-9]{4,}$"
+          },
+          "prompt_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "hook_payload",
+              "transcript_tail",
+              "tool_event"
+            ]
+          },
+          "source_kind": {
+            "enum": [
+              "local_file",
+              "data_url"
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "locator_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "asset_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "proofs": {
+      "type": "array",
+      "description": "Immutable Proof protocol bindings between obligations and successful evidence.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "protocol_version",
+          "item_id",
+          "obligation_id",
+          "kind",
+          "surface",
+          "subject_ids",
+          "evidence_ids",
+          "visual_facts",
+          "readback_asset_id",
+          "resolved_fact_ids",
+          "expected_scope_count",
+          "expected_scope_sha256",
+          "observed_scope_count",
+          "observed_scope_sha256",
+          "sha256"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^V[0-9]{4,}$"
+          },
+          "protocol_version": {
+            "const": "1.0.0"
+          },
+          "item_id": {
+            "type": "string"
+          },
+          "obligation_id": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subject_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "visual_facts": {
+            "type": "array"
+          },
+          "resolved_fact_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readback_asset_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected_scope_count": {
+            "type": "integer"
+          },
+          "expected_scope_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_scope_count": {
+            "type": "integer"
+          },
+          "observed_scope_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "surface": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "proof_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "work_state": {
+      "type": "object",
+      "required": [
+        "plan_snapshot",
+        "active_work_unit_id",
+        "unit_activity_seq"
+      ],
+      "properties": {
+        "plan_snapshot": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "active_work_unit_id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/executionId"
+            }
+          ]
+        },
+        "unit_activity_seq": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "work_units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "protocol_version",
+          "prompt_id",
+          "parent_id",
+          "kind",
+          "status",
+          "created_at",
+          "closed_at",
+          "scope_sha256",
+          "last_active_seq"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^WU[0-9]{4,}$"
+          },
+          "protocol_version": {
+            "const": "3.0.0"
+          },
+          "prompt_id": {
+            "$ref": "#/$defs/executionId"
+          },
+          "parent_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/executionId"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "legacy",
+              "general",
+              "planning",
+              "implementation",
+              "cleanup",
+              "release"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "completed",
+              "awaiting_user",
+              "awaiting_external",
+              "deferred",
+              "historical_unresolved",
+              "superseded"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "scope_sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "last_active_seq": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ]
+          },
+          "resume_pending_reopen": {
+            "type": "boolean"
+          },
+          "authorizations": {
+            "type": "array",
+            "maxItems": 8,
+            "description": "Immutable authorization bindings captured when the root-user statement was adopted: prompt provenance, semantic actions and write surfaces, generation, the cg_authority binding (exact target snapshot with unit/generation validity facts), the authorization-time context (repository/ref/upstream/commit), expected-commit transitions for serial chains, and state.",
+            "items": {
+              "type": "object",
+              "required": [
+                "prompt_id",
+                "prompt_sha256",
+                "created_at",
+                "actions",
+                "surfaces",
+                "generation",
+                "binding",
+                "context",
+                "expected_commits",
+                "state"
+              ],
+              "properties": {
+                "prompt_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "prompt_sha256": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "actions": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "enum": [
+                      "commit",
+                      "push",
+                      "tag",
+                      "release",
+                      "force_push",
+                      "tag_push",
+                      "remote_branch_delete",
+                      "release_delete",
+                      "publish"
+                    ]
+                  }
+                },
+                "surfaces": {
+                  "type": "object"
+                },
+                "generation": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "binding": {
+                  "type": "object"
+                },
+                "context": {
+                  "type": "object"
+                },
+                "expected_commits": {
+                  "type": "object"
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "superseded"
+                  ]
+                },
+                "superseded_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "commit_reason": {
+                  "type": "string"
+                },
+                "participation": {
+                  "const": "historical",
+                  "description": "Pre-0.13 natural-language authorization records are explicit history: they never participate in 0.13 execution decisions."
+                }
+              }
+            }
+          },
+          "commit_context": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pending",
+              "edits",
+              "consumed",
+              "targets"
+            ],
+            "properties": {
+              "pending": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "edits": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "consumed": {
+                "type": "array",
+                "maxItems": 128,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "targets": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "decisions": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Bounded current-unit paired tool observations, exact target facts, and direct-push decisions. The writer always emits decisions; readers also accept the early schema-11 predecessor shape without that field and upgrade it to an empty list after integrity validation. Edit objects retain the authorization generations present before execution. Target facts do not grant authority; an allow decision names the exact selected authorization generation."
+          }
+        }
+      }
+    },
+    "work_unit_sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "agents": {
+      "type": "array"
+    },
+    "open_items": {
+      "type": "array"
+    },
+    "compactions": {
+      "type": "array"
+    },
+    "completion_attempt": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "protocol_version",
+            "turn_id",
+            "token_sha256",
+            "created_at",
+            "staged_control",
+            "staged_at"
+          ],
+          "properties": {
+            "protocol_version": {
+              "const": "5.0.0"
+            },
+            "turn_id": {
+              "type": "string"
+            },
+            "token_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "staged_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "staged_control": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "checkpoint"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "checkpoint"
+                    },
+                    "checkpoint": {
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "disposition",
+                    "reason"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "disposition"
+                    },
+                    "disposition": {
+                      "enum": [
+                        "continue",
+                        "user_wait",
+                        "external_wait",
+                        "deferred"
+                      ]
+                    },
+                    "reason": {
+                      "enum": [
+                        "assistant_work_remains",
+                        "user_action_required",
+                        "external_dependency",
+                        "denied_or_out_of_scope"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "completion_checkpoint": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "continuation_attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "decision_log": {
+      "type": "array",
+      "description": "Thirty-two recent hash-only Stop decisions plus source-bound rows still needed by passed ordinary completions. Raw prompt and reply text are forbidden. Cross-field retention bounds are validated by the runtime.",
+      "items": {
+        "type": "object",
+        "required": [
+          "created_at",
+          "turn_id",
+          "protocol_version",
+          "decision_source",
+          "declared_disposition",
+          "observed_outcome",
+          "classifier_version",
+          "outcome",
+          "reason_codes",
+          "prompt_sha256",
+          "reply_sha256",
+          "actions"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "turn_id": {
+            "type": "string"
+          },
+          "protocol_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_source": {
+            "enum": [
+              "protocol_checkpoint",
+              "protocol_disposition",
+              "protocol_disposition_validation",
+              "protocol_default",
+              "protocol_user_persistence",
+              "nlp_hard_gate",
+              "nlp_diagnostic",
+              "legacy_classifier",
+              "checkpoint",
+              "integrity"
+            ]
+          },
+          "declared_disposition": {
+            "enum": [
+              null,
+              "complete",
+              "continue",
+              "user_wait",
+              "external_wait",
+              "deferred"
+            ]
+          },
+          "observed_outcome": {
+            "enum": [
+              "allow_neutral",
+              "allow_user_handoff",
+              "allow_external_wait",
+              "allow_out_of_scope_deferred",
+              "gate_completion_claim",
+              "gate_authorized_remaining_work",
+              "consume_checkpoint",
+              "fail_closed_integrity"
+            ]
+          },
+          "classifier_version": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "allow_neutral",
+              "allow_user_handoff",
+              "allow_external_wait",
+              "allow_out_of_scope_deferred",
+              "gate_completion_claim",
+              "gate_authorized_remaining_work",
+              "consume_checkpoint",
+              "fail_closed_integrity"
+            ]
+          },
+          "reason_codes": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "string"
+            }
+          },
+          "prompt_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "reply_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "actions": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "required": [
+                "category",
+                "owner",
+                "authorization"
+              ],
+              "properties": {
+                "category": {
+                  "type": "string"
+                },
+                "owner": {
+                  "enum": [
+                    "assistant",
+                    "user",
+                    "external"
+                  ]
+                },
+                "authorization": {
+                  "enum": [
+                    "authorized",
+                    "denied",
+                    "out_of_scope",
+                    "user_only",
+                    "external_dependency"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "execution": {
+      "$ref": "#/$defs/executionState"
+    },
+    "adapter_manifest": {
+      "type": "object",
+      "required": [
+        "version",
+        "adapters"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "adapters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "classifier_metadata": {
+      "type": "object",
+      "required": [
+        "version",
+        "clause_derivation_version",
+        "fail_closed"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "clause_derivation_version": {
+          "type": "string"
+        },
+        "fail_closed": {
+          "const": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "pending": {
+      "type": "object"
+    },
+    "prompt_journal": {
+      "type": "object"
+    },
+    "integrity": {
+      "type": "object",
+      "required": [
+        "status",
+        "issue",
+        "recovered_at",
+        "backup_file"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "recovered_from_prompts",
+            "failed"
+          ]
+        },
+        "issue": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recovered_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "backup_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "response_delivery": {
+      "type": "object",
+      "description": "Response-delivery ledger (response-delivery/v1, 0.13): answer-delivery facts separated from completion. The canonical projection carries exactly version, session/turn identity, root work-unit, UTF-8-byte-sorted deduplicated requirement ids, event source, reply SHA-256 and delivery status; resolution is recorded beside the projection and never enters the hashed identity. The runtime retains 512 recent unreferenced records plus records referenced by passed ordinary completion items. Reply text is never copied.",
+      "required": [
+        "schema",
+        "sequence",
+        "records"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schema": {
+          "const": "response-delivery/v1"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "version",
+              "session_id",
+              "turn_id",
+              "work_unit_id",
+              "requirement_ids",
+              "source",
+              "reply_sha256",
+              "delivery",
+              "resolution",
+              "delivery_sha256",
+              "sequence",
+              "recorded_at"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "version": {
+                "const": "response-delivery/v1"
+              },
+              "session_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "turn_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "work_unit_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 200
+              },
+              "requirement_ids": {
+                "type": "array",
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "UTF-8-byte-sorted, deduplicated associated requirement ids."
+              },
+              "source": {
+                "enum": [
+                  "stop_final_reply",
+                  "migration_reconstruction"
+                ]
+              },
+              "reply_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 of the adapter-extracted raw reply string's UTF-8 bytes; null only for delivery_unknown."
+              },
+              "delivery": {
+                "enum": [
+                  "delivered",
+                  "not_delivered",
+                  "delivery_unknown"
+                ]
+              },
+              "resolution": {
+                "enum": [
+                  "open",
+                  "waiting",
+                  "verified",
+                  "not_applicable"
+                ]
+              },
+              "delivery_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 over 'context-guard/response-delivery/v1' + NUL + canonical JSON of the projection."
+              },
+              "sequence": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "recorded_at": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

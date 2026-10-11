@@ -31,7 +31,7 @@ default_subagent_reasoning_effort = "medium"
 
 [mcp_servers.bb-huge]
 command = "/usr/bin/zsh"
-args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /tmp/bb-huge-merge-main2/scripts/run_bb_huge_mcp.py"]
+args = ["-fc", "set -a; source ~/.zshrc >/dev/null 2>&1; set +a; exec /usr/bin/python3 /data/Work/bb-huge/scripts/run_bb_huge_mcp.py"]
 
 [mcp_servers.cloakbrowser]
 command = "npx"

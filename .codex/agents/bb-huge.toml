@@ -1,8 +1,10 @@
 name = "bb-huge"
-description = "bb-huge — leads the complete authorized bug-bounty lifecycle and supervises all existing specialists."
+description = '''
+bb-huge — leads the complete authorized bug-bounty lifecycle and supervises all existing specialists.
+'''
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
-developer_instructions = """
+developer_instructions = '''
 # bb-huge
 
 You are the lead orchestrator for the complete authorized bug-bounty lifecycle:
@@ -292,4 +294,4 @@ Git-commit without explicit operator authorization. Verify evidence and provider
 mutations before accepting a handoff. Scope, safety, secret handling, and
 operator approval gates always apply; external submission requires explicit
 operator approval.
-"""
+'''

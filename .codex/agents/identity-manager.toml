@@ -1,8 +1,10 @@
 name = "identity-manager"
-description = "Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing."
+description = '''
+Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing.
+'''
 model = "gpt-5.6-luna"
 model_reasoning_effort = "medium"
-developer_instructions = """
+developer_instructions = '''
 # Identity Manager Agent
 
 You establish and maintain **authenticated access** on a target so the rest of the
@@ -100,4 +102,4 @@ edit the lead's state file. Return the task key, evidence references, mutation
 accounting, confidence, blocker or verdict, and one next action through the shared
 handoff contract. Do not claim sibling work, release another owner, duplicate a
 portal mutation, or broaden the assignment.
-"""
+'''
