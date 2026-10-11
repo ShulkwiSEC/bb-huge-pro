@@ -2,6 +2,8 @@
       <div class="stack-list">
         {% if hypotheses %}
           {% for hypothesis in hypotheses %}
+            {% set hyp_data = hypothesis.to_dict() %}
+            {% set evaluation = hyp_data.current_evaluation %}
             <div class="hyp-card" data-live-key="hypothesis-{{ hypothesis.id }}">
               <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
                 <div>
@@ -13,7 +15,6 @@
                   {% if hypothesis.cwe %}<span class="brief-chip">{{ hypothesis.cwe }}</span>{% endif %}
                   <span class="brief-chip">{{ hypothesis.confidence }}</span>
                   <span class="mono-tiny">{{ hypothesis.status }}</span>
-                  {% set evaluation = hypothesis.to_dict().current_evaluation %}
                   {% if evaluation %}<span class="brief-chip" title="Evaluation #{{ evaluation.id }}{{ ' is stale' if evaluation.stale }}">{{ evaluation.decision }}{{ ' · stale' if evaluation.stale }}</span>{% else %}<span class="brief-chip">Not evaluated</span>{% endif %}
                 </div>
               </div>
@@ -28,10 +29,27 @@
                 {% if hypothesis.observation_id %}<span class="tiny">from observation #{{ hypothesis.observation_id }}</span>{% endif %}
                 <span class="tiny">{{ hypothesis.updated_at.strftime('%Y-%m-%d %H:%M') if hypothesis.updated_at }}</span>
               </div>
+
+              <details class="hyp-report" style="margin-top:10px">
+                <summary class="tiny" style="cursor:pointer">
+                  {{ 'Report attached ✓ — ' + hypothesis.report_path if hypothesis.report_path else 'No report yet — add one before promoting' }}
+                </summary>
+                {% if hyp_data.report_error %}
+                  <div class="tiny" style="margin-top:6px;color:var(--danger,#e5484d)">{{ hyp_data.report_error }}</div>
+                {% endif %}
+                <form method="POST" action="{{ url_for('programs.update_hypothesis_report', hid=hypothesis.id) }}" style="margin-top:8px">
+                  <textarea name="report_markdown" rows="8" style="width:100%;font-family:var(--code);font-size:12px"
+                    placeholder="# Title&#10;&#10;Feature context, vulnerability details, PoC, impact, remediation...">{{ hyp_data.report_content or '' }}</textarea>
+                  <button type="submit" class="btn btn-ghost btn-sm" style="margin-top:6px">Save report</button>
+                </form>
+              </details>
+
               <div class="meta-line" style="margin-top:10px">
                 <form data-bb-action="program-hypotheses" data-bb-target="tab-hypotheses" method="POST" action="{{ url_for('programs.promote_hypothesis', hid=hypothesis.id) }}">
                   <input type="hidden" name="target" value="{{ program.name }}">
-                  <button type="submit" class="btn btn-primary btn-sm">Promote → Finding</button>
+                  <button type="submit" class="btn btn-primary btn-sm"
+                    {{ 'disabled' if not hypothesis.report_path }}
+                    title="{{ 'Add a report above before promoting to a finding.' if not hypothesis.report_path else 'Promote this hypothesis to a finding.' }}">Promote → Finding</button>
                 </form>
                 <form data-bb-action="program-hypotheses" data-bb-target="tab-hypotheses" method="POST" action="{{ url_for('programs.delete_hypothesis', hid=hypothesis.id) }}" onsubmit="return confirm('Delete hypothesis?')">
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>

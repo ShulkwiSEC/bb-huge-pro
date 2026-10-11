@@ -954,6 +954,32 @@ def delete_observation(oid):
     return redirect(url_for("programs.detail", pid=pid) + "#observations")
 
 
+@programs_bp.route("/hypotheses/<int:hid>/report", methods=["POST"])
+@login_required
+def update_hypothesis_report(hid):
+    from ..workspaces import write_report_file
+
+    hypothesis = Hypothesis.query.get_or_404(hid)
+    content = request.form.get("report_markdown", "").strip()
+    if not content:
+        flash("Report content is required.", "error")
+        return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
+
+    rel_path, error = write_report_file(
+        hypothesis.program, content,
+        existing_path=hypothesis.report_path, prefix="hyp-", record_id=hypothesis.id, title=hypothesis.title,
+    )
+    if error:
+        flash(f"Could not save report: {error}", "error")
+        return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
+
+    hypothesis.report_path = rel_path
+    hypothesis.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    flash("Hypothesis report saved ✓", "success")
+    return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
+
+
 @programs_bp.route("/hypotheses/<int:hid>/promote", methods=["POST"])
 @login_required
 def promote_hypothesis(hid):
@@ -963,6 +989,9 @@ def promote_hypothesis(hid):
     problem = hypothesis_promotion_problem(hypothesis)
     if problem:
         flash(problem["error"]["message"], "error")
+        return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
+    if not hypothesis.report_path:
+        flash("Promoting a hypothesis requires a report — add one above first.", "error")
         return redirect(url_for("programs.detail", pid=hypothesis.program_id) + "#hypotheses")
     target = request.form.get("target", "").strip() or hypothesis.program.name
     severity = request.form.get("severity", "").strip() or hypothesis.severity_hint or "medium"
@@ -980,8 +1009,7 @@ def promote_hypothesis(hid):
         cwe=request.form.get("cwe", "").strip() or hypothesis.cwe,
         cvss=None,
         confidence=request.form.get("confidence", "high"),
-        description=request.form.get("description", ""),
-        poc=request.form.get("poc", ""),
+        report_path=hypothesis.report_path,
         victory_message=request.form.get("victory_message", ""),
     )
     hypothesis.status = "promoted"
