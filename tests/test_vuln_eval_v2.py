@@ -264,6 +264,19 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.get_json()["error"]["code"], "INCOMPATIBLE_EVALUATION_VERSION")
 
+    def test_manifest_exposes_profile_requirements_matching_the_actual_gate(self):
+        from app.services.vuln_eval import REQUIRED_RUN_KINDS, REQUIRED_FACTS
+
+        manifest = self.client.get("/api/v1/evaluation/manifest", headers=self.headers).get_json()
+        requirements = manifest["profile_requirements"]["AUTHORIZATION"]
+        self.assertEqual(requirements["run_kinds"], sorted(REQUIRED_RUN_KINDS["AUTHORIZATION"]))
+        self.assertEqual(requirements["facts"], sorted(REQUIRED_FACTS["AUTHORIZATION"]))
+        for profile in manifest["profiles"]:
+            self.assertEqual(manifest["profile_requirements"][profile]["run_kinds"],
+                             sorted(REQUIRED_RUN_KINDS[profile]))
+            self.assertEqual(manifest["profile_requirements"][profile]["facts"],
+                             sorted(REQUIRED_FACTS[profile]))
+
     def test_policy_exclusion_precedes_evidence_claims(self):
         program, finding = self._finding()
         saved = self.client.put(f"/api/v1/programs/{program['id']}/context", json={
