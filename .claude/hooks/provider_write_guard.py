@@ -33,8 +33,11 @@ _GENERATED = {
         "files": ("coordinators.json", "mcp-catalog.json", "config.toml", "prompts/bb-huge.md"),
     },
     ".opencode/": {
-        "dirs": ("rules/", "skills/", "hooks/", "references/", "agents/"),
-        "files": (),
+        "dirs": (
+            "rules/", "skills/", "hooks/", "references/", "agents/", "agent/",
+            "oh-my-opencode-slim/", "plugins/", "modes/",
+        ),
+        "files": ("coordinators.json", "context.md"),
     },
 }
 

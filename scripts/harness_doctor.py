@@ -197,7 +197,8 @@ def _opencode() -> dict:
         except OSError:
             problems.append(f"missing agent file: {role}.md")
             continue
-        if "mode: subagent" not in text or '"*": deny' not in text:
+        if ("mode: subagent" not in text or '"*": allow' not in text
+                or '"\\"*\\"": allow' in text):
             problems.append(f"invalid agent frontmatter: {role}.md")
     for name, role in (("report", "report-writer"), ("validate", "validator")):
         command = ROOT / ".opencode" / "commands" / f"{name}.md"

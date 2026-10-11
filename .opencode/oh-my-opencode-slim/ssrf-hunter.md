@@ -3,29 +3,7 @@ name: ssrf-hunter
 description: Server-side request forgery specialist — in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata).
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_webhook": allow
-  "bb-huge_bb_generate_oob_payloads": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_get_webhook_callback": allow
-  "bb-huge_bb_list_webhook_callbacks": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_refresh_webhook": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 
@@ -59,6 +37,10 @@ with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-
 Load `.opencode/skills/ssrf`, `.opencode/skills/ssrf-nextjs-server-actions`, and
 `.opencode/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
 Load `.opencode/skills/webhook-oob` for blind or delayed proof.
+Use the native tools `bb-huge_bb_create_webhook`,
+`bb-huge_bb_generate_oob_payloads`, `bb-huge_bb_refresh_webhook`,
+`bb-huge_bb_list_webhook_callbacks`, and
+`bb-huge_bb_get_webhook_callback` for that flow.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

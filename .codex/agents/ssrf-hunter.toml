@@ -1,7 +1,5 @@
 name = "ssrf-hunter"
-description = '''
-Server-side request forgery specialist \u2014 in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata).
-'''
+description = "Server-side request forgery specialist \u2014 in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata)."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
@@ -35,6 +33,10 @@ with `bb_log_observation` / `bb_log_hypothesis`. When hunting surfaces a new in-
 Load `.codex/skills/ssrf`, `.codex/skills/ssrf-nextjs-server-actions`, and
 `.codex/skills/ssrf-server-side-request-forgery` on demand. Reuse them — do not restate methodology here.
 Load `.codex/skills/webhook-oob` for blind or delayed proof.
+Use the native tools `mcp__bb-huge__bb_create_webhook`,
+`mcp__bb-huge__bb_generate_oob_payloads`, `mcp__bb-huge__bb_refresh_webhook`,
+`mcp__bb-huge__bb_list_webhook_callbacks`, and
+`mcp__bb-huge__bb_get_webhook_callback` for that flow.
 Also load `.codex/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

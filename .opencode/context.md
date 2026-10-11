@@ -72,10 +72,11 @@ writes Portal, hunts or contacts targets, authors reports, or replaces Dreamer.
 Unlike `bb-oracle`, which remains a high-stakes escalation for strategic hunt or
 chain-priority decisions, `bb-reasoning` is common decision support. Dispatch via
 `subagent_type=bb-reasoning` and retain all decision and mutation ownership.
-For every report-writer evaluation handoff, the lead mediates the sequence:
-report-writer requests core evaluation; the lead dispatches
-`vulnerability-evaluator` under that handoff; after its core decision returns and
-before returning the final package to report-writer, the lead dispatches
+For every candidate validation/report handoff, the lead mediates the sequence:
+`vulnerability-evaluator` returns the four-class validation packet;
+`report-writer` independently reviews it, drafts, and predicts outcomes; the lead
+returns the exact draft to `vulnerability-evaluator` for the core gate. After that
+core decision and before returning the final package to report-writer, dispatch
 `gaps-hunter` exactly once for that immutable draft/evaluation pair. Supply a
 bounded, sanitized packet with program scope/policy, exact draft ID/content,
 finding and evidence/TestRun IDs, evaluator ID/decision/reason codes, and claimed

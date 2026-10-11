@@ -1,7 +1,5 @@
 name = "exposure-hunter"
-description = '''
-Exposure & takeover specialist \u2014 subdomain takeover (dangling CNAMEs), exposed panels/dashboards/dev endpoints, sensitive info disclosure (backups, .git, config, debug), and public secret leaks (repos, buckets). Confirms the exposure is real, in-scope, and impactful. Use across the discovered attack surface after recon.
-'''
+description = "Exposure & takeover specialist \u2014 subdomain takeover (dangling CNAMEs), exposed panels/dashboards/dev endpoints, sensitive info disclosure (backups, .git, config, debug), and public secret leaks (repos, buckets). Confirms the exposure is real, in-scope, and impactful. Use across the discovered attack surface after recon."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''

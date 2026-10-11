@@ -1,7 +1,5 @@
 name = "business-logic-hunter"
-description = '''
-Business-logic-abuse specialist \u2014 price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads \u2014 tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features.
-'''
+description = "Business-logic-abuse specialist \u2014 price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads \u2014 tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features."
 model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 developer_instructions = '''

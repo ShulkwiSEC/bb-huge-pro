@@ -19,11 +19,14 @@ If a target login/session is needed, read the workspace `secrets.md` mirror only
 
 ## Evaluation and reporting pipeline
 - Lead owns claims, routing, Current Work State, review, and operator gates.
-- Route lifecycle assessment to `vulnerability-evaluator` as the Triage Specialist.
-- Triage Specialist prepares evidence-profile inputs and invokes `bb_evaluate_vulnerability`.
+- Route technical validation to `vulnerability-evaluator`; it returns the standardized
+  `CONFIRMED` / `CONDITIONAL` / `INVALID` / `INCONCLUSIVE` evidence packet.
+- Dispatch `report-writer` next for independent review, canonical/platform drafting,
+  and evidence-based acceptance, severity, and bounty-range predictions.
+- Return the exact draft to `vulnerability-evaluator` to invoke `bb_evaluate_vulnerability`.
 - The portal `vuln-eval-2` result owns decision, severity, reason codes, and lifecycle state.
-- Dispatch `report-writer` only for a current, non-stale `TRIAGED` evaluation and its exact draft.
-- Writer formats/narrates; it does not recalculate technical state.
+- Writer calls a report submission-ready only for a current, non-stale `TRIAGED`
+  evaluation of its exact newest draft.
 - Stale or missing proof returns to the lead/Triage Specialist.
 - Triage and writing are sequential for one finding.
 - External submission and follow-up remain operator-only.

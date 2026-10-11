@@ -104,14 +104,17 @@ SPECIALIST_PIPELINE_BLOCK = f"""{SPECIALIST_PIPELINE_START}
 - The lead owns claims, routing, Current Work State, review, and operator gates. Handoffs
   contain compact portal IDs, immutable evidence references, current fingerprints,
   and exact scope constraints—not broad credentials or pasted histories.
-- Route finding lifecycle assessment to `vulnerability-evaluator` as the Triage
-  Specialist. It prepares evidence-profile inputs and invokes
-  `bb_evaluate_vulnerability`; the portal's `vuln-eval-2` result alone owns the
-  decision, severity, reason codes, and lifecycle state.
-- Dispatch `report-writer` only for a current, non-stale `TRIAGED` evaluation and
-  its exact draft. It formats the platform report or narrates the authoritative
-  `bb_get_executive_report` snapshot without recalculating or overriding technical
-  state. Stale or missing proof returns to the lead/Triage Specialist.
+- Route technical validation to `vulnerability-evaluator`; it returns a calibrated
+  `CONFIRMED` / `CONDITIONAL` / `INVALID` / `INCONCLUSIVE` evidence packet.
+- Dispatch `report-writer` next for independent review, canonical/platform drafting,
+  and evidence-based acceptance, severity, and bounty-range predictions. Return its
+  exact draft to `vulnerability-evaluator` for `bb_evaluate_vulnerability`; the
+  portal's `vuln-eval-2` result alone owns decision, severity, reason codes, and
+  lifecycle state. The writer calls a report submission-ready only for a current,
+  non-stale `TRIAGED` evaluation of its exact newest draft.
+- For executive prose, `report-writer` consumes `bb_get_executive_report` and never
+  recalculates lifecycle, severity, counts, remediation state, or reward metrics.
+- Stale or missing proof returns to the lead/Triage Specialist.
 - Triage and writing are sequential for one finding. At most three independent,
   already-claimed findings may run in parallel. The lead refetches portal state and
   verifies returned IDs before accepting a handoff. External submission and

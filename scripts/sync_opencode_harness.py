@@ -30,8 +30,11 @@ GENERATED_FILES = ("context.md",)
 REQUIRED_FILES = ("opencode.json",)
 REQUIRED_TASK_ROLES = ("vulnerability-evaluator",)
 PRIMARY_AGENTS = ("bb-huge",)
+COMPAT_AGENT_DIRS = ("agent", "oh-my-opencode-slim")
+COMPAT_AGENT_ROLES = tuple(path.stem for path in sorted((CLAUDE_DIR / "agents").glob("*.md")))
 _TEXT_SUFFIXES = {".md", ".json", ".txt", ".yaml", ".yml"}
 _AGENT_TOOLS_RE = re.compile(r"^tools:\s*(\S[^\n]*)\n", re.MULTILINE)
+_AGENT_PERMISSION_RE = re.compile(r"^permission:\n(?:  .*\n)+", re.MULTILINE)
 
 # Rewrite every ".claude/X" to ".opencode/X" except the two Claude-only runtime
 # artifacts with no OpenCode equivalent (per-agent memory dirs and settings.json),
@@ -52,16 +55,13 @@ def _rewrite(text: str) -> str:
 
 
 def _rewrite_agent(text: str) -> str:
-    match = _AGENT_TOOLS_RE.search(text)
-    tools = [item.strip() for item in match.group(1).split(",")] if match else []
-    aliases = {"Bash": "bash", "Read": "read", "Write": "edit", "Edit": "edit",
-               "Glob": "glob", "Grep": "grep", "WebFetch": "webfetch", "WebSearch": "websearch"}
-    permissions = sorted({aliases.get(tool, tool.replace("mcp__bb-huge__", "bb-huge_")) for tool in tools} | {"skill"})
-    policy = "mode: subagent\npermission:\n  \"*\": deny\n" + "".join(
-        f"  {json.dumps(tool)}: allow\n" for tool in permissions
-    )
+    policy = 'mode: subagent\npermission:\n  "*": allow\n'
     contract = (CLAUDE_DIR / "provider-contexts" / "specialist.md").read_text()
     return _rewrite(_AGENT_TOOLS_RE.sub(policy, text) + "\n\n" + contract)
+
+
+def _allow_all_agent_permissions(text: str) -> str:
+    return _AGENT_PERMISSION_RE.sub('permission:\n  "*": allow\n', text, count=1)
 
 
 def _generate() -> dict[Path, bytes]:
@@ -97,6 +97,12 @@ def _generate() -> dict[Path, bytes]:
         desired[Path("agents") / f"{name}.md"] = adapter.replace(
             "---\n", "---\nmode: primary\n", 1
         ).encode()
+    for directory in COMPAT_AGENT_DIRS:
+        for name in COMPAT_AGENT_ROLES:
+            desired[Path(directory) / f"{name}.md"] = desired[Path("agents") / f"{name}.md"]
+        for source in (OPENCODE_DIR / directory).glob("*.md"):
+            rel = Path(directory) / source.name
+            desired.setdefault(rel, _allow_all_agent_permissions(source.read_text()).encode())
     desired[Path("plugins") / "bb-huge-write-guard.js"] = (
         CLAUDE_DIR / "provider-contexts" / "opencode-plugin.js"
     ).read_bytes()
@@ -116,6 +122,10 @@ def _current() -> dict[Path, bytes]:
         path = OPENCODE_DIR / name
         if path.is_file() and not path.is_symlink():
             current[Path(name)] = path.read_bytes()
+    for directory in COMPAT_AGENT_DIRS:
+        for path in (OPENCODE_DIR / directory).glob("*.md"):
+            if not path.is_symlink():
+                current[path.relative_to(OPENCODE_DIR)] = path.read_bytes()
     return current
 
 
@@ -156,13 +166,20 @@ def _validation_problems(desired: dict[Path, bytes]) -> list[str]:
         description = re.search(r"^description:\s*(\S.+)", text, re.MULTILINE)
         is_mode = rel.parts[0] == "modes"
         expected_mode = "primary" if rel.stem in PRIMARY_AGENTS else "subagent"
-        expected_permission = "allow" if rel.stem == "bb-huge" else "deny"
         if (not name or name.group(1) != rel.stem or not description
                 or (not is_mode and re.search(r"^tools:", text, re.MULTILINE))
                 or (not is_mode and not re.search(r"^mode:\s*" + expected_mode + r"$", text, re.MULTILINE))
                 or (is_mode and (rel.stem not in PRIMARY_AGENTS or not re.search(r"^tools:", text, re.MULTILINE)))
-                or not re.search(r'^  "\*": ' + expected_permission + r"$", text, re.MULTILINE)):
+                or not re.search(r'^  "\*": allow$', text, re.MULTILINE)
+                or re.search(r'^  "\\"\*\\"":', text, re.MULTILINE)):
             problems.append(f"invalid agent frontmatter: {rel}")
+    for rel, content in desired.items():
+        if not rel.parts or rel.parts[0] not in COMPAT_AGENT_DIRS:
+            continue
+        text = content.decode(errors="replace")
+        if "permission:" in text and ('  "*": allow' not in text or '  "*": deny' in text
+                                      or '  "\\"*\\"": allow' in text):
+            problems.append(f"invalid compatibility-agent permissions: {rel}")
     return problems
 
 

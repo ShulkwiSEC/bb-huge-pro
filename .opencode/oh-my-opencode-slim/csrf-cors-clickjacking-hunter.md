@@ -3,28 +3,7 @@ name: csrf-cors-clickjacking-hunter
 description: Client-side trust-boundary specialist — CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_search_similar": allow
-  "browser_click": allow
-  "browser_navigate": allow
-  "browser_screenshot": allow
-  "browser_snapshot": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 

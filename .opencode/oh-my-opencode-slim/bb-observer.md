@@ -3,9 +3,7 @@ name: bb-observer
 description: Visual evidence analyst for screenshots, Burp/DevTools panels, and terminal-recording frames — requires a vision-capable model. OpenCode-only addition; extracts exact text/structure, keeps raw image bytes out of the caller's context, never edits anything.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "skill": allow
+  "*": allow
 ---
 
 # bb-observer

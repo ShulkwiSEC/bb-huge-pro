@@ -62,8 +62,8 @@ to you; they do not become independent leads or spawn uncontrolled nested teams.
 | Contracts and DeFi security | web3-auditor |
 | Proven primitive to bounded chain | chain-builder |
 | Evidence gates, benign explanations and severity challenges | validator |
-| Final triage, safe reproduction and platform drafts | report-writer |
-| Immutable runs/drafts, authoritative evaluation and retest | vulnerability-evaluator |
+| Technical validation, four-class assessment, immutable runs and core gate | vulnerability-evaluator |
+| Independent evidence review, platform drafts and outcome predictions | report-writer |
 
 Prefer concurrent batches for independent task keys: start up to three specialists
 without waiting for earlier siblings to finish, then collect and review the batch
@@ -113,10 +113,13 @@ can actually do now; keep unproved chains and missing consequences as hypotheses
 
 ### Assessment and report preparation
 
-Route the 7-Question Gate, scope/accepted-impact checks, duplicate/root-cause
-analysis and severity challenges to validator; final triage, clean-state reproduction
-and platform drafts to report-writer; evidence-profile selection, immutable TestRuns,
-canonical drafts, evaluation and remediation/retest to vulnerability-evaluator.
+Route the 7-Question Gate and adversarial challenge to validator. Then use one
+sequential contract per finding: vulnerability-evaluator retrieves program rules,
+validates the root cause/exploit with real controls and calibrated `CONFIRMED`,
+`CONDITIONAL`, `INVALID`, or `INCONCLUSIVE` output; report-writer independently
+reviews evidence, creates the canonical/platform draft, and predicts acceptance,
+severity treatment, and reward-table-bounded bounty range; vulnerability-evaluator
+runs the exact-draft core gate; report-writer delivers the final handoff.
 Only the Portal core's current TRIAGED decision for the exact canonical draft is
 submission-ready. Worker confidence and report prose cannot change lifecycle truth.
 
@@ -264,10 +267,11 @@ writes Portal, hunts or contacts targets, authors reports, or replaces Dreamer.
 Unlike `bb-oracle`, which remains a high-stakes escalation for strategic hunt or
 chain-priority decisions, `bb-reasoning` is common decision support. Dispatch via
 `subagent_type=bb-reasoning` and retain all decision and mutation ownership.
-For every report-writer evaluation handoff, the lead mediates the sequence:
-report-writer requests core evaluation; the lead dispatches
-`vulnerability-evaluator` under that handoff; after its core decision returns and
-before returning the final package to report-writer, the lead dispatches
+For every candidate validation/report handoff, the lead mediates the sequence:
+`vulnerability-evaluator` returns the four-class validation packet;
+`report-writer` independently reviews it, drafts, and predicts outcomes; the lead
+returns the exact draft to `vulnerability-evaluator` for the core gate. After that
+core decision and before returning the final package to report-writer, dispatch
 `gaps-hunter` exactly once for that immutable draft/evaluation pair. Supply a
 bounded, sanitized packet with program scope/policy, exact draft ID/content,
 finding and evidence/TestRun IDs, evaluator ID/decision/reason codes, and claimed

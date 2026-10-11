@@ -216,6 +216,13 @@ def _normalize_skill(text: str) -> str:
     return text
 
 
+def _toml_literal(text: str) -> str:
+    """Render Markdown safely without interpreting shell backslashes as TOML escapes."""
+    if "'''" in text:
+        raise ValueError("agent instructions contain TOML literal-string delimiter: '''")
+    return "'''\n" + text.rstrip() + "\n'''"
+
+
 def _generate() -> dict[Path, bytes]:
     """Compute the full desired .codex/ tree as {relative_path: content}."""
     desired: dict[Path, bytes] = {}
@@ -332,7 +339,8 @@ def _generate() -> dict[Path, bytes]:
             text = source.read_text()
             description = ""
             if text.startswith("---"):
-                frontmatter = text.split("---", 2)[1]
+                _, frontmatter, text = text.split("---", 2)
+                text = text.lstrip("\n")
                 for line in frontmatter.splitlines():
                     if line.startswith("description:"):
                         description = line.split(":", 1)[1].strip()
@@ -343,7 +351,7 @@ def _generate() -> dict[Path, bytes]:
                 f"description = {json.dumps(description)}\n"
                 + (f"model = {json.dumps(route[0])}\n"
                    f"model_reasoning_effort = {json.dumps(route[1])}\n" if route else "")
-                + f"developer_instructions = {json.dumps(instructions)}\n"
+                + f"developer_instructions = {_toml_literal(instructions)}\n"
             )
             desired[Path("agents") / f"{canonical}.toml"] = config.encode()
 

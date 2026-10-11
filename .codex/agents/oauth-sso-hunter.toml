@@ -1,7 +1,5 @@
 name = "oauth-sso-hunter"
-description = '''
-OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \
-'''
+description = "OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \"Sign in with\u2026\"/OAuth/OIDC flow or third-party connect feature."
 model = "gpt-5.6-sol"
 model_reasoning_effort = "high"
 developer_instructions = '''

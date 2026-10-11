@@ -1,7 +1,5 @@
 name = "csrf-cors-clickjacking-hunter"
-description = '''
-Client-side trust-boundary specialist \u2014 CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions.
-'''
+description = "Client-side trust-boundary specialist \u2014 CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''

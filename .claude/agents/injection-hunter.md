@@ -37,6 +37,10 @@ Load on demand only, by sub-class: `.claude/skills/sqli`,
 `.claude/skills/server-side-template-injection`, `.claude/skills/hunt-xxe`,
 `.claude/skills/crlf-injection`. Reuse them — do not restate methodology here.
 Load `.claude/skills/webhook-oob` for blind cmdi, SSTI, or XXE proof.
+Use the native tools `mcp__bb-huge__bb_create_webhook`,
+`mcp__bb-huge__bb_generate_oob_payloads`, `mcp__bb-huge__bb_refresh_webhook`,
+`mcp__bb-huge__bb_list_webhook_callbacks`, and
+`mcp__bb-huge__bb_get_webhook_callback` for that flow.
 Also load `.claude/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

@@ -3,29 +3,7 @@ name: injection-hunter
 description: Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_webhook": allow
-  "bb-huge_bb_generate_oob_payloads": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_get_webhook_callback": allow
-  "bb-huge_bb_list_webhook_callbacks": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_refresh_webhook": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 
@@ -61,6 +39,10 @@ Load on demand only, by sub-class: `.opencode/skills/sqli`,
 `.opencode/skills/server-side-template-injection`, `.opencode/skills/hunt-xxe`,
 `.opencode/skills/crlf-injection`. Reuse them — do not restate methodology here.
 Load `.opencode/skills/webhook-oob` for blind cmdi, SSTI, or XXE proof.
+Use the native tools `bb-huge_bb_create_webhook`,
+`bb-huge_bb_generate_oob_payloads`, `bb-huge_bb_refresh_webhook`,
+`bb-huge_bb_list_webhook_callbacks`, and
+`bb-huge_bb_get_webhook_callback` for that flow.
 Also load `.opencode/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

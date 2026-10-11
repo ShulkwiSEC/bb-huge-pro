@@ -1,7 +1,5 @@
 name = "injection-hunter"
-description = '''
-Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header.
-'''
+description = "Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header."
 model = "gpt-5.6-terra"
 model_reasoning_effort = "medium"
 developer_instructions = '''
@@ -37,6 +35,10 @@ Load on demand only, by sub-class: `.codex/skills/sqli`,
 `.codex/skills/server-side-template-injection`, `.codex/skills/hunt-xxe`,
 `.codex/skills/crlf-injection`. Reuse them — do not restate methodology here.
 Load `.codex/skills/webhook-oob` for blind cmdi, SSTI, or XXE proof.
+Use the native tools `mcp__bb-huge__bb_create_webhook`,
+`mcp__bb-huge__bb_generate_oob_payloads`, `mcp__bb-huge__bb_refresh_webhook`,
+`mcp__bb-huge__bb_list_webhook_callbacks`, and
+`mcp__bb-huge__bb_get_webhook_callback` for that flow.
 Also load `.codex/skills/bb-huge/references/tool-arsenal.md` for exact commands.
 
 ## Tools — run these first, then verify by hand

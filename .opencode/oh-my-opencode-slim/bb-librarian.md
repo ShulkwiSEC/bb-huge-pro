@@ -3,14 +3,7 @@ name: bb-librarian
 description: External research specialist — CVEs, vendor advisories, exploit-DB write-ups, and ingested vuln-class corpora. OpenCode-only addition alongside the shared hunter roster; returns sourced research, never a verdict on the live target.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "webfetch": allow
-  "websearch": allow
-  "skill": allow
-  "bb-huge_bb_recon_cve_lookup": allow
+  "*": allow
 ---
 
 # bb-librarian

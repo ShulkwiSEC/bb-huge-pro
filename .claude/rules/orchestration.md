@@ -130,7 +130,7 @@ paths" is better than "never try X." Positive instructions produce better
 reasoning traces because the model spends tokens on the solution space, not the
 exclusion space.
 
-### Strategic reasoning (before ANY handoff — hunters, validator, report-writer)
+### Strategic reasoning (before ANY handoff — hunters, validator, vulnerability-evaluator, report-writer)
 
 Every specialist applies this BEFORE handing off. A handoff without strategic
 reasoning is rejected.
@@ -216,13 +216,15 @@ reasoning is rejected.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
    - `web3-auditor`: in-scope smart-contract analysis.
-   - `report-writer`: final triage, safe reproduction, drafts, lifecycle verdict,
-     and platform-ready finding rewrite.
-   - `vulnerability-evaluator`: NOT an independent route — it is a lifecycle stage
-     of `report-writer`. Dispatch it only to fulfill `report-writer`'s evaluation
-     step (its CONFIRM/NEEDS WORK handoff), never as a standalone branch; it
-     returns the evaluation to `report-writer` and never writes or submits
-     reports.
+   - `vulnerability-evaluator`: technical validation owner. It retrieves program
+     scope/exclusions/severity/rewards, builds and runs bounded production-equivalent
+     local proof with real security checks and negative controls, records reproducible
+     evidence, and returns `CONFIRMED`, `CONDITIONAL`, `INVALID`, or `INCONCLUSIVE`
+     with calibrated confidence. It also invokes the core for the writer's exact
+     draft, but never writes or submits reports.
+   - `report-writer`: independently reviews evaluator evidence, owns canonical and
+     platform drafts, and predicts acceptance, severity treatment, and the reward-table-
+     bounded bounty range. It never fabricates or performs missing technical validation.
 3. Batch independent task keys and falsifiable branches, then dispatch their
    specialists concurrently instead of waiting for each worker before launching
    the next. Start up to three workers in parallel when there are enough
@@ -239,11 +241,12 @@ reasoning is rejected.
 - One item has one primary owner. Helpers may not spawn children, claim work,
   modify lifecycle state, contact platforms, or submit reports.
 - Recon, validation, chaining, and Web3 specialists return evidence to the lead.
-  The report-writer is the only specialist allowed to make final finding verdicts,
-  snapshot drafts, and rewrite submission fields under `.claude/rules/reporting.md`.
-  Only `report-writer` may initiate the `vulnerability-evaluator`; the evaluator is
-  part of the report-writer's lifecycle, not a peer — the lead dispatches it only on
-  report-writer's evaluation handoff.
+  For each candidate, the lead mediates one sequential contract: technical validation
+  by `vulnerability-evaluator`; independent review and canonical drafting by
+  `report-writer`; exact-draft `vuln-eval-2` invocation by `vulnerability-evaluator`;
+  final readiness/prediction handoff by `report-writer`. The evaluator owns no prose
+  draft, the writer owns no missing technical proof, and only the portal core owns
+  lifecycle state and authoritative severity.
   This ownership concerns bounty findings, not synthetic/local harness evaluations.
 - The `identity-manager` is the only specialist that provisions accounts and mutates
   identity/session state (`bb_provision_identity`, `bb_save_session`, identity

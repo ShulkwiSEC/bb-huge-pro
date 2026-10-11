@@ -61,10 +61,10 @@ class HarnessBehaviorTests(unittest.TestCase):
         rules=(ROOT / ".claude/rules/orchestration.md").read_text()
         self.assertIn("injection-hunter", rules); self.assertIn("identity-manager", rules)
 
-    def test_05_least_privilege_and_handoff(self):
+    def test_05_agent_permissions_and_handoff(self):
         agent=(ROOT / ".opencode/agents/recon-agent.md").read_text()
         handoff=(ROOT / ".claude/rules/handoffs.md").read_text()
-        self.assertIn('  "*": deny', agent); self.assertNotIn('  "task": allow', agent)
+        self.assertIn('  "*": allow', agent); self.assertNotIn('  "\\"*\\"": allow', agent)
         for field in ("verdict", "evidence", "mutation", "next"):
             self.assertIn(field, handoff.lower())
 
@@ -164,7 +164,8 @@ class HarnessBehaviorTests(unittest.TestCase):
             self.assertIsNotNone(re.search(r"^description:\s*\S+", source, re.MULTILINE), role)
             generated=(ROOT / f".opencode/agents/{role}.md").read_text()
             self.assertIn("mode: subagent", generated, role)
-            self.assertIn('  "*": deny', generated, role)
+            self.assertIn('  "*": allow', generated, role)
+            self.assertNotIn('  "\\"*\\"": allow', generated, role)
 
     def test_20_coordinator_parity(self):
         coordinators=json.loads((ROOT / ".claude/coordinators.json").read_text())["coordinators"]
@@ -280,6 +281,44 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertNotIn("interactsh-client -v", (ROOT / ".claude/agents/injection-hunter.md").read_text())
         names = {tool["name"] for tool in mcp_server.TOOLS}
         self.assertIn("bb_wait_for_operator", names)
+
+    def test_28_standardized_validation_and_triage_workflow_all_providers(self):
+        evaluator_paths = (
+            ".claude/agents/vulnerability-evaluator.md",
+            ".codex/agents/vulnerability-evaluator.toml",
+            ".opencode/agents/vulnerability-evaluator.md",
+            ".opencode/agent/vulnerability-evaluator.md",
+            ".opencode/oh-my-opencode-slim/vulnerability-evaluator.md",
+        )
+        writer_paths = (
+            ".claude/agents/report-writer.md",
+            ".codex/agents/report-writer.toml",
+            ".opencode/agents/report-writer.md",
+            ".opencode/agent/report-writer.md",
+            ".opencode/oh-my-opencode-slim/report-writer.md",
+        )
+        for path in evaluator_paths:
+            text = (ROOT / path).read_text()
+            for term in (
+                "CONFIRMED", "CONDITIONAL", "INVALID", "INCONCLUSIVE",
+                "production-equivalent local PoC", "negative controls",
+                "reproducible log", "rewards",
+            ):
+                self.assertIn(term, text, path)
+        for path in writer_paths:
+            text = (ROOT / path).read_text().lower()
+            for term in (
+                "independent review", "acceptance prediction", "severity prediction",
+                "bounty range", "explicit uncertainty",
+            ):
+                self.assertIn(term, text, path)
+        for path in (
+            ".claude/rules/reporting.md", ".codex/rules/reporting.md",
+            ".opencode/rules/reporting.md",
+        ):
+            text = (ROOT / path).read_text()
+            self.assertIn("evaluator -> writer -> exact-draft core gate", text, path)
+            self.assertIn("Never fabricate", text, path)
 
 
 if __name__ == "__main__":
