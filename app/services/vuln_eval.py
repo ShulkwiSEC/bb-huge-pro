@@ -84,6 +84,46 @@ VOLATILE_HTTP_KEYS = {
     "csrf", "csrf_token", "nonce", "timestamp", "generated_at",
 }
 
+# The literal evidence gate `_profile_result` checks per profile — also the single
+# source `capability_manifest()` exposes as `profile_requirements`, so the manifest
+# can never drift from the actual gate. `run_kinds` are `bb_record_test_run`
+# `run_kind` values; `facts` are `record.facts.<name>` keys a PASS-outcome run must
+# set (truthy, non-empty-string) before `_derived_facts` turns them into DERIVED facts.
+REQUIRED_RUN_KINDS = {
+    "HTTP_DIFFERENTIAL": {"baseline", "modified", "negative_control"},
+    "AUTHORIZATION": {"owner_control", "unauthorized_attempt", "negative_control"},
+    "PASSIVE_EXPOSURE": {"exposure_observation"},
+    "CLIENT_SIDE": {"runtime_execution", "negative_control"},
+    "MOBILE": {"mobile_execution", "negative_control"},
+    "BINARY": {"binary_execution", "negative_control"},
+    "SOURCE_CODE": {"source_trace", "negative_control"},
+}
+REQUIRED_FACTS = {
+    "HTTP_DIFFERENTIAL": {"meaningful_delta", "attacker_controlled", "negative_control_valid",
+                          "security_boundary", "protected_object", "realistic_preconditions",
+                          "security_consequence", "false_positive_challenge_passed"},
+    "AUTHORIZATION": {"distinct_principals", "resource_owner", "unauthorized_access",
+                      "same_resource", "shared_permission_ruled_out", "negative_control_valid",
+                      "security_boundary", "protected_object", "realistic_preconditions",
+                      "security_consequence", "false_positive_challenge_passed"},
+    "PASSIVE_EXPOSURE": {"attacker_reachable", "sensitive_exposure", "access_requirements_known",
+                         "security_boundary", "protected_object", "realistic_preconditions",
+                         "security_consequence", "false_positive_challenge_passed"},
+    "CLIENT_SIDE": {"runtime_executed", "client_constraint_satisfied", "attacker_controlled",
+                    "negative_control_valid", "security_boundary", "protected_object",
+                    "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
+    "MOBILE": {"build_hash", "package_id", "version", "device_os", "clean_state_reproduction",
+               "negative_control_valid", "security_boundary", "protected_object",
+               "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
+    "BINARY": {"binary_hash", "version", "environment", "reproducer_input_hash", "same_input",
+               "same_security_effect", "negative_control_valid", "security_boundary", "protected_object",
+               "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
+    "SOURCE_CODE": {"repository", "repo_commit", "file_line", "source_sink_path", "reachable_path",
+                    "runtime_reproduced_or_allowed", "negative_control_valid", "security_boundary",
+                    "protected_object", "realistic_preconditions", "security_consequence",
+                    "false_positive_challenge_passed"},
+}
+
 
 class EvaluationV2Error(ValueError):
     def __init__(self, message, code="INVALID_EVALUATION", details=None):
@@ -113,6 +153,13 @@ def capability_manifest():
         "decision_codes": list(DECISION_CODES),
         "asset_types": list(ASSET_TYPES),
         "profiles": EVIDENCE_PROFILES,
+        "profile_requirements": {
+            profile: {
+                "run_kinds": sorted(REQUIRED_RUN_KINDS[profile]),
+                "facts": sorted(REQUIRED_FACTS[profile]),
+            }
+            for profile in EVIDENCE_PROFILES
+        },
         "provenance": ["ASSERTED", "OBSERVED", "DERIVED", "CORROBORATED"],
         "limits": {"validation_repairs": 1, "report_repairs": 1, "adversarial_passes": 1,
                    "chain_depth": MAX_CHAIN_DEPTH, "chain_expansions": MAX_CHAIN_EXPANSIONS},
@@ -614,41 +661,9 @@ def _http_delta_proven(runs):
 def _profile_result(profile, runs, facts):
     kinds = {run.run_kind for run in runs if run.outcome == "PASS"}
     missing = []
-    required_kinds = {
-        "HTTP_DIFFERENTIAL": {"baseline", "modified", "negative_control"},
-        "AUTHORIZATION": {"owner_control", "unauthorized_attempt", "negative_control"},
-        "PASSIVE_EXPOSURE": {"exposure_observation"},
-        "CLIENT_SIDE": {"runtime_execution", "negative_control"},
-        "MOBILE": {"mobile_execution", "negative_control"},
-        "BINARY": {"binary_execution", "negative_control"},
-        "SOURCE_CODE": {"source_trace", "negative_control"},
-    }[profile]
+    required_kinds = REQUIRED_RUN_KINDS[profile]
     missing.extend(f"test_run:{kind}" for kind in sorted(required_kinds - kinds))
-    required_facts = {
-        "HTTP_DIFFERENTIAL": {"meaningful_delta", "attacker_controlled", "negative_control_valid",
-                              "security_boundary", "protected_object", "realistic_preconditions",
-                              "security_consequence", "false_positive_challenge_passed"},
-        "AUTHORIZATION": {"distinct_principals", "resource_owner", "unauthorized_access",
-                          "same_resource", "shared_permission_ruled_out", "negative_control_valid",
-                          "security_boundary", "protected_object", "realistic_preconditions",
-                          "security_consequence", "false_positive_challenge_passed"},
-        "PASSIVE_EXPOSURE": {"attacker_reachable", "sensitive_exposure", "access_requirements_known",
-                             "security_boundary", "protected_object", "realistic_preconditions",
-                             "security_consequence", "false_positive_challenge_passed"},
-        "CLIENT_SIDE": {"runtime_executed", "client_constraint_satisfied", "attacker_controlled",
-                        "negative_control_valid", "security_boundary", "protected_object",
-                        "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
-        "MOBILE": {"build_hash", "package_id", "version", "device_os", "clean_state_reproduction",
-                   "negative_control_valid", "security_boundary", "protected_object",
-                   "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
-        "BINARY": {"binary_hash", "version", "environment", "reproducer_input_hash", "same_input",
-                   "same_security_effect", "negative_control_valid", "security_boundary", "protected_object",
-                   "realistic_preconditions", "security_consequence", "false_positive_challenge_passed"},
-        "SOURCE_CODE": {"repository", "repo_commit", "file_line", "source_sink_path", "reachable_path",
-                        "runtime_reproduced_or_allowed", "negative_control_valid", "security_boundary",
-                        "protected_object", "realistic_preconditions", "security_consequence",
-                        "false_positive_challenge_passed"},
-    }[profile]
+    required_facts = set(REQUIRED_FACTS[profile])
     if profile == "HTTP_DIFFERENTIAL" and _http_delta_proven(runs):
         required_facts.discard("meaningful_delta")
     for name in sorted(required_facts):
