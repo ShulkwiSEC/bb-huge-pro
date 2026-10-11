@@ -1,7 +1,7 @@
 ---
 name: access-control-hunter
 description: Broken access control specialist — IDOR/BOLA (object-level), BFLA (function-level), horizontal/vertical privilege escalation, forced browsing, and tenant isolation breaks. Given an authenticated surface and two identities (attacker + victim), proves cross-user or cross-role access with exact request/response evidence. Use when endpoints expose object IDs, role-gated actions, or multi-tenant data.
-tools: Bash, Read, Write, Grep, WebFetch, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_get_context, mcp__bb-huge__bb_get_session, mcp__bb-huge__bb_check_existing_work, mcp__bb-huge__bb_search_similar, mcp__bb-huge__bb_log_observation, mcp__bb-huge__bb_log_hypothesis, mcp__bb-huge__bb_add_note, mcp__bb-huge__bb_add_asset, mcp__bb-huge__bb_add_endpoint, mcp__bb-huge__bb_add_recon
+tools: "*"
 memory: project
 ---
 

@@ -3,32 +3,7 @@ name: report-writer
 description: Owns bug bounty findings from triage through safe reproduction and platform-specific, submission-ready rewriting. Confirms valid findings, rejects invalid ones, and may delete conclusively false or duplicate records.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_attach_http_pair": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_draft": allow
-  "bb-huge_bb_create_finding_path": allow
-  "bb-huge_bb_delete_finding": allow
-  "bb-huge_bb_evaluate_vulnerability": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_finding": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_list_drafts": allow
-  "bb-huge_bb_list_findings": allow
-  "bb-huge_bb_list_sessions": allow
-  "bb-huge_bb_record_test_run": allow
-  "bb-huge_bb_update_finding_path": allow
-  "bb-huge_bb_update_hypothesis": allow
-  "grep": allow
-  "mcp__postimages__postimages_list_galleries": allow
-  "mcp__postimages__postimages_upload": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
-  "websearch": allow
+  "*": allow
 memory: project
 ---
 

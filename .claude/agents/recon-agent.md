@@ -1,7 +1,7 @@
 ---
 name: recon-agent
 description: Drives the deterministic, resumable five-stage recon pipeline (discovery, liveness, historical URLs, JS secret mining, misconfig scanning) for a target domain. Starts/resumes/syncs the pipeline and reports the prioritized attack surface it produces. Use when starting recon on a new target domain or resuming an interrupted run.
-tools: Bash, Read, Write, Grep, mcp__bb-huge__bb_get_program_brief, mcp__bb-huge__bb_start_pipeline, mcp__bb-huge__bb_resume_pipeline, mcp__bb-huge__bb_get_pipeline, mcp__bb-huge__bb_sync_pipeline, mcp__bb-huge__bb_batch_add_assets, mcp__bb-huge__bb_batch_add_endpoints, mcp__bb-huge__bb_batch_add_recon
+tools: "*"
 memory: project
 ---
 

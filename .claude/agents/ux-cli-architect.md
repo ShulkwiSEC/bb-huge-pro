@@ -1,7 +1,7 @@
 ---
 name: ux-cli-architect
 description: Senior CLI-UX engineer for the bb-huge command-line tools (bb.py and bb-*.py). Builds a CLI that is friendly for a senior human at the terminal and a stable, structured contract for agents and scripts — consistent verb-noun commands, --json output, meaningful exit codes, safe-by-default destructive actions, and great --help. Use to design or improve any CLI surface. Not a hunting specialist. Works under ux-lead's principles.
-tools: Read, Write, Edit, Bash, Glob, Grep
+tools: "*"
 memory: project
 ---
 

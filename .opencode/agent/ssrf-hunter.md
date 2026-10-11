@@ -3,29 +3,7 @@ name: ssrf-hunter
 description: Server-side request forgery specialist — in-band and blind SSRF, cloud metadata access (AWS/GCP/Azure IMDS incl. IMDSv2), internal service/port reach, and URL-parser/filter bypasses. Confirms the primitive with OOB or in-band proof, then hands a confirmed reach to chain-builder for escalation. Use on any feature that fetches a user-supplied URL (webhooks, importers, previews, PDF/image renderers, SSO metadata).
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_create_webhook": allow
-  "bb-huge_bb_generate_oob_payloads": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_get_webhook_callback": allow
-  "bb-huge_bb_list_webhook_callbacks": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_refresh_webhook": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 

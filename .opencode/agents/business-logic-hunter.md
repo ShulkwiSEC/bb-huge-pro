@@ -3,24 +3,7 @@ name: business-logic-hunter
 description: Business-logic-abuse specialist — price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads — tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_session": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 

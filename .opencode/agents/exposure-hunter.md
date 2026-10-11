@@ -3,24 +3,7 @@ name: exposure-hunter
 description: Exposure & takeover specialist — subdomain takeover (dangling CNAMEs), exposed panels/dashboards/dev endpoints, sensitive info disclosure (backups, .git, config, debug), and public secret leaks (repos, buckets). Confirms the exposure is real, in-scope, and impactful. Use across the discovered attack surface after recon.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_add_asset": allow
-  "bb-huge_bb_add_endpoint": allow
-  "bb-huge_bb_add_note": allow
-  "bb-huge_bb_add_recon": allow
-  "bb-huge_bb_check_existing_work": allow
-  "bb-huge_bb_get_context": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_get_recon_summary": allow
-  "bb-huge_bb_log_hypothesis": allow
-  "bb-huge_bb_log_observation": allow
-  "bb-huge_bb_search_similar": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
-  "webfetch": allow
+  "*": allow
 memory: project
 ---
 

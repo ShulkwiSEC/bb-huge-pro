@@ -1,7 +1,7 @@
 ---
 name: ux-lead
 description: Senior UX lead owning the dual-audience (human operator + interactive agent session) design principles, the shared design system, and cross-interface review for both bb-huge interfaces (web app and CLI). Use to set/enforce UX direction, own design tokens and interaction rules, and review the web and CLI specialists' work for consistency and the human+agent contract. Coordinates ux-web-architect and ux-cli-architect. Not a hunting specialist.
-tools: Read, Write, Edit, Bash, Glob, Grep
+tools: "*"
 memory: project
 ---
 

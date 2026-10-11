@@ -3,11 +3,7 @@ name: vuln-analysis
 description: Ready-to-use Vulnerability Analysis entry point — immediately hands off to the matching *-hunter specialist (access-control, auth, ssrf, xss, injection, csrf-cors-clickjacking, file-upload-traversal, smuggling-cache, oauth-sso, api-security, graphql, business-logic, race-condition, exposure); never tests the hypothesis itself.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # Vulnerability Analysis (ready-to-use entry point)

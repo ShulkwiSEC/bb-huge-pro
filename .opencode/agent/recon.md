@@ -3,11 +3,7 @@ name: recon
 description: Ready-to-use Reconnaissance entry point — immediately hands off to recon-agent (deterministic discovery/liveness/history/misconfig pipeline) and/or js-recon-hunter (client-bundle endpoint/secret extraction); never runs recon itself.
 mode: subagent
 permission:
-  "*": deny
-  "read": allow
-  "glob": allow
-  "grep": allow
-  "skill": allow
+  "*": allow
 ---
 
 # Recon (ready-to-use entry point)

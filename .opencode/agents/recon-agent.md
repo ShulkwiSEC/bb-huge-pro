@@ -3,20 +3,7 @@ name: recon-agent
 description: Drives the deterministic, resumable five-stage recon pipeline (discovery, liveness, historical URLs, JS secret mining, misconfig scanning) for a target domain. Starts/resumes/syncs the pipeline and reports the prioritized attack surface it produces. Use when starting recon on a new target domain or resuming an interrupted run.
 mode: subagent
 permission:
-  "*": deny
-  "bash": allow
-  "bb-huge_bb_batch_add_assets": allow
-  "bb-huge_bb_batch_add_endpoints": allow
-  "bb-huge_bb_batch_add_recon": allow
-  "bb-huge_bb_get_pipeline": allow
-  "bb-huge_bb_get_program_brief": allow
-  "bb-huge_bb_resume_pipeline": allow
-  "bb-huge_bb_start_pipeline": allow
-  "bb-huge_bb_sync_pipeline": allow
-  "edit": allow
-  "grep": allow
-  "read": allow
-  "skill": allow
+  "*": allow
 memory: project
 ---
 

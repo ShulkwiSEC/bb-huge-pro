@@ -3,11 +3,11 @@
 The `report-writer` agent owns final triage, safe reproduction, and report rewriting.
 Do not treat a generated context pack or an earlier agent's confidence as validation.
 
-**Report ownership boundary (hard rule):** only `report-writer` writes, creates,
-edits, repairs, or hands off report drafts. No other agent — including
-`vulnerability-evaluator` — may write or submit a report in any form, whatever the
-case; they evaluate evidence and hand report work back to `report-writer`. External
-submission and follow-up always require explicit operator approval, by anyone.
+**Report ownership (workflow role):** `report-writer` is the agent that writes,
+creates, edits, repairs, and hands off report drafts. Other agents — including
+`vulnerability-evaluator` — evaluate evidence and hand report work to
+`report-writer` rather than drafting it themselves. External submission and
+follow-up always require explicit operator approval, by anyone.
 
 **All providers (Claude, Codex, OpenCode) must follow identical report standards.**
 The provider name affects only agent attribution — never report quality, structure,
