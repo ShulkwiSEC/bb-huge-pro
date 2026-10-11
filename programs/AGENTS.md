@@ -16,7 +16,7 @@ contains.
    `CLAUDE.md`/`AGENTS.md` bootstraps,
    `.agent-context-manifest.json`, a shared
    `agent-modules` symlink, `PROGRESS.md`, bounded context support, and symlinks
-   to `.claude/`, `.codex/`, `.opencode/`, `.mcp.json`, `memory/`, and
+   to `.claude/`, `.codex/`, `.opencode/`, `.agents/`, `.mcp.json`, `memory/`, and
    `graphify-out/` (`app/workspaces.py::ensure_program_workspace`). Existing
    legacy workspaces are deliberately NOT auto-migrated by a harness upgrade;
    migrate them explicitly with `bb-init-workspace.py <program_id>
