@@ -1,4 +1,7 @@
 <section class="finding-panel" id="tab-evaluation" role="tabpanel" aria-labelledby="tab-button-evaluation" tabindex="0" hidden>
+  {% if not report_content.canonical %}
+  <p role="status"><strong>DRAFT — NOT VALIDATED</strong>. Missing requirements: {{ report_content.missing_requirements|join(', ') }}.</p>
+  {% endif %}
   {% set current = evaluations[0] if evaluations else none %}
 
   {% if current %}
