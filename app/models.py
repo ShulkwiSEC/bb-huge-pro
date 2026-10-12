@@ -783,6 +783,13 @@ class Finding(db.Model):
         cascade="all, delete-orphan",
         order_by="Note.created_at",
     )
+    ratings = db.relationship(
+        "ReportRating",
+        backref="finding",
+        lazy=True,
+        cascade="all, delete-orphan",
+        order_by="ReportRating.created_at.desc()",
+    )
 
     @property
     def tags(self):
@@ -845,6 +852,11 @@ class Finding(db.Model):
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "notes": [note.to_dict() for note in self.notes],
+            "ratings": [r.to_dict() for r in self.ratings],
+            "average_rating": (
+                round(sum(r.stars for r in self.ratings) / len(self.ratings), 2)
+                if self.ratings else None
+            ),
         }
         if self.report_path:
             from .workspaces import read_report_content
@@ -2011,6 +2023,57 @@ class AlertRule(db.Model):
             "slack_webhook_url": self.slack_webhook_url,
             "active": self.active,
             "last_fired_at": self.last_fired_at.isoformat() if self.last_fired_at else None,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class ReportRating(db.Model):
+    __tablename__ = "report_ratings"
+
+    id = db.Column(db.Integer, primary_key=True)
+    finding_id = db.Column(db.Integer, db.ForeignKey("findings.id", ondelete="CASCADE"), nullable=False)
+    stars = db.Column(db.Integer, nullable=False)  # 1 to 5
+    reason = db.Column(db.Text, nullable=False)
+    _tags = db.Column("tags", db.Text, nullable=False, default="[]")
+    _section_ratings = db.Column("section_ratings", db.Text, nullable=False, default="{}")
+    author = db.Column(db.String(64), nullable=False, default="operator")
+    is_published_exemplar = db.Column(db.Boolean, nullable=False, default=False)
+    published_at = db.Column(db.DateTime, nullable=True)
+    published_memory_path = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, default=_now)
+    updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    @property
+    def tags(self):
+        return _load_json(self._tags, [])
+
+    @tags.setter
+    def tags(self, value):
+        if isinstance(value, str):
+            value = [tag.strip() for tag in value.split(",") if tag.strip()]
+        self._tags = _dump_json(value if isinstance(value, list) else [], [])
+
+    @property
+    def section_ratings(self):
+        return _load_json(self._section_ratings, {})
+
+    @section_ratings.setter
+    def section_ratings(self, value):
+        self._section_ratings = _dump_json(value if isinstance(value, dict) else {}, {})
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "finding_id": self.finding_id,
+            "stars": self.stars,
+            "reason": self.reason,
+            "tags": self.tags,
+            "section_ratings": self.section_ratings,
+            "author": self.author,
+            "is_published_exemplar": self.is_published_exemplar,
+            "published_at": self.published_at.isoformat() if self.published_at else None,
+            "published_memory_path": self.published_memory_path,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

@@ -201,3 +201,25 @@ class PortalPerformanceMigrationTests(unittest.TestCase):
             with self.assertRaises(IntegrityError):
                 conn.execute(text("INSERT INTO observations (id, program_id, idempotency_key) VALUES (3, 7, 'retry')"))
             conn.execute(text("INSERT INTO observations (id, program_id, idempotency_key) VALUES (4, 8, 'retry')"))
+
+
+class ReportRatingsMigrationTests(unittest.TestCase):
+    def test_migration_creates_report_ratings_table_and_is_idempotent(self):
+        from app.migrations import _migration_report_ratings
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE findings (id INTEGER PRIMARY KEY, title TEXT)"))
+            _migration_report_ratings(conn)
+            # Idempotency check: run again without failure
+            _migration_report_ratings(conn)
+            inspector = inspect(conn)
+            self.assertIn("report_ratings", inspector.get_table_names())
+            columns = {c["name"] for c in inspector.get_columns("report_ratings")}
+            self.assertLessEqual(
+                {"id", "finding_id", "stars", "reason", "tags", "section_ratings", "is_published_exemplar"},
+                columns,
+            )
+            indexes = {idx["name"] for idx in inspector.get_indexes("report_ratings")}
+            self.assertIn("ix_report_ratings_finding_id", indexes)
+            self.assertIn("ix_report_ratings_stars", indexes)

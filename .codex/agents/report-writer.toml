@@ -33,6 +33,12 @@ an external follow-up; operator approval is mandatory for both.
 3. Read the full finding, linked hypothesis, notes, immutable TestRuns, artifacts,
    reproduction logs, negative controls, and explicit unknowns. This independent review
    must be able to disagree with `CONFIRMED`, `CONDITIONAL`, `INVALID`, or `INCONCLUSIVE`.
+3b. **Feedback Intelligence & Exemplar Learning (mandatory):**
+   Call `bb_get_report_feedback_guidance(bug_class=..., platform=...)` to load historical
+   ratings, winning positive patterns, and pitfalls to avoid for this vulnerability class.
+   If drafting a complex or high-severity report, call `bb_list_rated_reports(ranking="top")`
+   and `bb_get_report_exemplar(finding_id=...)` to examine how the operator prefers reports
+   structured, formatted, and styled.
 4. **Feature Context gathering (mandatory):** Before writing, determine:
    - What the vulnerable feature/endpoint DOES (user-facing purpose)
    - Who uses it (role: admin, customer, API consumer, public)

@@ -65,7 +65,9 @@ from ..models import (
     RetestRecord,
     VulnerabilityLifecycleEvent,
     WebhookCallback,
+    ReportRating,
 )
+from ..services import report_intelligence
 api_bp = Blueprint("api", __name__)
 
 
@@ -822,6 +824,160 @@ def delete_finding(fid):
     if program_id:
         _refresh_program_workspace(program_id)
     return jsonify({"deleted": fid})
+
+
+# ── Report Ratings & Exemplar Intelligence ────────────────────────────────────
+
+
+@api_bp.post("/findings/<int:fid>/ratings")
+@api_key_required
+def create_finding_rating(fid):
+    finding = Finding.query.get_or_404(fid)
+    data = request.get_json(force=True) or {}
+    stars = data.get("stars")
+    if isinstance(stars, bool) or not isinstance(stars, int) or stars < 1 or stars > 5:
+        return jsonify({"error": "stars must be an integer between 1 and 5"}), 400
+
+    reason = str(data.get("reason") or "").strip()
+    if not reason:
+        return jsonify({"error": "reason is required and cannot be empty"}), 400
+
+    tags = data.get("tags") or []
+    if isinstance(tags, str):
+        tags = [t.strip() for t in tags.split(",") if t.strip()]
+    elif not isinstance(tags, list):
+        tags = []
+
+    section_ratings = data.get("section_ratings") or {}
+    if not isinstance(section_ratings, dict):
+        section_ratings = {}
+
+    author = str(data.get("author") or "operator").strip() or "operator"
+
+    rating = ReportRating(
+        finding_id=finding.id,
+        stars=stars,
+        reason=reason,
+        author=author,
+    )
+    rating.tags = tags
+    rating.section_ratings = section_ratings
+
+    db.session.add(rating)
+    _save()
+
+    # If rated 5 stars, prompt operator / inform client about exemplar capability
+    response_data = rating.to_dict()
+    if stars == 5:
+        response_data["exemplar_eligible"] = True
+        response_data["publish_hint"] = (
+            f"Report rated 5 stars! You can publish a sanitized blueprint to shared agent memory using "
+            f"POST /api/v1/findings/{finding.id}/publish-exemplar"
+        )
+
+    return jsonify(response_data), 201
+
+
+@api_bp.get("/findings/<int:fid>/ratings")
+@api_key_required
+def list_finding_ratings(fid):
+    finding = Finding.query.get_or_404(fid)
+    return jsonify({
+        "finding_id": fid,
+        "ratings": [r.to_dict() for r in finding.ratings],
+        "average_stars": (
+            round(sum(r.stars for r in finding.ratings) / len(finding.ratings), 2)
+            if finding.ratings else None
+        ),
+    })
+
+
+@api_bp.get("/reports/ratings")
+@api_key_required
+def list_all_report_ratings():
+    """List rated reports with filtering by ranking ('top' | 'bottom'), bug_class, or platform."""
+    ranking = request.args.get("ranking", "top").lower()
+    bug_class = request.args.get("bug_class")
+    platform = request.args.get("platform")
+    limit = min(int(request.args.get("limit", 10)), 50)
+
+    query = (
+        db.session.query(ReportRating, Finding)
+        .join(Finding, ReportRating.finding_id == Finding.id)
+    )
+
+    if bug_class:
+        query = query.filter(
+            (Finding.field.ilike(f"%{bug_class}%")) |
+            (Finding.title.ilike(f"%{bug_class}%"))
+        )
+    if platform and platform != "all":
+        query = query.filter(Finding.platform.ilike(f"%{platform}%"))
+
+    if ranking == "top":
+        query = query.filter(ReportRating.stars >= 4).order_by(ReportRating.stars.desc(), ReportRating.created_at.desc())
+    elif ranking == "bottom":
+        query = query.filter(ReportRating.stars <= 2).order_by(ReportRating.stars.asc(), ReportRating.created_at.desc())
+    else:
+        query = query.order_by(ReportRating.created_at.desc())
+
+    items = query.limit(limit).all()
+
+    result = []
+    for r, f in items:
+        entry = r.to_dict()
+        entry["finding_title"] = f.title
+        entry["finding_field"] = f.field
+        entry["finding_platform"] = f.platform
+        entry["report_path"] = f.report_path
+        result.append(entry)
+
+    return jsonify({"total": len(result), "ranking": ranking, "items": result})
+
+
+@api_bp.get("/reports/guidance")
+@api_key_required
+def get_report_guidance():
+    """Returns statistical analysis and guidance aggregated from historical ratings."""
+    bug_class = request.args.get("bug_class")
+    platform = request.args.get("platform")
+    analysis = report_intelligence.analyze_report_feedback(bug_class=bug_class, platform=platform)
+    return jsonify(analysis)
+
+
+@api_bp.get("/reports/exemplars/<int:fid>")
+@api_key_required
+def get_report_exemplar(fid):
+    """Retrieve full report content and ratings for an exemplar finding."""
+    finding = Finding.query.get_or_404(fid)
+    from ..workspaces import read_report_content
+    content, error = read_report_content(finding.program, finding.report_path) if finding.report_path else ("", "No report path")
+    return jsonify({
+        "finding_id": finding.id,
+        "title": finding.title,
+        "platform": finding.platform,
+        "field": finding.field,
+        "report_path": finding.report_path,
+        "report_content": content,
+        "report_error": error,
+        "ratings": [r.to_dict() for r in finding.ratings],
+        "average_stars": (
+            round(sum(r.stars for r in finding.ratings) / len(finding.ratings), 2)
+            if finding.ratings else None
+        ),
+    })
+
+
+@api_bp.post("/findings/<int:fid>/publish-exemplar")
+@api_key_required
+def publish_finding_exemplar(fid):
+    """Operator approval endpoint: sanitizes a 5-star report into a blueprint
+    and publishes it to .claude/agent-memory/report-writer/."""
+    success, err, data = report_intelligence.publish_finding_as_memory_exemplar(fid)
+    if not success:
+        return jsonify({"error": err}), 400
+    return jsonify({"published": True, "details": data})
+
 
 
 @api_bp.post("/artifacts")

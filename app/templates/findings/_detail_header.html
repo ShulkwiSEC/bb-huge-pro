@@ -58,6 +58,7 @@
     <div><span>CVSS</span><strong>{{ '%.1f'|format(finding.cvss) if finding.cvss is not none else '—' }}</strong></div>
     <div><span>Artifacts</span><strong>{{ artifacts|length }}</strong></div>
     <div><span>Evaluation</span><strong>{{ evaluations[0].decision if evaluations else 'Not evaluated' }}</strong></div>
+    <div><span>Rating</span><strong style="color: {% if finding.average_rating and finding.average_rating >= 4 %}#22c55e{% elif finding.average_rating %}#f59e0b{% else %}var(--text-muted){% endif %};">{% if finding.average_rating %}{{ finding.average_rating }}★ ({{ finding.ratings|length }}){% else %}Unrated{% endif %}</strong></div>
     <div><span>Platform</span><strong>{{ finding.platform_status or 'Not submitted' }}</strong></div>
     <div><span>Updated</span><strong>{{ finding.updated_at.strftime('%Y-%m-%d %H:%M') if finding.updated_at else '—' }}</strong></div>
   </div>
