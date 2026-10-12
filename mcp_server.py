@@ -2080,6 +2080,90 @@ TOOLS = [
             },
         },
     },
+    {
+        "name": "bb_rate_report",
+        "description": (
+            "Submit a 1-5 star rating with qualitative reasons, feedback tags, and optional section scores "
+            "for a finding's report. If rated 5 stars, prompts for exemplar blueprint publication."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["finding_id", "stars", "reason"],
+            "properties": {
+                "finding_id": {"type": "integer", "description": "ID of the finding to rate"},
+                "stars": {"type": "integer", "minimum": 1, "maximum": 5, "description": "Star score 1 to 5"},
+                "reason": {"type": "string", "description": "Qualitative reason explaining the rating"},
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Feedback tags (e.g. sharp_impact, clean_poc, concise, too_verbose, vague_impact)",
+                },
+                "section_ratings": {
+                    "type": "object",
+                    "description": "Optional 1-5 ratings for individual sections (summary, poc, impact, remediation)",
+                },
+                "author": {"type": "string", "description": "Operator or evaluator identity submitting rating"},
+            },
+        },
+    },
+    {
+        "name": "bb_get_report_feedback_guidance",
+        "description": (
+            "Analyze aggregated rating data across findings to retrieve statistical summaries, "
+            "most common winning patterns, frequent complaints to avoid, and top exemplar findings."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "bug_class": {"type": "string", "description": "Optional vulnerability class (IDOR, SSRF, XSS...)"},
+                "platform": {"type": "string", "description": "Optional platform (Bugbounty.sa, HackerOne, Bugcrowd...)"},
+            },
+        },
+    },
+    {
+        "name": "bb_list_rated_reports",
+        "description": (
+            "List reports ordered by rating ('top' for 4-5 stars or 'bottom' for 1-2 stars) "
+            "to inspect user-preferred vs disapproved report patterns."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ranking": {"type": "string", "enum": ["top", "bottom", "all"], "default": "top"},
+                "bug_class": {"type": "string", "description": "Optional bug class filter"},
+                "platform": {"type": "string", "description": "Optional platform filter"},
+                "limit": {"type": "integer", "default": 10},
+            },
+        },
+    },
+    {
+        "name": "bb_get_report_exemplar",
+        "description": (
+            "Inspect the full markdown report content, ratings, and feedback of a specific finding "
+            "so report-writer can learn exactly how the user prefers reports to be written."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["finding_id"],
+            "properties": {
+                "finding_id": {"type": "integer", "description": "Finding ID of the exemplar"},
+            },
+        },
+    },
+    {
+        "name": "bb_publish_exemplar_blueprint",
+        "description": (
+            "Operator action: sanitizes a 5-star report into an anonymized structural style blueprint "
+            "and saves it to .claude/agent-memory/report-writer/ so it syncs across git repos safely."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["finding_id"],
+            "properties": {
+                "finding_id": {"type": "integer", "description": "Finding ID of the 5-star report to publish"},
+            },
+        },
+    },
 ]
 
 
@@ -2686,6 +2770,40 @@ def dispatch(name: str, args: dict) -> Any:
             "kind": args["kind"],
             "identifier": args.get("identifier"),
         })
+
+    elif name == "bb_rate_report":
+        fid = args["finding_id"]
+        return api_post(f"/findings/{fid}/ratings", {
+            "stars": args["stars"],
+            "reason": args["reason"],
+            "tags": args.get("tags", []),
+            "section_ratings": args.get("section_ratings", {}),
+            "author": args.get("author", "operator"),
+        })
+
+    elif name == "bb_get_report_feedback_guidance":
+        qs = urllib.parse.urlencode({k: v for k, v in [
+            ("bug_class", args.get("bug_class")),
+            ("platform", args.get("platform")),
+        ] if v})
+        return api_get(f"/reports/guidance{('?' + qs) if qs else ''}")
+
+    elif name == "bb_list_rated_reports":
+        qs = urllib.parse.urlencode({k: v for k, v in [
+            ("ranking", args.get("ranking", "top")),
+            ("bug_class", args.get("bug_class")),
+            ("platform", args.get("platform")),
+            ("limit", args.get("limit", 10)),
+        ] if v is not None})
+        return api_get(f"/reports/ratings{('?' + qs) if qs else ''}")
+
+    elif name == "bb_get_report_exemplar":
+        fid = args["finding_id"]
+        return api_get(f"/reports/exemplars/{fid}")
+
+    elif name == "bb_publish_exemplar_blueprint":
+        fid = args["finding_id"]
+        return api_post(f"/findings/{fid}/publish-exemplar", {})
 
     else:
         return {"error": f"Unknown tool: {name}"}

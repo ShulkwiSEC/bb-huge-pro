@@ -1069,3 +1069,56 @@ def inspectiv_submit(fid):
         db.session.commit()
         result["finding_status"] = finding.status
     return jsonify(result)
+
+
+# ── Web UI: Ratings & Exemplar Actions ────────────────────────────────────────
+
+
+@findings_bp.route("/findings/<int:fid>/ratings", methods=["POST"])
+@login_required
+def add_rating(fid):
+    finding = Finding.query.get_or_404(fid)
+    from ..models import ReportRating
+
+    try:
+        stars = int(request.form.get("stars", 5))
+    except (TypeError, ValueError):
+        flash("Rating must be between 1 and 5 stars.", "error")
+        return redirect(url_for("findings.detail", fid=fid))
+    reason = request.form.get("reason", "").strip()
+    author = request.form.get("author", "operator").strip() or "operator"
+    tags_raw = request.form.get("tags", "").strip()
+    tags = [t.strip() for t in tags_raw.split(",") if t.strip()] if tags_raw else []
+
+    if not reason:
+        flash("Please provide a reason or suggestions for the rating.", "error")
+        return redirect(url_for("findings.detail", fid=fid))
+
+    stars = max(1, min(5, stars))
+    rating = ReportRating(
+        finding_id=finding.id,
+        stars=stars,
+        reason=reason,
+        author=author,
+    )
+    rating.tags = tags
+    db.session.add(rating)
+    db.session.commit()
+
+    flash(f"Submitted {stars}★ rating for this report.", "success")
+    return redirect(url_for("findings.detail", fid=fid))
+
+
+@findings_bp.route("/findings/<int:fid>/publish-exemplar", methods=["POST"])
+@login_required
+def publish_exemplar(fid):
+    finding = Finding.query.get_or_404(fid)
+    from ..services import report_intelligence
+
+    success, err, data = report_intelligence.publish_finding_as_memory_exemplar(fid)
+    if not success:
+        flash(f"Failed to publish exemplar: {err}", "error")
+    else:
+        flash(f"Sanitized blueprint published to {data.get('file_path')}! It will sync with shared agent memory.", "success")
+
+    return redirect(url_for("findings.detail", fid=fid))

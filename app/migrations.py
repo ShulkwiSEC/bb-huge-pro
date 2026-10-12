@@ -40,6 +40,7 @@ MIGRATION_AUTONOMOUS_VULN_EVAL_FINAL = "20260918_autonomous_vuln_eval_final"
 MIGRATION_RECON_PIPELINE = "20260918_recon_pipeline"
 MIGRATION_FINDING_INSPECTIV_SUBMISSION = "20261005_finding_inspectiv_submission"
 MIGRATION_REPORT_PATH = "20261011_report_path"
+MIGRATION_REPORT_RATINGS = "20261012_report_ratings"
 
 
 def _migration_finding_inspectiv_submission(conn):
@@ -158,6 +159,7 @@ def _migrations():
         (MIGRATION_FINDING_INSPECTIV_SUBMISSION, _migration_finding_inspectiv_submission),
         ("20261003_portal_write_performance", _migration_portal_write_performance),
         (MIGRATION_REPORT_PATH, _migration_report_path),
+        (MIGRATION_REPORT_RATINGS, _migration_report_ratings),
     ]
 
 
@@ -1211,3 +1213,35 @@ def _migration_portal_write_performance(conn):
     }.items():
         if table in tables:
             conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_parent_order ON {table} ({columns})"))
+
+
+def _migration_report_ratings(conn):
+    """Add report_ratings table to capture stars, qualitative reasons, tags,
+    and exemplar publication metadata for continuous report quality feedback."""
+    inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
+    if "report_ratings" not in tables:
+        conn.execute(
+            text(
+                """
+                CREATE TABLE IF NOT EXISTS report_ratings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    finding_id INTEGER NOT NULL,
+                    stars INTEGER NOT NULL,
+                    reason TEXT NOT NULL,
+                    tags TEXT DEFAULT '[]',
+                    section_ratings TEXT DEFAULT '{}',
+                    author VARCHAR(64) DEFAULT 'operator',
+                    is_published_exemplar BOOLEAN NOT NULL DEFAULT 0,
+                    published_at DATETIME,
+                    published_memory_path VARCHAR(500),
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(finding_id) REFERENCES findings(id) ON DELETE CASCADE
+                )
+                """
+            )
+        )
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_finding_id ON report_ratings (finding_id)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_stars ON report_ratings (stars)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_exemplar ON report_ratings (is_published_exemplar)"))

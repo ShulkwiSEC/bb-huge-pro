@@ -1,0 +1,106 @@
+<section class="finding-panel" id="tab-ratings" data-bb-fragment="finding-ratings" role="tabpanel" aria-labelledby="tab-button-ratings" tabindex="0" hidden>
+  <div class="panel-intro">
+    <div>
+      <span class="panel-kicker">Quality & Preference</span>
+      <h2>Report Star Ratings & Feedback</h2>
+      <p>Rate the report draft to guide future autonomous reports. 5-star reports can be published as anonymized style blueprints to shared agent memory.</p>
+    </div>
+    <span class="panel-count">{{ finding.ratings|length }} review(s)</span>
+  </div>
+
+  <div class="notes-layout" style="grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); gap: 24px;">
+    <!-- Left: Timeline of Ratings -->
+    <div class="note-timeline">
+      {% if finding.ratings %}
+        {% for r in finding.ratings %}
+        <article class="note-entry">
+          <div class="note-dot" style="background: {% if r.stars >= 4 %}#22c55e{% elif r.stars == 3 %}#eab308{% else %}#ef4444{% endif %};" aria-hidden="true"></div>
+          <div class="note-card" style="border-top: 2px solid {% if r.stars >= 4 %}#22c55e{% elif r.stars == 3 %}#eab308{% else %}#ef4444{% endif %};">
+            <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <div>
+                <span style="font-size: 1.15rem; color: #f59e0b; letter-spacing: 2px;">
+                  {% for s in range(r.stars) %}★{% endfor %}{% for s in range(5 - r.stars) %}☆{% endfor %}
+                </span>
+                <strong style="margin-left: 8px; font-size: 0.95rem;">{{ r.stars }}/5 Stars</strong>
+                <span style="color: var(--text-muted); font-size: 0.8rem; margin-left: 8px;">by {{ r.author }}</span>
+              </div>
+              <span style="font-size: 0.8rem; color: var(--text-muted);">{{ r.created_at.strftime('%d %b %Y · %H:%M') if r.created_at else '' }}</span>
+            </header>
+
+            <div class="rating-reason" style="margin: 8px 0; font-size: 0.95rem; line-height: 1.5; color: var(--text-primary);">
+              {{ r.reason }}
+            </div>
+
+            {% if r.tags %}
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
+              {% for tag in r.tags %}
+              <span style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; color: var(--text-secondary);">
+                #{{ tag }}
+              </span>
+              {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if r.stars == 5 %}
+            <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between;">
+              {% if r.is_published_exemplar %}
+              <span style="color: #22c55e; font-size: 0.82rem; font-weight: 500;">
+                ✓ Published to Shared Agent Memory (<code>{{ r.published_memory_path or '.claude/agent-memory' }}</code>)
+              </span>
+              {% else %}
+              <form method="POST" action="{{ url_for('findings.publish_exemplar', fid=finding.id) }}" style="margin: 0;">
+                <button type="submit" class="btn btn-sm btn-ghost" style="color: #f59e0b; border-color: #f59e0b;" onclick="return confirm('Sanitize and publish this 5-star report as an anonymized style blueprint to .claude/agent-memory/report-writer/?')">
+                  ★ Publish as Shared Exemplar Blueprint
+                </button>
+              </form>
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <strong>No ratings yet</strong>
+          <span>Rate this report to give feedback to the report-writer agent.</span>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Rating Form -->
+    <aside class="note-composer">
+      <span class="panel-kicker">Feedback</span>
+      <h3>Rate this Report</h3>
+      <form method="POST" action="{{ url_for('findings.add_rating', fid=finding.id) }}">
+        <div style="margin-bottom: 14px;">
+          <label style="display: block; margin-bottom: 6px; font-weight: 500;">Score</label>
+          <div style="display: flex; gap: 12px; align-items: center;">
+            {% for s in [5, 4, 3, 2, 1] %}
+            <label style="cursor: pointer; display: flex; align-items: center; gap: 4px;">
+              <input type="radio" name="stars" value="{{ s }}" {% if s == 5 %}checked{% endif %}>
+              <span style="color: #f59e0b; font-size: 1.1rem;">{{ s }}★</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <label for="rating-reason" style="display: block; margin-bottom: 6px; font-weight: 500;">Reason & Suggestions</label>
+          <textarea id="rating-reason" name="reason" rows="4" placeholder="What worked well? What was unclear or needs improvement?" required></textarea>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <label for="rating-tags" style="display: block; margin-bottom: 6px; font-weight: 500;">Tags (comma-separated)</label>
+          <input type="text" id="rating-tags" name="tags" placeholder="e.g. sharp_impact, clean_poc, concise, too_verbose">
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <label for="rating-author" style="display: block; margin-bottom: 6px; font-weight: 500;">Reviewer</label>
+          <input type="text" id="rating-author" name="author" value="operator">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Rating</button>
+      </form>
+    </aside>
+  </div>
+</section>
