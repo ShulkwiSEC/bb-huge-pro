@@ -253,6 +253,12 @@
       "skillPath": "skills/http-load-profiler/SKILL.md",
       "computedHash": "f7a91d2e44e2070e931ba0e7bb3ca7c2040d875a0f2add70defcbfcfac18e9d1"
     },
+    "humanizer": {
+      "source": "blader/humanizer",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "fa4ffac562a8e7349282f606391ede22d23118e998dc8b5ac931662fa734c1b7"
+    },
     "idor-testing": {
       "source": "zebbern/claude-code-guide",
       "sourceType": "github",
@@ -468,6 +474,12 @@
       "sourceType": "github",
       "skillPath": "skills/ssh-penetration-testing/SKILL.md",
       "computedHash": "64ff898953297b6685bb0d7f8197f0f30a59d5d297fe60b596f465f6f9d6c1e3"
+    },
+    "stop-slop": {
+      "source": "hardikpandya/stop-slop",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "617bf97d33162a6bd0da4f40a97aac589de58e5a6c9cf011ed6108992210e7cb"
     },
     "super-swarm": {
       "source": "am-will/swarms",
