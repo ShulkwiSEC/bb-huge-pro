@@ -1,0 +1,24 @@
+name: Pi BB Huge local checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22.19.0', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Check and test without installing runtime dependencies
+        shell: bash
+        run: |
+          if [ -f packages/pi-bb-huge/package.json ]; then cd packages/pi-bb-huge; fi
+          npm run check
+          npm test
+          python3 -m unittest discover -s tests -p 'test_*.py' -v

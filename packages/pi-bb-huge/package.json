@@ -1,0 +1,73 @@
+{
+  "name": "pi-bb-huge",
+  "version": "0.1.0",
+  "description": "Evidence-first bug bounty workspace for Pi: local graphs, bounded reviewers, native MCP integrations and auditable handoffs.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "keywords": [
+    "pi-package",
+    "bug-bounty",
+    "mcp",
+    "evidence",
+    "knowledge-graph"
+  ],
+  "bin": {
+    "pi-bb": "./bin/pi-bb.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check.mjs",
+    "doctor": "node bin/pi-bb.mjs doctor",
+    "crawl": "python3 scripts/crawl_catalog.py"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/index.js"
+    ],
+    "skills": [
+      "./skills"
+    ],
+    "prompts": [
+      "./prompts"
+    ]
+  },
+  "files": [
+    "extensions",
+    "lib",
+    "bin",
+    "mcp",
+    "skills",
+    "agents",
+    "prompts",
+    "config",
+    "docs",
+    "scripts",
+    "tests",
+    "README.md",
+    "README.es.md",
+    "LICENSE",
+    "THIRD_PARTY.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "research",
+    ".github",
+    "examples",
+    ".env.example"
+  ],
+  "exports": {
+    ".": "./extensions/index.js",
+    "./store": "./lib/store.mjs",
+    "./scope": "./lib/scope.mjs"
+  }
+}

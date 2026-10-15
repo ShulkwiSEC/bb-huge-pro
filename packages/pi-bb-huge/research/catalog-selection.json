@@ -1,0 +1,289 @@
+{
+  "asOf": "2026-10-15",
+  "advertisedCatalogCount": 5566,
+  "fullCatalogCrawlCompleted": false,
+  "fullSourceAuditCompleted": false,
+  "reviewedCandidates": [
+    {
+      "name": "pi-cache-optimizer",
+      "observedVersion": "2.8.25",
+      "reviewLevel": "catalog detail + README",
+      "decision": "optional / balanced",
+      "rationale": "Cache diagnostics and prompt stability. Compatibility and savings must be measured locally.",
+      "catalogUrl": "https://pi.dev/packages/pi-cache-optimizer",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@narumitw/pi-usage",
+      "observedVersion": "0.66.0",
+      "reviewLevel": "catalog detail + README",
+      "decision": "optional / balanced",
+      "rationale": "Provider usage and balance visibility; a complement to worker token accounting.",
+      "catalogUrl": "https://pi.dev/packages/@narumitw/pi-usage",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-web-access",
+      "observedVersion": "0.41.0",
+      "reviewLevel": "catalog detail + README",
+      "decision": "optional / research",
+      "rationale": "Public documentation search/fetch. External providers may receive queries; no private evidence upload by default.",
+      "catalogUrl": "https://pi.dev/packages/pi-web-access",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-subagents",
+      "observedVersion": "0.78.0",
+      "reviewLevel": "catalog detail + README / manifest",
+      "decision": "optional alternative",
+      "rationale": "A richer independent orchestrator; not enabled alongside the built-in pool or claimed to inherit its guards.",
+      "catalogUrl": "https://pi.dev/packages/pi-subagents",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-mcp-adapter",
+      "observedVersion": null,
+      "reviewLevel": "catalog + README / manifest",
+      "decision": "not default",
+      "rationale": "Current official Pi native MCP provides the required integration surface; avoid duplicate connectors.",
+      "catalogUrl": "https://pi.dev/packages/pi-mcp-adapter",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-mcp-extension",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "not default",
+      "rationale": "Another MCP bridge; do not stack it with native MCP and a second adapter.",
+      "catalogUrl": "https://pi.dev/packages/pi-mcp-extension",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-memory",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "deferred",
+      "rationale": "Separate qmd-style memory would duplicate the local provenance store; semantic retrieval remains a future measured option.",
+      "catalogUrl": "https://pi.dev/packages/pi-memory",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "gentle-engram",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "deferred",
+      "rationale": "Persistent-memory alternative; cross-session/cloud behavior must be evaluated before storing sensitive evidence.",
+      "catalogUrl": "https://pi.dev/packages/gentle-engram",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-active-memory",
+      "observedVersion": "1.9.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "deferred",
+      "rationale": "Vector memory candidate only; not source-audited or installed.",
+      "catalogUrl": "https://pi.dev/packages/pi-active-memory",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@langfuse/pi-observability-plugin",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "not default",
+      "rationale": "Tracing can export sensitive prompts and tool outputs; assess self-hosting, retention and redaction separately.",
+      "catalogUrl": "https://pi.dev/packages/@langfuse/pi-observability-plugin",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@langchain/langsmith-pi-extension",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "not default",
+      "rationale": "Independent observability/export boundary; no default evidence egress.",
+      "catalogUrl": "https://pi.dev/packages/@langchain/langsmith-pi-extension",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@braintrust/pi-extension",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "not default",
+      "rationale": "Tracing is useful but should not silently export bounty material.",
+      "catalogUrl": "https://pi.dev/packages/@braintrust/pi-extension",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@moyai/pi-session-hoarder",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "deferred",
+      "rationale": "Local archival overlaps checkpoints; investigate sensitive transcript retention before adding another archive.",
+      "catalogUrl": "https://pi.dev/packages/@moyai/pi-session-hoarder",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@pi-vault/pi-dcp",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "deferred",
+      "rationale": "Context pruning can remove evidence needed for verification; test preserved provenance and replay first.",
+      "catalogUrl": "https://pi.dev/packages/@pi-vault/pi-dcp",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-background-tasks",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "deferred",
+      "rationale": "Potential task-control alternative. No second task daemon or unbounded scheduler in the initial composition.",
+      "catalogUrl": "https://pi.dev/packages/pi-background-tasks",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-secure-it",
+      "observedVersion": "2.0.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "evaluate separately",
+      "rationale": "OS-sandbox candidate; this package does not implement or claim that sandbox.",
+      "catalogUrl": "https://pi.dev/packages/pi-secure-it",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@gotgenes/pi-permission-system",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "evaluate separately",
+      "rationale": "Permission-layer candidate. Check hook order and compatibility instead of assuming controls compose safely.",
+      "catalogUrl": "https://pi.dev/packages/@gotgenes/pi-permission-system",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@thurstonsand/pi-permissions",
+      "observedVersion": null,
+      "reviewLevel": "search-index metadata",
+      "decision": "evaluate separately",
+      "rationale": "Permissions candidate, not source-audited in this review.",
+      "catalogUrl": "https://pi.dev/packages/@thurstonsand/pi-permissions",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-permission-system",
+      "observedVersion": "0.8.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "evaluate separately",
+      "rationale": "Another permission implementation; avoid duplicate/conflicting approval layers.",
+      "catalogUrl": "https://pi.dev/packages/pi-permission-system",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "subagent-isolation",
+      "observedVersion": "0.9.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "evaluate separately",
+      "rationale": "Isolation candidate only. Do not equate its name with proven containment.",
+      "catalogUrl": "https://pi.dev/packages/subagent-isolation",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-headless-subagent",
+      "observedVersion": "1.3.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "not default",
+      "rationale": "Overlaps the included bounded reviewer runner.",
+      "catalogUrl": "https://pi.dev/packages/pi-headless-subagent",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@lpb-work/pi-subagents",
+      "observedVersion": "1.1.3",
+      "reviewLevel": "search-index metadata",
+      "decision": "not default",
+      "rationale": "Alternative delegation stack; compare independently, not additively.",
+      "catalogUrl": "https://pi.dev/packages/@lpb-work/pi-subagents",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@yzlin/pi-subagents",
+      "observedVersion": "0.7.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "not default",
+      "rationale": "Alternative delegation implementation, not reviewed in depth.",
+      "catalogUrl": "https://pi.dev/packages/@yzlin/pi-subagents",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@everyx/pi-subagent",
+      "observedVersion": null,
+      "reviewLevel": "search-index metadata",
+      "decision": "not default",
+      "rationale": "Additional orchestration candidate with unverified compatibility.",
+      "catalogUrl": "https://pi.dev/packages/@everyx/pi-subagent",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "pi-worker-graph",
+      "observedVersion": null,
+      "reviewLevel": "search-index metadata",
+      "decision": "deferred",
+      "rationale": "Interesting graph/worker direction; no live or source compatibility validation performed.",
+      "catalogUrl": "https://pi.dev/packages/pi-worker-graph",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@tallshort/pi-context-prune-manual-plus",
+      "observedVersion": "1.8.0",
+      "reviewLevel": "search-index metadata",
+      "decision": "deferred",
+      "rationale": "Manual context pruning alternative; provenance retention must be demonstrated.",
+      "catalogUrl": "https://pi.dev/packages/@tallshort/pi-context-prune-manual-plus",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@davehardy20/pi-compact-plus",
+      "observedVersion": null,
+      "reviewLevel": "search-index metadata",
+      "decision": "deferred",
+      "rationale": "Compaction alternative; compare against checkpoint + bounded recall before stacking.",
+      "catalogUrl": "https://pi.dev/packages/@davehardy20/pi-compact-plus",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    },
+    {
+      "name": "@tintinweb/pi-subagents",
+      "observedVersion": null,
+      "reviewLevel": "catalog metadata",
+      "decision": "not default",
+      "rationale": "Feature-rich alternative scheduler; keep one scheduling authority initially.",
+      "catalogUrl": "https://pi.dev/packages/@tintinweb/pi-subagents",
+      "sourceSecurityAudited": false,
+      "installedDuringAuthoring": false
+    }
+  ],
+  "note": "Hand-curated research record, not output of a completed crawler. Search-index-only entries are discovery leads, not independently verified current versions."
+}

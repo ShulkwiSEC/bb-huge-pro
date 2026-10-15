@@ -1,0 +1,21 @@
+{
+  "reviewedAt": "2026-10-15",
+  "mode": "optional-pinned-bootstrap-not-vendored",
+  "profiles": {
+    "balanced": [
+      "npm:pi-cache-optimizer@2.8.25",
+      "npm:@narumitw/pi-usage@0.66.0"
+    ],
+    "research": [
+      "npm:pi-web-access@0.41.0"
+    ],
+    "external-delegation": [
+      "npm:pi-subagents@0.78.0"
+    ]
+  },
+  "warnings": {
+    "research": "External search providers receive queries. Do not transmit private target data or credentials.",
+    "external-delegation": "Alternative orchestrator. Its children do not automatically inherit this package worker guard. Do not combine it with network-enabled autonomous workers; review permissions and avoid duplicate schedulers.",
+    "balanced": "Provider account/usage metadata may be queried by the selected packages. No guaranteed token savings."
+  }
+}

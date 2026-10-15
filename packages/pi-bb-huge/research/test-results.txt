@@ -1,0 +1,364 @@
+
+## final-check.log
+
+
+> pi-bb-huge@0.1.0 check
+> node scripts/check.mjs
+
+{
+  "syntaxChecked": 23,
+  "skills": 8,
+  "roles": 7,
+  "prompts": 14,
+  "manifest": "valid"
+}
+
+## final-node-tests.log
+
+
+> pi-bb-huge@0.1.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# (node:2916) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: scope: apex and subdomains, not suffix lookalikes
+ok 1 - scope: apex and subdomains, not suffix lookalikes
+  ---
+  duration_ms: 11.083847
+  type: 'test'
+  ...
+# Subtest: scope: wildcard excludes apex; deny rules win
+ok 2 - scope: wildcard excludes apex; deny rules win
+  ---
+  duration_ms: 6.605454
+  type: 'test'
+  ...
+# Subtest: scope: credentials, non HTTP schemes and ambiguous encodings fail
+ok 3 - scope: credentials, non HTTP schemes and ambiguous encodings fail
+  ---
+  duration_ms: 4.266132
+  type: 'test'
+  ...
+# Subtest: scope: path boundaries, ports and expiration
+ok 4 - scope: path boundaries, ports and expiration
+  ---
+  duration_ms: 12.274214
+  type: 'test'
+  ...
+# Subtest: scope: explicit authorization is required
+ok 5 - scope: explicit authorization is required
+  ---
+  duration_ms: 6.120153
+  type: 'test'
+  ...
+# Subtest: redaction: nested HAR secrets and URL query values
+ok 6 - redaction: nested HAR secrets and URL query values
+  ---
+  duration_ms: 2.640806
+  type: 'test'
+  ...
+# Subtest: redaction: raw headers, bearer and assignment values
+ok 7 - redaction: raw headers, bearer and assignment values
+  ---
+  duration_ms: 0.166241
+  type: 'test'
+  ...
+# Subtest: memory: durable upsert, FTS and provenance
+ok 8 - memory: durable upsert, FTS and provenance
+  ---
+  duration_ms: 9.043965
+  type: 'test'
+  ...
+# Subtest: memory: secrets in node keys do not enter database
+ok 9 - memory: secrets in node keys do not enter database
+  ---
+  duration_ms: 3.93853
+  type: 'test'
+  ...
+# Subtest: memory: asset and exploration graphs can link
+ok 10 - memory: asset and exploration graphs can link
+  ---
+  duration_ms: 4.602139
+  type: 'test'
+  ...
+# Subtest: memory: program isolation and cross-program edge rejection
+ok 11 - memory: program isolation and cross-program edge rejection
+  ---
+  duration_ms: 6.107605
+  type: 'test'
+  ...
+# Subtest: memory: FTS reserved syntax is treated as plain query words
+ok 12 - memory: FTS reserved syntax is treated as plain query words
+  ---
+  duration_ms: 4.480826
+  type: 'test'
+  ...
+# Subtest: evidence: redacted immutable artifact, hashes and pagination
+ok 13 - evidence: redacted immutable artifact, hashes and pagination
+  ---
+  duration_ms: 5.672921
+  type: 'test'
+  ...
+# Subtest: evidence: changed bytes fail integrity verification
+ok 14 - evidence: changed bytes fail integrity verification
+  ---
+  duration_ms: 8.307447
+  type: 'test'
+  ...
+# Subtest: evidence: traversal, credentials, binary and excessive size rejected
+ok 15 - evidence: traversal, credentials, binary and excessive size rejected
+  ---
+  duration_ms: 19.659497
+  type: 'test'
+  ...
+# Subtest: routes: negative result persists and cannot be blindly reopened
+ok 16 - routes: negative result persists and cannot be blindly reopened
+  ---
+  duration_ms: 8.493056
+  type: 'test'
+  ...
+# Subtest: findings: deduplicate by mechanism and boundary, not title
+ok 17 - findings: deduplicate by mechanism and boundary, not title
+  ---
+  duration_ms: 5.356965
+  type: 'test'
+  ...
+# Subtest: findings: candidate cannot become verified without review
+ok 18 - findings: candidate cannot become verified without review
+  ---
+  duration_ms: 5.352718
+  type: 'test'
+  ...
+# Subtest: findings: distinct reviewer, then explicit operator attestation
+ok 19 - findings: distinct reviewer, then explicit operator attestation
+  ---
+  duration_ms: 5.856547
+  type: 'test'
+  ...
+# Subtest: workflow: ordered gates, explicit optional skips and artifacts
+ok 20 - workflow: ordered gates, explicit optional skips and artifacts
+  ---
+  duration_ms: 8.667354
+  type: 'test'
+  ...
+# Subtest: leases: project-local exclusion, expiry and owner-safe release
+ok 21 - leases: project-local exclusion, expiry and owner-safe release
+  ---
+  duration_ms: 4.454817
+  type: 'test'
+  ...
+# Subtest: audit: hash chain detects an edited event body
+ok 22 - audit: hash chain detects an edited event body
+  ---
+  duration_ms: 5.30056
+  type: 'test'
+  ...
+# Subtest: checkpoint persists state and audit reference
+ok 23 - checkpoint persists state and audit reference
+  ---
+  duration_ms: 4.807497
+  type: 'test'
+  ...
+# Subtest: path guards block escape, symlinks, secrets and control-plane writes
+ok 24 - path guards block escape, symlinks, secrets and control-plane writes
+  ---
+  duration_ms: 4.959646
+  type: 'test'
+  ...
+# Subtest: guard: headless shell and unknown tools fail closed
+ok 25 - guard: headless shell and unknown tools fail closed
+  ---
+  duration_ms: 4.117919
+  type: 'test'
+  ...
+# Subtest: guard: browser lease plus approved in-scope action
+ok 26 - guard: browser lease plus approved in-scope action
+  ---
+  duration_ms: 4.545073
+  type: 'test'
+  ...
+# Subtest: guard: ScopeWeaver scheduling disabled, inspection permitted
+ok 27 - guard: ScopeWeaver scheduling disabled, inspection permitted
+  ---
+  duration_ms: 2.867056
+  type: 'test'
+  ...
+# Subtest: supervisor blocks repeat loops, reset clears circuit
+ok 28 - supervisor blocks repeat loops, reset clears circuit
+  ---
+  duration_ms: 0.323618
+  type: 'test'
+  ...
+# Subtest: native MCP registrations include four required integrations and local memory
+ok 29 - native MCP registrations include four required integrations and local memory
+  ---
+  duration_ms: 5.007588
+  type: 'test'
+  ...
+# Subtest: graph exports are local and escape hostile node labels
+ok 30 - graph exports are local and escape hostile node labels
+  ---
+  duration_ms: 8.006313
+  type: 'test'
+  ...
+# Subtest: report preserves candidate state and does not fabricate reproduction
+ok 31 - report preserves candidate state and does not fabricate reproduction
+  ---
+  duration_ms: 3.904087
+  type: 'test'
+  ...
+# Subtest: routes: returned canonical ID is valid for later transitions
+ok 32 - routes: returned canonical ID is valid for later transitions
+  ---
+  duration_ms: 3.122852
+  type: 'test'
+  ...
+# Subtest: MCP explicitly forwards only selected authentication variables
+ok 33 - MCP explicitly forwards only selected authentication variables
+  ---
+  duration_ms: 2.925404
+  type: 'test'
+  ...
+# (node:2917) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: installer preserves other settings, registers relative package once and backs up
+ok 34 - installer preserves other settings, registers relative package once and backs up
+  ---
+  duration_ms: 11.162575
+  type: 'test'
+  ...
+# Subtest: installer refuses invalid packages value without overwriting settings
+ok 35 - installer refuses invalid packages value without overwriting settings
+  ---
+  duration_ms: 4.384701
+  type: 'test'
+  ...
+# Subtest: integration copies distributable package and refuses overwrite
+ok 36 - integration copies distributable package and refuses overwrite
+  ---
+  duration_ms: 38.286209
+  type: 'test'
+  ...
+# Subtest: Pi mock contract registers ten tools, command, hooks and five native MCP entries
+ok 37 - Pi mock contract registers ten tools, command, hooks and five native MCP entries
+  ---
+  duration_ms: 9.924742
+  type: 'test'
+  ...
+# Subtest: Pi mock contract memory tool, context and checkpoint work
+ok 38 - Pi mock contract memory tool, context and checkpoint work
+  ---
+  duration_ms: 9.698211
+  type: 'test'
+  ...
+# Subtest: Pi mock contract strips secrets from MCP content and structured content
+ok 39 - Pi mock contract strips secrets from MCP content and structured content
+  ---
+  duration_ms: 7.179108
+  type: 'test'
+  ...
+# Subtest: Pi mock contract bounds large MCP structured results as well as text
+ok 40 - Pi mock contract bounds large MCP structured results as well as text
+  ---
+  duration_ms: 7.319059
+  type: 'test'
+  ...
+# Subtest: memory MCP real stdio initialize, list, search, invalid call and graceful exit
+ok 41 - memory MCP real stdio initialize, list, search, invalid call and graceful exit
+  ---
+  duration_ms: 80.349033
+  type: 'test'
+  ...
+# Subtest: CLI operator verification requires review and records attestation
+ok 42 - CLI operator verification requires review and records attestation
+  ---
+  duration_ms: 79.415619
+  type: 'test'
+  ...
+# Subtest: worker guard blocks writes and aborts at the declared turn limit
+ok 43 - worker guard blocks writes and aborts at the declared turn limit
+  ---
+  duration_ms: 4.309308
+  type: 'test'
+  ...
+# (node:2918) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: worker command restricts tools and does not inherit MCP/extensions
+ok 44 - worker command restricts tools and does not inherit MCP/extensions
+  ---
+  duration_ms: 1.42162
+  type: 'test'
+  ...
+# Subtest: worker result parses finalized assistant usage, not stream deltas
+ok 45 - worker result parses finalized assistant usage, not stream deltas
+  ---
+  duration_ms: 0.439592
+  type: 'test'
+  ...
+# Subtest: worker real fixture subprocess completes, redacts and writes artifact
+ok 46 - worker real fixture subprocess completes, redacts and writes artifact
+  ---
+  duration_ms: 64.403959
+  type: 'test'
+  ...
+# Subtest: worker concurrency cap rejects fourth process
+ok 47 - worker concurrency cap rejects fourth process
+  ---
+  duration_ms: 230.091205
+  type: 'test'
+  ...
+# Subtest: worker timeout terminates and clears pool
+ok 48 - worker timeout terminates and clears pool
+  ---
+  duration_ms: 108.081567
+  type: 'test'
+  ...
+# Subtest: worker cancellation aborts subprocess
+ok 49 - worker cancellation aborts subprocess
+  ---
+  duration_ms: 59.315615
+  type: 'test'
+  ...
+# Subtest: worker output limit prevents unbounded stdout
+ok 50 - worker output limit prevents unbounded stdout
+  ---
+  duration_ms: 37.729991
+  type: 'test'
+  ...
+# Subtest: worker empty or failed output is never a successful review
+ok 51 - worker empty or failed output is never a successful review
+  ---
+  duration_ms: 77.1057
+  type: 'test'
+  ...
+# Subtest: worker shutdown cancels existing and disallows new processes
+ok 52 - worker shutdown cancels existing and disallows new processes
+  ---
+  duration_ms: 7.299238
+  type: 'test'
+  ...
+1..52
+# tests 52
+# suites 0
+# pass 52
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 665.107952
+
+## final-crawler-tests.log
+
+test_changed_page_layout_is_explicit_failure (test_catalog.CatalogTests.test_changed_page_layout_is_explicit_failure) ... ok
+test_complete_inventory_is_not_security_audit (test_catalog.CatalogTests.test_complete_inventory_is_not_security_audit) ... ok
+test_detail_extracts_version_and_repo_not_exec (test_catalog.CatalogTests.test_detail_extracts_version_and_repo_not_exec) ... ok
+test_fetch_failure_retains_partial_results (test_catalog.CatalogTests.test_fetch_failure_retains_partial_results) ... ok
+test_only_pi_catalog_is_allowed (test_catalog.CatalogTests.test_only_pi_catalog_is_allowed) ... ok
+test_page_cap_never_claims_complete (test_catalog.CatalogTests.test_page_cap_never_claims_complete) ... ok
+test_parse_scoped_names_and_pagination (test_catalog.CatalogTests.test_parse_scoped_names_and_pagination) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK

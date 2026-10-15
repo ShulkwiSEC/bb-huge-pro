@@ -1,0 +1,3 @@
+interface:
+  display_name: "BB Reporting"
+  short_description: "Evidence-first bug bounty review for Pi"
