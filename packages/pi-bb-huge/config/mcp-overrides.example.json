@@ -1,0 +1,42 @@
+{
+  "mcpServers": {
+    "bb_playwright": {
+      "enabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@0.0.83",
+        "--headless",
+        "--isolated"
+      ]
+    },
+    "bb_chrome": {
+      "enabled": true,
+      "command": "npx",
+      "args": [
+        "-y",
+        "chrome-devtools-mcp@1.11.0",
+        "--headless",
+        "--isolated",
+        "--no-usage-statistics"
+      ]
+    },
+    "bb_caido": {
+      "enabled": true,
+      "command": "caido-mcp-server",
+      "args": [
+        "serve"
+      ],
+      "env": {
+        "CAIDO_URL": "${CAIDO_URL}"
+      }
+    },
+    "bb_scopeweaver": {
+      "enabled": true,
+      "env": {
+        "SCOPEWEAVER_URL": "${SCOPEWEAVER_URL}",
+        "SCOPEWEAVER_ALLOW_WRITES": "false"
+      }
+    }
+  }
+}

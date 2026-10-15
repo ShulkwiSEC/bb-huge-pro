@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "asOf": "2026-10-15",
+  "node": "22.16.0",
+  "nodeTests": {
+    "passed": 52,
+    "failed": 0,
+    "skipped": 0
+  },
+  "pythonCrawlerTests": {
+    "passed": 7,
+    "failed": 0
+  },
+  "syntaxFiles": 23,
+  "skillsValidated": 8,
+  "roles": 7,
+  "prompts": 14,
+  "tools": 10,
+  "externalMcpE2E": false,
+  "realPiE2E": false,
+  "fullCatalogCrawl": false,
+  "repositoryModified": false
+}

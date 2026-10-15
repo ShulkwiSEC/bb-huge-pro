@@ -1,0 +1,10 @@
+node_modules/
+.pi/bb/
+.pi/bb.json
+.pi/bb.mcp.json
+.env
+.env.*
+!.env.example
+*.tgz
+*.log
+__pycache__/

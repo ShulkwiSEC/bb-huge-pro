@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "program": {
+    "id": "your-program",
+    "name": "Your authorized program",
+    "approved": false,
+    "authorizationRef": "",
+    "include": [
+      {
+        "host": "app.example.com",
+        "schemes": [
+          "https"
+        ],
+        "ports": [
+          443
+        ]
+      }
+    ],
+    "exclude": [
+      {
+        "host": "payments.example.com",
+        "schemes": [
+          "http",
+          "https"
+        ]
+      }
+    ],
+    "validUntil": null
+  },
+  "workers": {
+    "maxConcurrent": 3,
+    "maxTurns": 12,
+    "timeoutMs": 180000,
+    "maxOutputBytes": 1048576,
+    "model": null
+  },
+  "memory": {
+    "recallLimit": 6,
+    "contextChars": 8000
+  },
+  "supervisor": {
+    "repeatLimit": 3
+  },
+  "integrations": {
+    "playwright": false,
+    "chromeDevtools": false,
+    "caido": false,
+    "scopeweaver": false
+  },
+  "browser": {
+    "proxyUrl": null
+  },
+  "guard": {
+    "confirmUnknownTools": true,
+    "confirmShell": true
+  }
+}

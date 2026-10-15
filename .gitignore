@@ -70,3 +70,8 @@ codex-session-*.md
 .codex/skills/.system/**
 !.codex/prompts/
 !.codex/prompts/**
+
+# Pi BB Huge — local Pi workspace state (never commit; see documentations/pi-bb-huge.md)
+/.pi/bb/
+/.pi/bb.json
+/.pi/bb.mcp.json

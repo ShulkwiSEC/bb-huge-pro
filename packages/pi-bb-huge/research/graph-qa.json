@@ -1,0 +1,13 @@
+{
+  "graphBrowserQA": "passed",
+  "method": "Chromium in-memory set_content; direct file navigation is blocked by the managed environment",
+  "nodes": 5,
+  "checks": [
+    "node click",
+    "layer filter",
+    "text filter",
+    "reset",
+    "no page errors"
+  ],
+  "externalMcpTest": false
+}
