@@ -63,7 +63,7 @@
     },
     "opencode-go": {
       "orchestrator": {
-        "model": "opencode-go/minimax-m3",
+        "model": "opencode/deepseek-v4.1-flash-free",
         "variant": "thinking",
         "skills": [
           "*"
@@ -74,7 +74,7 @@
         ]
       },
       "oracle": {
-        "model": "opencode-go/qwen3.7-max",
+        "model": "opencode/deepseek-v4.1-flash-free",
         "variant": "max",
         "skills": [
           "simplify"
@@ -82,13 +82,13 @@
         "mcps": []
       },
       "explorer": {
-        "model": "opencode-go/deepseek-v4-flash",
+        "model": "opencode/deepseek-v4.1-flash-free",
         "variant": "high",
         "skills": [],
         "mcps": []
       },
       "librarian": {
-        "model": "opencode-go/deepseek-v4-flash",
+        "model": "opencode/mimo-v2.6-flash-free",
         "variant": "high",
         "skills": [],
         "mcps": [
@@ -97,7 +97,7 @@
         ]
       },
       "designer": {
-        "model": "opencode-go/kimi-k2.7-code",
+        "model": "opencode/mimo-v4.5-flash-free",
         "skills": [],
         "mcps": []
       },
@@ -108,7 +108,7 @@
         "mcps": []
       },
       "observer": {
-        "model": "opencode-go/mimo-v2.5",
+        "model": "opencode/deepseek-v4.1-flash-free",
         "skills": [],
         "mcps": []
       },
