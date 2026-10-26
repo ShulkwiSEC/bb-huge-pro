@@ -27,6 +27,26 @@
             "statusMessage": "checking canonical write boundary"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/shulkwisec/.local/bin/graphify hook-guard search",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/shulkwisec/.local/bin/graphify hook-guard read",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
