@@ -241,7 +241,13 @@ Put hand-written program instructions in `CLAUDE.local.md`; this managed file is
 
 
 def _context_source_dir(harness_root: Path) -> Path:
-    return harness_root / "skills" / "bb-huge" / "context"
+    # Deliberately NOT under harness_root: CONTEXT.md and agent-modules/*.md
+    # are one shared, provider-agnostic asset read by whichever provider is
+    # working a program, not harness-specific content. See
+    # app/workspace_context/README.md and .claude/rules/harness-integrity.md
+    # — keeping this under a specific provider's directory would make
+    # program-workspace creation break if that one harness were deleted.
+    return Path(__file__).resolve().parent / "workspace_context"
 
 
 def _context_v2_enabled(workspace: Path) -> bool:

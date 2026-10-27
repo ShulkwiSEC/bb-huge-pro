@@ -4,6 +4,7 @@
     "identity-manager",
     "validator",
     "chain-builder",
+    "combinator-hunter",
     "web3-auditor",
     "report-writer",
     "vulnerability-evaluator",

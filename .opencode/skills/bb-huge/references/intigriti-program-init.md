@@ -2,7 +2,7 @@
 
 Reusable recipe for onboarding one Intigriti program into the portal + workspace.
 This is the platform-specific expansion of SKILL.md SOP-1 "Intigriti Autofill
-Protocol". For SUBMITTING a report on Intigriti, use `intigriti-report-writing.md`
+Protocol". For SUBMITTING a report on Intigriti, use `report-style-intigriti.md`
 and `.opencode/rules/intigriti.md` instead — this file is only about init.
 
 The operator gives you a `company/handle` (e.g. `randstad/bmc`,

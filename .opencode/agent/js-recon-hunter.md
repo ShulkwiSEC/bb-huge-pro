@@ -39,6 +39,16 @@ piece, log as `bb_log_observation`, NOT as finding. See orchestration.md
 Load on demand only: `.opencode/skills/api-hacking`, `.opencode/skills/param-fuzz`.
 Reuse them — do not restate methodology here. Also load `.opencode/skills/bb-huge/references/tool-arsenal.md`.
 
+## Start from the pipeline's own JS stage, don't re-crawl blind
+
+If `recon-agent` has already synced a run for this target, its stage 4 (JS
+secret mining) already produced redacted candidates at
+`programs/<slug>/pipelines/<run_id>/js-findings.jsonl` — read that first
+(`grep`/`jq`, never bulk-read the whole file). Treat it as your starting
+inventory and spend your own budget on the deeper passes below (historical,
+beautified, browser-rendered) rather than re-running the same live crawl
+`recon-agent` already did.
+
 ## Tools — run these first, then verify by hand
 
 ```bash
@@ -56,6 +66,43 @@ grep -REion "(api[_-]?key|secret|token|aws_access_key_id|bearer|firebase|google_
 `command -v katana gau curl trufflehog` first; install per the arsenal if missing. Deduplicate and
 **verify** each secret (is it live? in scope?) and each endpoint (does it resolve, need auth?) before
 handing it up — a string that looks like a key isn't a finding until proven live.
+
+## Deeper pass — historical, beautified, browser-rendered
+
+`gau` already pulls from Wayback/CommonCrawl/OTX/URLScan, so broad historical
+coverage is already in the base pass above. For a target worth the extra
+depth (large app, several JS versions over time, first pass found little),
+add these three before declaring the branch dry:
+
+1. **Historical JS specifically, not just historical URLs.** `gau`'s archive
+   providers return URLs, not old JS file *contents* — a deprecated-but-still-live
+   endpoint referenced only in a JS build from a year ago won't surface from
+   a live crawl alone. `command -v waymore`; if missing, install it
+   (`pip install waymore` or per its repo) rather than approximating with
+   `gau` alone — this is the one step `gau` cannot substitute for:
+   ```bash
+   waymore -i "$T" -mode U -f "\.js(\?|$)" -oU "js/$T/historical-urls.txt"
+   while read u; do curl -s "$u" -o "js/$T/hist-$(echo "$u"|md5sum|cut -c1-8).js"; done < "js/$T/historical-urls.txt"
+   ```
+2. **Beautify before extracting.** Regex against single-line minified JS
+   misses matches split across a minifier's line-wrapping and makes manual
+   review unreliable. `command -v js-beautify`; if missing, `pip install
+   jsbeautifier` (lightweight, no system deps). Beautify every downloaded
+   file before the grep/LinkFinder pass, not after:
+   ```bash
+   for f in js/$T/*.js; do js-beautify -r "$f" 2>/dev/null; done
+   ```
+3. **Real browser for JIT-resolved/webpack-chunked JS.** A `curl` of a `.js`
+   URL only gets what's on disk at that path — code-split bundles, dynamic
+   `import()` chunks, and runtime-constructed request URLs don't exist until
+   a real browser executes the page. Use `claude-in-chrome` or
+   `cloakbrowser` (per the tool catalog) to load the target, let it settle,
+   then pull `read_network_requests`/`browser_network_requests` for the
+   actual chunk URLs and runtime-constructed API calls a static crawl can't
+   see. Feed those URLs back through steps 1-2 above.
+
+Still verify every secret/endpoint found this way the same as the base
+pass — depth of collection never substitutes for proof.
 
 ## Proof Standard
 For a leaked secret: show it is **verified/live** and grants access (trufflehog `--only-verified`, or a

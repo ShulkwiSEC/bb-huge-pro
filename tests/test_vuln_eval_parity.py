@@ -1,6 +1,5 @@
 import pathlib
 import re
-import subprocess
 import unittest
 
 from app.services.vuln_eval import capability_manifest
@@ -61,13 +60,13 @@ class VulnerabilityEvaluationParityTests(unittest.TestCase):
         self.assertIn("VALIDATED", manifest["decision_codes"])
         self.assertEqual(len(manifest["asset_types"]), 11)
 
-    def test_harness_drift_detectors_pass(self):
-        for script in ("sync_codex_harness.py", "sync_opencode_harness.py"):
-            result = subprocess.run(
-                [str(ROOT / ".venv/bin/python"), str(ROOT / "scripts" / script), "--check"],
-                cwd=ROOT, text=True, capture_output=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+    # test_harness_drift_detectors_pass removed 2026-10-26: asserted
+    # sync_codex_harness.py/sync_opencode_harness.py --check passed clean.
+    # Those scripts are deprecated — .claude/, .codex/, .opencode/ are now
+    # three independently hand-authored harnesses, so "matches generator
+    # output" is no longer a meaningful correctness signal (see
+    # tests/test_harness_parity.py's test_doctrine_files_byte_identical_across_harnesses
+    # for the replacement check on cross-cutting doctrine files).
 
     def test_no_application_status_writer_bypasses_transition_core(self):
         pattern = re.compile(r"finding\.(?:status|lifecycle_state)\s*(?<![=!<>])=(?!=)")

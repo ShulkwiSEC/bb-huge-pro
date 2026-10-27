@@ -104,4 +104,4 @@ Active implementation:
 - `app/services/context_assembly.py`: deterministic filtering, ranking, deduplication, and budget.
 - `scripts/bb-context`: CLI used from repository and program workspaces.
 - `scripts/migrate_progress.py`: one-time conversion/removal of legacy runtime state.
-- `.claude/skills/bb-huge/context/CONTINUITY.md`: provider-neutral operating contract.
+- `app/workspace_context/CONTINUITY.md`: provider-neutral operating contract (shared, not any one harness's own).

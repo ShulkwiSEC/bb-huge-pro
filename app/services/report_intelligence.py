@@ -119,8 +119,7 @@ def analyze_report_feedback(bug_class: Optional[str] = None, platform: Optional[
 
 
 def sanitize_report_to_blueprint(raw_markdown: str, finding: Finding) -> str:
-    """Sanitize and anonymize raw report text into a generic structural style blueprint
-    suitable for sharing across public/remote git repositories without NDA/target leakage."""
+    """Sanitize a report into a reference exemplar without prescribing its structure."""
     sanitized = raw_markdown
 
     # Redact obvious program and domain URLs
@@ -137,19 +136,13 @@ def sanitize_report_to_blueprint(raw_markdown: str, finding: Finding) -> str:
     sanitized = re.sub(r"([a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+)", "<redacted-user@example.com>", sanitized)
     sanitized = re.sub(r"(https?://[a-zA-Z0-9.-]+\.postimg\.cc/[^\s)]+)", "<REDACTED_IMAGE_PROOF_URL>", sanitized)
 
-    # Build blueprint structure
+    # Preserve the successful report as evidence, not a reusable skeleton.
     blueprint = [
-        f"# Style Blueprint: Exemplar Finding ({finding.field.upper() if finding.field else 'VULNERABILITY'})",
+        f"# Report Exemplar: {finding.field.upper() if finding.field else 'VULNERABILITY'}",
         f"**Platform:** {finding.platform}",
         f"**Rating:** 5/5 Stars",
         "",
-        "## Why This Structure Was Rated 5 Stars",
-        "- Clear role separation and prerequisites.",
-        "- Impact stated in opening paragraph without hypothetical wording.",
-        "- Verifiable, step-by-step reproduction commands.",
-        "",
-        "---",
-        "## Structural Blueprint Template",
+        "**Reference only:** learn from the evidence quality and clarity; choose a new structure for each finding.",
         "",
         sanitized.strip(),
         "",
@@ -161,7 +154,7 @@ def publish_finding_as_memory_exemplar(
     finding_id: int,
     base_dir: Optional[str] = None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
-    """Publish a 5-star finding as a sanitized structural blueprint into
+    """Publish a 5-star finding as a sanitized reference exemplar into
     .claude/agent-memory/report-writer/ so it syncs across git repos."""
     finding = Finding.query.get(finding_id)
     if not finding:
@@ -195,7 +188,7 @@ def publish_finding_as_memory_exemplar(
 
     # Update or add to MEMORY.md index
     index_file = os.path.join(memory_dir, "MEMORY.md")
-    index_entry = f"- [Exemplar: {finding.title}]({filename}) — 5-star report blueprint for {finding.platform} ({finding.field}).\n"
+    index_entry = f"- [Exemplar: {finding.title}]({filename}) — 5-star report reference for {finding.platform} ({finding.field}).\n"
     existing_index = ""
     if os.path.exists(index_file):
         with open(index_file, "r", encoding="utf-8") as f:

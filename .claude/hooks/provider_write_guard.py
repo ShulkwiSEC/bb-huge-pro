@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Reject structured writes to generated harnesses and secret files."""
+"""Reject structured writes to secret/environment files.
+
+Each provider harness (.claude/, .codex/, .opencode/) is independently
+hand-authored — none is generated from another, so none is blocked here.
+See .claude/rules/harness-integrity.md."""
 
 import argparse
 import json
@@ -21,27 +25,6 @@ def _paths(value):
             yield from _paths(item)
 
 
-# Must track SYNCED_DIRS/SYNCED_FILES/GENERATED_DIRS/GENERATED_FILES in
-# scripts/sync_codex_harness.py and scripts/sync_opencode_harness.py. Only
-# paths actually written by those scripts are generated; everything else
-# under .codex/ and .opencode/ (opencode.json, coordinators-local.json,
-# oh-my-opencode-slim.json, package.json, agent/, commands/, ...) is
-# hand-authored project config and must stay editable.
-_GENERATED = {
-    ".codex/": {
-        "dirs": ("rules/", "skills/", "hooks/", "references/", "agents/"),
-        "files": ("coordinators.json", "mcp-catalog.json", "config.toml", "prompts/bb-huge.md"),
-    },
-    ".opencode/": {
-        "dirs": (
-            "rules/", "skills/", "hooks/", "references/", "agents/", "agent/",
-            "oh-my-opencode-slim/", "plugins/", "modes/",
-        ),
-        "files": ("coordinators.json", "context.md"),
-    },
-}
-
-
 def protected_path(path: str, provider: str) -> str | None:
     normalized = str(PurePosixPath(path.replace("\\", "/").removeprefix("./")))
     while normalized.startswith("../"):
@@ -54,12 +37,6 @@ def protected_path(path: str, provider: str) -> str | None:
     name = PurePosixPath(normalized).name
     if name == ".env" or name.startswith(".env.") or name == "secrets.md":
         return "secrets and environment files are never agent-editable"
-    for base, spec in _GENERATED.items():
-        if not normalized.startswith(base):
-            continue
-        rel = normalized[len(base):]
-        if rel in spec["files"] or any(rel.startswith(d) for d in spec["dirs"]):
-            return "generated provider harnesses are read-only; edit .claude/ and run scripts/sync_harness.py"
     return None
 
 

@@ -1,56 +1,37 @@
 ---
 name: report-writing
-description: Bug bounty report writing — modular skill with platform-specific sub-skills. Load this skill for the routing table, then load the platform-specific sub-skill for the target. Validation gates and the submittability/always-rejected decision are owned by triage-validation; this skill owns the written report itself. Never use "could potentially" — prove it or don't report.
+description: Bug-bounty report writing with evidence-backed content, free-form structure, adaptive Markdown, and platform-specific requirements. Validation remains owned by the lifecycle; this skill owns the written report.
 sources: community, operator_experience
 ---
 
-# REPORT WRITING — Router
+# Report writing
 
-Impact-first. Human tone. No theoretical language. Triagers are people.
+Write for the specific finding and the human triager. The lifecycle guarantees evidence coverage; no universal section order, heading set, title formula, or prose template is required.
 
-## NON-NEGOTIABLE RULES (always load)
+## Non-negotiable content
 
-1. **Never use "could potentially", "may allow", or "could be used to".** Either it does the thing or it doesn't.
-2. **Every report MUST open with Feature Context** — what the feature does, who uses it, what data it handles, auth state. No exceptions.
-3. **Title formula:** `[Bug Class] in [Exact Endpoint] allows [attacker role] to [impact]`
-4. **PoC is mandatory** — runnable script + real output, not just HTTP captures or a `.http` file.
-5. **Two test accounts minimum** — attacker + victim. One account testing itself is not a finding.
+1. Make only claims the evidence proves; replace theoretical language with the demonstrated result or clearly label the uncertainty.
+2. Give enough feature context to understand the security boundary: purpose, users, data, and auth state. Put it wherever it makes the report easiest to understand.
+3. Use a concrete title that identifies the weakness, affected surface, and demonstrated impact without forcing one sentence formula.
+4. Include the profile-appropriate PoC and real output. A runnable script is expected only when it is the genuine reproduction mechanism; a `.http` transcript alone does not replace executable proof for an executable HTTP path.
+5. Use distinct controlled identities when the claim crosses users, roles, or tenants; do not force two accounts on findings that do not depend on an identity boundary.
 
-## LOADING STRATEGY
+## Loading strategy
 
-Load in this order:
-1. **This file** (router) — always loaded
-2. **`core/rules.md`** — title formula, Feature Context, anti-rejection patterns
-3. **Platform sub-skill** — load ONLY the one matching the target:
+Always load:
 
-| Platform | Load | Notes |
-|---|---|---|
-| HackerOne | `platforms/hackerone.md` | Narrative tone, CVSS 3.1, triager-set severity |
-| Bugcrowd | `platforms/bugcrowd.md` | Structured, VRT category, severity-request paragraph |
-| Intigriti | `platforms/intigriti.md` | Between narrative/structured, PoC video valued |
-| Immunefi | `platforms/immunefi.md` | PoC-first, Foundry/Hardhat code is deliverable |
-| Bugbounty.sa | `platforms/bugbountysa.md` | HTML via bbsa CLI, no raw Markdown |
-| YesWeHack | `platforms/yeswehack.md` | Similar to Intigriti |
+- `core/rules.md` for content and evidence requirements.
+- `core/checklist.md` before finalizing.
+- `references/creative-markdown.md` as the one adaptive Markdown authoring guide.
 
-4. **Reference cards** (only when needed):
-   - `reference/cvss.md` — when scoring is required
-   - `reference/severity.md` — when deciding severity level
-   - `core/tone.md` — when escalation language is needed
-   - `core/checklist.md` — always load before finalizing
+Then load only the target platform's `references/report-style-<platform>.*` file from this provider's harness. Those files are requirements insurance: submission fields, limits, taxonomies, renderer compatibility, and operator gates. They are not report templates.
 
-## CHAINS
+Load `reference/cvss.md`, `reference/severity.md`, or `core/tone.md` only when the finding needs them.
 
-- **`triage-validation`** — load BEFORE this skill. Never write up a finding that fails the 7-Question Gate.
-- **`evidence-hygiene`** — load when attaching screenshots/HARs. Redact cookies + PII before attachment.
-- **`redteam-report-template`** — swap this skill entirely if engagement is external red team (not bug bounty).
-- **`bb-methodology`** — Phase 5 calls `/report` which loads this skill for platform-specific template.
+## Related skills
 
-## WHAT TRIAGERS ACTUALLY READ
+- `triage-validation` owns the validation gates before drafting.
+- `evidence-hygiene` owns screenshot/HAR redaction.
+- `bb-methodology` routes validated findings here for report preparation.
 
-1. **Title** (3 seconds)
-2. **First paragraph** (15 seconds) — Feature Context + impact
-3. **HTTP request block** (30 seconds) — copy-pasteable curl
-4. **Reproduction steps** — only if first three convinced
-5. **Everything else** — only on follow-up
-
-Optimize the top. Save narrative for the middle.
+Choose the structure, section names, ordering, and Markdown devices that make this finding clearest. A short linear report, comparison table, evidence tabs, diagram, or another shape may all be correct.

@@ -167,7 +167,7 @@ names the mandatory startup rules.
 | Routing and supervision | `.claude/rules/orchestration.md`, `.claude/skills/bb-huge/references/bb-orchestrator.md` |
 | Claims and parallel packets | `.claude/rules/team-mode.md`, `.claude/skills/bb-huge/references/bb-multiagent-orchestration.md` |
 | Evidence-backed handoffs | `.claude/rules/handoffs.md` |
-| Memory, retrieval and lessons | `.claude/rules/memory.md`, `.claude/skills/bb-huge/context/MEMORY.md` |
+| Memory, retrieval and lessons | `.claude/rules/memory.md`, `app/workspace_context/MEMORY.md` (shared) |
 | Scope/standards and eligibility | `.claude/skills/bb-huge/references/bb-standards.md`, `.claude/skills/bb-huge/references/bb-eligible-vulnerabilities.md` |
 | Recon and installed tools | `.claude/skills/bb-huge/references/bb-recon.md`, `.claude/rules/scriptkid.md`, `.claude/skills/bb-huge/references/tool-arsenal.md` |
 | Hypothesis ranking and experiments | `.claude/skills/bb-huge/references/hunt-engine.md`, `.claude/skills/bb-huge/references/hypothesis-recipes.md` |
@@ -176,14 +176,13 @@ names the mandatory startup rules.
 | API/authz/full web assessments | `.claude/skills/bb-huge/references/playbooks/README.md` |
 | Blind/asynchronous proof | `.claude/skills/webhook-oob/SKILL.md`, `.claude/rules/webhook-oob.md` |
 | Technical evaluation | `.claude/rules/reporting.md`, `.claude/skills/vulnerability-evaluation/SKILL.md`, `.claude/skills/bb-huge/references/vulnerability-evaluation.md` |
-| Reporting and reproduction | `.claude/skills/bb-huge/references/bb-report-templates.md`, `.claude/skills/bb-huge/references/playbooks/confirm-and-report.md` |
+| Reporting and reproduction | `.claude/skills/report-writing/SKILL.md`, `.claude/skills/bb-huge/references/playbooks/confirm-and-report.md` |
 | Bugbounty.sa format and worked example | `.claude/references/report-style-bugbountysa.txt`, `.claude/references/report-example-bugbountysa.md` |
 | HackerOne reports and research | `.claude/references/report-style-hackerone.md`, `.claude/skills/bb-huge/references/hackerone-report-writing.md`, `.claude/skills/bb-huge/references/h1-brain.md` |
 | Bugcrowd reporting | `.claude/references/report-style-bugcrowd.md` |
-| Intigriti policy, setup and reports | `.claude/rules/intigriti.md`, `.claude/skills/bb-huge/references/intigriti-program-init.md`, `.claude/skills/bb-huge/references/intigriti-report-writing.md` |
+| Intigriti policy, setup and reports | `.claude/rules/intigriti.md`, `.claude/skills/bb-huge/references/intigriti-program-init.md`, `.claude/references/report-style-intigriti.md` |
 | YesWeHack reporting | `.claude/references/report-style-yeswehack.md` |
 | Mobile, binary and source fields | `.claude/skills/bb-huge/references/mobile-methodology.md`, `.claude/skills/bb-huge/references/binary-analysis-methodology.md`, `.claude/skills/bb-huge/references/source-code-audit-methodology.md` |
-| Field-specific reports | `.claude/skills/bb-huge/references/mobile-report-templates.md`, `.claude/skills/bb-huge/references/binary-report-templates.md`, `.claude/skills/bb-huge/references/source-code-report-templates.md` |
 | Operator Inbox | `.claude/rules/operator-questions.md`, `.claude/skills/bb-huge/references/inbox.md` |
 | Provider isolation, hooks and rule precedence | `.claude/rules/harness-integrity.md`, `.claude/rules/hooks.md`, `.claude/rules/rules-priority.md` |
 | Reproducible harness issues | `.claude/rules/harness-feedback.md` |

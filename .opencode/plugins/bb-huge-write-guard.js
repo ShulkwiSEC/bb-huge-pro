@@ -1,6 +1,6 @@
-/** Canonical source for the generated OpenCode write guard. */
-const PROTECTED = [".codex/", ".opencode/"];
-
+/** OpenCode's own write guard. Secrets/env only — .claude/, .codex/, and
+ * .opencode/ are three independently hand-authored harnesses, none generated
+ * from another, so none is blocked here. See .claude/rules/harness-integrity.md. */
 function pathOf(args) {
   return args?.filePath || args?.filepath || args?.path || args?.filename || "";
 }
@@ -15,10 +15,6 @@ function reason(path) {
   const name = normalized.split("/").at(-1);
   if (name === ".env" || name?.startsWith(".env.") || name === "secrets.md") {
     return "secrets and environment files are never agent-editable";
-  }
-  if (normalized.startsWith(".codex/prompts/")) return null;
-  if (PROTECTED.some((prefix) => normalized.startsWith(prefix))) {
-    return "generated harness files are read-only; edit .claude/ and run the sync generators";
   }
   return null;
 }

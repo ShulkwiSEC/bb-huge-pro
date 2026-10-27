@@ -99,7 +99,11 @@ resume past it).
 
 ## Output Format
 
-After a sync, produce a summary from the pipeline's own counts:
+After a sync, produce a facts-only summary from the pipeline's own counts —
+observed inventory, not a ranked opinion. Per `handoffs.md`'s Evidence rule,
+no verdict words ("most interesting," "recommended," "best") belong here;
+the lead forms that view itself, after reading this alongside every other
+specialist's report in the batch (see `orchestration.md`'s Orient step).
 
 ```markdown
 # Recon Summary: <target> (run <run_id>)
@@ -107,9 +111,11 @@ After a sync, produce a summary from the pipeline's own counts:
 ## Stats
 - Subdomains: N   Live hosts: N   URLs: N   JS secret candidates: N (unverified)   Nuclei leads: N
 
-## Priority Attack Surface
-1. [most interesting host] — [tech stack] — [why interesting]
-2. ...
+## Surface Inventory by Category
+- Admin/internal paths: [host/path list, no ranking]
+- API/parameterized endpoints: [host/path list]
+- Static/content-only hosts: [host list]
+- Other live hosts: [host list]
 
 ## JS Secret / Endpoint Candidates (unverified — do not treat as confirmed)
 - [bundle_url / pattern or path]
@@ -119,9 +125,6 @@ After a sync, produce a summary from the pipeline's own counts:
 
 ## Tech Stack Detected
 - [host]: [technologies]
-
-## Recommended First Hunt Focus
-[Which host/endpoint to start with and why]
 ```
 
 ## 5-Minute Kill Check

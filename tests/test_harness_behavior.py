@@ -1,6 +1,7 @@
 """Deterministic, provider-neutral harness outcome checks."""
 
 import json
+import base64
 import subprocess
 import tempfile
 import tomllib
@@ -16,23 +17,26 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class HarnessBehaviorTests(unittest.TestCase):
     def test_01_canonical_source(self):
-        self.assertIn("only hand-authored harness source", (ROOT / "AGENTS.md").read_text())
+        self.assertIn("independently hand-authored", (ROOT / "AGENTS.md").read_text())
 
-    def test_01b_codex_prompt_source_is_editable_but_generated_rules_are_not(self):
+    def test_01b_codex_prompt_and_rules_are_both_editable(self):
+        # .claude/, .codex/, and .opencode/ are three independently
+        # hand-authored harnesses now (see harness-integrity.md) — nothing
+        # under .codex/ is guard-blocked except secrets/.env.
         hook = ROOT / ".claude/hooks/provider_write_guard.py"
         prompt = subprocess.run(
             ["python3", str(hook), "--provider", "codex"],
             input=json.dumps({"file_path": ".codex/prompts/example.md"}),
             capture_output=True, text=True, check=False,
         )
-        generated = subprocess.run(
+        rules = subprocess.run(
             ["python3", str(hook), "--provider", "codex"],
             input=json.dumps({"file_path": ".codex/rules/orchestration.md"}),
             capture_output=True, text=True, check=False,
         )
 
         self.assertEqual(prompt.returncode, 0, prompt.stderr)
-        self.assertEqual(generated.returncode, 2)
+        self.assertEqual(rules.returncode, 0, rules.stderr)
 
     def test_02_fresh_workspace_exact_scope(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -226,33 +230,41 @@ class HarnessBehaviorTests(unittest.TestCase):
         self.assertIn("create_goal", orchestration)
         self.assertIn("/goal", orchestration)
 
-    def test_25_write_guard_keeps_canonical_source_editable(self):
+    def test_25_write_guard_blocks_only_secrets(self):
+        # All three harnesses are independently hand-authored now (see
+        # harness-integrity.md) — the guard's only remaining job is
+        # .env*/secrets.md, regardless of which provider's dir is targeted.
         import runpy
         hook = ROOT / ".claude/hooks/provider_write_guard.py"
         protected_path = runpy.run_path(ROOT / ".claude/hooks/provider_write_guard.py")["protected_path"]
         self.assertIsNone(protected_path(".claude/rules/orchestration.md", "codex"))
-        self.assertIsNotNone(protected_path(".codex/rules/orchestration.md", "codex"))
-        self.assertIsNotNone(protected_path(".codex/skills/provider-hooks/SKILL.md", "codex"))
-        self.assertIsNotNone(protected_path(".codex/hooks/provider_write_guard.py", "codex"))
-        self.assertIsNotNone(protected_path(".opencode/plugins/bb-huge-write-guard.js", "opencode"))
-        self.assertIsNotNone(protected_path(str(ROOT / ".codex/rules/orchestration.md"), "codex"))
+        self.assertIsNone(protected_path(".codex/rules/orchestration.md", "codex"))
+        self.assertIsNone(protected_path(".codex/skills/provider-hooks/SKILL.md", "codex"))
+        self.assertIsNone(protected_path(".codex/hooks/provider_write_guard.py", "codex"))
+        self.assertIsNone(protected_path(str(ROOT / ".codex/rules/orchestration.md"), "codex"))
         self.assertIsNotNone(protected_path("programs/demo/secrets.md", "claude"))
-        self.assertIsNotNone(protected_path("../.codex/rules/orchestration.md", "codex"))
+        self.assertIsNone(protected_path("../.codex/rules/orchestration.md", "codex"))
         self.assertIsNotNone(protected_path(str(ROOT / ".env"), "claude"))
 
-        blocked = subprocess.run(
+        both_allowed = subprocess.run(
             ["python3", str(hook), "--provider", "codex"],
             input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".codex/rules/orchestration.md"}}),
             capture_output=True, text=True, check=False,
         )
-        allowed = subprocess.run(
+        also_allowed = subprocess.run(
             ["python3", str(hook), "--provider", "codex"],
             input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".claude/rules/orchestration.md"}}),
             capture_output=True, text=True, check=False,
         )
-        self.assertEqual(blocked.returncode, 2)
-        self.assertIn("generated provider harnesses are read-only", blocked.stderr)
-        self.assertEqual(allowed.returncode, 0)
+        secrets_blocked = subprocess.run(
+            ["python3", str(hook), "--provider", "codex"],
+            input=json.dumps({"toolName": "edit", "toolArgs": {"path": ".env"}}),
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(both_allowed.returncode, 0, both_allowed.stderr)
+        self.assertEqual(also_allowed.returncode, 0, also_allowed.stderr)
+        self.assertEqual(secrets_blocked.returncode, 2)
+        self.assertIn("secrets and environment files are never agent-editable", secrets_blocked.stderr)
 
     def test_26_current_work_and_bounded_context_reach_every_provider(self):
         for path in ("AGENTS.md", ".claude/CLAUDE.md", ".opencode/context.md",
@@ -319,6 +331,87 @@ class HarnessBehaviorTests(unittest.TestCase):
             text = (ROOT / path).read_text()
             self.assertIn("evaluator -> writer -> exact-draft core gate", text, path)
             self.assertIn("Never fabricate", text, path)
+
+    def test_29_report_authoring_is_structure_free(self):
+        providers = (".claude", ".codex", ".opencode")
+        for provider in providers:
+            skill = (ROOT / provider / "skills/report-writing/SKILL.md").read_text()
+            checklist = (ROOT / provider / "skills/report-writing/core/checklist.md").read_text()
+            rules = (ROOT / provider / "skills/report-writing/core/rules.md").read_text()
+            creative = (ROOT / provider / "skills/report-writing/references/creative-markdown.md").read_text()
+            image_rules = (ROOT / provider / "rules/report-images.md").read_text()
+            self.assertIn("always load", skill.lower(), provider)
+            self.assertIn("choose the structure", rules.lower(), provider)
+            self.assertIn("structure is clear for this finding", checklist.lower(), provider)
+            self.assertIn("one adaptive markdown", creative.lower(), provider)
+            self.assertIn("choose the layout", image_rules.lower(), provider)
+            self.assertNotIn("two or more related images in one step/category", image_rules.lower(), provider)
+            self.assertFalse((ROOT / provider / "skills/report-writing/platforms").exists(), provider)
+            self.assertFalse((ROOT / provider / "skills/report-writing/templates").exists(), provider)
+            for legacy in ("bb-report-templates.md", "mobile-report-templates.md", "binary-report-templates.md", "source-code-report-templates.md"):
+                self.assertFalse((ROOT / provider / "skills/bb-huge/references" / legacy).exists(), f"{provider}:{legacy}")
+
+            for style in ("hackerone", "bugcrowd", "inspectiv", "hackenproof", "yeswehack", "immunefi", "intigriti"):
+                text = (ROOT / provider / "references" / f"report-style-{style}.md").read_text().lower()
+                self.assertIn("requirements, not a template", text, f"{provider}:{style}")
+                self.assertNotIn("body template", text, f"{provider}:{style}")
+                self.assertNotIn("canonical structure", text, f"{provider}:{style}")
+
+        writer_paths = (
+            ".claude/agents/report-writer.md",
+            ".codex/agents/report-writer.toml",
+            ".opencode/agent/report-writer.md",
+            ".opencode/agents/report-writer.md",
+            ".opencode/oh-my-opencode-slim/report-writer.md",
+        )
+        evaluator_paths = (
+            ".claude/agents/vulnerability-evaluator.md",
+            ".codex/agents/vulnerability-evaluator.toml",
+            ".opencode/agent/vulnerability-evaluator.md",
+            ".opencode/agents/vulnerability-evaluator.md",
+            ".opencode/oh-my-opencode-slim/vulnerability-evaluator.md",
+        )
+        for path in writer_paths:
+            text = (ROOT / path).read_text().lower()
+            self.assertIn("structure is your call", text, path)
+            self.assertNotIn("title formula", text, path)
+            self.assertNotIn("first paragraph of every report", text, path)
+        for path in evaluator_paths:
+            text = (ROOT / path).read_text().lower()
+            self.assertIn("choose the clearest handoff structure", text, path)
+            self.assertNotIn("return one reusable packet with these fields", text, path)
+
+        form = (ROOT / "app/templates/findings/form.html").read_text().lower()
+        self.assertIn("choose the report structure", form)
+        self.assertNotIn("include your own <code>&num; title</code> heading plus", form)
+        dump = next(tool for tool in mcp_server.TOOLS if tool["name"] == "bb_dump_attachments")
+        self.assertNotIn("template", dump["inputSchema"]["properties"])
+
+    def test_30_dump_attachments_downloads_artifacts_without_rendering_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            finding = {
+                "id": 7,
+                "program_id": 3,
+                "title": "Flexible report",
+                "artifacts": [{
+                    "filename": "proof.png",
+                    "content": base64.b64encode(b"proof").decode(),
+                }],
+            }
+
+            def api_get(path):
+                return finding if path == "/findings/7" else {"workspace_slug": "demo"}
+
+            with patch.object(mcp_server, "api_get", side_effect=api_get):
+                result = mcp_server.dispatch("bb_dump_attachments", {
+                    "finding_id": 7,
+                    "output_dir": directory,
+                })
+
+            proof = Path(directory) / "proof.png"
+            self.assertEqual(proof.read_bytes(), b"proof")
+            self.assertEqual(result["files_written"], [str(proof)])
+            self.assertEqual(list(Path(directory).glob("*.md")), [])
 
 
 if __name__ == "__main__":

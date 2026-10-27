@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "default_agent": "bb-huge",
   "plugin": [
     "@cortexkit/opencode-magic-context@latest",
     "@prevalentware/opencode-goal-plugin",
@@ -164,7 +165,7 @@
       }
     },
     "orchestrator": {
-      "disable": false
+      "disable": true
     }
   }
 }

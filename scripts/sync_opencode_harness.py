@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerate the OpenCode harness as a fully independent copy of `.claude/`.
+"""DEPRECATED — do not run. As of 2026-10-26, .opencode/ is hand-authored
+independently of .claude/, not generated from it (see
+.claude/rules/harness-integrity.md). Running this would overwrite
+hand-authored .opencode/ content with stale, regenerated output. Kept for
+reference only.
+
+Original docstring, describing the now-abandoned generation model, preserved
+below for that reference value:
+
+Regenerate the OpenCode harness as a fully independent copy of `.claude/`.
 
 Like `sync_codex_harness.py` for Codex: `.claude/` is the single hand-authored
 source; `.opencode/` gets its own regenerated rules/, agents/, skills/, references/,

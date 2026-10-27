@@ -29,7 +29,11 @@ decisions and evidence, not private token-by-token reasoning.
    scope/policy, and newest tool result. State material facts and unknowns.
 2. **Orient:** compare the observation with the objective and success criteria.
    Name assumptions and at least one plausible alternative explanation. Check
-   for existing work before creating or dispatching anything.
+   for existing work before creating or dispatching anything. When Observe
+   collected a dispatched batch (see "Start and route" step 3), read every
+   returned handoff before Orienting on any single one — forming a partial
+   view after the first result and reading the rest through it recreates the
+   same single-agent anchoring risk inside the lead's own reasoning.
 3. **Decide:** choose one bounded action, expected evidence, primary owner, and
    confidence (High / Medium / Low). Low confidence selects a discriminating
    test or a different approach.
@@ -215,6 +219,10 @@ reasoning is rejected.
      arsenal (`.claude/skills/bb-huge/references/tool-arsenal.md`), not to work by hand.
    - `validator`: evidence and policy validation of a hypothesis.
    - `chain-builder`: proof-driven chaining of an already confirmed primitive.
+   - `combinator-hunter`: cross-category combination of the unconfirmed
+     observation backlog (facts every hunter already decided weren't
+     interesting alone) — dispatch after a hunting wave produces several
+     no-chain-identified observations across different vuln classes.
    - `web3-auditor`: in-scope smart-contract analysis.
    - `vulnerability-evaluator`: technical validation owner. It retrieves program
      scope/exclusions/severity/rewards, builds and runs bounded production-equivalent

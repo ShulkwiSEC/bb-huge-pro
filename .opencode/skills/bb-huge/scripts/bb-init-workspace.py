@@ -132,16 +132,14 @@ REQUIRED_CONTEXT_MODULES = (
 
 
 def context_source_dir() -> Path:
-    # The script is copied into .codex/.opencode by the harness generators.
-    # Workspace `agent-modules` must still point at the single hand-authored
-    # canonical source under .claude, otherwise the next portal refresh would
-    # see a different symlink target. Build the name dynamically so provider
-    # sync path-rewriting cannot rewrite this canonical-source decision.
+    # Shared, provider-agnostic asset — not any one harness's own. Each of
+    # .claude/, .codex/, .opencode/ carries its own independent copy of this
+    # script, but all three must resolve to the same shared source so that
+    # deleting any one harness cannot change what workspace `agent-modules`
+    # points at. See app/workspace_context/README.md and
+    # .claude/rules/harness-integrity.md.
     repo_root = Path(__file__).resolve().parents[4]
-    canonical = repo_root / ("." + "claude") / "skills" / "bb-huge" / "context"
-    if canonical.is_dir():
-        return canonical
-    return Path(__file__).resolve().parents[1] / "context"
+    return repo_root / "app" / "workspace_context"
 
 
 def agent_bootstrap() -> str:
@@ -345,7 +343,7 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
     refs = {
         "hackerone": "report-style-hackerone.md (Markdown supported)",
         "bugcrowd": "report-style-bugcrowd.md (Markdown; VRT drives P1–P5 severity)",
-        "intigriti": "the intigriti rule + intigriti-report-writing.md reference",
+        "intigriti": "report-style-intigriti.md (Markdown; contextual CVSS and body-contained evidence)",
         "yeswehack": "report-style-yeswehack.md (plus the official ywh:write/ywh:triage/ywh:gotchas skills)",
         "inspectiv": "report-style-inspectiv.md (Markdown supported; triage-assigned severity, mandatory PoC, X-Inspectiv-Tester header on all traffic)",
         "hackenproof": "report-style-hackenproof.md (Markdown supported; own severity taxonomy, no Informational tier; no submission API/MCP -- web-dashboard-only)",

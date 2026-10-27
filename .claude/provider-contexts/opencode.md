@@ -97,6 +97,43 @@ disjoint write paths, then collect and verify the batch. Re-call
 `bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
 
+## Gated live roster growth (OpenCode pilot — lead only)
+
+When a hunting wave surfaces a surface or suspicion that matches no entry in
+`.opencode/coordinators.json` or `.opencode/coordinators-local.json`, the lead
+may grow the roster live, inside this session, instead of waiting for a
+`dev-lifecycle-architect` cycle:
+
+1. **Dedupe.** Compare the candidate suspicion against every existing
+   coordinator and local-persona description. A match means use the existing
+   one; discard the draft.
+2. **Draft + write to probation.** Draft the new identity's standing
+   suspicion and stage-agnostic framing, then write it to
+   `.opencode/agent/<name>.md` — the singular, sync-exempt discovery
+   directory `scripts/sync_opencode_harness.py` never touches (see
+   `documentations/system/21-opencode-persona-roster.md`) — and add a
+   provisional line to `.opencode/coordinators-local.json`. This is a real
+   file, not an in-memory draft, but it lives outside every synced/generated
+   path, so it never reaches Claude or Codex and costs nothing to remove.
+3. **Probation.** Route this persona's first three dispatched results through
+   `validator` before the lead accepts them into Portal state — tighter
+   scrutiny than an established specialist gets.
+4. **Prune.** Zero actionable results after three dispatches: stop dispatching
+   it, delete `.opencode/agent/<name>.md` and its `coordinators-local.json`
+   line, and record the dead end in memory per `.opencode/rules/memory.md`.
+   Clean removal, no trace, no cost to having tried.
+5. **Promote.** Earns trust (at least one validated hypothesis or finding):
+   hand it to `dev-lifecycle-architect` to decide whether it becomes a shared
+   `.claude/agents/<name>.md` + `.claude/coordinators.json` entry (bounty
+   specialist — synced to Claude and Codex too) or stays an OpenCode-only
+   persona like the six adapted from `oh-my-opencode-slim`. Promotion is never
+   automatic and never happens mid-hunt.
+
+Only the lead performs this; dispatched specialists still may not spawn
+children, per `.opencode/rules/team-mode.md`. This is an OpenCode-exclusive
+pilot — it is not yet part of the shared `team-mode.md`/`orchestration.md`
+rules Claude and Codex read.
+
 Read `PROGRESS.md` at resume, reconcile its next action against Portal state,
 and update it at meaningful transitions and before compaction, handoff, or yield.
 Use `bb-context assemble` with an explicit task and token budget before dispatching

@@ -37,6 +37,29 @@ credentials). Never put a password, token, or verification code in a message.
 Never put passwords, tokens, cookies, webhook URLs, unrelated PII, or raw
 private responses in an Inbox message.
 
+## Known-exploit flag
+
+Know-how for a weakness category is general; knowledge of a specific,
+already-published exploit against a specific software version is not — acting
+on it autonomously is not reversible the way testing a hypothesis is. When a
+specialist identifies an exact software+version match to a published CVE or
+public exploit, it does not run that exploit. It logs the observation and
+sends `bb_ask_operator` with `kind="known-exploit-flag"` naming the exact
+software, version, and CVE/advisory, then stops that branch and continues
+other independent work pending the operator's reply. The available knowledge
+does not by itself authorize acting on it.
+
+On an `answered` reply that authorizes exploit development, the lead
+dispatches the same vuln-class hunter already working that asset (or
+`chain-builder` if the primitive is already confirmed and this is an
+escalation), with an added instruction to load the `analyze-cve` and
+`03-exploit-development` skills for that exact CVE, build and run the
+exploit as a local-equivalent proof, and hand the result to
+`vulnerability-evaluator` for real TestRuns — same evidence bar as any other
+candidate, nothing here replaces `reporting.md`'s validation sequence. A
+`dismissed` reply means continue without building the exploit; do not retry
+the ask for the same CVE on the same asset.
+
 ## Global tester-account preference
 
 Across all programs, do not ask the operator to provide a unique tester account

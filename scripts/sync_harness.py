@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Synchronize all generated provider harnesses from .claude/."""
+"""DEPRECATED — do not run. As of 2026-10-26, .claude/, .codex/, and .opencode/
+are three independently hand-authored harnesses; none is generated from another
+(see .claude/rules/harness-integrity.md). Running this would overwrite
+hand-authored .codex/ and .opencode/ content with stale, regenerated output.
+Kept for reference only (e.g. the TOML-generation logic when hand-authoring a
+new Codex agent)."""
 
 import subprocess
 import sys

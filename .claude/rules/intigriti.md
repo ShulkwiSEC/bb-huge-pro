@@ -1,7 +1,7 @@
 # Intigriti — submission rule
 
-Applies when the active program's platform is **Intigriti**. Load the full guide
-`skills/bb-huge/references/intigriti-report-writing.md` (in your own harness) before writing, and
+Applies when the active program's platform is **Intigriti**. Load
+`references/report-style-intigriti.md` (in your own harness) before writing, and
 follow the platform-agnostic triage/verdict contract in `rules/reporting.md`.
 
 Onboarding a new Intigriti program (not submitting)? Follow
@@ -46,14 +46,15 @@ if you are Claude you are `claude`, not `codex`/`opencode`. One provider, one na
   scanner output as the report body.
 
 ## Intigriti submission fields (map the report to the form)
-- **Title:** `<Vuln type> in <component> leads to <impact>` — specific, not "XSS vulnerability".
+- **Title:** specific enough to identify the weakness, affected component, and demonstrated impact;
+  choose the wording that best fits the finding.
 - **Asset:** pick the exact in-scope asset (e.g. `developer.sbb.ch` under `*.sbb.ch`). If it isn't
   in the program's asset list, re-check scope — you may not submit it.
 - **Endpoint / component:** the exact URL or path where it manifests.
 - **Type:** closest match from Intigriti's dropdown.
 - **Severity:** justify with CVSS 3.1 (vector + score) and the concrete impact tier; do not inflate.
-- **Description:** open with Feature Context (what the feature does, who uses it, what data it handles),
-  then describe the vulnerability. This is the #1 cause of "needs more info" rejections.
+- **Description:** include Feature Context (what the feature does, who uses it, what data it handles)
+  wherever it makes the security boundary easiest to understand.
 - **PoC / Impact / Remediation:** clear reproduction from a clean state, the exact
   request/response evidence (credentials + unrelated PII redacted), the real impact on the in-scope
   asset, and a concrete fix.

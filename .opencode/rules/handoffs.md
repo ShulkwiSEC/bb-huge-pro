@@ -9,6 +9,12 @@ Every specialist returns a compact, evidence-backed handoff to the lead:
    Artifact paths must be real files under `programs/<workspace_slug>/`
    (`recon/`, `findings/`, `reports/`) — not chat transcripts or portal-only
    records. If the workspace file does not exist on disk, the handoff is rejected.
+   Write this field as observed facts only — what was done and what came back.
+   Verdict words (`likely`, `probably`, `vulnerable`, `confirmed`, and similar;
+   see `.opencode/rules/comment-checker.md` for the banned-phrase pattern this
+   reuses) belong only in the Verdict field below, never here. A conclusion
+   sitting inside Evidence gives the next reader something to anchor on before
+   they have seen the rest of the batch.
 4. **Mutation** — portal fields/status changed, or `none`; include draft and note IDs.
 5. **Verification** — how the lead can independently check the result.
 6. **Decision context** — confidence level (High/Medium/Low), any material

@@ -10,9 +10,9 @@ End-to-end pipeline for turning a terminal PoC into a report-ready embed:
 the report body. Extends the "Asciinema media workflow" section of
 `.claude/rules/reporting.md` — read that first for platform file-count/size
 limits and the filesystem-mirror naming convention. For a multi-step PoC with
-2+ frames worth showing, lay the recorded frames out in a markdown table per
-`.claude/rules/report-images.md` rule 2 instead of stacking separate embeds
-(`poc_<finding-id>_<slug>.<ext>` under `programs/<slug>/findings/`).
+multiple useful frames, choose the clearest compatible layout per
+`.claude/rules/report-images.md` rule 2. Keep the durable artifact as
+`poc_<finding-id>_<slug>.<ext>` under `programs/<slug>/findings/`.
 
 ## Prerequisites (one-time per machine)
 
@@ -63,9 +63,9 @@ the version rather than erroring.
    link from `direct_url`/`page_url` separately — the tool already orders
    them correctly for a clickable, inline-rendering image.
 6. **Verify.** A failed upload returns `{"status": "ERROR", "error": ...}`
-   instead of a broken link — if that happens, fall back to referencing the
-   local artifact path in the report body and note the upload failure in the
-   finding's notes; never leave a dead image link in a submitted report.
+   instead of a broken link — if that happens, record the upload blocker and use
+   a supported platform-native attachment path when available; never paste a local
+   filesystem path or dead image link into a submitted report.
 
 ## Example
 

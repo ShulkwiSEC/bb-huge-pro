@@ -5,9 +5,10 @@ choose work, persist inferred state, mirror portal data, or control whether a
 provider may stop. The interactive provider session owns those decisions.
 
 When creating, changing, or reviewing hooks, load
-`.claude/skills/provider-hooks/SKILL.md`. `.claude/` is the hand-authored source;
-regenerate `.codex/` and `.opencode/` after edits
-with `scripts/sync_harness.py`.
+`.claude/skills/provider-hooks/SKILL.md`. `.claude/`, `.codex/`, and `.opencode/`
+are three independently hand-authored harnesses — a hook change is authored
+three times, once per harness in its own native form, not regenerated (see
+`.claude/rules/harness-integrity.md`).
 
 ## Admission test
 
@@ -30,15 +31,13 @@ command. It reads local generated state only, fails open, and never rates a
 method on the agent's behalf. Cross-provider behavior remains enforced by the
 shared memory rule and `script-library` skill.
 
-**Structured write guard** blocks provider file-write tools from modifying:
-
-- generated `.codex/` and `.opencode/` harness files;
-- `.env` files; and
-- `secrets.md` files.
-
-The canonical `.claude/` source remains editable. Claude and Codex invoke
-their provider-aware `provider_write_guard.py` through native pre-tool hooks. The
-OpenCode plugin implements the same check directly.
+**Structured write guard** blocks provider file-write tools from modifying
+`.env` files and `secrets.md` files. All three harnesses are independently
+hand-authored (see `.claude/rules/harness-integrity.md`), so no harness
+directory is blocked — the guard's only remaining job is secrets. Claude and
+Codex invoke their own copy of `provider_write_guard.py` through native
+pre-tool hooks. The OpenCode plugin (`.opencode/plugins/bb-huge-write-guard.js`)
+implements the same secrets-only check directly, natively.
 
 The guard covers structured write tools only. It is not advertised as a shell
 sandbox; provider permissions and repository rules govern shell commands.
