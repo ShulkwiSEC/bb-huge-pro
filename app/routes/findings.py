@@ -1119,6 +1119,6 @@ def publish_exemplar(fid):
     if not success:
         flash(f"Failed to publish exemplar: {err}", "error")
     else:
-        flash(f"Sanitized blueprint published to {data.get('file_path')}! It will sync with shared agent memory.", "success")
+        flash(f"Sanitized reference exemplar published to {data.get('file_path')}! It will sync with shared agent memory.", "success")
 
     return redirect(url_for("findings.detail", fid=fid))

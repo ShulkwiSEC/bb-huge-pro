@@ -167,7 +167,7 @@ names the mandatory startup rules.
 | Routing and supervision | `.opencode/rules/orchestration.md`, `.opencode/skills/bb-huge/references/bb-orchestrator.md` |
 | Claims and parallel packets | `.opencode/rules/team-mode.md`, `.opencode/skills/bb-huge/references/bb-multiagent-orchestration.md` |
 | Evidence-backed handoffs | `.opencode/rules/handoffs.md` |
-| Memory, retrieval and lessons | `.opencode/rules/memory.md`, `.opencode/skills/bb-huge/context/MEMORY.md` |
+| Memory, retrieval and lessons | `.opencode/rules/memory.md`, `app/workspace_context/MEMORY.md` (shared) |
 | Scope/standards and eligibility | `.opencode/skills/bb-huge/references/bb-standards.md`, `.opencode/skills/bb-huge/references/bb-eligible-vulnerabilities.md` |
 | Recon and installed tools | `.opencode/skills/bb-huge/references/bb-recon.md`, `.opencode/rules/scriptkid.md`, `.opencode/skills/bb-huge/references/tool-arsenal.md` |
 | Hypothesis ranking and experiments | `.opencode/skills/bb-huge/references/hunt-engine.md`, `.opencode/skills/bb-huge/references/hypothesis-recipes.md` |
@@ -176,14 +176,13 @@ names the mandatory startup rules.
 | API/authz/full web assessments | `.opencode/skills/bb-huge/references/playbooks/README.md` |
 | Blind/asynchronous proof | `.opencode/skills/webhook-oob/SKILL.md`, `.opencode/rules/webhook-oob.md` |
 | Technical evaluation | `.opencode/rules/reporting.md`, `.opencode/skills/vulnerability-evaluation/SKILL.md`, `.opencode/skills/bb-huge/references/vulnerability-evaluation.md` |
-| Reporting and reproduction | `.opencode/skills/bb-huge/references/bb-report-templates.md`, `.opencode/skills/bb-huge/references/playbooks/confirm-and-report.md` |
+| Reporting and reproduction | `.opencode/skills/report-writing/SKILL.md`, `.opencode/skills/bb-huge/references/playbooks/confirm-and-report.md` |
 | Bugbounty.sa format and worked example | `.opencode/references/report-style-bugbountysa.txt`, `.opencode/references/report-example-bugbountysa.md` |
 | HackerOne reports and research | `.opencode/references/report-style-hackerone.md`, `.opencode/skills/bb-huge/references/hackerone-report-writing.md`, `.opencode/skills/bb-huge/references/h1-brain.md` |
 | Bugcrowd reporting | `.opencode/references/report-style-bugcrowd.md` |
-| Intigriti policy, setup and reports | `.opencode/rules/intigriti.md`, `.opencode/skills/bb-huge/references/intigriti-program-init.md`, `.opencode/skills/bb-huge/references/intigriti-report-writing.md` |
+| Intigriti policy, setup and reports | `.opencode/rules/intigriti.md`, `.opencode/skills/bb-huge/references/intigriti-program-init.md`, `.opencode/references/report-style-intigriti.md` |
 | YesWeHack reporting | `.opencode/references/report-style-yeswehack.md` |
 | Mobile, binary and source fields | `.opencode/skills/bb-huge/references/mobile-methodology.md`, `.opencode/skills/bb-huge/references/binary-analysis-methodology.md`, `.opencode/skills/bb-huge/references/source-code-audit-methodology.md` |
-| Field-specific reports | `.opencode/skills/bb-huge/references/mobile-report-templates.md`, `.opencode/skills/bb-huge/references/binary-report-templates.md`, `.opencode/skills/bb-huge/references/source-code-report-templates.md` |
 | Operator Inbox | `.opencode/rules/operator-questions.md`, `.opencode/skills/bb-huge/references/inbox.md` |
 | Provider isolation, hooks and rule precedence | `.opencode/rules/harness-integrity.md`, `.opencode/rules/hooks.md`, `.opencode/rules/rules-priority.md` |
 | Reproducible harness issues | `.opencode/rules/harness-feedback.md` |
@@ -291,6 +290,43 @@ for sibling results; use at most three workers for independent task keys with
 disjoint write paths, then collect and verify the batch. Re-call
 `bb_claim_work_item` with the same stable owner to renew
 long work; release only with that matching `claimed_by`.
+
+## Gated live roster growth (OpenCode pilot — lead only)
+
+When a hunting wave surfaces a surface or suspicion that matches no entry in
+`.opencode/coordinators.json` or `.opencode/coordinators-local.json`, the lead
+may grow the roster live, inside this session, instead of waiting for a
+`dev-lifecycle-architect` cycle:
+
+1. **Dedupe.** Compare the candidate suspicion against every existing
+   coordinator and local-persona description. A match means use the existing
+   one; discard the draft.
+2. **Draft + write to probation.** Draft the new identity's standing
+   suspicion and stage-agnostic framing, then write it to
+   `.opencode/agent/<name>.md` — the singular, sync-exempt discovery
+   directory `scripts/sync_opencode_harness.py` never touches (see
+   `documentations/system/21-opencode-persona-roster.md`) — and add a
+   provisional line to `.opencode/coordinators-local.json`. This is a real
+   file, not an in-memory draft, but it lives outside every synced/generated
+   path, so it never reaches Claude or Codex and costs nothing to remove.
+3. **Probation.** Route this persona's first three dispatched results through
+   `validator` before the lead accepts them into Portal state — tighter
+   scrutiny than an established specialist gets.
+4. **Prune.** Zero actionable results after three dispatches: stop dispatching
+   it, delete `.opencode/agent/<name>.md` and its `coordinators-local.json`
+   line, and record the dead end in memory per `.opencode/rules/memory.md`.
+   Clean removal, no trace, no cost to having tried.
+5. **Promote.** Earns trust (at least one validated hypothesis or finding):
+   hand it to `dev-lifecycle-architect` to decide whether it becomes a shared
+   `.opencode/agents/<name>.md` + `.opencode/coordinators.json` entry (bounty
+   specialist — synced to Claude and Codex too) or stays an OpenCode-only
+   persona like the six adapted from `oh-my-opencode-slim`. Promotion is never
+   automatic and never happens mid-hunt.
+
+Only the lead performs this; dispatched specialists still may not spawn
+children, per `.opencode/rules/team-mode.md`. This is an OpenCode-exclusive
+pilot — it is not yet part of the shared `team-mode.md`/`orchestration.md`
+rules Claude and Codex read.
 
 Read `PROGRESS.md` at resume, reconcile its next action against Portal state,
 and update it at meaningful transitions and before compaction, handoff, or yield.

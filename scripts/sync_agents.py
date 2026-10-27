@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compatibility entry point for the canonical one-way harness synchronizer."""
+"""DEPRECATED — do not run. See sync_harness.py's docstring: as of 2026-10-26
+the three provider harnesses are independently hand-authored, not generated."""
 
 import runpy
 from pathlib import Path

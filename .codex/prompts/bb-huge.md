@@ -158,7 +158,7 @@ names the mandatory startup rules.
 | Routing and supervision | `.codex/rules/orchestration.md`, `.codex/skills/bb-huge/references/bb-orchestrator.md` |
 | Claims and parallel packets | `.codex/rules/team-mode.md`, `.codex/skills/bb-huge/references/bb-multiagent-orchestration.md` |
 | Evidence-backed handoffs | `.codex/rules/handoffs.md` |
-| Memory, retrieval and lessons | `.codex/rules/memory.md`, `.codex/skills/bb-huge/context/MEMORY.md` |
+| Memory, retrieval and lessons | `.codex/rules/memory.md`, `app/workspace_context/MEMORY.md` (shared) |
 | Scope/standards and eligibility | `.codex/skills/bb-huge/references/bb-standards.md`, `.codex/skills/bb-huge/references/bb-eligible-vulnerabilities.md` |
 | Recon and installed tools | `.codex/skills/bb-huge/references/bb-recon.md`, `.codex/rules/scriptkid.md`, `.codex/skills/bb-huge/references/tool-arsenal.md` |
 | Hypothesis ranking and experiments | `.codex/skills/bb-huge/references/hunt-engine.md`, `.codex/skills/bb-huge/references/hypothesis-recipes.md` |
@@ -167,14 +167,13 @@ names the mandatory startup rules.
 | API/authz/full web assessments | `.codex/skills/bb-huge/references/playbooks/README.md` |
 | Blind/asynchronous proof | `.codex/skills/webhook-oob/SKILL.md`, `.codex/rules/webhook-oob.md` |
 | Technical evaluation | `.codex/rules/reporting.md`, `.codex/skills/vulnerability-evaluation/SKILL.md`, `.codex/skills/bb-huge/references/vulnerability-evaluation.md` |
-| Reporting and reproduction | `.codex/skills/bb-huge/references/bb-report-templates.md`, `.codex/skills/bb-huge/references/playbooks/confirm-and-report.md` |
+| Reporting and reproduction | `.codex/skills/report-writing/SKILL.md`, `.codex/skills/bb-huge/references/playbooks/confirm-and-report.md` |
 | Bugbounty.sa format and worked example | `.codex/references/report-style-bugbountysa.txt`, `.codex/references/report-example-bugbountysa.md` |
 | HackerOne reports and research | `.codex/references/report-style-hackerone.md`, `.codex/skills/bb-huge/references/hackerone-report-writing.md`, `.codex/skills/bb-huge/references/h1-brain.md` |
 | Bugcrowd reporting | `.codex/references/report-style-bugcrowd.md` |
-| Intigriti policy, setup and reports | `.codex/rules/intigriti.md`, `.codex/skills/bb-huge/references/intigriti-program-init.md`, `.codex/skills/bb-huge/references/intigriti-report-writing.md` |
+| Intigriti policy, setup and reports | `.codex/rules/intigriti.md`, `.codex/skills/bb-huge/references/intigriti-program-init.md`, `.codex/references/report-style-intigriti.md` |
 | YesWeHack reporting | `.codex/references/report-style-yeswehack.md` |
 | Mobile, binary and source fields | `.codex/skills/bb-huge/references/mobile-methodology.md`, `.codex/skills/bb-huge/references/binary-analysis-methodology.md`, `.codex/skills/bb-huge/references/source-code-audit-methodology.md` |
-| Field-specific reports | `.codex/skills/bb-huge/references/mobile-report-templates.md`, `.codex/skills/bb-huge/references/binary-report-templates.md`, `.codex/skills/bb-huge/references/source-code-report-templates.md` |
 | Operator Inbox | `.codex/rules/operator-questions.md`, `.codex/skills/bb-huge/references/inbox.md` |
 | Provider isolation, hooks and rule precedence | `.codex/rules/harness-integrity.md`, `.codex/rules/hooks.md`, `.codex/rules/rules-priority.md` |
 | Reproducible harness issues | `.codex/rules/harness-feedback.md` |

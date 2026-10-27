@@ -230,7 +230,9 @@ Cookie: session=secretcookie123
             self.assertIn("<REDACTED_SESSION_COOKIES>", blueprint)
             self.assertNotIn("victim.john@acme.com", blueprint)
             self.assertIn("<redacted-user@example.com>", blueprint)
-            self.assertIn("## Structural Blueprint Template", blueprint)
+            self.assertIn("# Report Exemplar:", blueprint)
+            self.assertIn("Reference only", blueprint)
+            self.assertNotIn("Structural Blueprint Template", blueprint)
 
     def test_publish_requires_five_stars_and_marks_only_five_star_ratings(self):
         self.client.post(

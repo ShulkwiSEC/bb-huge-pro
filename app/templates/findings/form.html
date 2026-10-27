@@ -217,7 +217,7 @@
         <label for="report_markdown">Report (Markdown) *</label>
         <textarea id="report_markdown" name="report_markdown" required>{{ report_markdown_value or '' }}</textarea>
         <div class="tiny" style="margin-top:4px;color:var(--muted)">
-          Saved as this finding's report file in the program workspace (<code>findings/{{ finding.report_path.split('/')[-1] if finding and finding.report_path else '...' }}</code>) — the same file agents read and write. Include your own <code>&num; Title</code> heading plus Feature Context, PoC, Impact, and Remediation sections.
+          Saved as this finding's report file in the program workspace (<code>findings/{{ finding.report_path.split('/')[-1] if finding and finding.report_path else '...' }}</code>) — the same file agents read and write. Choose the report structure that best explains the finding; the lifecycle checks evidence coverage, not section names or order.
         </div>
         {% if report_path_error %}
         <div class="tiny" style="margin-top:4px;color:var(--danger,#e5484d)">{{ report_path_error }}</div>

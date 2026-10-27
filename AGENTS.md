@@ -6,9 +6,10 @@ active provider rules that govern the task; do not bulk-read unrelated rules or
 re-read instructions already present in the provider prompt. Harness changes
 must read every rule they modify or depend on.
 
-`.claude/` is the only hand-authored harness source. Never edit generated
-`.codex/{rules,agents,skills}` or `.opencode/{rules,agents}` directly; change
-`.claude/` and run `scripts/sync_harness.py` to regenerate all provider adapters.
+`.claude/`, `.codex/`, and `.opencode/` are three independently hand-authored
+harnesses — none generated from another. A cross-cutting change (a rule, a
+specialist, a hook) is authored three times, once per harness, in that
+harness's own native format; see `.claude/rules/harness-integrity.md`.
 
 The interactive provider session owns reasoning. `mcp_server.py` is only the
 stdio-to-REST bridge, `app/routes/api.py` owns API behavior, portal records are

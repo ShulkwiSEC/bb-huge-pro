@@ -3,7 +3,7 @@
     <div>
       <span class="panel-kicker">Quality & Preference</span>
       <h2>Report Star Ratings & Feedback</h2>
-      <p>Rate the report draft to guide future autonomous reports. 5-star reports can be published as anonymized style blueprints to shared agent memory.</p>
+      <p>Rate the report draft to guide future autonomous reports. 5-star reports can be published as anonymized reference exemplars without turning their structure into a template.</p>
     </div>
     <span class="panel-count">{{ finding.ratings|length }} review(s)</span>
   </div>
@@ -49,8 +49,8 @@
               </span>
               {% else %}
               <form method="POST" action="{{ url_for('findings.publish_exemplar', fid=finding.id) }}" style="margin: 0;">
-                <button type="submit" class="btn btn-sm btn-ghost" style="color: #f59e0b; border-color: #f59e0b;" onclick="return confirm('Sanitize and publish this 5-star report as an anonymized style blueprint to .claude/agent-memory/report-writer/?')">
-                  ★ Publish as Shared Exemplar Blueprint
+                <button type="submit" class="btn btn-sm btn-ghost" style="color: #f59e0b; border-color: #f59e0b;" onclick="return confirm('Sanitize and publish this 5-star report as an anonymized reference exemplar to .claude/agent-memory/report-writer/?')">
+                  ★ Publish as Shared Exemplar
                 </button>
               </form>
               {% endif %}

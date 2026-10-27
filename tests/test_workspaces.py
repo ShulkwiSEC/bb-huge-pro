@@ -13,11 +13,10 @@ class WorkspaceTests(unittest.TestCase):
         root = Path(self.tmpdir.name)
         (root / ".claude").mkdir()
         project = Path(__file__).resolve().parents[1]
-        shutil.copytree(
-            project / ".claude" / "skills" / "bb-huge" / "context",
-            root / ".claude" / "skills" / "bb-huge" / "context",
-            dirs_exist_ok=True,
-        )
+        # app.workspaces._context_source_dir resolves app/workspace_context/
+        # relative to the real app/workspaces.py module, not HARNESS_ROOT, so
+        # no fixture copy is needed for it — only provider-contexts is used
+        # via HARNESS_ROOT below.
         shutil.copytree(
             project / ".claude" / "provider-contexts",
             root / ".claude" / "provider-contexts",
@@ -261,9 +260,10 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("bb-huge:managed-agent-bootstrap", (workspace / "AGENTS.md").read_text())
         self.assertFalse((workspace / "COPILOT.md").exists())
         self.assertTrue((workspace / "agent-modules").is_symlink())
+        # Shared, not HARNESS_ROOT-relative — see app/workspace_context/README.md.
         self.assertEqual(
             (workspace / "agent-modules").resolve(),
-            self.root / ".claude" / "skills" / "bb-huge" / "context",
+            Path(__file__).resolve().parents[1] / "app" / "workspace_context",
         )
         manifest = json.loads((workspace / ".agent-context-manifest.json").read_text())
         self.assertEqual(manifest["version"], "3.0")

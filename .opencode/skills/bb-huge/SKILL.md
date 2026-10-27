@@ -82,7 +82,7 @@ until the current evaluation/profile and program rules support it.
 | Mobile/binary/source | matching `*-methodology.md` |
 | Reporting | platform report reference + templates |
 | Parallel branches | `references/bb-multiagent-orchestration.md` |
-| Reusable knowledge | `context/MEMORY.md` |
+| Reusable knowledge | `app/workspace_context/MEMORY.md` (shared, not this harness's own) |
 | Memory-first lookup | `.opencode/rules/memory.md` |
 | Harness improvement feedback | `.opencode/rules/harness-feedback.md` |
 

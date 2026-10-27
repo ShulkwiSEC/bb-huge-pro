@@ -4,7 +4,7 @@ Full reference of vulnerability classes accepted in bug bounty programs,
 with CWE mappings, typical severity, impact description, and quick triage notes.
 
 > Referenced by: `bb-orchestrator.md`, `bb-standards.md`
-> Mentions: `bb-recon.md` (for discovery vectors), `bb-report-templates.md` (for writing up)
+> Mentions: `bb-recon.md` (for discovery vectors), `report-writing/SKILL.md` (for writing up)
 
 ---
 

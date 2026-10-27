@@ -47,11 +47,9 @@ class InspectivSyncTest(unittest.TestCase):
         root = Path(self.tmpdir.name)
         (root / ".claude").mkdir()
         project = Path(__file__).resolve().parents[1]
-        shutil.copytree(
-            project / ".claude" / "skills" / "bb-huge" / "context",
-            root / ".claude" / "skills" / "bb-huge" / "context",
-            dirs_exist_ok=True,
-        )
+        # app.workspaces._context_source_dir resolves app/workspace_context/
+        # relative to the real app/workspaces.py module, not HARNESS_ROOT, so
+        # no fixture copy is needed for it.
         shutil.copytree(
             project / ".claude" / "provider-contexts",
             root / ".claude" / "provider-contexts",

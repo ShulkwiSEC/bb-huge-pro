@@ -1,6 +1,6 @@
 # bbhunt — Working Rules
 
-This harness is optimized for battlefield use: one mission, one scope, one proof path, and clean handoff. The source-of-truth remains `.claude/`; `.codex/` and `.opencode/` are generated from it.
+This harness is optimized for battlefield use: one mission, one scope, one proof path, and clean handoff. `.claude/`, `.codex/`, and `.opencode/` are three independently hand-authored harnesses, none generated from another (see `.claude/rules/harness-integrity.md`).
 
 ## Platforms & report style
 Pick style by where the report goes (full routing list in `.claude/rules/reporting.md`):

@@ -21,6 +21,14 @@ This applies on HackerOne, Bugcrowd, Intigriti, YesWeHack, and HackenProof.
 **Not Bugbounty.sa** — its Quill editor has no embedded-image support at all;
 keep using the PNG/JPEG/PDF `--attach` flow there instead (see `reporting.md`).
 
+Paste the `markdown` field byte-for-byte; never retype or reassemble it by
+hand, even to change the alt text — a hand-rebuilt `[![alt](url)](page_url)`
+is one dropped bracket away from rendering as a broken image followed by a
+literal `](url)` in the body (observed in practice: a rewrite that wanted a
+more descriptive caption dropped the leading `[` and shipped broken
+markdown). To change the caption, call `postimages_upload` again with a
+different `alt_text` and use that call's returned `markdown` instead.
+
 HackenProof's own editor also supports pasting an image directly into the body
 from the clipboard/file manager, as an alternative to a hosted link. Default to
 the `postimages_upload` markdown link there anyway — a `postimg.cc` link renders
@@ -39,28 +47,18 @@ The artifact still gets written to the filesystem mirror
 is the source the upload reads from and the durable copy on disk; it is never what
 gets pasted into the report body.
 
-## 2. Two or more related images in one step/category → a markdown table
+## 2. Choose the layout that explains the evidence
 
-A single image gets a single embed. Once a step or finding category needs **more
-than one** image side by side (before/after, a multi-step attack chain, step 1
-through N of a PoC), lay them out in a markdown table instead of stacking separate
-embeds — it reads as a sequence, not a scattered image dump:
+A single embed, chronological sequence, comparison table, tab group, or captioned
+gallery may all be correct. Use the relationship between the artifacts and the
+destination renderer to choose. Tables are useful for compact before/after evidence
+on platforms that support them; sequential embeds are often clearer for an attack
+flow; bb-huge-only tabs are available through the creative-Markdown guide. Caption
+each artifact so it remains understandable outside the surrounding prose.
 
-```markdown
-| Step 1: Intercepting Password Reset | Step 2: Running Brute Force Attack |
-| :---: | :---: |
-| ![Step 1: Intercepted HTTP Reset Request with target email](https://i.postimg.cc/.../ato_01_request_intercept.png) | ![Step 2: Burp Suite Intruder running 0000-9999 OTP brute force](https://i.postimg.cc/.../ato_02_intruder_attack.png) |
-| **Step 3: Capturing Valid 200 OK Response** | **Step 4: Accessing Victim Dashboard (Compromised)** |
-| ![Step 3: Successful HTTP 200 response revealing session token](https://i.postimg.cc/.../ato_03_success_token.png) | ![Step 4: Browser view of the victim account profile page](https://i.postimg.cc/.../ato_04_account_takeover.png) |
-```
-
-Every cell's image URL is a `postimages_upload` `direct_url` (or the full
-`[![alt](direct_url)](page_url)` markdown) — the table is a layout wrapper around
-rule 1, not a substitute for it. Caption every cell (bold text row above, or the
-alt text) so the table reads standalone without the surrounding prose. This table
-layout is HackerOne/Bugcrowd/Intigriti/YesWeHack/HackenProof only — Bugbounty.sa's editor has
-no table support either (per `reporting.md`), so a multi-step PoC there stays as
-separate numbered PNG/JPEG attachments.
+Bugbounty.sa supports none of these inline layouts. Keep its evidence as separate,
+clearly named PNG/JPEG/PDF attachments under the parser/field contract in
+`reporting.md`.
 
 ## 3. No report ships without images
 
@@ -81,8 +79,8 @@ would explain something faster than another sentence would — not only the sing
 - **PoC / reproduction** — every state-changing step that has a visible result.
 - **Impact overview** — the end state an attacker reaches (victim's dashboard,
   the leaked data, the escalated role) framed as the payoff, not just the request.
-- **Before/after comparisons** — the authorized vs. unauthorized state, side by
-  side (rule 2's table layout).
+- **Before/after comparisons** — the authorized vs. unauthorized state in a layout
+  chosen under rule 2.
 - **Tool output that is naturally visual** — Burp Intruder/Repeater panels, browser
   DevTools, a terminal recording frame — over a copy-pasted text transcript, when
   both are available.

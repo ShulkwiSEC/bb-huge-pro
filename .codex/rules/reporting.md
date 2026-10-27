@@ -45,9 +45,9 @@ use local equivalence and the smallest program-authorized production check. Exte
 submission and follow-up remain operator-only.
 
 **Images are mandatory, not optional — see `.codex/rules/report-images.md`.** Every
-report embeds images via the `postimages` MCP (never a local path), uses a markdown
-table for 2+ related images, and ships with at least one image. Read that file
-before writing the PoC/Impact sections. `postimages_upload` is one tool regardless
+report embeds images via the `postimages` MCP (never a local path), presents related
+images in a renderer-compatible layout chosen for the finding, and ships with at least one image. Read that file
+before finalizing the report's evidence presentation. `postimages_upload` is one tool regardless
 of which vendor serves a given upload (postimages.cc, or its automatic fallback) —
 never branch on vendor; call the tool once and use whatever `markdown` it returns.
 
@@ -107,16 +107,17 @@ Before testing or writing, read:
 - The program's `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `scope.yaml`, policy,
   rewards, and other local program documents.
 - `bb_get_program_brief` and the complete finding, notes, artifacts, and linked work.
-- The platform reference selected by the program documents:
+- `.codex/skills/report-writing/references/creative-markdown.md`, the one adaptive
+  Markdown guide used for every report.
+- The platform requirements reference selected by the program documents:
   - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
     the `bbsa` CLI convert, or format by hand in the web editor):
-    `.codex/references/report-style-bugbountysa.txt` for the format rules, and
-    `.codex/references/report-example-bugbountysa.md` — the gold-standard worked
-    report to read and write yours to match.
+    `.codex/references/report-style-bugbountysa.txt` for the parser and field rules.
   - HackerOne: `.codex/references/report-style-hackerone.md`
   - Bugcrowd: `.codex/references/report-style-bugcrowd.md`
+  - Immunefi: `.codex/references/report-style-immunefi.md`
   - Intigriti: `.codex/rules/intigriti.md` +
-    `.codex/skills/bb-huge/references/intigriti-report-writing.md`
+    `.codex/references/report-style-intigriti.md`
   - YesWeHack: `.codex/references/report-style-yeswehack.md` (plus the official
     `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
   - Inspectiv: `.codex/references/report-style-inspectiv.md` (Markdown supported;
@@ -126,23 +127,45 @@ Before testing or writing, read:
     only — no submission API/MCP, web-dashboard-only, operator-pasted)
   - Other platforms: use a matching local `memory/platforms/` reference. If none
     exists, read the platform's official current reporting documentation and the
-    program policy before choosing a format. Never guess from a generic template.
+    program policy before choosing a format. Never guess platform requirements.
 
 The program documents override generic platform conventions. A `private` platform
 value does not override explicit evidence that the program is hosted elsewhere.
 
-## Feature Context (mandatory — all platforms)
+## Feature and security context (mandatory — all platforms)
 
-Every report MUST open with a Feature Context paragraph before vulnerability details.
-This is the #1 cause of triage rejections and "needs more info" responses. Include:
+Every report must give enough context for the violated boundary to make sense. Include:
 
 1. **What** the feature/endpoint does (user-facing purpose)
 2. **Who** uses it (role: admin, customer, API consumer, public)
 3. **What data** it handles (PII, financial, internal, public)
 4. **Auth state** (public, authenticated, role-gated)
 
-Place this as the first paragraph of Summary/Description on every platform.
-~30 words that eliminate the most common triage rejection.
+Place it wherever it best supports this finding's explanation. No heading, paragraph
+position, or section order is required.
+
+## Prose quality (mandatory — before any report is considered done)
+
+A report that reads as AI-written loses credibility with a human triager
+before they've even evaluated the technical claim. Before a draft is
+submitted for the core evaluation gate, run its prose (not code blocks,
+commands, paths, or identifiers) through the `humanizer` skill
+(`.agents/skills/humanizer/SKILL.md`) — load it explicitly and apply it in
+file mode against the draft. For a second, independent check on
+particularly important reports, the `stop-slop` skill's scoring rubric
+(directness/rhythm/trust/authenticity/density, out of 50) is a useful
+cross-check; a score under 35 means revise again. This is a formatting-and-
+prose pass only — it must never add, drop, or soften a technical claim, a
+number, or a piece of evidence; if a sentence needs a fact it doesn't have,
+fix the fact, don't paper over it with smoother wording.
+
+Separately, write for a reader outside this system. Never let a report body
+mention this harness's own tool names (`bb_create_finding_path`,
+`vuln-eval-2`, `mcp__bb-huge__...`), internal file paths (`.codex/...`,
+`programs/<slug>/...`), or portal-only bookkeeping (a finding/evaluation ID,
+"the evaluator classified this as..."). A triager reading the report has
+never heard of any of it; describe the target and the exploit the way the
+platform's own UI would, not the way this harness tracks it internally.
 
 ## Validation before prose
 
@@ -201,11 +224,11 @@ Place this as the first paragraph of Summary/Description on every platform.
   bbsa can set the platform severity badge.
 
 For a confirmed finding, `title` and the `report_path` file content must be
-copy-ready for the chosen platform. That file includes summary, affected asset,
-severity justification, reproduction, proof, concrete impact, and remediation in
-that platform's syntax, plus the exact standalone PoC steps and evidence for
-future re-testing. Use one root-cause vulnerability per report and only claims
-supported by evidence.
+copy-ready for the chosen platform. In the writer's chosen structure, that file
+must preserve the affected asset, feature/security context, severity justification,
+reproduction, proof, concrete impact, remediation, and exact standalone PoC evidence
+needed for future re-testing. Use one root-cause vulnerability per report and only
+claims supported by evidence.
 
 ## Reproduction artifact (field-aware)
 
@@ -216,22 +239,66 @@ a captured exposure, device/build run, debugger trace, runtime proof, or source/
 An exact `.http` request transcript is useful HTTP evidence, but is not a universal
 requirement and does not replace the profile's decisive control and consequence proof.
 
-- For HTTP/executable profiles, write `poc_<finding-id>_<slug>.py` (preferred; `requests`-only stdlib+requests,
-  no exotic deps) or `poc_<finding-id>_<slug>.sh` (curl) that reproduces the bug
-  end-to-end from env vars (`TARGET`, `ATTACKER_TOKEN`, etc.), prints each step,
-  asserts the vulnerable condition, and exits 0 on reproduced / non-zero otherwise.
-- Actually execute it against the in-scope target to confirm it reproduces before
-  marking confirmed; paste its real output into the report's Steps/PoC section.
-- Store the script path + run command + observed output in the `report_path`
-  file's PoC section and attach/upload the script file so the operator and
-  triager can rerun it.
+**Two principles govern every artifact below, regardless of profile:**
 
-## White-box / source-code findings — mandatory fields
+1. **Capture the impact, not just the trigger.** A request that fires the bug
+   proves the mechanism; it doesn't by itself prove what the attacker gets.
+   Capture the actual outcome — an account takeover's evidence is the
+   attacker viewing the victim's authenticated session inside the real app,
+   not just the stolen token in a header; a privilege escalation's evidence
+   is the UI reflecting the new privilege, not just a `200 OK`. Ask "what
+   does the attacker now have?" and capture that state, whatever the finding
+   is.
+2. **Minimum tooling a triager can actually redo.** Use the fewest tools
+   genuinely needed to show that impact — a PoC script, a real agent-driven
+   browser (`claude-in-chrome`/`cloakbrowser`), `asciinema`+`agg` for
+   terminal capture. Don't build a PoC around a tool no agent session can
+   drive (a proxy tool like Burp, for instance) — it can't be reproduced by
+   the next agent or redone easily by a triager, which defeats the point of
+   a reproduction artifact. Remediation evidence has no fixed format; pick
+   whatever's clearest for that specific bug.
+
+See `.codex/skills/bb-huge/references/poc-capture-by-class.md` for 30 worked
+examples of what to automate and what to capture, by vulnerability class.
+
+- For HTTP/executable profiles, write `poc_<finding-id>_<slug>.<ext>` that
+  reproduces the bug end-to-end from env vars (`TARGET`, `ATTACKER_TOKEN`,
+  etc.), prints each step, asserts the vulnerable condition, and exits 0 on
+  reproduced / non-zero otherwise. Python (`requests`-only stdlib+requests,
+  no exotic deps) or shell (curl) are the defaults and cover most HTTP PoCs,
+  but the language is not fixed — use whatever is actually installed on the
+  device and genuinely fits the exploit (JavaScript/TypeScript for a
+  browser-console or Node-driven PoC, Java/C#/C for a native-client protocol
+  the target speaks, etc.). Prefer a language from the common set
+  (Python/JavaScript/TypeScript/Java/C/C#) over an exotic one when more than
+  one would work equally well, since that's what the next person rerunning
+  it is likeliest to already have.
+- Actually execute it against the in-scope target to confirm it reproduces before
+  marking confirmed; place its real output wherever the report explains reproduction.
+- Store the script path + run command + observed output in the `report_path`
+  file and attach/upload the script file so the operator and
+  triager can rerun it. On a platform that accepts the script as a file
+  attachment (HackerOne, Bugcrowd, Intigriti, YesWeHack, HackenProof), don't
+  leave it as something the triager has to go find — put a prominent,
+  unmissable call-out in the body itself naming the exact attached filename
+  right where the reproduction steps reference it (e.g. "**PoC script:**
+  `poc_30_x.py` — attached to this report, see Attachments below"), not just
+  a passing mention. Bugbounty.sa doesn't accept `.py`/`.txt` attachments at
+  all, so there the full script goes inline as a fenced code block in the
+  body instead (already required above) — no separate call-out needed since
+  the code itself is right there.
+- For a UI/browser-driven exploit where the script above isn't the actual
+  reproduction mechanism (DOM XSS, a multi-step UI flow, CSRF/clickjacking,
+  an OAuth redirect chain), drive a real browser through it and capture the
+  result per `.codex/skills/browser-poc/SKILL.md` — a static screenshot,
+  GIF, or short video of the actual exploit firing, not a narrated
+  description of what it would look like.
+
+## White-box / source-code findings — required facts
 
 Every white-box (`SOURCE_CODE` profile, or any finding whose primary evidence is
-reading a repo rather than live traffic) report must state these fields explicitly,
-in addition to the normal report body — do not bury them in prose where a triager
-or the lead has to dig for them:
+reading a repo rather than live traffic) report must make these facts easy to find
+in whatever structure best explains the issue:
 
 1. **Vulnerable component** — the exact repo/package/binary (e.g.
    `github.com/bigcommerce/stencil-cli`), not just "the theme" or "the SDK".

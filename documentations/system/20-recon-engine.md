@@ -21,12 +21,17 @@ with every AI provider unreachable; `tests/test_recon_pipeline.py::test_no_ai_en
 proves this by stripping `OPENAI_*`/`ANTHROPIC_*`/`GEMINI_*` env vars and running
 all five stages to completion. AI is restricted to two decoupled, on-demand
 helpers that are never on the critical path: (1) `bb recon query` — a thin
-`graphify query` wrapper, no pipeline state footprint at all — and (2) an
-optional Stage-4b JS-candidate triage side-channel that, if it ever runs, reads
-only the already-`completed` `js-findings.jsonl` and writes to a separate
-`js-findings.ai-triage.jsonl`; it cannot change a stage's status, a run's
-status, or the resume cursor. Neither helper is implemented as scheduled work —
-they are user-triggered, and the deterministic backbone ships without them.
+`graphify query` wrapper, no pipeline state footprint at all — and (2) a
+Stage-4b JS-candidate triage side-channel, dispatched as the `js-recon-hunter`
+specialist (see "Start from the pipeline's own JS stage" in
+`.claude/agents/js-recon-hunter.md`): it reads only the already-`completed`
+`js-findings.jsonl` as its starting inventory, then runs its own deeper,
+user-triggered passes (historical JS via Wayback/`waymore`, beautified
+extraction, browser-rendered JIT/chunk discovery) and persists results through
+the normal Portal path (`bb_log_observation`/`bb_add_endpoint`/etc.), not a
+pipeline-owned output file — it cannot change a stage's status, a run's
+status, or the resume cursor. Neither helper is scheduled work; both are
+user-triggered, and the deterministic backbone ships without them.
 
 ## Module layout
 

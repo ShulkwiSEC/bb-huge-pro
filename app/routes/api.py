@@ -871,7 +871,7 @@ def create_finding_rating(fid):
     if stars == 5:
         response_data["exemplar_eligible"] = True
         response_data["publish_hint"] = (
-            f"Report rated 5 stars! You can publish a sanitized blueprint to shared agent memory using "
+            f"Report rated 5 stars! You can publish a sanitized reference exemplar to shared agent memory using "
             f"POST /api/v1/findings/{finding.id}/publish-exemplar"
         )
 
@@ -971,7 +971,7 @@ def get_report_exemplar(fid):
 @api_bp.post("/findings/<int:fid>/publish-exemplar")
 @api_key_required
 def publish_finding_exemplar(fid):
-    """Operator approval endpoint: sanitizes a 5-star report into a blueprint
+    """Operator approval endpoint: sanitizes a 5-star report into a reference exemplar
     and publishes it to .claude/agent-memory/report-writer/."""
     success, err, data = report_intelligence.publish_finding_as_memory_exemplar(fid)
     if not success:

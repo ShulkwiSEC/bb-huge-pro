@@ -31,9 +31,12 @@ flowchart TD
 - Treat the current worktree as authoritative. Preserve unrelated edits and do
   not commit, push, submit, install global software, contact targets, or mutate
   live bounty records without explicit operator authorization.
-- `.claude/` is the hand-authored source for shared rules, agents, skills,
-  references, and hooks. Change it, then run `python3 scripts/sync_harness.py`.
-  Never edit generated `.codex/{rules,agents,skills}` directly.
+- `.claude/`, `.codex/`, and `.opencode/` are three independently hand-authored
+  harnesses — none generated from another (see
+  `.claude/rules/harness-integrity.md`). A shared rule/agent/skill/reference/
+  hook change touching other providers too must be hand-applied to each
+  harness's own tree, in its own native format; `scripts/sync_*_harness.py`
+  are deprecated and must not be run.
 - Codex-only reusable prompts belong in `.codex/prompts/`; activate them with
   `python3 scripts/install_codex_prompts.py`.
 - A change is incomplete until a runnable check proves the intended behavior.
@@ -91,8 +94,9 @@ When `DRY_RUN=1`, output the diagnosis and plan now, then stop.
 1. Apply the smallest root-cause change with `apply_patch`.
 2. Preserve user edits and keep secrets, credentials, private responses, and PII
    out of prompts, logs, tests, and memory.
-3. For shared harness content, edit `.claude/` and regenerate both providers with
-   `python3 scripts/sync_harness.py`.
+3. For shared harness content, hand-apply the equivalent change to `.claude/`
+   and `.opencode/` too, each in its own native format; verify each copy
+   parses/reads correctly for its own provider.
 4. For a new Codex prompt, edit `.codex/prompts/<name>.md` and run
    `python3 scripts/install_codex_prompts.py`.
 5. Add one focused regression check for non-trivial logic. Do not add a framework
@@ -108,10 +112,9 @@ next candidate and finish the selected improvement.
 Evaluate against evidence, not intent.
 
 1. Run the focused behavioral check that failed before the change.
-2. Run provider parity when shared harness content changed:
+2. Run the harness parity tests when shared harness content changed:
    ```bash
-   python3 scripts/sync_codex_harness.py --check
-   python3 scripts/sync_opencode_harness.py --check
+   python3 -m unittest tests.test_harness_parity -v
    ```
 3. Run the smallest relevant test suite in `.venv`; use a live bounded acceptance
    test only when unit or structural checks cannot prove runtime discovery.

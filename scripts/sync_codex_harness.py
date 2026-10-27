@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Regenerate Codex rules, skills, and native agent-role config.
+"""DEPRECATED — do not run. As of 2026-10-26, .codex/ is hand-authored
+independently of .claude/, not generated from it (see
+.claude/rules/harness-integrity.md). Running this would overwrite
+hand-authored .codex/ content with stale, regenerated output. Kept for
+reference only (e.g. the TOML-generation recipe when hand-authoring a new
+Codex agent).
+
+Original docstring, describing the now-abandoned generation model, preserved
+below for that reference value:
+
+Regenerate Codex rules, skills, and native agent-role config.
 
 Why a copy instead of a symlink: a symlink makes .codex/rules/orchestration.md
 and .claude/rules/orchestration.md the same bytes — including any literal
