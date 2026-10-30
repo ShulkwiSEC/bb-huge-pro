@@ -92,6 +92,17 @@ class ProgramsPageTests(unittest.TestCase):
         finally:
             event.remove(engine, "before_cursor_execute", capture)
 
+    def test_dashboard_allows_mobile_page_scrolling(self):
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(b"fonts.googleapis.com", page.data)
+        self.assertIn(b'<script defer src="https://cdn.jsdelivr.net/npm/chart.js', page.data)
+        self.assertIn(b"@media (max-width: 860px)", page.data)
+        self.assertIn(b".dash-container-viewport", page.data)
+        self.assertIn(b"overflow-y: auto !important", page.data)
+        self.assertIn(b".dashboard-section-grid", page.data)
+        self.assertIn(b".scrollable-list-container", page.data)
+
     def test_api_stats_aggregates_in_one_query_with_field_filter(self):
         from sqlalchemy import event
         with self.app.app_context():
