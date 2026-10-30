@@ -52,6 +52,14 @@ class ProgramsPageTests(unittest.TestCase):
         self.assertNotIn(b"Atlas <Cloud>", page.data)
         self.assertEqual(page.data.count(b'<a class="program-row'), 3)
         self.assertEqual(page.data.count(b'<section class="programs-platform"'), 2)
+        css = (Path(__file__).parents[1] / "app/static/css/programs.css").read_text()
+        self.assertIn("padding-bottom: max(88px, env(safe-area-inset-bottom))", css)
+        detail = self.client.get("/programs/1")
+        self.assertEqual(detail.status_code, 200)
+        self.assertIn(b'class="container program-detail-page"', detail.data)
+        self.assertIn(b"scroll-snap-type: x proximity", detail.data)
+        self.assertIn(b'<h1 class="prog-name">', detail.data)
+        self.assertIn(b'class="prog-action-icon"', detail.data)
 
     def test_portfolio_query_count_does_not_grow_with_programs(self):
         from sqlalchemy import event
@@ -102,6 +110,36 @@ class ProgramsPageTests(unittest.TestCase):
         self.assertIn(b"overflow-y: auto !important", page.data)
         self.assertIn(b".dashboard-section-grid", page.data)
         self.assertIn(b".scrollable-list-container", page.data)
+        self.assertIn(b'viewport-fit=cover', page.data)
+        self.assertIn(b'aria-label="Search findings and targets"', page.data)
+        self.assertIn(b'@media (max-width: 359px)', page.data)
+        self.assertIn(b'.fab {', page.data)
+
+    def test_templates_auto_reload_without_service_restart(self):
+        self.assertTrue(self.app.config["TEMPLATES_AUTO_RELOAD"])
+        self.assertTrue(self.app.jinja_env.auto_reload)
+        self.assertEqual(self.app.config["SEND_FILE_MAX_AGE_DEFAULT"], 0)
+
+        from run import app as served_app
+        self.assertTrue(served_app.config["TEMPLATES_AUTO_RELOAD"])
+        self.assertTrue(served_app.jinja_env.auto_reload)
+        self.assertEqual(served_app.config["SEND_FILE_MAX_AGE_DEFAULT"], 0)
+
+        static_response = self.client.get("/static/css/programs.css")
+        self.assertEqual(static_response.status_code, 200)
+        self.assertEqual(static_response.cache_control.max_age, 0)
+        static_response.close()
+
+    def test_shared_buttons_have_responsive_interaction_states(self):
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b".btn:focus-visible", page.data)
+        self.assertIn(b'.btn:disabled, .btn[aria-disabled="true"]', page.data)
+        self.assertIn(b"@media (pointer: coarse)", page.data)
+        self.assertIn(b".btn-sm { min-height: 40px; }", page.data)
+        self.assertIn(b"@media (prefers-reduced-motion: reduce)", page.data)
+        self.assertIn(b'class="btn btn-primary btn-new-finding"', page.data)
+        self.assertNotIn(b"btn-cta-primary", page.data)
 
     def test_api_stats_aggregates_in_one_query_with_field_filter(self):
         from sqlalchemy import event

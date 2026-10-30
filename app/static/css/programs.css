@@ -111,13 +111,42 @@ input[type="search"]::-webkit-search-cancel-button { cursor: pointer; filter: in
 }
 
 @media (max-width: 560px) {
-  .programs-page .page-header { align-items: center; }
+  .programs-page { padding-bottom: max(88px, env(safe-area-inset-bottom)); }
+  .programs-page .page-header { align-items: stretch; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+  .programs-page .page-title { font-size: 24px; }
+  .programs-intro { max-width: 32ch; font-size: 12px; line-height: 1.5; }
+  .program-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-left: 0; }
+  .program-add .inline-sync { display: contents !important; }
+  .program-add .btn { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 10px 8px; font-size: 11px; }
   .programs-controls { grid-template-columns: 1fr 1fr; }
-  .programs-subbar { align-items: flex-start; flex-direction: column; gap: 8px; }
-  .programs-filters { width: 100%; }
+  .programs-controls label > span:first-child { margin-bottom: 5px; }
+  .programs-controls input,
+  .programs-controls select { height: 44px; font-size: 16px; }
+  .programs-controls select { font-size: 13px; }
+  .search-input kbd { display: none; }
+  .programs-subbar { align-items: stretch; flex-direction: column; gap: 8px; margin: 12px 0 18px; padding-bottom: 10px; }
+  .programs-filters { width: calc(100% + 24px); margin-left: -12px; padding: 0 12px 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .programs-filters::-webkit-scrollbar { display: none; }
+  .programs-filters button { min-height: 40px; flex: none; padding: 9px 11px; }
+  #programs-count { padding-left: 2px; }
   .programs-sections { gap: 24px; }
+  .platform-heading { margin-bottom: 8px; }
   .programs-list { gap: 10px; }
-  .program-row { min-height: 196px; }
+  .program-row { min-height: 188px; padding: 14px; border-radius: 12px; }
+  .pr-logo { width: 44px; height: 44px; }
+  .pr-state { font-size: 11px; }
+  .pr-arrow { width: 22px; height: 22px; }
+  .pr-copy { margin-top: 14px; }
+  .pr-heading h2 { font-size: 16px; }
+  .pr-meta { margin-top: 5px; font-size: 11px; }
+  .pr-next { margin-top: 9px; font-size: 12px; line-height: 1.45; }
+  .pr-stats { gap: 8px; padding-top: 12px; }
+  .pr-stats dt { font-size: 9px; }
+  .pr-stats dd { font-size: 12px; }
+}
+
+@media (hover: none) {
+  .program-row:hover { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

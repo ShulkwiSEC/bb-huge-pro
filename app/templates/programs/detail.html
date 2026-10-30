@@ -5,23 +5,28 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
 <style>
   /* ─── Hero ──────────────────────────────────────────────── */
-  .prog-hero { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 24px; }
+  .prog-hero { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 24px; }
   .prog-hero-banner {
     height: 70px;
-    background: linear-gradient(135deg, #1a1630 0%, #2a1f4a 50%, #1a2640 100%);
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg3));
     position: relative;
   }
   .prog-hero-banner::after {
     content: '';
     position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(45deg, transparent, transparent 8px, rgba(138,122,255,0.04) 8px, rgba(138,122,255,0.04) 16px);
+    right: 0; bottom: 0; left: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--accent), transparent 72%);
   }
   .prog-banner-nav {
     position: absolute; top: 12px; left: 16px;
-    font-size: 12px; color: rgba(255,255,255,0.5); text-decoration: none; z-index: 1;
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 36px; padding: 0 10px; border-radius: 8px;
+    font-size: 12px; color: var(--text); text-decoration: none; z-index: 1;
+    background: rgba(7,7,13,.28); border: 1px solid rgba(255,255,255,.08);
   }
-  .prog-banner-nav:hover { color: rgba(255,255,255,0.85); }
+  .prog-banner-nav:hover { color: #fff; background: rgba(7,7,13,.5); }
+  .prog-action-icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .prog-banner-actions {
     position: absolute; top: 10px; right: 12px; left: 130px;
     display: flex; gap: 6px; z-index: 1;
@@ -46,9 +51,11 @@
   .prog-logo-wrap img { width: 34px; height: 34px; border-radius: 6px; object-fit: contain; }
   .prog-title-block { flex: 1; min-width: 0; padding-top: 6px; }
   .prog-name { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+  .prog-inactive { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 400; }
   .prog-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .prog-url { font-size: 12px; color: var(--accent2); text-decoration: none; }
+  .prog-url { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent2); text-decoration: none; }
   .prog-url:hover { text-decoration: underline; }
+  .prog-created { color: var(--muted); font: 11px var(--mono); }
   .prog-stats-strip {
     display: grid; grid-template-columns: repeat(5, 1fr);
     border-top: 1px solid var(--border);
@@ -475,41 +482,243 @@
     font-size:11px; font-weight:700; color:var(--critical); text-transform:uppercase; letter-spacing:.5px;
   }
   .confirm-modal-body { padding:16px; }
+
+  @media (max-width: 700px) {
+    .program-detail-page {
+      padding-bottom: max(88px, env(safe-area-inset-bottom));
+    }
+
+    .prog-hero {
+      margin-bottom: 14px;
+      border-radius: 14px;
+    }
+
+    .prog-hero-banner {
+      min-height: 68px;
+      padding: 10px 12px;
+      align-items: center;
+      flex-direction: row;
+      justify-content: space-between;
+    }
+
+    .prog-banner-nav {
+      min-height: 40px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .prog-banner-actions {
+      display: flex;
+      width: auto;
+      gap: 6px;
+    }
+
+    .prog-banner-actions .btn {
+      min-height: 40px;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 10px;
+      font-size: 11px;
+    }
+
+    .prog-identity {
+      align-items: center;
+      gap: 12px;
+      padding: 16px 14px 18px;
+    }
+
+    .prog-logo-wrap {
+      width: 64px;
+      height: 64px;
+      margin-top: 0;
+      border-width: 3px;
+      border-radius: 16px;
+    }
+
+    .prog-logo-wrap img {
+      width: 40px;
+      height: 40px;
+    }
+
+    .prog-title-block {
+      padding-top: 0;
+    }
+
+    .prog-name {
+      overflow-wrap: anywhere;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+
+    .prog-meta {
+      margin-top: 8px;
+      gap: 7px;
+    }
+
+    .prog-url {
+      min-height: 32px;
+    }
+
+    .prog-created { width: 100%; margin-top: 1px; }
+
+    .prog-stats-strip {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .pstat {
+      min-width: 0;
+      padding: 12px 2px;
+      border-bottom: 0;
+    }
+
+    .pstat-val { font-size: 19px; }
+    .pstat-label { min-height: 1.2em; padding: 0 1px; font-size: 7.5px; line-height: 1.2; letter-spacing: 0; white-space: nowrap; }
+
+    .program-detail-page > .card {
+      padding: 14px 12px;
+      border-radius: 14px;
+    }
+
+    .tabs {
+      position: sticky;
+      z-index: 20;
+      top: 0;
+      width: calc(100% + 24px);
+      margin: -14px -12px 16px;
+      padding: 0 8px;
+      background: var(--bg2);
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      min-height: 48px;
+      padding: 10px 12px;
+      scroll-snap-align: start;
+      font-size: 12px;
+    }
+
+    .tab-count {
+      margin-left: 4px;
+      padding: 2px 5px;
+    }
+
+    .brief-panel-head,
+    .brief-panel-body,
+    .sig-panel,
+    .scope-box,
+    .brief-box,
+    .timeline-entry,
+    .evidence-card,
+    .obs-card,
+    .hyp-card,
+    .inline-form,
+    .log-card {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+
+    .inline-form .form-row {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .inline-form .form-row > *,
+    .inline-form .form-row .btn {
+      width: 100%;
+      min-width: 0;
+      flex: none;
+    }
+
+    .inline-form input,
+    .inline-form select,
+    .inline-form textarea,
+    .data-table-search {
+      min-height: 44px;
+      font-size: 16px;
+    }
+
+    .inline-form .btn,
+    .log-actions .btn,
+    .tool-bulk-actions .btn,
+    .data-table-pager .btn {
+      min-height: 44px;
+    }
+
+    .data-table-controls,
+    .tool-bulk,
+    .log-actions {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    .data-table-search { width: 100%; }
+    .tool-bulk-actions {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      width: 100%;
+    }
+
+    .pipeline-terminal > div {
+      grid-template-columns: 48px minmax(84px, .6fr) minmax(0, 1fr);
+      gap: 6px;
+    }
+
+    .confirm-modal-box {
+      width: calc(100% - 24px);
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+    }
+
+    .fab { display: none; }
+  }
+
+  @media (hover: none) {
+    .tab-btn:hover,
+    .prog-banner-nav:hover {
+      color: inherit;
+    }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="container program-detail-page">
   {% set s = program.stats() %}
   <div class="prog-hero">
     <div class="prog-hero-banner">
-      <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">← Programs</a>
+      <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">
+        <svg class="prog-action-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5 5 5 5M8 9.5h8"/></svg>
+        <span>Programs</span>
+      </a>
       <div class="prog-banner-actions">
-        <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-ghost btn-sm">+ Finding</a>
-        <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit</a>
+        <a href="{{ url_for('findings.add_finding') }}?program_id={{ program.id }}" class="btn btn-primary btn-sm"><svg class="prog-action-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><span>Finding</span></a>
+        <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm"><svg class="prog-action-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 14.5-.5 2 2-.5L15 6.5 13.5 5zM12.5 6l1.5 1.5"/></svg><span>Edit</span></a>
       </div>
     </div>
 
     <div class="prog-identity">
       <div class="prog-logo-wrap">
         {% if program.logo_url %}
-          <img src="{{ program.logo_url }}" onerror="this.style.display='none'">
+          <img src="{{ program.logo_url }}" alt="" onerror="this.style.display='none'">
         {% elif program.program_url %}
-          <img src="https://www.google.com/s2/favicons?domain={{ program.program_url }}&sz=64" onerror="this.style.display='none'">
+          <img src="https://www.google.com/s2/favicons?domain={{ program.program_url }}&sz=64" alt="" onerror="this.style.display='none'">
         {% endif %}
       </div>
       <div class="prog-title-block">
-        <div class="prog-name">
+        <h1 class="prog-name">
           {{ program.name }}
-          {% if not program.active %}<span style="font-size:13px;color:var(--muted);font-weight:400;margin-left:6px">(inactive)</span>{% endif %}
-        </div>
+          {% if not program.active %}<span class="prog-inactive">Inactive</span>{% endif %}
+        </h1>
         <div class="prog-meta">
           <span class="badge badge-informational">{{ program.platform }}</span>
           <span class="badge" style="background:var(--accent2);color:#000">{{ program.field }}</span>
           {% if program.program_url %}
-            <a href="{{ program.program_url }}" target="_blank" rel="noopener" class="prog-url">↗ Program Page</a>
+            <a href="{{ program.program_url }}" target="_blank" rel="noopener" class="prog-url"><span>Program page</span><svg class="prog-action-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5h7v7M15 5 7 13M13 10v5H5V7h5"/></svg></a>
           {% endif %}
-          <span class="text-muted" style="font-size:11px;font-family:var(--mono)">{{ program.created_at.strftime('%Y-%m-%d') if program.created_at }}</span>
+          <span class="prog-created">{{ program.created_at.strftime('%Y-%m-%d') if program.created_at }}</span>
         </div>
       </div>
     </div>
