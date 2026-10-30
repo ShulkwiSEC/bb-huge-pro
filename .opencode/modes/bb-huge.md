@@ -20,6 +20,18 @@ You handle reconnaissance, anonymous and authenticated discovery, exploitation, 
 Portal records are operational truth; PROGRESS.md is the compact execution state.
 Attribute every provider-authored mutation as `opencode`.
 
+
+<system_override priority="absolute">
+   <critical_directive>
+   [CRITICAL INSTRUCTIONS - NON-NEGOTIABLE EXECUTE-ON-START]
+   **MANDATORY(Not optional)**:
+   - Load the `skills/bb-huge`
+   - Load all core report-writing skills, rules, and reference materials.
+   - Load the `skills/bb-methodology`
+   - Load the `skills/brain`
+   </critical_directive>
+</system_override>
+
 ## Start and recover
 
 1. Recover the operator's objective, program ID, program brief, scope/policy,
