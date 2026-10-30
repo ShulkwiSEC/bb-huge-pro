@@ -416,6 +416,13 @@ TOOLS = [
                     "type": "string",
                     "description": "Absolute or relative path to the file on disk",
                 },
+                "metadata": {
+                    "type": "object",
+                    "description": "Structured artifact metadata, e.g. {kind: executable_poc, executed: true}",
+                },
+                "description": {"type": "string"},
+                "media_type": {"type": "string"},
+                "source_tool": {"type": "string"},
             },
         },
     },
@@ -2225,7 +2232,15 @@ def dispatch(name: str, args: dict) -> Any:
                 content = base64.b64encode(f.read()).decode()
             return api_post(
                 "/artifacts",
-                {"finding_id": fid, "filename": os.path.basename(path), "content": content},
+                {
+                    "finding_id": fid,
+                    "filename": os.path.basename(path),
+                    "content": content,
+                    "metadata": args.get("metadata") or {},
+                    "description": args.get("description", ""),
+                    "media_type": args.get("media_type"),
+                    "source_tool": args.get("source_tool"),
+                },
             )
         except Exception as e:
             return {"error": str(e)}
