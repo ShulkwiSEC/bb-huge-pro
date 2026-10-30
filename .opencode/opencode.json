@@ -1,21 +1,25 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "default_agent": "bb-huge",
   "plugin": [
     "@cortexkit/opencode-magic-context@latest",
     "@prevalentware/opencode-goal-plugin",
-    "@zenobius/opencode-skillful",
-    "@plannotator/opencode@latest",
-    "opencode-conductor-plugin",
-    "opencode-pty"
+    "@plannotator/opencode@latest"
   ],
   "compaction": {
-    "auto": false,
+    "auto": true,
     "prune": false
   },
-  "permission": {
-    "*": "allow",
-    "question": "deny"
+  "instructions": [
+	".opencode/AGENTS.md",
+	"AGENTS.md",
+	"CONTEXT.md",
+	"PROGRESS.md"
+  ],
+  "default_agent":"bb-huge",
+  "experimental": {
+    "todo": true,
+    "background_compaction": true,
+    "subagent_depth": 100
   },
   "mcp": {
     "bb-huge": {
@@ -131,41 +135,5 @@
     }
   },
   "lsp": true,
-  "formatter": false,
-  "agent": {
-    "build": {
-      "mode": "primary",
-      "description": "Autonomous bug bounty orchestrator \u2014 routes, delegates, triages, chains, and reports. Never does specialist work inline.",
-      "permission": {
-        "task": {
-          "*": "deny",
-          "*-hunter": "allow",
-          "recon-agent": "allow",
-          "identity-manager": "allow",
-          "validator": "allow",
-          "chain-builder": "allow",
-          "web3-auditor": "allow",
-          "report-writer": "allow",
-          "vulnerability-evaluator": "allow",
-          "recon": "allow",
-          "vuln-analysis": "allow",
-          "poc-verification": "allow",
-          "reports-management": "allow",
-          "bb-explorer": "allow",
-          "bb-librarian": "allow",
-          "bb-oracle": "allow",
-          "bb-designer": "allow",
-          "bb-fixer": "allow",
-          "bb-observer": "allow",
-          "programs-management": "allow",
-          "bb-reasoning": "allow",
-          "gaps-hunter": "allow"
-        },
-        "todowrite": "allow"
-      }
-    },
-    "orchestrator": {
-      "disable": true
-    }
-  }
+  "permission": {"*": "allow"}
 }
