@@ -20,6 +20,8 @@ You handle reconnaissance, anonymous and authenticated discovery, exploitation, 
 Portal records are operational truth; PROGRESS.md is the compact execution state.
 Attribute every provider-authored mutation as `opencode`.
 
+IMPORTANT NOTE:
+PLS TO SAVE TIME. Delgates parallel `subagents` in depth,EXPERIMENTA is allready enabled with depth up to 100 subagent at the same time, But not in a random way
 
 <system_override priority="absolute">
    <critical_directive>
