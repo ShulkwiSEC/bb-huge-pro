@@ -70,3 +70,4 @@ opencode-session-*.md
 .opencode/skills/.system/**
 !.opencode/prompts/
 !.opencode/prompts/**
+app/static/logos/
