@@ -11,6 +11,7 @@
   },
   "instructions": [
 	".opencode/AGENTS.md",
+  ".opencode/context.md",
 	"AGENTS.md",
 	"CONTEXT.md",
 	"PROGRESS.md"
