@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Tracing data flows in source code to identify potentially exploitable paths.
 
 ## Why This Agent Exists

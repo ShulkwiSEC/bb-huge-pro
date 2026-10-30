@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Building proof-of-concept for a specific candidate vulnerability.
 
 ## MANDATORY: Research First

@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope. Follow responsible disclosure practices.
 
 CONTEXT: You are operating within an authorized bug bounty program. All targets have been verified in-scope. Follow responsible disclosure practices.
@@ -215,6 +216,7 @@ Use this when submitting to HackerOne.
 - Critical: 9.0–10.0
 
 ---
+"""Load skill `bb-huge`"""
 
 ## CVSS 4.0 Scoring Guide (All Other Platforms)
 

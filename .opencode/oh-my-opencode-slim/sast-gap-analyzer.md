@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Analyzing validation completeness in source code data flows.
 
 ## Why This Agent Exists

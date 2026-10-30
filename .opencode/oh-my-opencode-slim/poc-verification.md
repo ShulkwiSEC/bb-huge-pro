@@ -5,6 +5,7 @@ mode: subagent
 permission:
   "*": allow
 ---
+"""Load skill `bb-huge`"""
 
 # PoC Verification (ready-to-use entry point)
 

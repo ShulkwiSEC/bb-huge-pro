@@ -6,6 +6,7 @@ permission:
   "*": allow
 memory: project
 ---
+"""Load skill `bb-huge`"""
 
 # Business Logic Hunter
 

@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Analyzing source code for vulnerability entry points.
 
 ## Task

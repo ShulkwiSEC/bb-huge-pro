@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Adversarial validation of source code vulnerability candidates.
 
 ## Your Role
