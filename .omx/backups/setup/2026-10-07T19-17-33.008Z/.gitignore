@@ -35,7 +35,7 @@ artifacts/
 programs/*
 !programs/README.md
 !programs/AGENTS.md
-!programs/CLAUDE.md
+!programs/opencode.md
 !programs/COPILOT.md
 memory/programs/
 memory/graphify-out/
@@ -49,5 +49,5 @@ graphify-out
 
 # Stray provider session dumps — sensitive hunt transcripts, never commit
 PROGRESS.md
-codex-session-*.md
+opencode-session-*.md
 *-session-*.transcript.md

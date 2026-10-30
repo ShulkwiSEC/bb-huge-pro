@@ -89,7 +89,7 @@ if [[ -z "$workspace" || -z "$task_id" || -z "$prompt_file" || -z "$log_file" ||
 fi
 
 if [[ -z "$runner_script" ]]; then
-  runner_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tmux_run_codex_task.sh"
+  runner_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tmux_run_opencode_task.sh"
 fi
 
 if [[ ! -x "$runner_script" ]]; then
@@ -103,7 +103,7 @@ if [[ ! -f "$prompt_file" ]]; then
 fi
 
 command -v tmux >/dev/null || { echo "tmux is required but not installed." >&2; exit 1; }
-command -v codex >/dev/null || { echo "codex is required but not installed." >&2; exit 1; }
+command -v opencode >/dev/null || { echo "opencode is required but not installed." >&2; exit 1; }
 
 mkdir -p "$(dirname "$log_file")" "$(dirname "$status_file")" "$(dirname "$map_file")"
 

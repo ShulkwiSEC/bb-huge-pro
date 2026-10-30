@@ -2,7 +2,7 @@
 name: hackerone-brain-mcp
 description: >
   Use the H1 Brain MCP Server to pull HackerOne program policies, scope definitions,
-  and disclosed vulnerability reports directly into Claude's context. Based on 
+  and disclosed vulnerability reports directly into opencode's context. Based on
   Critical Thinking Bug Bounty Podcast Episode 166.
 domain: cybersecurity
 subdomain: bug-hunting
@@ -11,7 +11,7 @@ difficulty: intermediate
 estimated_time: "1-2 hours"
 platforms: [linux, macos, windows]
 tags: [hackerone, mcp-server, h1-brain, bug-bounty-platform, policy, disclosed-reports, scope]
-tools: [claude-code-cli, mcp, hackerone-api, node]
+tools: [opencode-cli, mcp, hackerone-api, node]
 version: "1.0"
 author: CyberSkills-Elite
 license: Apache-2.0
@@ -22,31 +22,31 @@ source_url: "http://www.youtube.com/watch?v=qTX9u-EsjmM"
 # HackerOne Brain (H1 Brain) MCP Server
 
 ## When to Use
-- When starting a new bug bounty program and need to pull scope/policy into `.claudemd`.
+- When starting a new bug bounty program and need to pull scope/policy into `.opencodemd`.
 - When checking disclosed reports to avoid submitting duplicates.
 - When researching what vulnerability types a program rewards highest.
-- When building target-specific context for Claude's autonomous hunting sessions.
+- When building target-specific context for opencode's autonomous hunting sessions.
 
 ## Prerequisites
 - HackerOne API token (from HackerOne settings → API → Generate Token)
 - Node.js 18+ installed
-- Claude Code CLI with MCP server support enabled
+- opencode Code CLI with MCP server support enabled
 - `H1_API_TOKEN` environment variable set
 
 ## Core Concept
 
-> **"H1 Brain is an MCP Server that pulls HackerOne program policy 
-> and disclosed reports directly into Claude's context."**
+> **"H1 Brain is an MCP Server that pulls HackerOne program policy
+> and disclosed reports directly into opencode's context."**
 > — Episode 166 [32:02]
 
-MCP (Model Context Protocol) servers extend Claude's capabilities by providing structured 
-access to external data sources. H1 Brain connects Claude to HackerOne's platform data.
+MCP (Model Context Protocol) servers extend opencode's capabilities by providing structured
+access to external data sources. H1 Brain connects opencode to HackerOne's platform data.
 
 ## Workflow
 
 ### Phase 1: MCP Server Setup
 
-Add H1 Brain to your Claude Code CLI MCP configuration:
+Add H1 Brain to your opencode Code CLI MCP configuration:
 
 ```json
 // ~/.opencode/mcp_servers.json
@@ -131,30 +131,30 @@ server.connect(transport);
 
 ### Phase 2: Usage Patterns
 
-**Pull scope into .claudemd:**
+**Pull scope into .opencodemd:**
 ```
-Prompt: "Use h1-brain to get the program policy for 'example-corp'. 
-Extract the in-scope and out-of-scope assets. Write them to .claudemd."
+Prompt: "Use h1-brain to get the program policy for 'example-corp'.
+Extract the in-scope and out-of-scope assets. Write them to .opencodemd."
 ```
 
 **Duplicate check before submission:**
 ```
-Prompt: "Search disclosed reports for 'example-corp' related to IDOR. 
-List all disclosed IDOR bugs with their severity and affected endpoints. 
+Prompt: "Search disclosed reports for 'example-corp' related to IDOR.
+List all disclosed IDOR bugs with their severity and affected endpoints.
 Compare against my finding in findings/idor-user-profiles.md."
 ```
 
 **Bounty intelligence:**
 ```
-Prompt: "Get the bounty table for 'example-corp'. What severity levels 
-get the highest payouts? What vulnerability types appear most in their 
+Prompt: "Get the bounty table for 'example-corp'. What severity levels
+get the highest payouts? What vulnerability types appear most in their
 disclosed reports?"
 ```
 
 ### Phase 3: Auto-Context Generation
 
 ```typescript
-// scripts/generate-context.ts — Build .claudemd from H1 data
+// scripts/generate-context.ts — Build .opencodemd from H1 data
 async function generateContext(programHandle: string): Promise<string> {
   const headers = { Authorization: `Bearer ${process.env.H1_API_TOKEN}` };
 
@@ -215,7 +215,7 @@ generateContext(handle).then(console.log);
 flowchart TD
     A[Starting new target?] --> B[Get program handle from HackerOne]
     B --> C[Run generate-context.ts]
-    C --> D[Save output as .claudemd]
+    C --> D[Save output as .opencodemd]
     D --> E[Search disclosed reports for target]
     E --> F{Similar bugs already disclosed?}
     F -->|Yes| G[Adjust hunting strategy to avoid duplicates]
@@ -224,23 +224,23 @@ flowchart TD
 
 ### Phase 4: Out-of-Scope Prevention
 
-> **"H1 Brain reduces out-of-scope hacking because Claude always knows 
+> **"H1 Brain reduces out-of-scope hacking because opencode always knows
 > what's in scope before it starts testing."**
 > — Episode 166
 
 **How it works:**
 1. H1 Brain pulls structured scope from HackerOne API
-2. Scope is written to `.claudemd` as IN/OUT lists
-3. Claude reads `.claudemd` at session start → knows boundaries
-4. Before every request, Claude checks target against scope
+2. Scope is written to `.opencodemd` as IN/OUT lists
+3. opencode reads `.opencodemd` at session start → knows boundaries
+4. Before every request, opencode checks target against scope
 
 **Add a scope enforcement check to your skill instructions:**
 ```markdown
-# In your .claudemd or skill file:
+# In your .opencodemd or skill file:
 
 ## Scope Enforcement Rule
-Before EVERY outbound request, verify the target hostname appears 
-in the "Scope — IN" list above. If it does NOT appear, DO NOT 
+Before EVERY outbound request, verify the target hostname appears
+in the "Scope — IN" list above. If it does NOT appear, DO NOT
 send the request. Log a warning: "BLOCKED: [hostname] is out of scope."
 
 NEVER test a domain not explicitly listed in Scope — IN.
@@ -254,7 +254,7 @@ NEVER test a domain not explicitly listed in Scope — IN.
 ## Creativity Directive
 
 > **IMPORTANT**: Extend H1 Brain beyond basic policy pulls.
-> Build trend analysis across programs, auto-duplicate detection, 
+> Build trend analysis across programs, auto-duplicate detection,
 > and bounty prediction based on disclosed report patterns.
 > **Think like an attacker. Adapt. Improvise.**
 

@@ -10,7 +10,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = self.tmp.name
-        os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+        os.makedirs(os.path.join(root, ".opencode"), exist_ok=True)
         os.makedirs(os.path.join(root, "uploads"), exist_ok=True)
 
         class Config:
@@ -21,7 +21,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode")
             MAX_CONTENT_LENGTH = 999999
             ALLOWED_EXTENSIONS = {"txt", "py"}
             SESSION_COOKIE_NAME = "session"
@@ -170,7 +170,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             json={
                 "hypothesis_id": hypothesis["id"],
                 "phase": "validation",
-                "actor": "codex",
+                "actor": "opencode",
                 "facts": self.valid_facts(asset, endpoint, artifacts),
             },
             headers=self.headers,
@@ -210,7 +210,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             json={
                 "hypothesis_id": hypothesis["id"],
                 "phase": "validation",
-                "actor": "codex",
+                "actor": "opencode",
                 "facts": self.valid_facts(asset, endpoint, artifacts),
             },
             headers=self.headers,
@@ -241,7 +241,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             rejected = self.client.post(f"/api/v1/hypotheses/{hypothesis['id']}/promote",
                                         json=payload, headers=self.headers)
             self.assertEqual(rejected.status_code, 409)
-            for agent in ("codex", "claude", "opencode", "manual", "other"):
+            for agent in ("opencode", "manual", "other"):
                 with self.subTest(mode=mode, agent=agent):
                     response = self.client.post("/api/v1/findings", headers=self.headers,
                         json={**payload, "agent": agent, "manual_import_reason": "Legacy import"})
@@ -262,7 +262,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         self.assertEqual(approved.get_json()["decision"], "APPROVE")
         report_path = self.write_report(program, "validated-candidate.md", "Validated candidate")
         payload = {"title": "Validated candidate", "target": "api.example.test",
-                   "agent": "codex", "hypothesis_id": hypothesis["id"], "report_path": report_path}
+                   "agent": "opencode", "hypothesis_id": hypothesis["id"], "report_path": report_path}
         created = self.client.post("/api/v1/findings", headers=self.headers, json=payload)
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.get_json()["program_id"], program["id"])
@@ -279,7 +279,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         report_path = self.write_report(program, "legacy-record.md", "Legacy record")
         created = self.client.post("/api/v1/findings", headers=self.headers, json={
             "title": "Legacy record", "target": "api.example.test", "program_id": program["id"],
-            "manual_import_reason": "Historical operator-provided draft", "agent": "codex",
+            "manual_import_reason": "Historical operator-provided draft", "agent": "opencode",
             "report_path": report_path,
         }).get_json()
         response = self.client.patch(f"/api/v1/findings/{created['id']}", headers=self.headers,
@@ -335,7 +335,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
                 "finding_id": finding["id"],
                 "report_draft_id": draft["id"],
                 "phase": "submission",
-                "actor": "codex",
+                "actor": "opencode",
                 "facts": facts,
             },
             headers=self.headers,
@@ -371,7 +371,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
             json={
                 "hypothesis_id": hypothesis["id"],
                 "phase": "validation",
-                "actor": "codex",
+                "actor": "opencode",
                 "facts": self.valid_facts(asset, endpoint, artifacts),
             },
             headers=self.headers,
@@ -450,7 +450,7 @@ class VulnerabilityEvaluationApiTests(unittest.TestCase):
         body = {
             "hypothesis_id": hypothesis["id"],
             "phase": "validation",
-            "actor": "codex",
+            "actor": "opencode",
             "facts": facts,
             # A cited model claim arguing for approval must not override the deterministic gate.
             "reasoning": {"claims": [

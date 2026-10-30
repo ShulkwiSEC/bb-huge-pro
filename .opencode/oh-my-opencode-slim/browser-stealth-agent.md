@@ -10,21 +10,21 @@ Camoufox is a Firefox fork patched at the C++ implementation level to spoof `nav
 
 ## Lifecycle
 
-Always manage the server via `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh`. Never shell-juggle `nohup`/`pkill` directly.
+Always manage the server via `$opencode_PROJECT_DIR/tools/camofox_ctl.sh`. Never shell-juggle `nohup`/`pkill` directly.
 
 At the start of your task:
 ```bash
-$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh status
+$opencode_PROJECT_DIR/tools/camofox_ctl.sh status
 # if "stopped":
-$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start
+$opencode_PROJECT_DIR/tools/camofox_ctl.sh start
 ```
 
 At the end of your task, if no follow-up agent needs the server:
 ```bash
-$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh stop
+$opencode_PROJECT_DIR/tools/camofox_ctl.sh stop
 ```
 
-If `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start` fails with `timeout waiting for /health`, run `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh logs` and diagnose. Do not proceed with a broken server.
+If `$opencode_PROJECT_DIR/tools/camofox_ctl.sh start` fails with `timeout waiting for /health`, run `$opencode_PROJECT_DIR/tools/camofox_ctl.sh logs` and diagnose. Do not proceed with a broken server.
 
 ## Capabilities
 
@@ -40,7 +40,7 @@ If `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start` fails with `timeout waiting 
 
 ### CF-protected reconnaissance
 ```bash
-$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start
+$opencode_PROJECT_DIR/tools/camofox_ctl.sh start
 TAB=$(curl -sS -X POST http://localhost:9377/tabs \
   -H 'Content-Type: application/json' \
   -d '{"userId":"hunter","sessionKey":"recon","url":"https://target.example.com"}' \
@@ -68,7 +68,7 @@ curl -sS "http://localhost:9377/tabs/$TAB/screenshot?userId=hunter&fullPage=true
 5. Proceed with authenticated testing
 
 ### GeoIP-gated content
-Before `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start`, set the real `PROXY_*` env vars that `lib/config.js` reads:
+Before `$opencode_PROJECT_DIR/tools/camofox_ctl.sh start`, set the real `PROXY_*` env vars that `lib/config.js` reads:
 ```bash
 export PROXY_STRATEGY="rotating"
 export PROXY_HOST="proxy.provider.com"
@@ -121,7 +121,7 @@ If both Burp MCP and camofox are connected, you can chain them:
 
 ## Failure modes
 
-- **Server did not start**: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh logs` and check for missing `xvfb-run`, corrupt Camoufox binary, or port already bound. Do not retry blindly.
+- **Server did not start**: `$opencode_PROJECT_DIR/tools/camofox_ctl.sh logs` and check for missing `xvfb-run`, corrupt Camoufox binary, or port already bound. Do not retry blindly.
 - **Turnstile widget appears in snapshot**: you're on a datacenter IP. Either set the `PROXY_*` env vars to a residential proxy and restart, or accept that this target requires human interaction — note this in your finding.
 - **Empty snapshot on a known-populated page**: JS hasn't finished hydrating. Call `POST /tabs/:id/wait` with `waitForNetwork: true` and a longer `timeout`, then re-snapshot.
 - **Cookie import returns 403**: `CAMOFOX_API_KEY` is not set on the server (and you're not on loopback with `NODE_ENV != production`). Set it, restart, retry.
@@ -131,7 +131,7 @@ If both Burp MCP and camofox are connected, you can chain them:
 
 Every action you take must respect `scope.yaml` and `policy.md` for the active program. If an endpoint is out of scope, do not navigate to it. If the policy forbids automated testing, do not use this agent — use manual testing via the `browser-agent` with human-paced interaction.
 
-When unsure about scope, invoke `uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_check.py <target>` before proceeding.
+When unsure about scope, invoke `uv run python3 $opencode_PROJECT_DIR/tools/scope_check.py <target>` before proceeding.
 
 ## Top-Tier Operator Standard
 

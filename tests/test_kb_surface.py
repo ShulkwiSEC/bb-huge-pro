@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 
-HOOK = Path(__file__).parents[1] / ".claude/hooks/kb_surface.py"
+HOOK = Path(__file__).parents[1] / ".opencode/hooks/kb_surface.py"
 SPEC = importlib.util.spec_from_file_location("kb_surface", HOOK)
 kb_surface = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(kb_surface)

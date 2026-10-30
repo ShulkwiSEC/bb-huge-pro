@@ -3,7 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 
-BB = Path(__file__).resolve().parents[1] / ".claude" / "skills" / "bb-huge" / "scripts" / "bb.py"
+BB = Path(__file__).resolve().parents[1] / ".opencode" / "skills" / "bb-huge" / "scripts" / "bb.py"
 
 
 class BbReconCliHelpTest(unittest.TestCase):

@@ -27,8 +27,6 @@ REQUIRED_CONTEXT_MODULES = (
 GITIGNORE_BLOCK = f"""{GITIGNORE_START}
 .env*
 secrets.md
-.claude
-.codex
 .opencode
 .agents
 .mcp.json
@@ -106,7 +104,7 @@ def _write_workspace_ignore(workspace: Path) -> None:
 def platform_report_guidance(platform: str | None) -> tuple[str, str]:
     """(reference line, submission/sync line) for the program's platform.
 
-    Keeps the generated CLAUDE.md/AGENTS.md pointing at the right report-style
+    Keeps the generated opencode.md/AGENTS.md pointing at the right report-style
     reference and platform-correct submission mechanics, instead of assuming
     bugbounty.sa/bbsa for every program.
     """
@@ -121,8 +119,8 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
         return (
             "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
             "Markdown and let the `bbsa` CLI convert. Read "
-            "`.claude/references/report-style-bugbountysa.txt` and the worked model "
-            "`.claude/references/report-example-bugbountysa.md` before writing.",
+            "`.opencode/references/report-style-bugbountysa.txt` and the worked model "
+            "`.opencode/references/report-example-bugbountysa.md` before writing.",
             "The submitted/pushed platform report is NOT auto-synced. When the portal "
             "finding differs from the platform copy, regenerate a bbsa draft with "
             "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
@@ -130,25 +128,25 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
             "push without operator approval.",
         )
     references = {
-        "hackerone": "`.claude/references/report-style-hackerone.md` (Markdown supported)",
-        "bugcrowd": "`.claude/references/report-style-bugcrowd.md` (Markdown; VRT drives P1–P5 severity)",
-        "intigriti": "`.claude/rules/intigriti.md` + `.claude/skills/bb-huge/references/intigriti-report-writing.md`",
-        "yeswehack": "`.claude/references/report-style-yeswehack.md` (plus the official `ywh:write`/`ywh:triage`/`ywh:gotchas` skills)",
-        "inspectiv": "`.claude/references/report-style-inspectiv.md` (Markdown supported; triage-assigned severity, mandatory PoC video+screenshots+code, `X-Inspectiv-Tester` header on all traffic)",
-        "hackenproof": "`.claude/references/report-style-hackenproof.md` (Markdown supported; own severity taxonomy, no Informational tier; no submission API/MCP — web-dashboard-only)",
+        "hackerone": "`.opencode/references/report-style-hackerone.md` (Markdown supported)",
+        "bugcrowd": "`.opencode/references/report-style-bugcrowd.md` (Markdown; VRT drives P1–P5 severity)",
+        "intigriti": "`.opencode/rules/intigriti.md` + `.opencode/skills/bb-huge/references/intigriti-report-writing.md`",
+        "yeswehack": "`.opencode/references/report-style-yeswehack.md` (plus the official `ywh:write`/`ywh:triage`/`ywh:gotchas` skills)",
+        "inspectiv": "`.opencode/references/report-style-inspectiv.md` (Markdown supported; triage-assigned severity, mandatory PoC video+screenshots+code, `X-Inspectiv-Tester` header on all traffic)",
+        "hackenproof": "`.opencode/references/report-style-hackenproof.md` (Markdown supported; own severity taxonomy, no Informational tier; no submission API/MCP — web-dashboard-only)",
     }
     ref = references.get(key)
     if ref:
         return (
             f"Report format: read {ref} and the quality bar in "
-            "`.claude/references/report-example-bugbountysa.md` before writing.",
+            "`.opencode/references/report-example-bugbountysa.md` before writing.",
             generic_sync,
         )
     return (
         "Report format: pick the reference matching this program's platform under "
-        "`.claude/references/` (or read the platform's official reporting docs if none "
+        "`.opencode/references/` (or read the platform's official reporting docs if none "
         "exists). Use the quality bar in "
-        "`.claude/references/report-example-bugbountysa.md`.",
+        "`.opencode/references/report-example-bugbountysa.md`.",
         generic_sync,
     )
 
@@ -198,9 +196,9 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 
 ## Workflow
 
-- Load the active provider harness (`.claude/`, `.codex/`, or `.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
-- Attribute provider-authored Portal mutations to the actual runtime identity: `claude`, `codex`, or `opencode`.
-- Start or resume with the provider-neutral checklist in `.claude/skills/bb-huge/references/interactive-session-resume.md`.
+- Load the OpenCode harness (`.opencode/`) and use the `bb-huge` MCP tools with program ID {program.id}.
+- Attribute provider-authored Portal mutations to the `opencode` runtime identity.
+- Start or resume with the provider-neutral checklist in `.opencode/skills/bb-huge/references/interactive-session-resume.md`.
 - If the operator supplied a terminal objective, keep it active across provider turns. A missing session, CAPTCHA, tool failure, empty queue, or blocked endpoint pauses only that branch: record it and rotate to independent in-scope work. Do not declare the hunt blocked, complete, exhausted, or finished without verified success or explicit operator approval; scope, policy, safety, authorization expiry, and legal boundaries still apply.
 - The top-level session is the lead orchestrator: route specialist work through
   its harness coordinator registry and orchestration rules instead of doing it inline.
@@ -223,10 +221,10 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
   create a Git commit anywhere without explicit operator authorization.
 - (recall) At session start, run `graphify query "<program and task>" --graph graphify-out/graph.json`, then open only the relevant notes it cites; then read `memory/programs/{program.workspace_slug}/` for prior work on this exact target.
 - (fingerprint) Once recon names a technology/stack/CMS/WAF, check `memory/technologies/<tech>/{{fingerprints,dead-ends,effective-techniques,defensive-behaviors,false-positives}}.md` before probing it — shared across every program on that stack.
-- (methodology) Before testing a vuln-class hypothesis: load the matching `hunt-<class>` skill (or closest tech-specific skill) plus `.claude/skills/bb-methodology/core/mindset.md` for the attack strategy, then grep `memory/kb/<source>/` (see `memory/kb/manifest.json`) for concrete payloads/technique notes and `graphify explain "<class> <tech>"` for cross-links. Only reach for a websearch or a retyped payload after that chain comes up empty.
+- (methodology) Before testing a vuln-class hypothesis: load the matching `hunt-<class>` skill (or closest tech-specific skill) plus `.opencode/skills/bb-methodology/core/mindset.md` for the attack strategy, then grep `memory/kb/<source>/` (see `memory/kb/manifest.json`) for concrete payloads/technique notes and `graphify explain "<class> <tech>"` for cross-links. Only reach for a websearch or a retyped payload after that chain comes up empty.
 - (script library) Load the active provider's `script-library` skill. Find shared methods with `bb script retrieve <tech>`, `bb script query <vulnerability>`, or `bb graph retrieve-method "<need>"`; open the cited README and verify required context before execution. After a method is actually tried, record safe feedback with `bb script rate <method> --like|--dislike --reason "<why>"`; inspect prior feedback with `bb script score <method>`. Never put secrets, PII, tokens, or raw target data in feedback.
 - (capture) At session end, put evidence-backed durable knowledge — dead ends, effective techniques, fingerprints, defensive behaviors, false positives — in `memory/technologies/<tech>/` or `memory/programs/{program.workspace_slug}/`; if it changes, run `memory/rebuild.sh` and a targeted `graphify query` to verify retrieval.
-- If the harness causes a reproducible issue, repeated friction, or a concrete improvement opportunity, follow `.claude/rules/harness-feedback.md`: save/update one deduplicated report with its goal and notify the operator when it is ready to ship.
+- If the harness causes a reproducible issue, repeated friction, or a concrete improvement opportunity, follow `.opencode/rules/harness-feedback.md`: save/update one deduplicated report with its goal and notify the operator when it is ready to ship.
 - Keep only critical note references in `PROGRESS.md`.
 - Check answered Inbox messages for this program at session start. Use `bb_ask_operator` for operator-only decisions and record its returned ID; the call does not block.
 - Capture observations first, promote verified hypotheses, and create one evidence-backed finding per report.
@@ -236,7 +234,7 @@ Work only on assets explicitly listed below. Treat everything else as out of sco
 - {report_sync}
 - Report submission and external follow-up require operator approval.
 
-Put hand-written program instructions in `CLAUDE.local.md`; this managed file is regenerated from the portal.
+Put hand-written program instructions in `opencode.local.md`; this managed file is regenerated from the portal.
 """
 
 
@@ -244,7 +242,7 @@ def _context_source_dir(harness_root: Path) -> Path:
     # Deliberately NOT under harness_root: CONTEXT.md and agent-modules/*.md
     # are one shared, provider-agnostic asset read by whichever provider is
     # working a program, not harness-specific content. See
-    # app/workspace_context/README.md and .claude/rules/harness-integrity.md
+    # app/workspace_context/README.md and .opencode/rules/harness-integrity.md
     # — keeping this under a specific provider's directory would make
     # program-workspace creation break if that one harness were deleted.
     return Path(__file__).resolve().parent / "workspace_context"
@@ -261,7 +259,7 @@ def _context_v2_enabled(workspace: Path) -> bool:
     context = workspace / "CONTEXT.md"
     if context.is_file() and AGENT_CONTEXT_MARKER in context.read_text(encoding="utf-8", errors="replace"):
         return True
-    return not (workspace / "CLAUDE.md").exists()
+    return not (workspace / "opencode.md").exists()
 
 
 def _read_context_source(context_dir: Path, name: str) -> str:
@@ -303,14 +301,14 @@ def _agent_bootstrap() -> str:
 Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
 `CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
 Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
-Use the actual runtime provider identity (`claude`, `codex`, or `opencode`) for provider-authored portal mutations.
+Use the `opencode` runtime identity for provider-authored portal mutations.
 """
 
 
 def _legacy_agent_bootstrap() -> str:
     return f"""{LEGACY_AGENT_BOOTSTRAP_MARKER}
 # Program workspace provider bootstrap
-Before bounty work, read `CONTEXT.md` if present or otherwise read `CLAUDE.md`
+Before bounty work, read `CONTEXT.md` if present or otherwise read `opencode.md`
 and `scope.yaml` for the authoritative program authorization and scope. Use the
 actual provider identity for Portal mutations; shared policy remains in the
 canonical bb-huge harness.
@@ -323,7 +321,7 @@ def _sha256(path: Path) -> str:
 
 def _write_context_manifest(workspace: Path, program, context_dir: Path) -> None:
     files = {}
-    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+    for rel in ("CONTEXT.md", "opencode.md", "AGENTS.md"):
         path = workspace / rel
         if path.is_file():
             files[rel] = _sha256(path)
@@ -355,9 +353,9 @@ def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
     context_tmp.write_text(_render_context(program, context_dir), encoding="utf-8")
     context_tmp.replace(workspace / "CONTEXT.md")
 
-    claude_tmp = workspace / ".CLAUDE.md.tmp"
-    claude_tmp.write_text("@CONTEXT.md\n", encoding="utf-8")
-    claude_tmp.replace(workspace / "CLAUDE.md")
+    opencode_tmp = workspace / ".opencode.md.tmp"
+    opencode_tmp.write_text("@CONTEXT.md\n", encoding="utf-8")
+    opencode_tmp.replace(workspace / "opencode.md")
 
     agents = workspace / "AGENTS.md"
     if not agents.exists() or AGENT_BOOTSTRAP_MARKER in agents.read_text(encoding="utf-8", errors="replace"):
@@ -408,13 +406,7 @@ def ensure_program_workspace(program) -> Path:
     repo_root = harness_root.parent
     graph_root = repo_root / "graphify-out"
     graph_root.mkdir(exist_ok=True)
-    _ensure_symlink(workspace / ".claude", harness_root, directory=True)
-    codex_root = repo_root / ".codex"
-    if codex_root.is_dir():
-        _ensure_symlink(workspace / ".codex", codex_root, directory=True)
-    opencode_root = repo_root / ".opencode"
-    if opencode_root.is_dir():
-        _ensure_symlink(workspace / ".opencode", opencode_root, directory=True)
+    _ensure_symlink(workspace / ".opencode", harness_root, directory=True)
     agents_root = repo_root / ".agents"
     if agents_root.is_dir():
         _ensure_symlink(workspace / ".agents", agents_root, directory=True)
@@ -434,9 +426,9 @@ def ensure_program_workspace(program) -> Path:
     else:
         # Backward compatibility: updating the general harness must not silently
         # migrate an existing program workspace. Legacy programs keep their managed
-        # CLAUDE.md until bb-init-workspace.py --migrate-context is run explicitly.
-        prompt = workspace / "CLAUDE.md"
-        temporary = workspace / ".CLAUDE.md.tmp"
+        # opencode.md until bb-init-workspace.py --migrate-context is run explicitly.
+        prompt = workspace / "opencode.md"
+        temporary = workspace / ".opencode.md.tmp"
         temporary.write_text(_managed_prompt(program), encoding="utf-8")
         temporary.replace(prompt)
         agents = workspace / "AGENTS.md"

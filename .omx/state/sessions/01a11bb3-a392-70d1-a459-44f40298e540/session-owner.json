@@ -13,5 +13,5 @@
     "cmdline_hash": "dcaf4937453ebc12013a27e4a24603a9d658ac65789b5ee06cbff71d0b8fcd85"
   },
   "pid_start_ticks": 10672328,
-  "pid_cmdline": "/home/shulkwisec/.codex/packages/standalone/releases/0.161.0-x86_64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon"
+  "pid_cmdline": "/home/shulkwisec/.opencode/packages/standalone/releases/0.161.0-x86_64-unknown-linux-musl/bin/opencode app-server --listen unix:// --analytics-default-enabled --managed-daemon"
 }

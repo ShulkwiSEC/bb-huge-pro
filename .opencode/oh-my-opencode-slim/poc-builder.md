@@ -93,8 +93,8 @@ You MUST capture evidence for every PoC you build. This is not optional.
 
 After creating the PoC files, run:
 ```bash
-uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py screenshot
-uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py record
+uv run python3 $opencode_PROJECT_DIR/tools/capture.py screenshot
+uv run python3 $opencode_PROJECT_DIR/tools/capture.py record
 ```
 
 Save evidence to `poc/{target}/{vuln-id}/evidence/`.

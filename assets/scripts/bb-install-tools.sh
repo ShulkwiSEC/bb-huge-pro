@@ -6,9 +6,9 @@
 #
 # Works two ways:
 #   1. Inside the bb-huge Docker container:
-#        docker compose exec bb-huge bash .claude/skills/bb-huge/scripts/bb-install-tools.sh
+#        docker compose exec bb-huge bash .opencode/skills/bb-huge/scripts/bb-install-tools.sh
 #   2. Standalone, on your own Debian/Ubuntu/WSL machine (no Docker needed):
-#        bash .claude/skills/bb-huge/scripts/bb-install-tools.sh
+#        bash .opencode/skills/bb-huge/scripts/bb-install-tools.sh
 #
 # Idempotent — safe to re-run any time to pick up new tools or update
 # existing ones. Individual tool failures are logged and skipped, never

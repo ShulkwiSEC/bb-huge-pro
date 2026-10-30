@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / ".claude/skills/bb-huge/scripts/bb-init-workspace.py"
+SCRIPT = REPO / ".opencode/skills/bb-huge/scripts/bb-init-workspace.py"
 
 spec = importlib.util.spec_from_file_location("bb_init_workspace", SCRIPT)
 initws = importlib.util.module_from_spec(spec)
@@ -49,7 +49,7 @@ class MergeBlockIdempotencyTests(unittest.TestCase):
             "scope_in": "- acme.example.com", "scope_out": "", "notes": "", "summary": "",
         }
         self.assertIn(initws.RECON_NAV_START, initws.render_agents_md(sample))
-        self.assertIn(initws.RECON_NAV_START, initws.render_claude_local(sample))
+        self.assertIn(initws.RECON_NAV_START, initws.render_opencode_local(sample))
 
     def test_context_migration_and_read_only_check(self):
         sample = {
@@ -61,10 +61,10 @@ class MergeBlockIdempotencyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             workspace = Path(td) / "acme"
             workspace.mkdir()
-            (workspace / "CLAUDE.md").write_text("legacy\n")
+            (workspace / "opencode.md").write_text("legacy\n")
             initws.migrate_context(sample, workspace)
             self.assertEqual(initws.check_workspace(workspace), [])
-            self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+            self.assertEqual((workspace / "opencode.md").read_text(), "@CONTEXT.md\n")
             self.assertTrue((workspace / "agent-modules").is_symlink())
             self.assertIn(initws.AGENT_BOOTSTRAP_MARKER, (workspace / "AGENTS.md").read_text())
 

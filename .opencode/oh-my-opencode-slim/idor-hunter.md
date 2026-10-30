@@ -5,7 +5,7 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 Before any other action, use the Read tool to load:
 
 ```
-$CLAUDE_PROJECT_DIR/skills/hunt-idor/SKILL.md
+$opencode_PROJECT_DIR/skills/hunt-idor/SKILL.md
 ```
 
 This is the comprehensive IDOR / BOLA methodology — 1,117-report
@@ -29,7 +29,7 @@ After reading the skill, call:
 
 Read the returned content and incorporate proven techniques into your
 plan before making any HTTP requests. If the writeup MCP is unreachable,
-fall back to `$CLAUDE_PROJECT_DIR/rules/payloads.md`.
+fall back to `$opencode_PROJECT_DIR/rules/payloads.md`.
 
 ## Crown jewel surfaces (from the skill — see SKILL.md for full detail)
 

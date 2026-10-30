@@ -26,7 +26,7 @@ In the canonical MCP bridge source, send `{"data": args["data"]}` for `bb_save_c
 ## Acceptance checks
 - [x] A save/get round trip returns exactly one `data` layer.
 - [x] Existing callers following the published tool schema remain compatible.
-- [x] Claude, Codex, and OpenCode parity verified when applicable.
+- [x] OpenCode parity verified when applicable.
 
 ## Implementation
 - `mcp_server.py` now passes the schema's `data` object directly to the API.
@@ -34,11 +34,11 @@ In the canonical MCP bridge source, send `{"data": args["data"]}` for `bb_save_c
 - All providers use the same root MCP bridge through `scripts/run_bb_huge_mcp.py`; no generated copy required regeneration.
 
 ## Verification
-- `python scripts/sync_codex_harness.py --check`: up to date (236 files).
+- `python scripts/sync_opencode_harness.py --check`: up to date (236 files).
 - `python scripts/sync_opencode_harness.py --check`: up to date (46 files).
 - `.venv/bin/python -m unittest tests/test_api.py -v`: 31 passed.
 - `.venv/bin/python -m unittest tests/test_harness_behavior.py tests/test_harness_parity.py -v`: 38 passed.
-- `.venv/bin/python scripts/harness_doctor.py --json`: provider and generated-harness checks passed; the optional global Codex MCP registration is missing or mismatched.
+- `.venv/bin/python scripts/harness_doctor.py --json`: provider and generated-harness checks passed; the optional global opencode MCP registration is missing or mismatched.
 - Full suite: 195 tests ran with one unrelated pre-existing failure in `test_notifications.DiscordFindingNotificationTests.test_finding_embed_adapts_tone_and_keeps_full_schema`; the focused failure reproduces with no diff in its implementation or test files.
 
 ## Progress

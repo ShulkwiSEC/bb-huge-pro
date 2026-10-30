@@ -9,7 +9,7 @@ The Inspectiv researcher platform (`api.bounty.inspectiv.com`, DRF `Token` auth)
 is wired into every surface from `mcp_servers/inspectiv-mcp/`:
 
 - **MCP server** — 11 tools (read-only + `submit_report` dry-run-by-default);
-  registered for bb-huge (`.mcp.json`), Codex (`.codex/config.toml`), and
+  registered for bb-huge (`.mcp.json`), opencode (`.opencode/config.toml`), and
   OpenCode (`.opencode/opencode.json`) via `scripts/run_platform_mcp.py inspectiv`.
 - **Portal** — "↻ Sync Inspectiv" on the Programs page upserts all 34 programs
   (keyed on listing title — company_name is the parent org, e.g. Razer ×7 listings)

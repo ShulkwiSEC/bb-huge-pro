@@ -1,6 +1,6 @@
 # 08 — Development lifecycle (building bb-huge itself)
 
-Owner: **`dev-lifecycle-architect`** (`.claude/agents/dev-lifecycle-architect.md`). This is the SDLC
+Owner: **`dev-lifecycle-architect`** (`.opencode/agents/dev-lifecycle-architect.md`). This is the SDLC
 for changing the *system*, not for hunting. It exists so a change can go from request to committed,
 tested, documented, memory-updated code **without the operator babysitting each step.**
 
@@ -13,11 +13,11 @@ understand ─► design ─► smallest change ─► test ─► docs ─► m
 
 ### 1. Understand (before touching code)
 - Read the request against [01-architecture.md](01-architecture.md) ownership boundaries and the
-  relevant `.claude/rules/*`.
+  relevant `.opencode/rules/*`.
 - `graphify query` the vault + `bb_get_*` the portal for prior art. Trace the real flow end to end
   (every file the change touches) before choosing an approach.
 - If the change is speculative or already solved elsewhere in the tree, **say so and stop** — the
-  best change is often none (see `.claude/CLAUDE.md` ponytail rules).
+  best change is often none (see `.opencode/opencode.md` ponytail rules).
 
 ### 2. Design
 - Pick the **smallest** change that holds: reuse an existing helper/model/route before adding one;
@@ -35,8 +35,8 @@ understand ─► design ─► smallest change ─► test ─► docs ─► m
   shape consistent with siblings.
 - **New MCP tool:** add a thin wrapper in `mcp_server.py` (`api_get/post/patch/put/delete`), log to
   `mcp_server.log` only, register it in the dispatch/tool list. One tool ↔ one REST endpoint.
-- **New behavior rule:** edit the canonical file in `.claude/rules/`, sync to
-  `.codex/`/`.opencode/`, then run both sync scripts with `--check`.
+- **New behavior rule:** edit the canonical file in `.opencode/rules/`, sync to
+  `.opencode/`/`.opencode/`, then run both sync scripts with `--check`.
 - Match surrounding code's naming, comment density, and idioms. Mark deliberate corner-cuts with a
   `# ponytail:` comment naming the ceiling and upgrade path.
 

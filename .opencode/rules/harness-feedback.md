@@ -1,6 +1,6 @@
 # Harness Feedback Loop
 
-Every Claude, Codex, and OpenCode session must treat reproducible harness
+Every OpenCode session must treat reproducible harness
 friction as improvement work, not disposable chat context.
 
 ## What to capture
@@ -44,6 +44,6 @@ without a use case, or duplicates of an existing harness report.
   scope expansion.
 
 When the operator says to ship it, implement the smallest root-cause fix in the
-canonical `.claude/` source, regenerate `.codex/` and `.opencode/` with
+canonical `.opencode/` source, regenerate `.opencode/` and `.opencode/` with
 `scripts/sync_harness.py`, run parity and relevant tests,
 then update the report status to `shipped` with proof.

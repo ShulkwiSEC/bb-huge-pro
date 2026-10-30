@@ -14,6 +14,6 @@ Collapsed navigation must remain useful rather than becoming an empty rail. Pres
 
 Reading documents (exported reports, writeups) are the exception to restrained typography: the operator prefers several fonts, sizes, and colours on one page there. See [[report-export-typography]].
 
-Implementation checklist and exact defaults live in `.claude/rules/operator-ui-preferences.md`, which is mirrored to the Codex and OpenCode harnesses.
+Implementation checklist and exact defaults live in `.opencode/rules/operator-ui-preferences.md`, which is mirrored to the opencode and OpenCode harnesses.
 
 Related: [[repo-architecture]], [[knowledge-capture]], [[decisions]].

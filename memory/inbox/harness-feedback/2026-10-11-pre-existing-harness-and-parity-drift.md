@@ -27,15 +27,15 @@ its changes.
 
 ## Reproduction and evidence
 
-1. **`.claude/agents/programs-management.md` has no YAML frontmatter.** Every other
-   `.claude/agents/*.md` starts with a `---\nname: ...\ndescription: ...\n---` block;
-   this one goes straight into prose. `scripts/sync_codex_harness.py::_validation_problems`
+1. **`.opencode/agents/programs-management.md` has no YAML frontmatter.** Every other
+   `.opencode/agents/*.md` starts with a `---\nname: ...\ndescription: ...\n---` block;
+   this one goes straight into prose. `scripts/sync_opencode_harness.py::_validation_problems`
    (line ~401) requires the generated native-agent TOML's `name`/`description`/
-   `developer_instructions` to be non-empty, so the Codex-native role for this agent
-   fails validation: `python scripts/sync_codex_harness.py --check` reports
+   `developer_instructions` to be non-empty, so the opencode-native role for this agent
+   fails validation: `python scripts/sync_opencode_harness.py --check` reports
    `invalid native agent role: agents/programs-management.toml`. Fix: add the
-   standard frontmatter block to `.claude/agents/programs-management.md` (match the
-   shape used by e.g. `.claude/agents/vulnerability-evaluator.md`).
+   standard frontmatter block to `.opencode/agents/programs-management.md` (match the
+   shape used by e.g. `.opencode/agents/vulnerability-evaluator.md`).
 
 2. **`tests/test_vuln_eval_parity.py::test_provider_contracts_are_generated_from_identical_canonical_bytes`
    (lines 33-46) still reads `references/Autonomous-Vuln-Eval-Specs/*.md`** under
@@ -60,12 +60,12 @@ All three reproduce today on `main` with:
 ```
 source .venv/bin/activate
 python -m unittest tests.test_vuln_eval_parity -v
-python scripts/sync_codex_harness.py --check
+python scripts/sync_opencode_harness.py --check
 ```
 
 ## Proposed change
 
-- Add frontmatter to `.claude/agents/programs-management.md`, then
+- Add frontmatter to `.opencode/agents/programs-management.md`, then
   `scripts/sync_harness.py`.
 - Delete the stale `Autonomous-Vuln-Eval-Specs` comparison block from
   `test_provider_contracts_are_generated_from_identical_canonical_bytes`.
@@ -73,10 +73,10 @@ python scripts/sync_codex_harness.py --check
 
 ## Acceptance checks
 
-- [ ] `python scripts/sync_codex_harness.py --check` and `sync_opencode_harness.py --check` exit 0
+- [ ] `python scripts/sync_opencode_harness.py --check` and `sync_opencode_harness.py --check` exit 0
 - [ ] `tests/test_vuln_eval_parity.py` passes in full
 - [ ] `tests/test_harness_parity.py::test_generated_harnesses_not_stale` passes
-- [ ] Claude, Codex, and OpenCode parity verified (`scripts/sync_harness.py --check`)
+- [ ] OpenCode parity verified (`scripts/sync_harness.py --check`)
 
 ## Progress
 

@@ -44,13 +44,13 @@ single source of truth (file is a read mirror, not hand-edited). Workspace dirs 
 git-ignored so plaintext is safe. Existing programs get the file on their next
 identity/session change.
 
-**Owner agent**: `identity-manager` (`.claude/agents/identity-manager.md`, in
+**Owner agent**: `identity-manager` (`.opencode/agents/identity-manager.md`, in
 `coordinators.json`) is the only specialist that provisions accounts and mutates
 identity/session state. The lead dispatches it for an `auth-access` work item
 (target needs a login / a second account, none active); other specialists consume
 the result read-only by label. No gate — accounts are self-service.
-Rules: [[orchestration]] + `.claude/rules/operator-questions.md`
+Rules: [[orchestration]] + `.opencode/rules/operator-questions.md`
 (accounts are self-service; don't escalate for one you can self-provision).
 
-SOP: `.claude/skills/bb-huge/references/identity-management.md`.
+SOP: `.opencode/skills/bb-huge/references/identity-management.md`.
 See [[operator-inbox]], [[repo-architecture]].

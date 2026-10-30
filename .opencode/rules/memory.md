@@ -3,7 +3,7 @@
 Two tiers. Recall before you read; query the graph before you dump files.
 
 ## Tier A — always-on (tiny)
-Claude Code auto-memory for this checkout, plus one-fact files beside it. Keep
+opencode Code auto-memory for this checkout, plus one-fact files beside it. Keep
 it to a handful of one-liners that point at Tier B or the portal.
 
 ## Tier B — on-demand, graph-indexed (the knowledge base)
@@ -67,7 +67,7 @@ no portal/API or model call.
   (code-extraction backend, no LLM/API key) and resolves `[[links]]` as edges.
 - Never hand-edit or commit anything under any `graphify-out/`; it is regenerated.
 - Semantic (LLM-noticed) cross-links are optional: set `GEMINI_API_KEY` or use
-  the `claude-cli` backend on a `graphify label`/extract pass. Not needed for
+  the `opencode-cli` backend on a `graphify label`/extract pass. Not needed for
   `query`/`explain`/`path`.
 
 ## Discipline (why this exists)

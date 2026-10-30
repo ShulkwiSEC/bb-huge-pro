@@ -133,8 +133,8 @@ operator says they have filed reports on the program, mirror them by hand into
 ## 11. Verify
 - `programs/<handle>/scope.yaml` has the in-scope entries.
 - Workspace tree present (`findings/`, `recon/`, `reports/`, `scope.yaml`,
-  `CLAUDE.local.md`, `Scope/Policy/Rewards.txt`). New v2 workspaces also have
-  `CONTEXT.md`, thin `CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, and
+  `opencode.local.md`, `Scope/Policy/Rewards.txt`). New v2 workspaces also have
+  `CONTEXT.md`, thin `opencode.md`/`AGENTS.md`, `.agent-context-manifest.json`, and
   the shared `agent-modules` symlink. Validate with
   `bb-init-workspace.py --workspace programs/<handle> --check`.
 - `bb_get_program_brief(program_id)` shows scope + assets + context + logo.

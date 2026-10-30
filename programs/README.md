@@ -4,11 +4,11 @@
 `programs/<workspace_slug>/`. Workspaces contain private scope, evidence, reports,
 and a compact `PROGRESS.md` execution summary, so Git ignores them.
 
-Each workspace receives `.claude`, `.codex`, `.opencode`, `.agents`, `.mcp.json`,
-`memory`, and `graphify-out` links; managed `CLAUDE.md` and `AGENTS.md`
-bootstraps; a preserved `CLAUDE.local.md`; and a `PROGRESS.md` file. It is plain
+Each workspace receives `.opencode`, `.opencode`, `.opencode`, `.agents`, `.mcp.json`,
+`memory`, and `graphify-out` links; managed `opencode.md` and `AGENTS.md`
+bootstraps; a preserved `opencode.local.md`; and a `PROGRESS.md` file. It is plain
 files, not a Git repository.
-`CONTEXT.md` (when present) or the legacy `CLAUDE.md` carries the authoritative
+`CONTEXT.md` (when present) or the legacy `opencode.md` carries the authoritative
 program scope. `PROGRESS.md` holds only the active goal, completed work, decisions,
 open questions, blockers, next action, and critical references.
 

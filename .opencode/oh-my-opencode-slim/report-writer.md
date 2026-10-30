@@ -176,8 +176,8 @@ Every report MUST include these sections:
 ## Evidence Requirements
 Every report MUST include:
 1. **PoC files** — self-contained HTML for client-side, shell script for server-side
-2. **Screenshots** — annotated screenshots of each key step (use `uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py screenshot`)
-3. **Video recording** — screen recording demonstrating the full attack chain (use `uv run python3 $CLAUDE_PROJECT_DIR/tools/capture.py record`)
+2. **Screenshots** — annotated screenshots of each key step (use `uv run python3 $opencode_PROJECT_DIR/tools/capture.py screenshot`)
+3. **Video recording** — screen recording demonstrating the full attack chain (use `uv run python3 $opencode_PROJECT_DIR/tools/capture.py record`)
 4. Save all evidence to `evidence/` and `poc/` directories
 
 ## CVSS Version Policy — Platform-Dependent

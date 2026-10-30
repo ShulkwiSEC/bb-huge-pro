@@ -1,6 +1,6 @@
 # OPSEC for Bug Bounty Hunters
 
-Source: intel-codex (MIT) — adapted for bug bounty context.
+Source: intel-opencode (MIT) — adapted for bug bounty context.
 Why: Our skills teach HOW to find bugs, not HOW TO PROTECT YOURSELF while hunting.
 
 ## Why OPSEC Matters in Bug Bounty

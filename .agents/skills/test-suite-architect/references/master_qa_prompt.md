@@ -105,7 +105,7 @@ Executing TC-CLI-016: Install Skill with --project Flag
     Status: ✅ Complete
   Step 2: Run ccpm install --project cli-demo-generator
     Executing: ccpm install --project cli-demo-generator
-    Output: ✓ Skill installed to /tmp/test-project/.claude/skills/cli-demo-generator
+    Output: ✓ Skill installed to /tmp/test-project/.opencode/skills/cli-demo-generator
     Status: ✅ PASS
 
 Updating TEST-EXECUTION-TRACKING.csv:

@@ -37,7 +37,7 @@ This workflow provides a structured methodology for analyzing whether a CVE affe
 
 Read this before executing any workflow phase. Commit to MANDATORY chains before your first tool call.
 
-| Trigger | Chain | Mandatory? | Claude Code | opencode |
+| Trigger | Chain | Mandatory? | opencode Code | opencode |
 |---------|-------|-----------|-------------|---------|
 | After `session(action="complete")` (confirmed exploitable finding) | `/gh-export` | OPTIONAL — user request only | `Skill(skill="gh-export")` | `cat ~/.config/opencode/commands/gh-export.md` |
 | Exploitable CVE confirmed + live target available | `/web-exploit` | OPTIONAL | `Skill(skill="web-exploit")` | `cat ~/.config/opencode/commands/web-exploit.md` |
@@ -357,7 +357,7 @@ Content-Length: XXX
 
 ---
 **Analysis Date**: [date]
-**Analyst**: Claude (Anthropic)
+**Analyst**: opencode (Anthropic)
 **Project**: [project name]
 ```
 

@@ -14,7 +14,7 @@ class DiscordFindingNotificationTests(unittest.TestCase):
             "status": "confirmed",
             "category": "Web",
             "target": "api.example.test",
-            "agent": "codex",
+            "agent": "opencode",
             "finding_id": 42,
             "created_at": "2026-09-13T12:00:00+00:00",
         }

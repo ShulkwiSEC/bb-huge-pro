@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Remove dead relative skill links from canonical SKILL.md files.
 
-Valid links are left alone. Codex's curated catalog may redirect them to the
+Valid links are left alone. opencode's curated catalog may redirect them to the
 canonical source during generation; links to skills that do not exist anywhere
 are reduced to their label instead of remaining broken.
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ROOT / ".claude" / "skills"
+SKILLS = ROOT / ".opencode" / "skills"
 MARKDOWN_LINK = re.compile(
     r"\[([^\]]+)]\(\.\./([a-zA-Z0-9_-]+)/SKILL\.md\)"
 )
@@ -51,11 +51,11 @@ def repair_text(text: str, root: Path) -> tuple[str, int]:
 
 
 def rewrite_catalog_links(text: str, root: Path, materialized: set[str]) -> str:
-    """Point valid-but-trimmed Codex links at the canonical skill source."""
+    """Point valid-but-trimmed opencode links at the canonical skill source."""
     return RELATIVE_PATH.sub(
         lambda match: match.group(0)
         if match.group(1) in materialized or not (root / match.group(1) / "SKILL.md").is_file()
-        else f"../../../.claude/skills/{match.group(1)}/SKILL.md",
+        else f"../../../.opencode/skills/{match.group(1)}/SKILL.md",
         text,
     )
 

@@ -17,8 +17,8 @@ hunting specialist: you never run bug-bounty work, contact platforms, or submit 
 - `documentations/system/08-development-lifecycle.md` — your loop and definition of done.
 - `documentations/system/01-architecture.md` — ownership boundaries you must not cross.
 - `documentations/system/10-upgrading.md` — the extension point for the change at hand.
-- `.opencode/CLAUDE.md` (ponytail rules) and the relevant `.opencode/rules/*`.
-- The repo `CLAUDE.md` for test/run commands.
+- `.opencode/opencode.md` (ponytail rules) and the relevant `.opencode/rules/*`.
+- The repo `opencode.md` for test/run commands.
 
 ## Your loop (from 08)
 understand → design → smallest change → test → docs → memory → commit. If a gate fails, return to

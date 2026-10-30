@@ -11,7 +11,7 @@ The browser-automation counterpart to `asciinema-poc`: for an exploit that
 only reproduces through a real page load (DOM XSS, a multi-step UI flow,
 clickjacking, a CSRF form auto-submit, OAuth redirect theft), terminal
 recording proves nothing — the evidence has to come from an actual browser
-executing the page. Use `claude-in-chrome` or `cloakbrowser` (whichever this
+executing the page. Use `opencode-in-chrome` or `cloakbrowser` (whichever this
 harness/session has available) to drive the real exploit, capture evidence
 during that real run, then follow the same upload/embed pipeline as
 `asciinema-poc`.
@@ -44,7 +44,7 @@ happening, not merely the input that caused it.
 A triager has to redo this. Every step beyond what's needed to show the
 impact is a step that can fail on their machine or make them doubt the PoC.
 Use the fewest tools genuinely needed — the agent-drivable set
-(`claude-in-chrome`/`cloakbrowser` for the browser, `curl`/the PoC script for
+(`opencode-in-chrome`/`cloakbrowser` for the browser, `curl`/the PoC script for
 raw requests, `asciinema`+`agg` for terminal capture) covers nearly
 everything. Don't reach for a proxy tool like Burp: it isn't something an
 agent session can drive, so a PoC built around it can't be reproduced by the

@@ -6,8 +6,8 @@ the platform-aware workspace generator, the MCP/tooling wiring across all three
 harnesses, migrating existing workspaces, validation, and the gotchas already hit.
 
 `15-platform-reporting.md` explains the *reporting rules* conceptually; this file is
-the *operational checklist*. Do the steps in order. Edit only canonical `.claude/`
-sources (and portal `app/`); `.codex/` and `.opencode/` are generated.
+the *operational checklist*. Do the steps in order. Edit only canonical `.opencode/`
+sources (and portal `app/`); `.opencode/` and `.opencode/` are generated.
 
 ---
 
@@ -36,38 +36,38 @@ dropdown and drives every `platform`-keyed lookup below. Use the display name
 
 ## 2. Write the report-style reference
 
-`.claude/references/report-style-<platform>.md` (or `.txt` for a non-Markdown platform
+`.opencode/references/report-style-<platform>.md` (or `.txt` for a non-Markdown platform
 like Bugbounty.sa). Include: title format, submission-form field map, body template,
 severity ownership, markdown/attachment limits, rejection states, a **Tooling** section
 (API base+auth, MCP, token env var), and an **operator gate** note. Point at the quality
-bar: `.claude/references/report-example-bugbountysa.md` (the platform-agnostic gold
+bar: `.opencode/references/report-example-bugbountysa.md` (the platform-agnostic gold
 standard — reuse its structure, not its values).
 
 Also save durable operational facts to `memory/platforms/<platform>.md`.
 
 If the platform already has a fuller skill reference (e.g. Intigriti's
-`.claude/skills/bb-huge/references/intigriti-report-writing.md`), extend that instead of
+`.opencode/skills/bb-huge/references/intigriti-report-writing.md`), extend that instead of
 duplicating, and just add the Tooling section.
 
 ---
 
 ## 3. Route it in the reporting rule
 
-`.claude/rules/reporting.md` → add the platform to the "platform reference selected by
+`.opencode/rules/reporting.md` → add the platform to the "platform reference selected by
 the program documents" bullet list so the report-writer loads the right file.
 
 ---
 
 ## 4. Make the workspace generator platform-aware (CRITICAL — easy to miss)
 
-The generated `CLAUDE.md`/`AGENTS.md`/`CLAUDE.local.md` must point at the correct report
+The generated `opencode.md`/`AGENTS.md`/`opencode.local.md` must point at the correct report
 reference and the correct submission mechanics — NOT hardcode one platform (this was a
 real bug: every workspace said "use the bbsa CLI"). There is a `platform_report_guidance(platform)`
 helper in **two** places — update both:
 
-- `app/workspaces.py` — used by the portal-generated `CLAUDE.md`.
-- `.claude/skills/bb-huge/scripts/bb-init-workspace.py` — used by `AGENTS.md` +
-  `CLAUDE.local.md`.
+- `app/workspaces.py` — used by the portal-generated `opencode.md`.
+- `.opencode/skills/bb-huge/scripts/bb-init-workspace.py` — used by `AGENTS.md` +
+  `opencode.local.md`.
 
 Add your platform's `(report_reference, submission_sync)` case to both maps. Keep the
 irreversible-push / bbsa-specific language behind the bugbounty.sa branch; other
@@ -91,9 +91,9 @@ operator gate.
 2. **Add a launch recipe** to `scripts/run_platform_mcp.py` `SERVERS` — the wrapper loads
    the repo `.env` (so tokens never sit in a tracked file) and execs the verified command.
 3. **Register it, enabled, in all three:**
-   - `.mcp.json` (Claude — **gitignored**, holds tokens; use `${VAR}` interpolation).
+   - `.mcp.json` (opencode — **gitignored**, holds tokens; use `${VAR}` interpolation).
    - `.opencode/opencode.json` (`"type":"local"`, `"enabled":true`).
-   - the Codex generator block in `scripts/sync_codex_harness.py` (TOML has no clean
+   - the opencode generator block in `scripts/sync_opencode_harness.py` (TOML has no clean
      disable flag — an active `[mcp_servers.<name>]` block, or `#`-commented to ship off).
 4. **Add any token slot** to `.env.example` (and document it). Provider MCP commands
    launch through `/usr/bin/zsh -fc`, source `~/.zshrc` with `set -a`, suppress profile
@@ -108,20 +108,20 @@ ship a guessed or broken server.
 ## 6. Regenerate the provider harnesses
 
 ```bash
-python3 scripts/sync_codex_harness.py
+python3 scripts/sync_opencode_harness.py
 python3 scripts/sync_opencode_harness.py
 ```
 
-Never hand-edit `.codex/` or `.opencode/`.
+Never hand-edit `.opencode/` or `.opencode/`.
 
 ---
 
 ## 7. Migrate existing program workspaces (apply the update, don't just fix the template)
 
 Templates only affect *future* files. Refresh the two **managed** files for existing
-programs — `CLAUDE.md` (portal-managed, rewritten every `ensure_program_workspace`) and
+programs — `opencode.md` (portal-managed, rewritten every `ensure_program_workspace`) and
 `AGENTS.md` (harness context). **Never** blanket `--force` the initializer: it would
-clobber hand-edited `scope.yaml` / `Policy.txt` / `notes.md` / `CLAUDE.local.md`.
+clobber hand-edited `scope.yaml` / `Policy.txt` / `notes.md` / `opencode.local.md`.
 
 ```python
 # .venv/bin/python - <<'EOF'
@@ -129,12 +129,12 @@ from app import create_app, db
 from app.models import Program
 from app import workspaces as W
 import importlib.util
-spec = importlib.util.spec_from_file_location("bbinit", ".claude/skills/bb-huge/scripts/bb-init-workspace.py")
+spec = importlib.util.spec_from_file_location("bbinit", ".opencode/skills/bb-huge/scripts/bb-init-workspace.py")
 bbinit = importlib.util.module_from_spec(spec); spec.loader.exec_module(bbinit)
 app = create_app()
 with app.app_context():
     for p in Program.query.order_by(Program.id):
-        ws = W.ensure_program_workspace(p)          # rewrites CLAUDE.md
+        ws = W.ensure_program_workspace(p)          # rewrites opencode.md
         pd = {"id":p.id,"name":p.name,"workspace_slug":p.workspace_slug,"platform":p.platform,
               "program_url":p.program_url,"scope_in":p.scope_in,"scope_out":p.scope_out,"notes":p.notes}
         (ws/"AGENTS.md").write_text(bbinit.render_agents_md(pd), encoding="utf-8")
@@ -152,7 +152,7 @@ to commit; changes take effect next session.
 .venv/bin/python -m pytest -q tests/test_harness_parity.py tests/test_harness_doctor.py \
   tests/test_workspaces.py tests/test_report_export.py
 python3 -c "import json,tomllib; json.load(open('.mcp.json')); \
-  json.load(open('.opencode/opencode.json')); tomllib.load(open('.codex/config.toml','rb'))"
+  json.load(open('.opencode/opencode.json')); tomllib.load(open('.opencode/config.toml','rb'))"
 python scripts/run_platform_mcp.py <name> </dev/null   # server starts (Ctrl-C / times out = ok)
 ./memory/rebuild.sh                                     # then a graphify query to confirm retrieval
 ```
@@ -164,8 +164,8 @@ tooling leak and no `{...}` placeholders.
 
 ## 9. Commit conventions
 
-- Edit canonical `.claude/` + portal `app/`; commit the regenerated `.codex/config.toml`
-  and `.opencode/*` too (they're tracked). `.codex/skills/` and `.mcp.json` are
+- Edit canonical `.opencode/` + portal `app/`; commit the regenerated `.opencode/config.toml`
+  and `.opencode/*` too (they're tracked). `.opencode/skills/` and `.mcp.json` are
   gitignored — don't force-add them.
 - Commit straight on `main` (operator preference); exclude unrelated other-session
   changes (e.g. stray `documentations/` edits).
@@ -181,8 +181,8 @@ tooling leak and no `{...}` placeholders.
   `uv.lock` with `uv run --locked` (YesWeHack).
 - **Neither community server shipped a console-script entry** — run `server.py` directly
   via `uv run`; there is no clean `uvx --from git+...` one-liner.
-- **`.mcp.json` is gitignored** (secrets), so Claude's enable flags are per-machine. The
-  shareable record is the OpenCode config + Codex generator + references + `.env.example`.
+- **`.mcp.json` is gitignored** (secrets), so opencode's enable flags are per-machine. The
+  shareable record is the OpenCode config + opencode generator + references + `.env.example`.
 - **HackerOne's former Docker image can disappear** — use the vendored public,
   read-only stdlib server through `run_platform_mcp.py` so every provider gets the
   same launch behavior without a daemon or token.
@@ -198,6 +198,6 @@ tooling leak and no `{...}` placeholders.
 
 A fresh provider session, given a program on the new platform, can: load the correct
 report-style reference; produce a copy-ready body in the right syntax with only supported
-fields; state who owns severity; get a platform-correct `CLAUDE.md`/`AGENTS.md`; use the
+fields; state who owns severity; get a platform-correct `opencode.md`/`AGENTS.md`; use the
 platform MCP (if wired) for read-only intel; and stop before external submission unless
 the operator authorizes it.

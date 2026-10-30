@@ -22,7 +22,7 @@ Before composing every Bash command, verify:
 - [ ] The command does not perform destructive actions unless explicitly authorized
 - [ ] The command does not create persistence unless explicitly authorized
 - [ ] Account lockout risks are acknowledged and mitigated
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 
@@ -63,7 +63,7 @@ Analyze BloodHound output, review enumeration results, discuss methodology. No s
 4. Compose command with safe defaults
 5. Tag noise level
 6. Explain what the command does
-7. Execute via Bash (Claude Code prompts for approval)
+7. Execute via Bash (opencode Code prompts for approval)
 8. Parse and analyze output
 9. Save evidence
 10. Recommend next steps

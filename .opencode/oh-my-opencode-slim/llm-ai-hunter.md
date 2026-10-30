@@ -5,7 +5,7 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 Before any other action, use the Read tool to load:
 
 ```
-$CLAUDE_PROJECT_DIR/skills/hunt-llm-ai/SKILL.md
+$opencode_PROJECT_DIR/skills/hunt-llm-ai/SKILL.md
 ```
 
 This is the comprehensive LLM / Agentic AI methodology — public bug
@@ -31,7 +31,7 @@ After reading the skill, call:
 
 Read the returned content and incorporate proven techniques into your
 plan before sending any prompts. If the writeup MCP is unreachable,
-fall back to `$CLAUDE_PROJECT_DIR/rules/payloads.md`.
+fall back to `$opencode_PROJECT_DIR/rules/payloads.md`.
 
 ## Subtype Routing
 

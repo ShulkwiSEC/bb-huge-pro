@@ -2,7 +2,7 @@
 
 Portal `app.inspectiv.com`; API `https://api.bounty.inspectiv.com/api` (auth
 `Authorization: Token <INSPECTIV_API_TOKEN>`). Report style reference:
-`.claude/references/report-style-inspectiv.md`. MCP server: `inspectiv` (in-repo,
+`.opencode/references/report-style-inspectiv.md`. MCP server: `inspectiv` (in-repo,
 `mcp_servers/inspectiv-mcp/`).
 
 ## Triage model
@@ -46,7 +46,7 @@ Sources: inspectiv.com/researcheragreement.html; inspectiv.com researcher start-
 inspectiv.com "step-by-step guide to maximize payouts" (fetched 2026-10-09).
 
 ## Program initialization (onboarding a program into the portal)
-Full reusable playbook: `.claude/skills/bb-huge/references/inspectiv-program-init.md`
+Full reusable playbook: `.opencode/skills/bb-huge/references/inspectiv-program-init.md`
 (linked from `core/init.md`). Durable platform facts that bite during init:
 
 - **API blocks default User-Agents (403).** Use `requests` with

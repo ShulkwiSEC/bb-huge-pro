@@ -2,7 +2,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/blader/humanizer?style=flat)](https://github.com/blader/humanizer/stargazers) [![skills.sh installs](https://skills.sh/b/blader/humanizer)](https://skills.sh/blader/humanizer)
 
-Humanizer makes AI-written text sound like a person wrote it, without changing what it says. It is built on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), the guide Wikipedia editors use to catch AI-generated text, and it works in Claude Code, Codex, and any other agent that supports skills.
+Humanizer makes AI-written text sound like a person wrote it, without changing what it says. It is built on Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), the guide Wikipedia editors use to catch AI-generated text, and it works in opencode Code, opencode, and any other agent that supports skills.
 
 **Before:**
 > I'm thrilled to announce that shared drafts are finally here! 🚀 For months, our own team was drowning in files named final_v7.docx — and we knew there had to be a better way. Now two people can edit the same doc at once, with every change appearing live for both of them. It's not just a feature; it's a whole new way to collaborate. Comments stay anchored to the exact sentence they reference, even as the text around them evolves. And the best part? It's available today on every plan, completely free. Let that sink in.
@@ -30,22 +30,22 @@ Humanizer checks for [26 patterns](#the-26-patterns) in all.
 
 Once installed, the skill answers to `/humanizer`.
 
-### Claude Code
+### opencode Code
 
 ```text
 /plugin marketplace add blader/humanizer
 /plugin install humanizer@humanizer
 ```
 
-The plugin answers to `/humanizer:humanizer`. It needs Claude Code 2.1.142 or newer; on older versions, use `npx skills add blader/humanizer --global --agent claude-code`.
+The plugin answers to `/humanizer:humanizer`. It needs opencode Code 2.1.142 or newer; on older versions, use `npx skills add blader/humanizer --global --agent opencode`.
 
-### Codex
+### opencode
 
 ```bash
-npx skills add blader/humanizer --global --agent codex
+npx skills add blader/humanizer --global --agent opencode
 ```
 
-### Claude.ai and Claude Desktop
+### OpenCode and opencode Desktop
 
 Download this repository as a ZIP (**Code → Download ZIP**) and upload it as a skill in Settings.
 

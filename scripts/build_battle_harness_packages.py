@@ -11,9 +11,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUT_DIR = REPO / "artifacts" / "harness-packages"
 
 PACKAGES = [
-    ("claude", REPO / ".claude", "bb-huge-claude-harness"),
     ("opencode", REPO / ".opencode", "bb-huge-opencode-harness"),
-    ("codex", REPO / ".codex", "bb-huge-codex-harness"),
 ]
 
 

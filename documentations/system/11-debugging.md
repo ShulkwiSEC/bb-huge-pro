@@ -45,14 +45,14 @@ If curl works but the MCP tool doesn't, the bug is in the wrapper (`mcp_server.p
 
 ## Debug an MCP tool specifically
 - Run `python scripts/harness_doctor.py --json` first. It distinguishes a
-  missing CLI, generated drift, missing/mismatched Codex MCP config, and an
+  missing CLI, generated drift, missing/mismatched opencode MCP config, and an
   unavailable portal without printing secret values.
 - 404 → almost always wrong `BB_HUGE_URL` port ([09](09-deployment.md) port truth) or a route that
   changed shape without the wrapper being updated.
 - 401/empty → missing/wrong `DEV_KEY`.
 - Protocol drop in the client → something printed to stdout in `mcp_server.py`; use `logging` only.
-- Claude tool "available but never called" → not in `allowedTools`
-  (`mcp__bb-huge__*`). Codex uses `codex mcp list`; OpenCode uses
+- opencode tool "available but never called" → not in `allowedTools`
+  (`mcp__bb-huge__*`). opencode uses `opencode mcp list`; OpenCode uses
   `opencode mcp list`.
 
 ## Debug the web UI vs the agent path

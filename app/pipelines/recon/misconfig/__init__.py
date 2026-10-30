@@ -1,9 +1,9 @@
 """Stage 5 — misconfig/CVE template scanning (nuclei), exactly one pass, zero AI tokens.
 
-Output is a raw lead list (`.claude/rules/scriptkid.md`): the pipeline never
+Output is a raw lead list (`.opencode/rules/scriptkid.md`): the pipeline never
 promotes these rows into Observation/Hypothesis/Finding records itself, and
 never auto-escalates scan intensity on a rerun
-(`.claude/agent-memory/lead-orchestrator/feedback_recon_agent_scan_intensity.md`).
+(`.opencode/agent-memory/lead-orchestrator/feedback_recon_agent_scan_intensity.md`).
 """
 
 from __future__ import annotations

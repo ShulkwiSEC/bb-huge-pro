@@ -1,6 +1,6 @@
 # Bug Bounty Program Selection Guide
 
-Source: intel-codex (MIT) — adapted for our workflow.
+Source: intel-opencode (MIT) — adapted for our workflow.
 Why: Choosing the right program is the highest-leverage decision in bug bounty.
 
 ## Selection Criteria

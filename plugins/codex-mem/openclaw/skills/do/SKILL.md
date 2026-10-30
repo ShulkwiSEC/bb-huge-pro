@@ -1,1 +1,0 @@
-/tmp/codex-marketplace-jFqKxA/plugin/skills/do/SKILL.md

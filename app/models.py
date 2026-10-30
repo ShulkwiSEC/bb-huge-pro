@@ -35,9 +35,6 @@ RESOLUTION_CODES = [
 
 AGENTS = [
     "gemini-cli",
-    "claude-code",
-    "claude",
-    "codex",
     "opencode",
     "emmu",
     "manual",

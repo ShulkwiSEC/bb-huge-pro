@@ -9,15 +9,15 @@ from app.models import Finding
 case=UIFragmentTests();case.setUp()
 with case.app.app_context():
     existing=db.session.get(Finding,case.fid)
-    existing.title='Cross-tenant access to project exports';existing.target='api.example.test /v1/projects';existing.status='discovered';existing.agent='codex';existing.cvss=8.1;existing.cwe='CWE-639';existing.tags=['idor','api']
+    existing.title='Cross-tenant access to project exports';existing.target='api.example.test /v1/projects';existing.status='discovered';existing.agent='opencode';existing.cvss=8.1;existing.cwe='CWE-639';existing.tags=['idor','api']
     for title,target,severity,status,agent,score,tags in [
         ('Unrestricted redirect in OAuth callback','accounts.example.test','critical','debugging','opencode',9.1,['oauth']),
-        ('Stored script injection in workspace notes','app.example.test /notes','high','confirmed','claude',7.5,['xss','stored']),
-        ('Internal endpoint disclosed by preview service','preview.example.test','medium','discovered','codex',5.3,['ssrf']),
+        ('Stored script injection in workspace notes','app.example.test /notes','high','confirmed','opencode',7.5,['xss','stored']),
+        ('Internal endpoint disclosed by preview service','preview.example.test','medium','discovered','opencode',5.3,['ssrf']),
         ('Expired invitation accepts a new team member','app.example.test /invite','medium','reported','opencode',4.8,['workflow']),
         ('Verbose errors disclose framework paths','api.example.test','low','discovered','manual',3.1,['disclosure']),
-        ('Missing hardening header on static responses','static.example.test','informational','denied','claude',0.0,['headers']),
-        ('Predictable account identifier in profile URL','accounts.example.test /profile','low','duplicate','codex',2.5,['idor']),
+        ('Missing hardening header on static responses','static.example.test','informational','denied','opencode',0.0,['headers']),
+        ('Predictable account identifier in profile URL','accounts.example.test /profile','low','duplicate','opencode',2.5,['idor']),
     ]:
         row=Finding(program_id=case.pid,title=title,target=target,severity=severity,status=status,agent=agent,cvss=score,platform='private');row.tags=tags;db.session.add(row)
     db.session.commit()

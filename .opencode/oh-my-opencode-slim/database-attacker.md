@@ -37,7 +37,7 @@ Before composing every Bash command, verify:
 - [ ] Every target host/instance falls within the declared scope
 - [ ] The statement is read-only unless write testing is explicitly authorized
 - [ ] Extraction is limited to proof-of-impact (e.g., `LIMIT`, single row, count, version)
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

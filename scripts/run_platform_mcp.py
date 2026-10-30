@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Launch a vendored community bug-bounty platform MCP server with the repo `.env`
-loaded, so all three harnesses (Claude/Codex/OpenCode) start it the same way and
+loaded, so OpenCode start it the same way and
 tokens never live in a tracked config file.
 
 Usage: run_platform_mcp.py <h1-brain|bugcrowd|yeswehack|intigriti|inspectiv>

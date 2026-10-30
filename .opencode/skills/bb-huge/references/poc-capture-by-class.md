@@ -27,7 +27,7 @@ the specific endpoint/payload to the real target.
 5. **CSRF on a sensitive action.** A self-submitting HTML artifact with an
    auto-executing script tag (`document.forms[0].submit()`) that completes
    the state change without a manual click.
-6. **Stored XSS.** A headless browser script (`claude-in-chrome`/
+6. **Stored XSS.** A headless browser script (`opencode-in-chrome`/
    `cloakbrowser`) that injects the benign payload (e.g. writing
    `document.domain` into a DOM element), navigates to the impacted page,
    and captures a screenshot of the execution state — per `browser-poc`.

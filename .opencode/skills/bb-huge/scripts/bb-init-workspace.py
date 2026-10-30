@@ -6,13 +6,13 @@ The bb-huge portal already auto-creates the workspace directory directly at
 PROGRAMS_ROOT/<workspace_slug>/ (never nested under a "workspaces/" folder) the
 moment bb_create_program / POST /api/v1/programs runs — see
 app/workspaces.py::ensure_program_workspace. That call writes the *managed*
-files: either legacy `CLAUDE.md` or (for v2 workspaces) `CONTEXT.md`, thin
-`CLAUDE.md`/`AGENTS.md`, `.agent-context-manifest.json`, shared `agent-modules`,
+files: either legacy `opencode.md` or (for v2 workspaces) `CONTEXT.md`, thin
+`opencode.md`/`AGENTS.md`, `.agent-context-manifest.json`, shared `agent-modules`,
 `PROGRESS.md` and harness/data symlinks. Never recreate
 or move those by hand.
 
 This script adds the *hand-written* layer that the portal does not generate:
-CLAUDE.local.md, README.md,
+opencode.local.md, README.md,
 Scope.txt, Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, and recon/findings/reports/ — matching the
 layout of every existing program workspace (e.g. programs/nournet/). It is
 idempotent: existing hand-written files are left untouched unless --force is
@@ -133,11 +133,11 @@ REQUIRED_CONTEXT_MODULES = (
 
 def context_source_dir() -> Path:
     # Shared, provider-agnostic asset — not any one harness's own. Each of
-    # .claude/, .codex/, .opencode/ carries its own independent copy of this
+    # .opencode/, .opencode/, .opencode/ carries its own independent copy of this
     # script, but all three must resolve to the same shared source so that
     # deleting any one harness cannot change what workspace `agent-modules`
     # points at. See app/workspace_context/README.md and
-    # .claude/rules/harness-integrity.md.
+    # .opencode/rules/harness-integrity.md.
     repo_root = Path(__file__).resolve().parents[4]
     return repo_root / "app" / "workspace_context"
 
@@ -148,14 +148,14 @@ def agent_bootstrap() -> str:
 Before hunting, target-network, recon, portal mutation, or reporting work, read and follow `./CONTEXT.md` in full.
 `CONTEXT.md` is the canonical program execution context; this file is only a provider bootstrap.
 Load `agent-modules/*.md` only when `CONTEXT.md` says the corresponding trigger has fired.
-Use the actual runtime provider identity (`claude`, `codex`, or `opencode`) for provider-authored portal mutations.
+Use the actual runtime provider identity (`opencode`) for provider-authored portal mutations.
 """
 
 
 def legacy_agent_bootstrap() -> str:
     return f"""{LEGACY_AGENT_BOOTSTRAP_MARKER}
 # Program workspace provider bootstrap
-Before bounty work, read `CONTEXT.md` if present or otherwise read `CLAUDE.md`
+Before bounty work, read `CONTEXT.md` if present or otherwise read `opencode.md`
 and `scope.yaml` for the authoritative program authorization and scope. Use the
 actual provider identity for Portal mutations; shared policy remains in the
 canonical bb-huge harness.
@@ -201,7 +201,7 @@ def _sha256(path: Path) -> str:
 
 def _write_context_manifest(workspace: Path, p: dict) -> None:
     files = {}
-    for rel in ("CONTEXT.md", "CLAUDE.md", "AGENTS.md"):
+    for rel in ("CONTEXT.md", "opencode.md", "AGENTS.md"):
         path = workspace / rel
         if path.is_file():
             files[rel] = _sha256(path)
@@ -239,7 +239,7 @@ def migrate_context(p: dict, workspace: Path) -> None:
 
     for filename, content in (
         ("CONTEXT.md", render_context_md(p)),
-        ("CLAUDE.md", "@CONTEXT.md\n"),
+        ("opencode.md", "@CONTEXT.md\n"),
         ("AGENTS.md", agent_bootstrap()),
     ):
         temporary = workspace / f".{filename}.tmp"
@@ -272,9 +272,9 @@ def check_workspace(workspace: Path) -> list[str]:
     elif modules.resolve() != context_source_dir().resolve():
         problems.append(f"agent-modules points to {modules.resolve()}, expected {context_source_dir().resolve()}")
 
-    claude = workspace / "CLAUDE.md"
-    if not claude.is_file() or claude.read_text(encoding="utf-8") != "@CONTEXT.md\n":
-        problems.append("CLAUDE.md is not the thin @CONTEXT.md bootstrap")
+    opencode = workspace / "opencode.md"
+    if not opencode.is_file() or opencode.read_text(encoding="utf-8") != "@CONTEXT.md\n":
+        problems.append("opencode.md is not the thin @CONTEXT.md bootstrap")
     agents = workspace / "AGENTS.md"
     if not agents.is_file() or AGENT_BOOTSTRAP_MARKER not in agents.read_text(encoding="utf-8", errors="replace"):
         problems.append("AGENTS.md is not the managed v2 bootstrap")
@@ -363,7 +363,7 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
     )
 
 
-def render_claude_local(p: dict) -> str:
+def render_opencode_local(p: dict) -> str:
     domains = split_lines(p.get("scope_in"))
     primary = domains[0].lstrip("- ").strip() if domains else "<no scope recorded>"
     report_reference, _ = platform_report_guidance(p.get("platform"))
@@ -474,7 +474,7 @@ def render_notes(p: dict) -> str:
 
 
 def render_agents_md(p: dict) -> str:
-    """Generate provider context for Codex and OpenCode via AGENTS.md."""
+    """Generate provider context for opencode and OpenCode via AGENTS.md."""
     in_scope = split_lines(p.get("scope_in")) or ["<no scope recorded — ask the operator>"]
     in_scope = "\n".join(f"- {d.lstrip('- ').strip()}" for d in in_scope)
     out_scope = split_lines(p.get("scope_out")) or ["<none recorded — follow platform policy defaults>"]
@@ -510,8 +510,8 @@ No subdomain wildcard beyond the list above unless the operator explicitly grant
 - {report_reference}
 
 ## Your identity (provider-specific)
-Sign your work with YOUR OWN provider name: Claude -> `claude`, Codex ->
-`codex`, OpenCode -> `opencode`. Set it as the `agent` argument on every bb-huge MCP call
+Sign your work with YOUR OWN provider name: opencode -> `opencode`, opencode ->
+`opencode`, OpenCode -> `opencode`. Set it as the `agent` argument on every bb-huge MCP call
 (bb_log_observation / bb_log_hypothesis / bb_create_finding / bb_ask_operator).
 Never sign as another provider.
 
@@ -555,7 +555,7 @@ not just a snippet:
    `hunt-xxe`, `hunt-file-upload`) or the closest tech-specific skill
    (`wordpress-penetration-testing`, `graphql`, ...) via the Skill tool for
    the attack methodology — this is strategy, not payload text.
-2. Load `.claude/skills/bb-methodology/core/mindset.md` for the
+2. Load `.opencode/skills/bb-methodology/core/mindset.md` for the
    attacker-outcome framing before finalizing the hypothesis.
 3. Only then grep `memory/kb/<source>/` (see `memory/kb/manifest.json` for
    ingested corpora — PayloadsAllTheThings, HowToHunt, AllAboutBugBounty) for
@@ -645,7 +645,7 @@ def _merge_marked_block(text: str, block: str, start: str, end: str) -> str:
 
 FILES = {
     "AGENTS.md": (render_agents_md, None),
-    "CLAUDE.local.md": (render_claude_local, None),
+    "opencode.local.md": (render_opencode_local, None),
     "README.md": (render_readme, "readme_file"),
     "Scope.txt": (render_scope_txt, "scope_file"),
     "Out-of-Scope.txt": (render_out_of_scope_txt, "out_of_scope_file"),
@@ -702,9 +702,9 @@ def main() -> None:
     slug = program["workspace_slug"]
     workspace = programs_root() / slug
 
-    if not (workspace / "CLAUDE.md").exists():
+    if not (workspace / "opencode.md").exists():
         sys.exit(
-            f"error: {workspace} has no portal-managed CLAUDE.md.\n"
+            f"error: {workspace} has no portal-managed opencode.md.\n"
             "The portal creates the workspace directory when bb_create_program runs "
             "(app/workspaces.py::ensure_program_workspace). Create the program first "
             "instead of scaffolding this script's output by hand."
@@ -720,7 +720,7 @@ def main() -> None:
     # managed, marker-delimited blocks below are merged in place (idempotent).
     context_v2 = (workspace / AGENT_CONTEXT_MANIFEST).is_file() and (workspace / "CONTEXT.md").is_file()
     mergers = {
-        "CLAUDE.local.md": merge_recon_navigation_block,
+        "opencode.local.md": merge_recon_navigation_block,
     }
     if not context_v2:
         mergers["AGENTS.md"] = lambda text: merge_recon_navigation_block(
@@ -769,16 +769,16 @@ def _selftest() -> None:
         "summary": "",
     }
     assert split_lines("a\n\nb\n") == ["a", "b"]
-    claude_local = render_claude_local(sample)
-    assert "Acme" in claude_local
-    assert "## Authorization" in claude_local
-    assert "## Scope Guard" in claude_local
-    assert "## Finding Protocol" in claude_local
-    assert "acme.example.com" in claude_local
-    assert RECON_NAV_START in claude_local
-    assert "NEXT_ACTIONS.generated.md" in claude_local
+    opencode_local = render_opencode_local(sample)
+    assert "Acme" in opencode_local
+    assert "## Authorization" in opencode_local
+    assert "## Scope Guard" in opencode_local
+    assert "## Finding Protocol" in opencode_local
+    assert "acme.example.com" in opencode_local
+    assert RECON_NAV_START in opencode_local
+    assert "NEXT_ACTIONS.generated.md" in opencode_local
     agents = render_agents_md(sample)
-    assert "acme.example.com" in agents and "codex" in agents and "opencode" in agents
+    assert "acme.example.com" in agents and "opencode" in agents and "opencode" in agents
     assert WORK_STATE_START in agents
     assert "## Memory Protocol" in agents
     assert "memory/kb/manifest.json" in agents

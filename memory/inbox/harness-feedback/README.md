@@ -6,7 +6,7 @@ One file per root cause: `YYYY-MM-DD-<short-slug>.md`. Search before creating.
 ---
 title: <short issue or feature name>
 status: proposed
-provider: <claude|codex|opencode|all>
+provider: <opencode|opencode|opencode|all>
 reported: YYYY-MM-DD
 inbox_id: <id or none>
 ---
@@ -29,7 +29,7 @@ inbox_id: <id or none>
 
 ## Acceptance checks
 - [ ] <Runnable or inspectable proof>
-- [ ] Claude, Codex, and OpenCode parity verified when applicable
+- [ ] OpenCode parity verified when applicable
 
 ## Progress
 - YYYY-MM-DD: Report created. Next: operator review.

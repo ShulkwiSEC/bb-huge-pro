@@ -7,8 +7,8 @@ tags: [workspace, current-work]
 # Program workspaces
 
 A program has an immutable `workspace_slug`. Its local directory contains a
-generated `CLAUDE.md`, optional operator-owned `CLAUDE.local.md`, shared
-`.claude` and `.mcp.json` symlinks, shared `memory` and `graphify-out` symlinks,
+generated `opencode.md`, optional operator-owned `opencode.local.md`, shared
+`.opencode` and `.mcp.json` symlinks, shared `memory` and `graphify-out` symlinks,
 and a compact `PROGRESS.md`. The `bb-context` command builds bounded task
 handoffs from that state and explicitly retrieved Portal/Memory excerpts. The shared links keep
 Graphify queries and durable-note updates working when an agent starts inside

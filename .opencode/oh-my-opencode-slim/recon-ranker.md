@@ -18,7 +18,7 @@ deeper judgment from recon + brain context. If `recon/endpoints.txt` is missing,
 build an equivalent endpoint list from recon outputs and continue.
 
 ## Inputs
-Read from: recon/, scans/, js-analysis/, .claude/agent-memory-local/brain/
+Read from: recon/, scans/, js-analysis/, .opencode/agent-memory-local/brain/
 
 ## Ranking Signals (highest to lowest)
 

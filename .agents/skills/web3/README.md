@@ -2,7 +2,7 @@
 
 # web3-bug-bounty-hunting-ai-skills
 
-Smart contract bug bounty skills for Claude Code, Claude AI, and other AI tools.
+Smart contract bug bounty skills for opencode Code, opencode AI, and other AI tools.
 Built from 2,749 Immunefi reports, 681 DeFiHack reproductions, and real hunts.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -18,9 +18,9 @@ Built and maintained by **AwareXone** - [Website](https://awarexone.com) · [X](
 
 Most hunters still do everything manually. Read contracts in a browser, grep from memory, rewrite Foundry templates each hunt, draft reports from scratch.
 
-These skill files load into Claude Code (or any AI) and give it a complete smart contract security knowledge base - target scoring, bug patterns, grep arsenal, PoC templates, report format, and real case studies. One `claude` command, then start hunting.
+These skill files load into opencode Code (or any AI) and give it a complete smart contract security knowledge base - target scoring, bug patterns, grep arsenal, PoC templates, report format, and real case studies. One `opencode` command, then start hunting.
 
-Works with: **Claude Code**, **Claude.ai**, **Cursor**, **any AI that reads files**.
+Works with: **opencode Code**, **OpenCode**, **Cursor**, **any AI that reads files**.
 
 ---
 
@@ -38,7 +38,7 @@ Works with: **Claude Code**, **Claude.ai**, **Cursor**, **any AI that reads file
 | [`07-case-study-role-misconfiguration.md`](./07-case-study-role-misconfiguration.md) | Full hunt walkthrough - role misconfiguration bug, real findings |
 | [`08-ai-tools.md`](./08-ai-tools.md) | Shannon, SmartGuard, CAI Framework, LuaN1ao agent setup |
 | [`09-case-study-hardened-l2-bridge.md`](./09-live-hunt-zksync.md) | Defense study - 25 attack vectors tested on a hardened L2 bridge |
-| [`36-solidity-audit-mcp.md`](./36-solidity-audit-mcp.md) | MCP server - run Slither + Aderyn + SWC inside Claude Code |
+| [`36-solidity-audit-mcp.md`](./36-solidity-audit-mcp.md) | MCP server - run Slither + Aderyn + SWC inside opencode Code |
 
 Read in order. Each file ends with `→ NEXT`. After file 05 you can hunt on your own.
 
@@ -69,13 +69,13 @@ Read in order. Each file ends with `→ NEXT`. After file 05 you can hunt on you
 **Option 1 - drop into your existing project:**
 
 ```bash
-git clone https://github.com/Awarexone/web3-bug-bounty-hunting-ai-skills.git .claude/skills/web3
-claude
+git clone https://github.com/Awarexone/web3-bug-bounty-hunting-ai-skills.git .opencode/skills/web3
+opencode
 ```
 
-Then in Claude Code:
+Then in opencode Code:
 ```
-Read all files in .claude/skills/web3/ starting from 00-START-HERE.md
+Read all files in .opencode/skills/web3/ starting from 00-START-HERE.md
 ```
 
 **Option 2 - standalone workspace:**
@@ -83,7 +83,7 @@ Read all files in .claude/skills/web3/ starting from 00-START-HERE.md
 ```bash
 git clone https://github.com/Awarexone/web3-bug-bounty-hunting-ai-skills.git
 cd web3-bug-bounty-hunting-ai-skills
-claude
+opencode
 ```
 
 **Option 3 - just the essentials:**

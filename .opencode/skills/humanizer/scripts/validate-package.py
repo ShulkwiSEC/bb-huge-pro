@@ -23,9 +23,9 @@ SKILL = read_package_file(SKILL_PATH)
 README = read_package_file(ROOT / "README.md")
 CHANGELOG = read_package_file(ROOT / "CHANGELOG.md")
 try:
-    PLUGIN = json.loads(read_package_file(ROOT / ".claude-plugin" / "plugin.json"))
+    PLUGIN = json.loads(read_package_file(ROOT / ".opencode-plugin" / "plugin.json"))
 except json.JSONDecodeError as error:
-    raise SystemExit(f"Fix the JSON in .claude-plugin/plugin.json: {error}")
+    raise SystemExit(f"Fix the JSON in .opencode-plugin/plugin.json: {error}")
 try:
     CURSOR_PLUGIN = json.loads(
         read_package_file(ROOT / ".cursor-plugin" / "plugin.json")
@@ -73,7 +73,7 @@ skill_files = {path.relative_to(ROOT) for path in ROOT.rglob("SKILL.md")}
 if SKILL_PATH.is_symlink() or skill_files != {Path("SKILL.md")}:
     raise SystemExit("Keep one regular SKILL.md at the repo root")
 if PLUGIN.get("skills") != ["./"]:
-    raise SystemExit("Point the Claude plugin skill loader at the repo root")
+    raise SystemExit("Point the opencode plugin skill loader at the repo root")
 if CURSOR_PLUGIN.get("name") != "humanizer":
     raise SystemExit("Set the Cursor plugin name to humanizer")
 if "skills" in CURSOR_PLUGIN:
@@ -85,7 +85,7 @@ skill_description = " ".join(
         "Write the SKILL.md description as an indented block",
     ).group(1).split()
 )
-MARKETPLACE = json.loads(read_package_file(ROOT / ".claude-plugin" / "marketplace.json"))
+MARKETPLACE = json.loads(read_package_file(ROOT / ".opencode-plugin" / "marketplace.json"))
 package_descriptions = {
     str(PLUGIN.get("description", "")),
     str(CURSOR_PLUGIN.get("description", "")),

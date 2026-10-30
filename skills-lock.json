@@ -2,13 +2,13 @@
   "version": 1,
   "skills": {
     "academic-paper-reviewer": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/academic-paper-reviewer/SKILL.md",
       "computedHash": "3a11b9b0eb38533cee23d7e9211ecb6009333d9ea6c2e5a18431590e09aef13b"
     },
     "active-directory-attacks": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/active-directory-attacks/SKILL.md",
       "computedHash": "daf46ba361727bf2ca3cba625fca2b2f77178600283cd7852e0c64d6b52a505b"
@@ -16,43 +16,43 @@
     "agent-team-orchestration": {
       "source": "aaaaqwq/agi-super-team",
       "sourceType": "github",
-      "skillPath": ".claude/skills/agent-team-orchestration/SKILL.md",
+      "skillPath": ".opencode/skills/agent-team-orchestration/SKILL.md",
       "computedHash": "232e0cfeb3c1bb5bbc9635002a2ef9950e18b2b3346cf166e91aed560d2a1b7c"
     },
     "api-fuzzing-bug-bounty": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/api-fuzzing-bug-bounty/SKILL.md",
       "computedHash": "d181228266e7ecf00ba7d250cad381268c5b5a91f6f613009bc4e9ebf7098b50"
     },
     "api-shape-explorer": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/api-shape-explorer/SKILL.md",
       "computedHash": "27929b496510978b97fe3198fc49a58eda2bff3e82b9ee1371d2eb4a941a983f"
     },
     "audit-flow": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/audit-flow/SKILL.md",
       "computedHash": "4f3c5841cd05db1698e9d4d853ce56100c2da0b57e5070206cc1f96e85477171"
     },
     "authentication-patterns": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/authentication-patterns/SKILL.md",
       "computedHash": "480f4f4dca5a44d0dcb2ac2a2c4052cccb4316c8f4fe2370e860f58076127135"
     },
     "aws-penetration-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/aws-penetration-testing/SKILL.md",
       "computedHash": "666c0f2c722d69e91c5b25f29e888ea85abd9b14ea1f08ebb9e9f8036987edbe"
     },
     "bb-methodology": {
-      "source": "elementalsouls/claude-bughunter",
+      "source": "elementalsouls/opencode-bughunter",
       "sourceType": "github",
-      "skillPath": ".claude/skills/bb-methodology/SKILL.md",
+      "skillPath": ".opencode/skills/bb-methodology/SKILL.md",
       "computedHash": "987f83b6dc1a4b5656fbf223ac0ea29e8018f930c1826f19d2c6afdf20e0d6ba"
     },
     "bounty-hunter": {
@@ -62,127 +62,127 @@
       "computedHash": "51bd2c98110d57667e5397d4d3ed5ddcee281c2dae9fced04f5ae58ab285ec80"
     },
     "broken-authentication": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/broken-authentication/SKILL.md",
       "computedHash": "6e4450ecf60280793fca7181ae89f4117a75f17cb958245cb8c387bf8252fd09"
     },
     "bug-bounty": {
-      "source": "mikacr1138/claude-bug-bounty",
+      "source": "mikacr1138/opencode-bug-bounty",
       "sourceType": "github",
       "skillPath": "SKILL.md",
       "computedHash": "a946906116b34dfec880bc057e6ab2b22d8c8086ae4528116d3a180991821268"
     },
     "burp-suite-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/burp-suite-testing/SKILL.md",
       "computedHash": "192bcea2b09e8491e75206bf85499dce8003dd39f08b7c5b5c6aea325d22a5f4"
     },
     "caching": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/caching/SKILL.md",
       "computedHash": "60777f0761787935007782cec01b1742150f961dfecc49bd0905d802fce8d327"
     },
     "chart-image": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/chart-image/SKILL.md",
       "computedHash": "8cbe9c6dbcc0f66556a0b402969d3c895c449e373235385bded4a6a2c98ba335"
     },
-    "claude-delegate": {
+    "opencode-delegate": {
       "source": "amelnagdy/delegate-skills",
       "sourceType": "github",
-      "skillPath": ".claude/skills/claude-delegate/SKILL.md",
+      "skillPath": ".opencode/skills/opencode-delegate/SKILL.md",
       "computedHash": "8b168c394e97d250e3437d38266538ef6d0246ea8dc3af54590dc073a24f251a"
     },
     "cloud-penetration-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/cloud-penetration-testing/SKILL.md",
       "computedHash": "b2e6ca16cce02f549f0797a7aa21568780631b06adbf90fb339cc8ff86a097e7"
     },
     "code-documenter": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/code-documenter/SKILL.md",
       "computedHash": "a2c33efb44fb76f1d2fa43858ef94355ecbe628cdcc9380b705ada5334f5d8ec"
     },
     "code-to-diagram": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/code-to-diagram/SKILL.md",
       "computedHash": "5313f145a0f116ee42a6804d1911dfe787c63a51c6be3ed6a41b442e66f72539"
     },
     "code-vuln-audit": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/code-vuln-audit/SKILL.md",
       "computedHash": "e44375a16b9a94bf5031bfa0183d3b1ea2c14a921622a4c1dc85371f4c495ef8"
     },
     "cross-examine": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/cross-examine/SKILL.md",
       "computedHash": "caf8452a28384e08d091543889c2a566abb67dc8562c6720541423245bb93a64"
     },
     "cv-tailor": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/cv-tailor/SKILL.md",
       "computedHash": "6d8a5a4bb5b7dc1ba5466fdf441b9ac7dafeb1bf3ab1cb476e4f6775e318d209"
     },
     "data-viz-renderer": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/data-viz-renderer/SKILL.md",
       "computedHash": "f4fcb5d944e35218bbd1372e1b93720a68d01f78fab880d9240948350995aebb"
     },
     "database-optimizer": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/database-optimizer/SKILL.md",
       "computedHash": "60f3fcd841364172c2e3926bbbaa4fe484e27ed7c218431f58bbe04b531db9da"
     },
     "database-scout": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/database-scout/SKILL.md",
       "computedHash": "be6a5dd27573dbf1fcb6aa526d5cdcdd6438c0d3171b1564d228e64800be0c77"
     },
     "dataset-quality-audit": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/dataset-quality-audit/SKILL.md",
       "computedHash": "13f4e4db93eebbdf7cb0d4afc2954d43ceaeefbd612ebf508e7e801e66934efe"
     },
     "deep-module-refactor": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/deep-module-refactor/SKILL.md",
       "computedHash": "af592143cfe3e4e5198383144d72788c3261d4fd0b8021ff81b4216103dc3102"
     },
     "design-system-builder": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/design-system-builder/SKILL.md",
       "computedHash": "d054e67c01741fa0386d037c4c5755be4fca6eca638cf402d540f389328e508e"
     },
     "dev-guide-generator": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/dev-guide-generator/SKILL.md",
       "computedHash": "a7c3b8da7f45e8406f3c139989d65a385bf4b858a18fb359c640802ff56ec235"
     },
     "ethical-hacking-methodology": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/ethical-hacking-methodology/SKILL.md",
       "computedHash": "3e952c34ad24e12297f6dbd42a51b6033aa82f2468f1a34e3bdced5d61cc52b8"
     },
     "file-path-traversal": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/file-path-traversal/SKILL.md",
       "computedHash": "63a5ee2f49de9075a1dc9c2e0640e575c0f1f5eb435a929580dadb280fff1d88"
@@ -242,13 +242,13 @@
       "computedHash": "aaa4b4db9c969b72c6de950717e0ec936e1211b6dfb7f8333bf1078e4d8a37bb"
     },
     "html-injection-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/html-injection-testing/SKILL.md",
       "computedHash": "fe7530afcdb95ef6aa4f0ff5be5917268a0a5fcdd2225bd72b3ccb1b7c92f47f"
     },
     "http-load-profiler": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/http-load-profiler/SKILL.md",
       "computedHash": "f7a91d2e44e2070e931ba0e7bb3ca7c2040d875a0f2add70defcbfcfac18e9d1"
@@ -260,49 +260,49 @@
       "computedHash": "fa4ffac562a8e7349282f606391ede22d23118e998dc8b5ac931662fa734c1b7"
     },
     "idor-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/idor-testing/SKILL.md",
       "computedHash": "6bb3ca3f258d4bc858a31135d3c9c382a14c706c613ce9cf5201250e32c0a75f"
     },
     "linux-privilege-escalation": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/linux-privilege-escalation/SKILL.md",
       "computedHash": "8c4d0d7704d01f659d91fbf0c8515d7add3a744ac9b7d5da3643a4ad5a44c121"
     },
     "linux-shell-scripting": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/linux-shell-scripting/SKILL.md",
       "computedHash": "0300ff5d340c65cde74b1e8813640538e30cc4a060098ec0780cf5ce4e5c6ac3"
     },
     "localization-toolkit": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/localization-toolkit/SKILL.md",
       "computedHash": "ceff35eddb46e30ebdba9c8c8bd3b208a08bb4fb744c748c5802e485e41afb44"
     },
     "log-error-digest": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/log-error-digest/SKILL.md",
       "computedHash": "5bdb182c3d6690168daaad700697e7431215a92d4bb501495d3037c0c69018fc"
     },
     "metasploit-framework": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/metasploit-framework/SKILL.md",
       "computedHash": "9fa498072d3f2eca694debb0327e2e07576c1467e299d5cbdd86ea12beaaf880"
     },
     "network-101": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/network-101/SKILL.md",
       "computedHash": "44ae59107e4ce5f9100399a0af43d5f102f76e21f30386bdaf2f3456e881401e"
     },
     "nextjs-developer": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/nextjs-developer/SKILL.md",
       "computedHash": "7906eef8f39a1ce1cfaca2b4b840609e3c7940e85582b67608a43d31bcdd79a7"
@@ -326,61 +326,61 @@
       "computedHash": "531ada0060173ca14ed70da3658e234bfbbcb66213843d054b6639ebb045331a"
     },
     "pdf": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/pdf/SKILL.md",
       "computedHash": "ddd03359f60eac35f2d62ba264463a889722dfd7b0d50ef63b62a32fe9f4abd0"
     },
     "pentest-checklist": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/pentest-checklist/SKILL.md",
       "computedHash": "308b777f0f2cc9af4c2006e60a020f25cbda2084624db4ac6fbf78879a48e888"
     },
     "pentest-commands": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/pentest-commands/SKILL.md",
       "computedHash": "bade6fbcb5ef2eb81840f6c73a8b77252f3d3b2e8f9b84af81c173a26345a2c7"
     },
     "pipeline-blueprint": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/pipeline-blueprint/SKILL.md",
       "computedHash": "5e69b5c078fdb35665fc1264d7d31372193ff893c38a36847ba23ea4fbe25181"
     },
     "playwright-skill": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/playwright/SKILL.md",
       "computedHash": "a9dff0213f268b0697c63ef0785c606dc7b483e46ad0237aafbcf24a48fb55ff"
     },
     "privilege-escalation-methods": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/privilege-escalation-methods/SKILL.md",
       "computedHash": "8f7d2f5bf3d3cc54f3f5713691f415856f757f30faa1ad9ea0bfb7c5a6cf1926"
     },
     "project-sizing-guide": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/project-sizing-guide/SKILL.md",
       "computedHash": "d40ab449db1c482fd515dbf145de6a9a0b581b7d554f0a94cee3cb72a39b8f2a"
     },
     "r2-upload": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/r2-upload/SKILL.md",
       "computedHash": "6905991290eca8a6602a963f10130c6f234b740a87299c00fd627a32b2586c2b"
     },
     "r3f-animation": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/r3f-animation/SKILL.md",
       "computedHash": "4afdfaa4e854a84b02d87732a99a1ab4ec2d09588d84f1a266d722fdb0b803b0"
     },
     "r3f-best-practices": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/r3f-best-practices/SKILL.md",
       "computedHash": "d15cf5c47c35125afb4bfb079c3da515a34152f9839985065270a85e6bf36fb5"
@@ -388,89 +388,89 @@
     "recon": {
       "source": "briiirussell/cybersecurity-skills",
       "sourceType": "github",
-      "skillPath": ".claude/skills/recon/SKILL.md",
+      "skillPath": ".opencode/skills/recon/SKILL.md",
       "computedHash": "729d59c9c9bab75a0e6e528812d4065c6137f651fbb0b6cef9ba8d4898c43d0f"
     },
     "red-team-tools": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/red-team-tools/SKILL.md",
       "computedHash": "84dc7313e7eae79c88f9af2489cddefe05d5ecee9839da5b751f7c7987d7f881"
     },
     "regression-modeler": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/regression-modeler/SKILL.md",
       "computedHash": "cf05a78aea90bad5fa422c9b4baa623763bdc3de5d68521035e17580d44c1669"
     },
     "regulatory-audit-generator": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/regulatory-audit-generator/SKILL.md",
       "computedHash": "6b1406fb8a780b49e724d38362dcb399addf449cf3fdf45993f0f51a9410b047"
     },
     "repo-audit": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/repo-audit/SKILL.md",
       "computedHash": "51a43f6e91c517ad9fb424020cadace920e4db60d7a23c6e35a786565975cfe7"
     },
     "route-to-openapi": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/route-to-openapi/SKILL.md",
       "computedHash": "b2284264777c97a77e86cf65dbc43b40068ad7a1ca11b50dd244884452b3e681"
     },
     "scanning-tools": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/scanning-tools/SKILL.md",
       "computedHash": "70416b1892ce90cf25cc92e8a488c3f8a305b9ddefd0973c1dcf65df80c7b178"
     },
     "scholarly-writing-refiner": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/scholarly-writing-refiner/SKILL.md",
       "computedHash": "cb419c06e6a5c13c8960d913128bccaa4a7a77fe38e609554f991d2366961f78"
     },
     "secure-code-review": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/secure-code-review/SKILL.md",
       "computedHash": "84d6e7686fc9115db086f5e8fd9d8e383b876e0efc6b3c05bb1b4d59e4b6a9e5"
     },
     "shodan-reconnaissance": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/shodan-reconnaissance/SKILL.md",
       "computedHash": "b0dc8264e7467c910f221e6b87cf0352537c29a4b8e365686140fc680f947dcc"
     },
     "smtp-penetration-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/smtp-penetration-testing/SKILL.md",
       "computedHash": "47f1de7b18185c8537e95cd05f9dc7c962e2a3b9096a94081fe909f504381af2"
     },
     "sql-injection-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/sql-injection-testing/SKILL.md",
       "computedHash": "a090e513eb1429d4fa9f736888ddc96d43e70ef8c11e5d027076d9ca15cef23b"
     },
     "sql-insight": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/sql-insight/SKILL.md",
       "computedHash": "639adcd59d8707b4dcfd5a0ce9f2b7aa796c90adef60cdfce7e943f8c80e5ec2"
     },
     "sqlmap-database-pentesting": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/sqlmap-database-pentesting/SKILL.md",
       "computedHash": "c509bdea9b70256feabd010cf4c5fcf4bdfe0a76e87962dc2992b770ea628a71"
     },
     "ssh-penetration-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/ssh-penetration-testing/SKILL.md",
       "computedHash": "64ff898953297b6685bb0d7f8197f0f30a59d5d297fe60b596f465f6f9d6c1e3"
@@ -502,89 +502,89 @@
     "team-agent-orchestration": {
       "source": "affaan-m/ecc",
       "sourceType": "github",
-      "skillPath": ".claude/skills/team-agent-orchestration/SKILL.md",
+      "skillPath": ".opencode/skills/team-agent-orchestration/SKILL.md",
       "computedHash": "4d686c9077d0df94ba331f3ac87f82eedccf9d5297de322d715bef679ec90aa6"
     },
     "test-driven-dev": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/test-driven-dev/SKILL.md",
       "computedHash": "c8a493f76c97145b0599ad25f61629e2b7fda586648435ea583ebd6c6356aeac"
     },
     "test-suite-architect": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/test-suite-architect/SKILL.md",
       "computedHash": "052f2b6718c02f1c4b750131554508d407c85981e8e6bce44c83d1d87ed676f7"
     },
     "three-best-practices": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/three-best-practices/SKILL.md",
       "computedHash": "d135429cf44ae2fe06e6403b0fb417eaeb8c328641308b1b615e85a130c73794"
     },
     "timeline-builder": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/timeline-builder/SKILL.md",
       "computedHash": "cf03a4b35dd1777c85e29cdf8b3c2bc5bcd79c0219db40d2ac38cded09941e54"
     },
     "top-web-vulnerabilities": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/top-web-vulnerabilities/SKILL.md",
       "computedHash": "fdcf2f60e8e10e727d3eeaa3a29341a418230abca19853a1a31a86c92d07f8cd"
     },
     "tos-clause-scanner": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/tos-clause-scanner/SKILL.md",
       "computedHash": "cb5b759225931cc4a33d8d72dcf230ad3408b02c320afa88ed87390ab09b08f3"
     },
     "typescript-pro": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/typescript-pro/SKILL.md",
       "computedHash": "5f005ff9f060cd61cceb663ea62fb6a33c2620332d84f878343d833d731672cb"
     },
     "vc-industry-research": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/vc-industry-research/SKILL.md",
       "computedHash": "d83f5809e69871a5d1592afe8fdfe1f1e94cb4360734077f9b517cb9be57cd61"
     },
     "vercel-composition-patterns": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/composition-patterns/SKILL.md",
       "computedHash": "e0706f6656c76a9558c11dfae22fd6aed9fe515d3dc2bc9415a3e29c3ef29725"
     },
     "vercel-react-best-practices": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/react-best-practices/SKILL.md",
       "computedHash": "dd28a5a8ff0042aa76d39d8937b457da4af115765dce9859e15e10c3d9bcbb21"
     },
     "windows-privilege-escalation": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/windows-privilege-escalation/SKILL.md",
       "computedHash": "3b2a489c6aedf5730971145bdb25fe370fda66a5f1fbaa80e9c8fa1a4b23d06d"
     },
     "wireshark-analysis": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/wireshark-analysis/SKILL.md",
       "computedHash": "4b3364c57420171f7bc8f7f988201a861a9740c2962c26486e2178d49134644b"
     },
     "wordpress-penetration-testing": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/wordpress-penetration-testing/SKILL.md",
       "computedHash": "2f794756775dd1c624a7829a4c14ddc312ffdf8a2b325fad49406f7462c038d7"
     },
     "xss-html-injection": {
-      "source": "zebbern/claude-code-guide",
+      "source": "zebbern/opencode-guide",
       "sourceType": "github",
       "skillPath": "skills/xss-html-injection/SKILL.md",
       "computedHash": "f69553eb9981c27863c33ba83b6973adfcfaac9184599924d23c386d4de13637"

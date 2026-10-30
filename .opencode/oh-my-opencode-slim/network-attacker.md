@@ -34,7 +34,7 @@ Before composing every Bash command, verify:
 - [ ] Every target/segment falls within the declared scope
 - [ ] The technique will not disrupt out-of-scope hosts sharing the segment
 - [ ] No denial-of-service or broadcast storm risk
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

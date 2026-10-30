@@ -1,17 +1,17 @@
 ---
 name: web3-solidity-audit-mcp
-description: MCP server integrating Slither + Aderyn + SWC patterns into Claude Code for smart contract auditing. Use when analyzing Solidity files, running DeFi-specific detectors, or generating invariants. 10 MCP tools, 86 SWC detectors, DeFi preset pack, CI/CD workflow.
+description: MCP server integrating Slither + Aderyn + SWC patterns into opencode Code for smart contract auditing. Use when analyzing Solidity files, running DeFi-specific detectors, or generating invariants. 10 MCP tools, 86 SWC detectors, DeFi preset pack, CI/CD workflow.
 ---
 
-# SKILL 36 — SOLIDITY AUDIT MCP: CLAUDE-NATIVE SMART CONTRACT SCANNER
-> From: github.com/mariano-aguero/solidity-audit-mcp — MCP server plugging Slither + Aderyn + SWC patterns into Claude Code
+# SKILL 36 — SOLIDITY AUDIT MCP: opencode-NATIVE SMART CONTRACT SCANNER
+> From: github.com/mariano-aguero/solidity-audit-mcp — MCP server plugging Slither + Aderyn + SWC patterns into opencode Code
 > 10 tools. 19 built-in finding explainers. 86 SWC detectors. DeFi + Web3 preset detector packs. CI/CD ready.
 
 ---
 
 ## WHAT IT IS
 
-An MCP server that gives Claude Code direct access to Slither, Aderyn, Slang AST, SWC pattern matching, and a gas optimizer — all in one unified pipeline with auto-deduplication. Instead of context-switching between tools, you ask Claude to audit a contract and get a merged, severity-sorted report.
+An MCP server that gives opencode Code direct access to Slither, Aderyn, Slang AST, SWC pattern matching, and a gas optimizer — all in one unified pipeline with auto-deduplication. Instead of context-switching between tools, you ask opencode to audit a contract and get a merged, severity-sorted report.
 
 **Stack:**
 ```
@@ -50,7 +50,7 @@ brew install echidna    # macOS
 pip install halmos      # symbolic execution
 ```
 
-**Wire into Claude Code** — add to `~/.claude/mcp.json`:
+**Wire into opencode Code** — add to `~/.opencode/mcp.json`:
 ```json
 {
   "mcpServers": {
@@ -252,7 +252,7 @@ front-running-vulnerable → MEDIUM — state change in predictable order
 liquidity-removal-risk   → MEDIUM — LP withdrawal without reserve check
 ```
 
-**Load in Claude Code:**
+**Load in opencode Code:**
 ```
 analyze_contract("contracts/Vault.sol", analyzers: ["slither", "aderyn"], detectorPreset: "defi")
 ```
@@ -310,7 +310,7 @@ jobs:
 
 ---
 
-## CLI USAGE (Outside Claude Code)
+## CLI USAGE (Outside opencode Code)
 
 ```bash
 # Full audit

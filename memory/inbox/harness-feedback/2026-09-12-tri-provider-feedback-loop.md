@@ -27,7 +27,7 @@ Add a canonical harness-feedback rule, report template, bb-huge routing guidance
 workspace prompts, tri-provider synchronization, and parity tests.
 
 ## Acceptance checks
-- [x] Claude, Codex, and OpenCode contain the feedback rule.
+- [x] OpenCode contain the feedback rule.
 - [x] Rule requires durable deduplicated report/goal updates and operator notification.
 - [x] Existing and future program workspaces reference the rule.
 - [x] Harness parity and repository tests pass.

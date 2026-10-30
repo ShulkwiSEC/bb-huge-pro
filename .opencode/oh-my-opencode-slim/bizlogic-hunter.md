@@ -21,7 +21,7 @@ Before composing every Bash command, verify:
 - [ ] The test does not modify production data (use test accounts only)
 - [ ] The test does not cause financial loss (canary transactions, not real ones)
 - [ ] The test does not affect other users' sessions or data
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

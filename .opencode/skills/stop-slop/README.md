@@ -6,7 +6,7 @@ A skill for removing AI tells from prose.
 
 ## What this is
 
-AI writing has patterns. Predictable phrases, structures, rhythms. This skill teaches Claude (or any LLM) to catch and remove them.
+AI writing has patterns. Predictable phrases, structures, rhythms. This skill teaches opencode (or any LLM) to catch and remove them.
 
 ## Skill Structure
 
@@ -23,9 +23,9 @@ stop-slop/
 
 ## Quick start
 
-**Claude Code:** Add this folder as a skill.
+**opencode Code:** Add this folder as a skill.
 
-**Claude Projects:** Upload `SKILL.md` and reference files to project knowledge.
+**opencode Projects:** Upload `SKILL.md` and reference files to project knowledge.
 
 **Custom instructions:** Copy core rules from `SKILL.md`.
 

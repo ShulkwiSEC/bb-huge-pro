@@ -24,7 +24,7 @@ Before composing every Bash command, verify:
 - [ ] The PoC does not exfiltrate real data (uses canary/marker values instead)
 - [ ] The PoC does not establish persistent access (no backdoors, no implants)
 - [ ] Network callbacks target only operator-controlled infrastructure within scope
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

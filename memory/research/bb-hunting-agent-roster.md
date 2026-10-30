@@ -8,7 +8,7 @@ date: 2026-09-11
 # Bug-bounty / web specialist agent roster — research catalog & build plan
 
 Deep-research output for the request: *"we lack cybersec / bug-bounty hunting agents
-on all 3 providers (codex, claude, opencode) — deep-research and collect a lot of
+on all 3 providers (opencode, opencode, opencode) — deep-research and collect a lot of
 specialist agents and workflows for bug bounty and web."*
 
 Scope confirmed with operator: **core web vuln classes + auth & API + business-logic /
@@ -16,7 +16,7 @@ recon-depth**. NOT mobile/binary/source-code/AI. Method: **both** direct-downloa
 (license-permitting) **and** hand-write. **Plus** a multi-agent playbook/workflow layer.
 
 Related: [[orchestration]] · [[system_build_agents]] · current agents live in
-`.claude/agents/`, `.codex/agents/` (+ `.codex/native-agents/*.toml`), `.opencode/agents/`.
+`.opencode/agents/`, `.opencode/agents/` (+ `.opencode/native-agents/*.toml`), `.opencode/agents/`.
 
 ---
 
@@ -36,7 +36,7 @@ coordinators and every one is a *lifecycle-stage* role, not a vuln-class special
 
 There is **no per-vuln-class web hunting specialist** (no XSS, injection, IDOR/authz,
 auth/JWT/OAuth, SSRF, API, business-logic, upload/traversal, smuggling/cache…), even
-though `.claude/skills/` holds 350+ vuln-class skill docs that no agent currently owns.
+though `.opencode/skills/` holds 350+ vuln-class skill docs that no agent currently owns.
 The lead orchestrator has recon/validate/chain/report but nothing to *route the actual
 hunting to*.
 
@@ -46,11 +46,11 @@ hunting to*.
 
 | Repo | What it is | Web-relevant content | License | Use |
 |---|---|---|---|---|
-| **H-mmer/pentest-agents** | Multi-harness bug-bounty framework (Claude Code, Codex, Gemini, …). 50 agents, 26 cmds, MCP servers, hunt loops. 916★ | 19 "H1 weakness specialists": xss/sqli/csrf/ssrf/ssti/idor/auth/rce/xxe/file-upload/cors/open-redirect/subdomain-takeover/business-logic/race-condition/privesc/oauth/info-disclosure/llm; + graphql-audit, js-analyzer, waf-profiler, poc-builder, scope-check, dast-devils-advocate, correlator | **NONE** (`license:null`; "authorized use only") | **Blueprint only** — do NOT copy verbatim; mirror the roster + design in our own words |
-| **0xSteph/pentest-ai-agents** | 50 Claude Code subagents, offensive security | Web Hunter, API Security, Business Logic Hunter, Bug Bounty Hunter, Exploit Guide, Code Auditor, Crypto Analyzer | **MIT** | **Direct download OK** (adapt to our contract) |
+| **H-mmer/pentest-agents** | Multi-harness bug-bounty framework (opencode Code, opencode, Gemini, …). 50 agents, 26 cmds, MCP servers, hunt loops. 916★ | 19 "H1 weakness specialists": xss/sqli/csrf/ssrf/ssti/idor/auth/rce/xxe/file-upload/cors/open-redirect/subdomain-takeover/business-logic/race-condition/privesc/oauth/info-disclosure/llm; + graphql-audit, js-analyzer, waf-profiler, poc-builder, scope-check, dast-devils-advocate, correlator | **NONE** (`license:null`; "authorized use only") | **Blueprint only** — do NOT copy verbatim; mirror the roster + design in our own words |
+| **0xSteph/pentest-ai-agents** | 50 opencode Code subagents, offensive security | Web Hunter, API Security, Business Logic Hunter, Bug Bounty Hunter, Exploit Guide, Code Auditor, Crypto Analyzer | **MIT** | **Direct download OK** (adapt to our contract) |
 | **Gabson0x/bountyforge** | Parallel bug-bounty skill, web/API + contracts, H1/Bugcrowd/Intigriti/Immunefi reports, 4-gate (Refutation→Reachability→Trigger→Impact) | Web/API, Access Control, Business Logic, Recon agents; platform report templates | **NONE stated** | Blueprint only (esp. the 4-gate + platform report mapping) |
-| **VoltAgent/awesome-claude-code-subagents** | 100+ general subagents incl. `04-quality-security/penetration-tester.md` | penetration-tester, security-auditor templates | **MIT** | Direct download OK (style reference) |
-| **elementalsouls/Claude-BugHunter** | 82 skills, 24 vuln classes, 681 disclosed-report patterns | vuln-class skill content | check repo | Skills — we already have skills; mine for report patterns only |
+| **VoltAgent/awesome-opencode-subagents** | 100+ general subagents incl. `04-quality-security/penetration-tester.md` | penetration-tester, security-auditor templates | **MIT** | Direct download OK (style reference) |
+| **elementalsouls/opencode-BugHunter** | 82 skills, 24 vuln classes, 681 disclosed-report patterns | vuln-class skill content | check repo | Skills — we already have skills; mine for report patterns only |
 | **Eyadkelleh/awesome-skills-security** | SecLists-as-skills + `bug-bounty-hunter.md` agent | wordlists/payloads + 1 agent | check repo | Payload/wordlist reference |
 
 **Net licensing rule:** only MIT sources (0xSteph, VoltAgent) may be copied verbatim.
@@ -63,10 +63,10 @@ repos as blueprints; lift MIT text where it saves effort.** This satisfies "do b
 
 ## 3. Proposed new roster (15 hunting specialists)
 
-House-style match (see `.claude/agents/validator.md`, `chain-builder.md`): tight
+House-style match (see `.opencode/agents/validator.md`, `chain-builder.md`): tight
 frontmatter, scope/ownership reminder, decision tables/checklists, fixed output format,
 returns evidence to lead — **never** mutates lifecycle (only report-writer does).
-Each new agent gets a `## Skills to load` line pointing at the relevant `.claude/skills/`
+Each new agent gets a `## Skills to load` line pointing at the relevant `.opencode/skills/`
 docs (reuse, don't restate) and lists the `bb_log_observation` / `bb_log_hypothesis`
 tools it uses to hand signal back.
 
@@ -100,11 +100,11 @@ tools it uses to hand signal back.
 
 No harness has a `commands/` or `workflows/` dir today; orchestration is
 `coordinators.json` + [[orchestration]]. **Portable design:** author playbooks as
-lazy-loaded reference docs under `.claude/skills/bb-huge/references/playbooks/*.md`
-(mirrored to codex/opencode skill trees) that the **lead orchestrator** loads and
+lazy-loaded reference docs under `.opencode/skills/bb-huge/references/playbooks/*.md`
+(mirrored to opencode/opencode skill trees) that the **lead orchestrator** loads and
 executes by dispatching the specialists above. Each playbook = ordered stages, owner
 per stage, parallel-branch rules, evidence aggregation, stop conditions. (Optional
-per-harness slash-command wrappers later — Claude `.claude/commands/`, codex skills,
+per-harness slash-command wrappers later — opencode `.opencode/commands/`, opencode skills,
 opencode commands — but the ref-doc is the source of truth so it stays DRY.)
 
 Proposed playbooks:
@@ -120,13 +120,13 @@ Proposed playbooks:
 
 Verified against current repo layout:
 
-1. `.claude/agents/<name>.md` — frontmatter `name / description / tools / memory: project` + body.
-2. `.codex/agents/<name>.md` — **identical** to the claude file.
-3. `.codex/native-agents/<name>.toml` — thin pointer (`name`, `description`,
-   `developer_instructions = "Read .codex/agents/<name>.md and follow it…"`), like existing `validator.toml`.
-4. `.opencode/agents/<name>.md` — same as claude **minus the `tools:` line** (established repo convention).
+1. `.opencode/agents/<name>.md` — frontmatter `name / description / tools / memory: project` + body.
+2. `.opencode/agents/<name>.md` — **identical** to the opencode file.
+3. `.opencode/native-agents/<name>.toml` — thin pointer (`name`, `description`,
+   `developer_instructions = "Read .opencode/agents/<name>.md and follow it…"`), like existing `validator.toml`.
+4. `.opencode/agents/<name>.md` — same as opencode **minus the `tools:` line** (established repo convention).
 5. Add `<name>` to all three `coordinators.json`.
-6. Add routing rows to `.claude/rules/orchestration.md` "Choose one primary owner" list (+ codex/opencode `rules/` mirrors if they diverge).
+6. Add routing rows to `.opencode/rules/orchestration.md` "Choose one primary owner" list (+ opencode/opencode `rules/` mirrors if they diverge).
 
 **Open item to verify at build time:** the repo's `.opencode/agents/*.md` uses our own
 `name/description/memory` frontmatter, but real OpenCode expects `.opencode/agent/`
@@ -143,8 +143,8 @@ matching it is at worst consistent-with-current.)
    auth-hunter, ssrf-hunter** — highest payout classes) + wire coordinators/routing +
    one unittest asserting each harness file exists & parses. Verify opencode actually
    loads them.
-2. On green, batch-author the remaining 12 with a small generator script (claude md →
-   codex md + toml + opencode md) to keep the 4 files per agent in sync.
+2. On green, batch-author the remaining 12 with a small generator script (opencode md →
+   opencode md + toml + opencode md) to keep the 4 files per agent in sync.
 3. Author the 5 playbook reference docs + orchestration routing.
 4. Update `bb-huge/SKILL.md` FIELD DISPATCH / SOP to mention the new specialists.
 5. `memory/rebuild.sh` + targeted `graphify query` to confirm retrieval.

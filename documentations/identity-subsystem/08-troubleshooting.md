@@ -73,7 +73,7 @@ Migrations are additive and idempotent; re-running is safe.
 
 ## Agent still stops and asks for an account
 **Cause:** stale context — the agent didn't load the new skill/rules.
-**Fix:** ensure `.claude/CLAUDE.md`, `SKILL.md`, and `.claude/rules/*` are the updated
+**Fix:** ensure `.opencode/opencode.md`, `SKILL.md`, and `.opencode/rules/*` are the updated
 versions; the lead should dispatch `identity-manager` for authenticated work. Confirm
 `bb_get_config` shows `identity_vault: true` and the brief shows
 `self_registration_allowed`.

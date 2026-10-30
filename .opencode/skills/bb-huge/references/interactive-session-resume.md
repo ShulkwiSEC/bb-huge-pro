@@ -1,6 +1,6 @@
 # Interactive session resume
 
-Use this checklist when starting or resuming a Claude, Codex, or OpenCode session.
+Use this checklist when starting or resuming a OpenCode session.
 Portal records, Memory, and `PROGRESS.md` are the durable sources for hunting state;
 chat history is not.
 

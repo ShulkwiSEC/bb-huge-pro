@@ -78,8 +78,8 @@ app/routes/programs.py            web UI routes (provision/add/update/delete/tog
 app/templates/programs/detail.html  "Identities" tab
 mcp_server.py                     7 MCP tools + dispatch
 tests/test_identities.py          test suite (offline)
-.claude/agents/identity-manager.md          owner specialist agent
-.claude/skills/bb-huge/references/identity-management.md  agent SOP
-.claude/rules/{orchestration,operator-questions}.md      ownership + escalation rules
+.opencode/agents/identity-manager.md          owner specialist agent
+.opencode/skills/bb-huge/references/identity-management.md  agent SOP
+.opencode/rules/{orchestration,operator-questions}.md      ownership + escalation rules
 memory/architecture/identity-subsystem.md   vault note
 ```

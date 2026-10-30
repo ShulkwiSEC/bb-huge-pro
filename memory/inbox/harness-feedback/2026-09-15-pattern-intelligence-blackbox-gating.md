@@ -1,7 +1,7 @@
 ---
 title: Make Pattern Intelligence opt-in for black-box bug bounty sessions
 status: proposed
-provider: codex
+provider: opencode
 reported: 2026-09-15
 inbox_id: bd60b313bd764e00a8076d32c7f40947
 ---
@@ -18,7 +18,7 @@ This is a workflow-cost issue, not a claim that the matcher executes target acti
 
 ## Reproduction and evidence
 1. Start a program session whose task is black-box testing of an in-scope web host.
-2. The canonical bb-huge skill instructs the agent: “Use Pattern Intelligence at program load and after meaningful new target evidence” (`.codex/skills/bb-huge/SKILL.md`, Pattern Intelligence section).
+2. The canonical bb-huge skill instructs the agent: “Use Pattern Intelligence at program load and after meaningful new target evidence” (`.opencode/skills/bb-huge/SKILL.md`, Pattern Intelligence section).
 3. The feature exposes `bb_list_patterns`, `bb_get_pattern`, `bb_match_patterns`, `bb_compose_patterns`, instance, trace, and proposal operations (`mcp_server.py`, Pattern Intelligence tool definitions). The companion reference directs the agent to call `bb_match_patterns` immediately after loading a program.
 4. Expected: perform the requested scoped recon/test first; pattern work is absent unless explicitly requested or clearly relevant.
 5. Actual: the default instructions make pattern retrieval a normal session step even when no pattern output is needed for the concrete black-box task.
@@ -28,12 +28,12 @@ The architecture README was reviewed in full. It labels itself “proposed desig
 ## Proposed change
 Partly remove the behavior: retain Pattern Intelligence and its reviewed definitions for explicit opt-in, but remove the unconditional “at program load” instruction from the shared black-box workflow. Add a field/task gate (for example `pattern_intelligence: opt_in`) and skip all pattern tools unless the user requests them or the task is specifically pattern planning/architecture. Do not delete historical definitions or portal records.
 
-Likely owners: `.codex/skills/bb-huge/SKILL.md`, generated `.claude`/`.codex`/`.opencode` bb-huge guidance, and `references/pattern-intelligence.md`. Keep the README status synchronized with the actual implementation.
+Likely owners: `.opencode/skills/bb-huge/SKILL.md`, generated `.opencode`/`.opencode`/`.opencode` bb-huge guidance, and `references/pattern-intelligence.md`. Keep the README status synchronized with the actual implementation.
 
 ## Acceptance checks
 - [ ] A black-box bug bounty session does not call `bb_list_patterns`, `bb_match_patterns`, `bb_get_pattern`, or `bb_compose_patterns` unless explicitly opted in.
 - [ ] An explicit opt-in still provides the existing deterministic matching and approval gates.
-- [ ] A regression acceptance test covers both black-box default-off and architecture/research opt-in paths for Claude, Codex, and OpenCode.
+- [ ] A regression acceptance test covers both black-box default-off and architecture/research opt-in paths for OpenCode.
 - [ ] Existing Pattern definitions, instances, and portal evidence remain intact.
 - [ ] Pattern documentation accurately states whether the runtime is implemented.
 

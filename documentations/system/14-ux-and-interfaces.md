@@ -5,7 +5,7 @@ agent sessions. The web app is where a human triages and where sessions surface 
 CLI is where a human runs quick ops and where agents/scripts read stable output. The defining
 constraint: **every interface must be friendly to a senior human and parseable by an agent at the
 same time.** Owned by the UX team — `ux-lead`, `ux-web-architect`, `ux-cli-architect`
-(`.claude/agents/`).
+(`.opencode/agents/`).
 
 Design skills available and expected to be used: `frontend-design`, `impeccable` (and its
 `.impeccable/` workspace) for the web; standard CLI-UX principles for the terminal.
@@ -44,7 +44,7 @@ Principles:
   URLs) — the same redaction contract the API enforces.
 - Every view renders from the API/DB the agents use; don't invent a UI-only data path.
 
-## CLI (`.claude/skills/bb-huge/scripts/bb.py` + `bb-*.py`)
+## CLI (`.opencode/skills/bb-huge/scripts/bb.py` + `bb-*.py`)
 `bb.py` is argparse + `json.dumps(..., indent=2)` today. Owner: `ux-cli-architect`.
 
 Principles (agent-and-human-friendly CLI):

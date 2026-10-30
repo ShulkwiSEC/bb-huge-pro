@@ -34,7 +34,7 @@ class V2ApiTests(unittest.TestCase):
         db_path = os.path.join(self.tmpdir.name, "test.db")
         upload_dir = os.path.join(self.tmpdir.name, "uploads")
         programs_root = os.path.join(self.tmpdir.name, "programs")
-        harness_root = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
+        harness_root = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode")
         os.makedirs(upload_dir, exist_ok=True)
 
         class Config(TestConfig):
@@ -94,7 +94,7 @@ class V2ApiTests(unittest.TestCase):
         response = self._post_json("/api/v1/findings", {
             "title": "Provider-authored test record",
             "target": "app.example.test",
-            "agent": "claude",
+            "agent": "opencode",
         })
 
         self.assertEqual(response.status_code, 409)
@@ -103,19 +103,19 @@ class V2ApiTests(unittest.TestCase):
     def test_manual_attribution_is_not_import_provenance(self):
         payload = {"title": "Imported record", "target": "app.example.test"}
         for reason in (None, "", "  ", True, {}):
-            for agent in ("codex", "manual", "other"):
+            for agent in ("opencode", "manual", "other"):
                 response = self._post_json("/api/v1/findings", {
                     **payload, "agent": agent, "manual_import_reason": reason,
                 })
                 self.assertEqual(response.status_code, 409)
         created = self._post_json("/api/v1/findings", {
-            **payload, "agent": "codex", "manual_import_reason": "Historical operator-provided draft",
+            **payload, "agent": "opencode", "manual_import_reason": "Historical operator-provided draft",
         })
         self.assertEqual(created.status_code, 201)
         finding = self._get(f"/api/v1/findings/{created.get_json()['id']}").get_json()
         self.assertEqual(finding["lifecycle_state"], "DRAFT")
         self.assertIsNone(finding["current_evaluation"])
-        self.assertEqual(finding["notes"][0]["agent"], "codex")
+        self.assertEqual(finding["notes"][0]["agent"], "opencode")
         self.assertIn("Historical operator-provided draft", finding["notes"][0]["content"])
         self.assertIn("NOT VALIDATED", finding["notes"][0]["content"])
 
@@ -192,7 +192,7 @@ class V2ApiTests(unittest.TestCase):
         other = self._post_json("/api/v1/programs", {"name": "Other Target"}).get_json()
         created = self._post_json(
             f"/api/v1/programs/{program['id']}/webhooks",
-            {"label": "Blind SSRF", "purpose": "ssrf", "created_by": "codex"},
+            {"label": "Blind SSRF", "purpose": "ssrf", "created_by": "opencode"},
         )
         self.assertEqual(created.status_code, 201)
         webhook = created.get_json()
@@ -1005,7 +1005,7 @@ class V2ApiTests(unittest.TestCase):
         ).get_json()
         payload = {
             "vulnerability_class": "BOLA", "identity_label": "attacker",
-            "request_variant": "victim-user-id", "agent": "codex",
+            "request_variant": "victim-user-id", "agent": "opencode",
         }
         created = self._post_json(f"/api/v1/endpoints/{endpoint['id']}/coverage", payload)
         self.assertEqual(created.status_code, 201)

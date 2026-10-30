@@ -55,7 +55,7 @@ moves once the server guards null.
 - [x] Zero and nonexistent program IDs are rejected without detaching the finding.
 - [x] `PATCH /findings/<id> {program_id:<other valid id>}` reassigns and refreshes both workspaces.
 - [x] `tests/test_api.py` covers omitted, invalid, and valid `program_id` updates.
-- [x] Claude, Codex, and OpenCode parity (server-side fix, provider-agnostic).
+- [x] OpenCode parity (server-side fix, provider-agnostic).
 
 ## Progress
 - 2026-09-14: Report created; superseded report-writer's misdiagnosis with a live

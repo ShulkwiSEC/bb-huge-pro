@@ -8,7 +8,7 @@ When rules are compatible, they compose (all apply).
 | Priority | Source | Scope | Example |
 |----------|--------|-------|---------|
 | 1 | Operator instructions | Session | `bb_ask_operator` replies |
-| 2 | Program-specific rules | Per-program | `programs/<slug>/CLAUDE.local.md` |
+| 2 | Program-specific rules | Per-program | `programs/<slug>/opencode.local.md` |
 | 3 | Scope/policy files | Per-program | `scope.yaml`, `Policy.txt` |
 | 4 | Core rules | Global | `orchestration.md`, `reporting.md`, `handoffs.md` |
 | 5 | Domain rules | Global | `scriptkid.md`, `memory.md` |
@@ -53,5 +53,5 @@ If two rules in the same priority level contradict:
 └── rules-priority.md   ← P4 (meta): this file
 ```
 
-Program-specific rules go in `programs/<slug>/CLAUDE.local.md` and override
+Program-specific rules go in `programs/<slug>/opencode.local.md` and override
 everything except operator instructions.

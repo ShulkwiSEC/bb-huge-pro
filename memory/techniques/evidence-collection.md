@@ -1,6 +1,6 @@
 # Evidence Collection for Bug Bounty Reports
 
-Source: intel-codex (MIT) — adapted for bug bounty context.
+Source: intel-opencode (MIT) — adapted for bug bounty context.
 Why: Our report-writing skill tells WHAT to include, not HOW TO COLLECT and PACKAGE evidence properly.
 
 ## Why Evidence Quality Matters

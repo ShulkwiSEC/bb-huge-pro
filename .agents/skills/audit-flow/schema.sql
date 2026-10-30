@@ -1,5 +1,5 @@
 -- Audit Flow SQLite Schema
--- Initialize: sqlite3 .audit/audit.db < .claude/skills/audit-flow/schema.sql
+-- Initialize: sqlite3 .audit/audit.db < .opencode/skills/audit-flow/schema.sql
 
 PRAGMA foreign_keys = ON;
 

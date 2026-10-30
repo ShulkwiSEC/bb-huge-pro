@@ -2,7 +2,7 @@
 
 Submission-target platform only (bb-huge does not wire HackenProof's MCP or
 triage skills — see below). Report style reference:
-`.claude/references/report-style-hackenproof.md`.
+`.opencode/references/report-style-hackenproof.md`.
 
 ## Submission mechanism
 No REST API or MCP tool for submitting a report. Web dashboard form only
@@ -28,7 +28,7 @@ Real Markdown: bold, italics, headers, blockquotes, numbered/bulleted lists,
 fenced code blocks, a link button, a preview toggle, a markdown-guide button.
 Images paste directly into the body from clipboard/file manager (no separate
 upload step) — belongs in the markdown-image-capable platform group alongside
-HackerOne/Bugcrowd/Intigriti/YesWeHack per `.claude/rules/report-images.md`;
+HackerOne/Bugcrowd/Intigriti/YesWeHack per `.opencode/rules/report-images.md`;
 default to a `postimages_upload` link there anyway for a durable hosted copy.
 
 ## Severity taxonomy (web/mobile — own scale, not pure CVSS)
@@ -49,7 +49,7 @@ default to a `postimages_upload` link there anyway for a durable hosted copy.
 ## Tooling — deliberately NOT wired (operator decision, 2026-10-11)
 Official MCP server (`https://mcp.hackenproof.com/mcp`, `X-Api-Key` auth from
 `HACKENPROOF_API_KEY` in `.env`) and nine community skills already installed
-at `.claude/skills/hackenproof-*` are **triage/company-side tooling**
+at `.opencode/skills/hackenproof-*` are **triage/company-side tooling**
 (`list_reports`, `get_report_details`, `change_state`, `change_severity`,
 `add_comment`, bulk triage, duplicate detection, PoC grading, comment
 templates, report handoff, quality scoring, fix verification, all-reports

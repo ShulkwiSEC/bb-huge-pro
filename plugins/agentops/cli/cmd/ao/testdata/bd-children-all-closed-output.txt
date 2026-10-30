@@ -1,3 +1,0 @@
-ag-7x2.1  closed  Scaffold repository structure
-ag-7x2.2  ✓  Define data models
-ag-7x2.3  closed  Write integration tests

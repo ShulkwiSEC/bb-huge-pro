@@ -28,15 +28,15 @@ identity that matches it, and **never** under another provider's name:
 
 | Provider running this harness | Identity to use |
 |---|---|
-| Claude    | `claude`   |
-| Codex     | `codex`    |
+| opencode    | `opencode`   |
+| opencode     | `opencode`    |
 | OpenCode  | `opencode` |
 
 Concretely: set `agent="<your identity>"` on `bb_create_finding`, `bb_log_observation`,
 `bb_log_hypothesis`, `bb_create_draft`, and `bb_ask_operator`, and use it as the researcher
-attribution in any Intigriti submission draft. If you are the Codex harness you are `codex` — do
-not sign as `claude` or `opencode`; if you are OpenCode you are `opencode`, not `claude`/`codex`;
-if you are Claude you are `claude`, not `codex`/`opencode`. One provider, one name, always your own.
+attribution in any Intigriti submission draft. If you are the opencode harness you are `opencode` — do
+not sign as `opencode` or `opencode`; if you are OpenCode you are `opencode`, not `opencode`/`opencode`;
+if you are opencode you are `opencode`, not `opencode`/`opencode`. One provider, one name, always your own.
 
 ## Before you write
 - Read the program scope, exclusions, and bounty tiers; respect program rules (no automated

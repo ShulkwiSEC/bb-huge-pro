@@ -1,6 +1,6 @@
 # Harness engineering research → bb-huge decisions
 
-This is the evidence-backed synthesis of the harness, Codex-pattern, and
+This is the evidence-backed synthesis of the harness, opencode-pattern, and
 self-improvement resources collected on 2026-09-16. It is a design input, not a
 claim that every vendor or paper result is independently audited.
 
@@ -22,11 +22,11 @@ run → trace → verifier-grounded failure signature → bounded candidate
 
 | Research pattern | Existing bb-huge surface | Decision |
 |---|---|---|
-| Map, not encyclopedia; progressive disclosure | `AGENTS.md`, `.claude/rules/`, focused skills/references, Graphify | Keep the map; do not grow `AGENTS.md` into a manual. |
+| Map, not encyclopedia; progressive disclosure | `AGENTS.md`, `.opencode/rules/`, focused skills/references, Graphify | Keep the map; do not grow `AGENTS.md` into a manual. |
 | Durable knowledge and resumable work | Portal, `memory/`, one `PROGRESS.md`, bounded context assembly | Keep sources separate; retrieve only decision-relevant records. |
 | Planner / maker / checker separation | lifecycle phases, specialist roles, validator/report-writer, provider acceptance tests | Keep; checker must be independent where practical. |
 | Deterministic middleware and permissions | provider write guards, MCP/API authorization | Keep enforcement outside the self-edit loop. |
-| Progressive skill/tool loading | curated Codex catalog, lazy references, link-repair generator | Keep; automatic link repair prevents silent capability loss. |
+| Progressive skill/tool loading | curated opencode catalog, lazy references, link-repair generator | Keep; automatic link repair prevents silent capability loss. |
 | Observability as source of truth | gym scorecards/transcripts, portal records, Current Work State | Keep the cursor human-readable; detailed evidence stays in Portal. |
 | Candidate lineage and conservative promotion | self-harness prompt and self-improve log | Add held-in/held-out acceptance and protected evaluator/runner/model. |
 | Parallel independent work | Portal claims and native agent threads | Use only for independent work; workers return focused results for lead review. |
@@ -34,7 +34,7 @@ run → trace → verifier-grounded failure signature → bounded candidate
 
 ## Implemented from this review
 
-- `.codex/prompts/self-harness-development.md` now requires a verifier-grounded
+- `.opencode/prompts/self-harness-development.md` now requires a verifier-grounded
   failure signature, a declared editable surface, predicted regressions, and
   held-in/held-out acceptance with the evaluator and runner frozen.
 - `scripts/repair_skill_links.py` repairs dead canonical skill references in one
@@ -65,7 +65,7 @@ run → trace → verifier-grounded failure signature → bounded candidate
 - [Self-Harness (arXiv:2606.09498)](https://arxiv.org/html/2606.09498v1)
 - [Harness-of-Harness (arXiv:2609.01481)](https://www.alphaxiv.org/abs/2609.01481)
 - [David Daniel — Harness Engineering](https://daviddaniel.tech/research/papers/harness-engineering/)
-- [From Prompts to Loops](https://medium.com/@KilgortTrout/from-prompts-to-loops-a-practical-guide-to-building-agentic-workflows-in-codex-and-claude-0b57234452ed)
-- [Codex Engineering Playbook](https://github.com/JordiCorbilla/codex-engineering-playbook)
-- [Codex Agentic Patterns](https://artvandelay.github.io/codex-agentic-patterns/), including [prompt chaining](https://artvandelay.github.io/codex-agentic-patterns/learning-material/01-prompt-chaining/), [parallelization](https://artvandelay.github.io/codex-agentic-patterns/learning-material/03-parallelization/), [reflection](https://artvandelay.github.io/codex-agentic-patterns/learning-material/07-reflection/), [memory](https://artvandelay.github.io/codex-agentic-patterns/learning-material/08-memory-management/), [HITL](https://artvandelay.github.io/codex-agentic-patterns/learning-material/13-human-in-the-loop/), [retrieval](https://artvandelay.github.io/codex-agentic-patterns/learning-material/14-knowledge-retrieval/), [reasoning](https://artvandelay.github.io/codex-agentic-patterns/learning-material/15-reasoning/), [inter-agent communication](https://artvandelay.github.io/codex-agentic-patterns/learning-material/19-inter-agent-communication/), [evaluation and monitoring](https://artvandelay.github.io/codex-agentic-patterns/learning-material/20-evaluation-monitoring/), and the [complete example](https://artvandelay.github.io/codex-agentic-patterns/learning-material/complete-agent-example/).
-- [Codex Agentic Patterns source repository](https://github.com/artvandelay/codex-agentic-patterns)
+- [From Prompts to Loops](https://medium.com/@KilgortTrout/from-prompts-to-loops-a-practical-guide-to-building-agentic-workflows-in-opencode-and-opencode-0b57234452ed)
+- [opencode Engineering Playbook](https://github.com/JordiCorbilla/opencode-engineering-playbook)
+- [opencode Agentic Patterns](https://artvandelay.github.io/opencode-agentic-patterns/), including [prompt chaining](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/01-prompt-chaining/), [parallelization](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/03-parallelization/), [reflection](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/07-reflection/), [memory](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/08-memory-management/), [HITL](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/13-human-in-the-loop/), [retrieval](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/14-knowledge-retrieval/), [reasoning](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/15-reasoning/), [inter-agent communication](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/19-inter-agent-communication/), [evaluation and monitoring](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/20-evaluation-monitoring/), and the [complete example](https://artvandelay.github.io/opencode-agentic-patterns/learning-material/complete-agent-example/).
+- [opencode Agentic Patterns source repository](https://github.com/artvandelay/opencode-agentic-patterns)

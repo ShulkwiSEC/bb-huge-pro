@@ -122,14 +122,14 @@ ccpm --help
 **Example (CLI install command)**:
 ```bash
 # Step 1: Clear previous installations
-rm -rf ~/.claude/skills/<skill-name>
+rm -rf ~/.opencode/skills/<skill-name>
 
 # Step 2: Run install command
 ccpm install <skill-name>
 
 # Step 3: Verify installation
-ls ~/.claude/skills/<skill-name>
-cat ~/.claude/skills/<skill-name>/package.json
+ls ~/.opencode/skills/<skill-name>
+cat ~/.opencode/skills/<skill-name>/package.json
 ```
 
 ### 4.4 Document Test Results (15 min)

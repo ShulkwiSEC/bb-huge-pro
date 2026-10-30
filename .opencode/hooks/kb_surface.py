@@ -5,14 +5,14 @@ Reads memory/kb/manifest.json and injects a one-line-per-corpus summary as
 session context, plus a staleness warning if a registered corpus dir is
 missing. Fail-open and fast: any error or missing manifest exits 0 silently so
 it can never block session start. (Cross-harness parity for the *instruction*
-lives in rules/memory.md; this native hook is the Claude convenience surface.)
+lives in rules/memory.md; this native hook is the opencode convenience surface.)
 """
 import json
 import os
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR", Path(__file__).resolve().parent.parent.parent))
+ROOT = Path(os.environ.get("opencode_PROJECT_DIR", Path(__file__).resolve().parent.parent.parent))
 MANIFEST = ROOT / "memory" / "kb" / "manifest.json"
 
 

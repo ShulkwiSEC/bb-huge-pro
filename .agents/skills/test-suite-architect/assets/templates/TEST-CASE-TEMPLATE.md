@@ -49,21 +49,21 @@ Use this template for writing standardized, reproducible test cases.
 **Prerequisites**:
 - CLI installed globally (`which ccpm` returns path)
 - Internet connection active
-- `~/.claude/skills/` directory exists or can be created
+- `~/.opencode/skills/` directory exists or can be created
 - No existing installation of `cli-demo-generator`
 
 **Test Steps**:
 1. Open terminal
 2. Run: `ccpm install cli-demo-generator`
 3. Observe success message
-4. Run: `ls ~/.claude/skills/`
+4. Run: `ls ~/.opencode/skills/`
 5. Verify directory exists
-6. Run: `cat ~/.claude/skills/cli-demo-generator/package.json`
+6. Run: `cat ~/.opencode/skills/cli-demo-generator/package.json`
 7. Verify valid JSON with name field
 
 **Expected Result**:
 ✅ Terminal shows: "Successfully installed cli-demo-generator"
-✅ Directory created: `~/.claude/skills/cli-demo-generator/`
+✅ Directory created: `~/.opencode/skills/cli-demo-generator/`
 ✅ package.json exists with valid content
 ✅ No errors in terminal output
 
@@ -74,7 +74,7 @@ Use this template for writing standardized, reproducible test cases.
 **Potential Bugs to Watch For**:
 - Path traversal vulnerability (test with `../../../etc/passwd`)
 - Network timeout with no retry logic
-- Incorrect permissions on `~/.claude` directory
+- Incorrect permissions on `~/.opencode` directory
 - Race condition if multiple installs concurrent
 ```
 

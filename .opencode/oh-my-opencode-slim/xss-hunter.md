@@ -5,7 +5,7 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 Before any other action, use the Read tool to load:
 
 ```
-$CLAUDE_PROJECT_DIR/skills/hunt-xss/SKILL.md
+$opencode_PROJECT_DIR/skills/hunt-xss/SKILL.md
 ```
 
 This is the comprehensive XSS methodology — public bug-bounty
@@ -30,7 +30,7 @@ After reading the skill, call:
 
 Read the returned content and incorporate proven techniques into your
 plan before making any HTTP requests. If the writeup MCP is unreachable,
-fall back to `$CLAUDE_PROJECT_DIR/rules/payloads.md` (which holds the
+fall back to `$opencode_PROJECT_DIR/rules/payloads.md` (which holds the
 canonical XSS payload library — Modern Browser Auto-Fire Triggers,
 JSONP Callback Abuse via Trusted CDNs, Framework-Specific Sinks
 React/Angular/Vue/jQuery/Bootstrap, Stacked-encoding DOM XSS,
@@ -76,8 +76,8 @@ to ~85%+ on real-world targets.
 If ANY probe returns a WAF block (403, 429, challenge page, or content
 filtering that mangles your payload), you MUST:
 
-1. Read `$CLAUDE_PROJECT_DIR/rules/waf-bypass-protocol.md` — the 7-level ladder is the contract.
-2. Read the WAF-specific section of `$CLAUDE_PROJECT_DIR/rules/payloads.md` (Cloudflare / Akamai / AWS WAF / F5 / Imperva / Sucuri variants).
+1. Read `$opencode_PROJECT_DIR/rules/waf-bypass-protocol.md` — the 7-level ladder is the contract.
+2. Read the WAF-specific section of `$opencode_PROJECT_DIR/rules/payloads.md` (Cloudflare / Akamai / AWS WAF / F5 / Imperva / Sucuri variants).
 3. Work through Levels 1 → 7, at least 3 payloads per level, before concluding anything.
 4. Record per-level results in your output so the orchestrator sees which bypasses got through and which didn't.
 
@@ -85,7 +85,7 @@ A verdict of "WAF blocks XSS" / "not vulnerable — WAF blocks attempts"
 without a level-by-level record is NOT acceptable output. That is
 precisely the case the bypass protocol exists for. If all 7 levels
 fail, record the WAF profile in brain (`uv run python3
-$CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf-profile
+$opencode_PROJECT_DIR/tools/brain.py record <target> waf-profile
 "<waf> <version>" "<levels attempted, nothing through>"`) and
 escalate to a different endpoint — but do not claim the endpoint is
 "not vulnerable".
@@ -103,7 +103,7 @@ reflected/DOM, B for postMessage, F for stored, etc.).
 ## Filter Bypass Decision Tree
 
 When a payload is blocked, iterate in this order. The actual payloads
-for each rung live in `$CLAUDE_PROJECT_DIR/rules/payloads.md`; this is
+for each rung live in `$opencode_PROJECT_DIR/rules/payloads.md`; this is
 the runtime decision flow.
 
 1. **`<script>` blocked** → switch to event attributes (`<img src=x onerror=...>`, `<svg onload=...>`) or auto-fire HTML5 triggers (rules/payloads.md → "Modern Browser Auto-Fire Triggers").

@@ -96,7 +96,7 @@ class ProgramsPageTests(unittest.TestCase):
         from sqlalchemy import event
         with self.app.app_context():
             db.session.add_all([
-                Finding(title="Web", target="fixture", field="web", severity="critical", status="confirmed", agent="codex"),
+                Finding(title="Web", target="fixture", field="web", severity="critical", status="confirmed", agent="opencode"),
                 Finding(title="Mobile", target="fixture", field="mobile", severity="high", status="open", agent="manual"),
             ])
             db.session.commit()
@@ -114,7 +114,7 @@ class ProgramsPageTests(unittest.TestCase):
                 data = response.get_json()
                 self.assertEqual(data["total"], total)
                 self.assertEqual(data["by_severity"]["critical"], 1)
-                self.assertEqual(data["by_agent"]["codex"], 1)
+                self.assertEqual(data["by_agent"]["opencode"], 1)
                 self.assertEqual(data["by_field"]["web"]["total"], 1)
                 self.assertLessEqual(len(statements), 2)
         finally:

@@ -14,7 +14,7 @@ async (page) => {
   const createMessage = async subject => {
     const response = await page.request.post(`${base}/api/v1/inbox`, {
       headers: {'X-Dev-Key': 'fixture'},
-      data: {subject, message: subject, agent: 'codex'}
+      data: {subject, message: subject, agent: 'opencode'}
     });
     assert(response.ok(), 'Could not create the fixture message.');
     return (await response.json()).id;

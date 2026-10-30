@@ -114,7 +114,7 @@ may grow the roster live, inside this session, instead of waiting for a
    `documentations/system/21-opencode-persona-roster.md`) — and add a
    provisional line to `.opencode/coordinators-local.json`. This is a real
    file, not an in-memory draft, but it lives outside every synced/generated
-   path, so it never reaches Claude or Codex and costs nothing to remove.
+   path, so it never reaches opencode or opencode and costs nothing to remove.
 3. **Probation.** Route this persona's first three dispatched results through
    `validator` before the lead accepts them into Portal state — tighter
    scrutiny than an established specialist gets.
@@ -125,14 +125,14 @@ may grow the roster live, inside this session, instead of waiting for a
 5. **Promote.** Earns trust (at least one validated hypothesis or finding):
    hand it to `dev-lifecycle-architect` to decide whether it becomes a shared
    `.opencode/agents/<name>.md` + `.opencode/coordinators.json` entry (bounty
-   specialist — synced to Claude and Codex too) or stays an OpenCode-only
+   specialist — synced to opencode and opencode too) or stays an OpenCode-only
    persona like the six adapted from `oh-my-opencode-slim`. Promotion is never
    automatic and never happens mid-hunt.
 
 Only the lead performs this; dispatched specialists still may not spawn
 children, per `.opencode/rules/team-mode.md`. This is an OpenCode-exclusive
 pilot — it is not yet part of the shared `team-mode.md`/`orchestration.md`
-rules Claude and Codex read.
+rules opencode and opencode read.
 
 Read `PROGRESS.md` at resume, reconcile its next action against Portal state,
 and update it at meaningful transitions and before compaction, handoff, or yield.

@@ -7,10 +7,10 @@ alongside the hand-authored notes it never touches), and viewable as a
 self-contained force-directed graph.html (served by the web dashboard at
 /settings/memory-graph — see src/oh_my_ctf/web/app.py).
 
-Semantic extraction goes through graphify's `claude-cli` backend — it shells
-out to the already-authenticated `claude` CLI, so no separate API key is
+Semantic extraction goes through graphify's `opencode-cli` backend — it shells
+out to the already-authenticated `opencode` CLI, so no separate API key is
 needed — and is incremental: a rerun only re-extracts notes that changed
-since the last graph.json. Safe to run without graphify/claude installed:
+since the last graph.json. Safe to run without graphify/opencode installed:
 prints a warning and exits 0 rather than blocking the memory index rebuild.
 
 graphify classifies every .md note as a "document", which routes it through
@@ -128,7 +128,7 @@ def _merge_wikilink_edges(graph_path: Path, memory_dir: Path) -> int:
 
 def run(*args: str) -> bool:
     env = dict(os.environ)
-    env.setdefault("GRAPHIFY_CLAUDE_CLI_MODEL", "haiku")
+    env.setdefault("GRAPHIFY_opencode_CLI_MODEL", "haiku")
     return subprocess.run(["graphify", *args], cwd=REPO_ROOT, env=env).returncode == 0
 
 
@@ -136,11 +136,11 @@ def main() -> None:
     if shutil.which("graphify") is None:
         print("[graph-index] graphify not installed (uv tool install graphifyy) — skipping", file=sys.stderr)
         return
-    if shutil.which("claude") is None:
-        print("[graph-index] claude CLI not on PATH — skipping (needed for semantic extraction)", file=sys.stderr)
+    if shutil.which("opencode") is None:
+        print("[graph-index] opencode CLI not on PATH — skipping (needed for semantic extraction)", file=sys.stderr)
         return
 
-    if not run("extract", "memory", "--backend", "claude-cli", "--no-viz") or not GRAPH_JSON.exists():
+    if not run("extract", "memory", "--backend", "opencode-cli", "--no-viz") or not GRAPH_JSON.exists():
         print("[graph-index] graphify extract failed — graph index not updated", file=sys.stderr)
         return
 

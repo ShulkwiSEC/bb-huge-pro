@@ -19,7 +19,7 @@ class UIFragmentTests(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             UPLOAD_FOLDER = str(root / 'uploads')
             PROGRAMS_ROOT = str(root / 'programs')
-            HARNESS_ROOT = str(Path(__file__).resolve().parents[1] / '.claude')
+            HARNESS_ROOT = str(Path(__file__).resolve().parents[1] / '.opencode')
         self.app = create_app(Config)
         self.client = self.app.test_client()
         with self.client.session_transaction() as session:
@@ -27,7 +27,7 @@ class UIFragmentTests(unittest.TestCase):
         with self.app.app_context():
             program = Program(name='Fixture', workspace_slug='fixture')
             finding = Finding(program=program, title='Original <title>', target='fixture.invalid', severity='high', status='open')
-            item = InboxMessage(id='a' * 32, agent='codex', subject='Reply needed', message='Fixture message')
+            item = InboxMessage(id='a' * 32, agent='opencode', subject='Reply needed', message='Fixture message')
             db.session.add_all([program, finding, item])
             db.session.commit()
             self.pid, self.fid, self.mid = program.id, finding.id, item.id

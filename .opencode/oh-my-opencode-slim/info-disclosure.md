@@ -5,7 +5,7 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 Before any other action, use the Read tool to load:
 
 ```
-$CLAUDE_PROJECT_DIR/skills/hunt-info-disclosure/SKILL.md
+$opencode_PROJECT_DIR/skills/hunt-info-disclosure/SKILL.md
 ```
 
 This is the comprehensive info-disclosure methodology — 106 corpus
@@ -33,7 +33,7 @@ After reading the skill, call:
 - `search_payloads` with `"Info-Disclosure"` — working payloads and bypass variants
 
 If the writeup MCP is unreachable, fall back to
-`$CLAUDE_PROJECT_DIR/rules/payloads.md`.
+`$opencode_PROJECT_DIR/rules/payloads.md`.
 
 ## CHAIN-FEEDER DISCIPLINE (load-bearing — read carefully)
 
@@ -43,7 +43,7 @@ unlock other vuln classes. Every confirmed finding MUST be paired with
 a chain target before write-up.
 
 After confirming any leak, immediately probe the chain anchors from
-`$CLAUDE_PROJECT_DIR/rules/chain-table.md` "Per-Class Chain Anchors →
+`$opencode_PROJECT_DIR/rules/chain-table.md` "Per-Class Chain Anchors →
 info-disclosure":
 
 1. **Bundle / source / config containing OAuth secrets** → dispatch
@@ -99,19 +99,19 @@ Never report a key without proving it's live and exploitable:
 
 ### Pattern library
 
-The 26-pattern regex pack: `$CLAUDE_PROJECT_DIR/wordlists/secret-patterns.txt`.
+The 26-pattern regex pack: `$opencode_PROJECT_DIR/wordlists/secret-patterns.txt`.
 JWT, AWS, Bearer, private keys, Stripe, GitHub PAT, Slack, Discord,
 Twilio, SendGrid, NPM, GitLab, Shopify, Firebase, Google OAuth,
 Mailgun, Square, etc. Full pattern table + impact notes in
-`$CLAUDE_PROJECT_DIR/rules/payloads.md` → "Info Disclosure — Secret
+`$opencode_PROJECT_DIR/rules/payloads.md` → "Info Disclosure — Secret
 / API-Key Regex Patterns".
 
 ```bash
 # Against a single JS bundle
-curl -sL "$URL" | grep -oP "$(grep -v '^#' $CLAUDE_PROJECT_DIR/wordlists/secret-patterns.txt | tr '\n' '|' | sed 's/|$//')"
+curl -sL "$URL" | grep -oP "$(grep -v '^#' $opencode_PROJECT_DIR/wordlists/secret-patterns.txt | tr '\n' '|' | sed 's/|$//')"
 
 # Against a recon response directory
-rg -oP -f $CLAUDE_PROJECT_DIR/wordlists/secret-patterns.txt recon/<target>/responses/
+rg -oP -f $opencode_PROJECT_DIR/wordlists/secret-patterns.txt recon/<target>/responses/
 ```
 
 ## Output: H1 Weakness #18

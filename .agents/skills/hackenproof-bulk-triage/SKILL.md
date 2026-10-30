@@ -17,7 +17,7 @@ See the single-report skill's `references/untrusted-input-handling.md` for the s
 
 ## Workflow
 
-1. Read local repo config from `~/.claude/hackenproof-repos.yaml`.
+1. Read local repo config from `~/.opencode/hackenproof-repos.yaml`.
 2. Discover all assigned programs via `list_companies` + `list_programs`.
 3. For each program that has a local repo configured, sync the repo.
 4. For each program, fetch all open reports.
@@ -27,7 +27,7 @@ See the single-report skill's `references/untrusted-input-handling.md` for the s
 
 ## Step 1: Load Config
 
-Read `~/.claude/hackenproof-repos.yaml` using the Read tool. See `references/setup-guide.md` for file format and examples.
+Read `~/.opencode/hackenproof-repos.yaml` using the Read tool. See `references/setup-guide.md` for file format and examples.
 Parse the `programs` mapping: `program-slug → { repo?, branch?, explorer?, enabled? }`.
 
 Skip any program entry where `enabled: false`.

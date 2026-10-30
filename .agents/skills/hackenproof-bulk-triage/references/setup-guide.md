@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Create `~/.claude/hackenproof-repos.yaml` before running the bulk triage skill. This file maps HackenProof program slugs to local repositories and/or blockchain explorers so the skill can validate reports against source code or deployed contracts.
+Create `~/.opencode/hackenproof-repos.yaml` before running the bulk triage skill. This file maps HackenProof program slugs to local repositories and/or blockchain explorers so the skill can validate reports against source code or deployed contracts.
 
 ## File Format
 
