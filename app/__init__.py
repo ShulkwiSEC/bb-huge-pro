@@ -9,6 +9,9 @@ db = SQLAlchemy()
 def create_app(config_object="config.Config"):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_object(config_object)
+    app.config["TEMPLATES_AUTO_RELOAD"] = True
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
+    app.jinja_env.auto_reload = True
 
     # ── Validation: warn on missing env vars, never crash ─────────────────────
     import importlib
