@@ -10,10 +10,10 @@ folder and the regenerated graph).
 |---|---|
 | `app/mailclient.py` | Disposable-email client (mail.tm/mail.gw): `provision`, `list_messages`, `get_message`, `extract_secrets`; offline `__main__` self-check |
 | `tests/test_identities.py` | 7 offline tests (gate, provision, multi-account, inbox extract, secret gating, lifecycle, brief) |
-| `.claude/agents/identity-manager.md` | The owner specialist agent |
-| `.claude/skills/bb-huge/references/identity-management.md` | Agent SOP |
+| `.opencode/agents/identity-manager.md` | The owner specialist agent |
+| `.opencode/skills/bb-huge/references/identity-management.md` | Agent SOP |
 | `memory/architecture/identity-subsystem.md` | Graph-indexed vault note |
-| `.claude/agent-memory/lead-orchestrator/feedback_self_register_accounts.md` | Lead behavioral memory |
+| `.opencode/agent-memory/lead-orchestrator/feedback_self_register_accounts.md` | Lead behavioral memory |
 | `documentations/identity-subsystem/*` | This documentation set |
 
 ## Changed files
@@ -26,14 +26,14 @@ folder and the regenerated graph).
 | `app/routes/programs.py` | Web UI routes: toggle gate, provision, add, update, delete; detail() passes identities |
 | `app/templates/programs/detail.html` | "Identities" tab (gate banner/toggle, provision + manual-add forms, per-account rows) |
 | `mcp_server.py` | 7 tool defs + dispatch: `bb_provision_identity`, `bb_read_inbox`, `bb_add_identity`, `bb_list_identities`, `bb_get_identity`, `bb_update_identity`, `bb_delete_identity` |
-| `.claude/coordinators.json` | Added `identity-manager` |
-| `.claude/rules/orchestration.md` | New primary owner + ownership clause (provisioning/gate/handoff) |
-| `.claude/rules/operator-questions.md` | "Don't escalate for a self-serviceable account" clause |
-| `.claude/skills/bb-huge/SKILL.md` | "Identities — Self-Managed Target Accounts" tool section |
-| `.claude/skills/bb-huge/references/bb-multiagent-orchestration.md` | `auth-access` dispatch row |
-| `.claude/skills/bb-huge/references/tools-list.md` | Identity tools in master list |
-| `.claude/CLAUDE.md` | "Test accounts (self-service)" working rule |
-| `.claude/agent-memory/lead-orchestrator/MEMORY.md` | Index line for the new memory |
+| `.opencode/coordinators.json` | Added `identity-manager` |
+| `.opencode/rules/orchestration.md` | New primary owner + ownership clause (provisioning/gate/handoff) |
+| `.opencode/rules/operator-questions.md` | "Don't escalate for a self-serviceable account" clause |
+| `.opencode/skills/bb-huge/SKILL.md` | "Identities — Self-Managed Target Accounts" tool section |
+| `.opencode/skills/bb-huge/references/bb-multiagent-orchestration.md` | `auth-access` dispatch row |
+| `.opencode/skills/bb-huge/references/tools-list.md` | Identity tools in master list |
+| `.opencode/opencode.md` | "Test accounts (self-service)" working rule |
+| `.opencode/agent-memory/lead-orchestrator/MEMORY.md` | Index line for the new memory |
 
 ## Data model / migration
 

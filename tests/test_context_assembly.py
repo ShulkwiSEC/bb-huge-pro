@@ -56,13 +56,13 @@ class ContextAssemblyTests(unittest.TestCase):
     def test_task_relevance_is_not_broadened_by_unrelated_work_state_terms(self):
         (self.root / "PROGRESS.md").write_text(
             "## Current goal\nVerify payment authorization.\n\n"
-            "## Open questions\nA Codex prompt still needs migration.\n\n"
+            "## Open questions\nA opencode prompt still needs migration.\n\n"
             "## Next action\nCheck tenant authorization in the payment API.\n",
             encoding="utf-8",
         )
         source = self.root / "source.md"
         source.write_text(
-            "The Codex prompt migration requires updating an obsolete provider cursor.\n\n"
+            "The opencode prompt migration requires updating an obsolete provider cursor.\n\n"
             "Payment API requests must enforce tenant authorization at the object boundary.\n",
             encoding="utf-8",
         )
@@ -71,7 +71,7 @@ class ContextAssemblyTests(unittest.TestCase):
                                   [("memory:mixed", source)], 500)
 
         self.assertIn("enforce tenant authorization", output)
-        self.assertNotIn("Codex prompt migration", output)
+        self.assertNotIn("opencode prompt migration", output)
 
     def test_current_work_heading_is_not_duplicated_in_packet(self):
         output = assemble_context(self.root, "Check payment authorization", [], 500)

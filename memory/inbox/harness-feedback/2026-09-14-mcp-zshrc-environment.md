@@ -35,10 +35,10 @@ Python wrappers as fallback.
 ## Progress
 - 2026-09-14: Report created. A launcher-level environment extractor was removed after
   it interfered with provider TTY sessions; configuration-level sourcing is in progress.
-- 2026-09-14: Shipped configuration-level profile sourcing. Claude and OpenCode report
-  every configured MCP connected, Codex registers the same commands, and 23 tests pass.
+- 2026-09-14: Shipped configuration-level profile sourcing. opencode and OpenCode report
+  every configured MCP connected, opencode registers the same commands, and 23 tests pass.
 - 2026-09-14: Interactive `zsh -i` caused MCP children to request terminal input and
   suspend provider process groups. Removing interactive mode and revalidating.
-- 2026-09-14: Replaced `-fic` with non-interactive `-fc` everywhere. Claude and
+- 2026-09-14: Replaced `-fic` with non-interactive `-fc` everywhere. opencode and
   OpenCode MCP health checks completed under real PTYs with every server connected
   and no suspension.

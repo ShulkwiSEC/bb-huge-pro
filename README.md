@@ -86,7 +86,7 @@ Open [http://localhost:5500](http://localhost:5500) — enter your `DEV_KEY`.
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                    YOUR AI AGENT                             │
-│  (gemini-cli / claude-code / codex / opencode / MCP client) │
+│  (gemini-cli / OpenCode / MCP client) │
 └──────────┬─────────────────────────────────────┬────────────┘
            │  "/bb-huge"                         │  "find bugs on
            │  triggers skill                     │   example.apk"
@@ -150,7 +150,7 @@ Each step preserves provenance — a promoted finding keeps a link back to the h
 - **Offensive OSINT**: Recon, Shodan, Subdomain discovery
 - **AI Security**: Prompt injection, RAG poisoning, Model inversion
 
-Browse the full list: [.claude/skills/MANIFEST.md](.claude/skills/MANIFEST.md)
+Browse the full list: [.opencode/skills/MANIFEST.md](.opencode/skills/MANIFEST.md)
 
 ---
 
@@ -158,9 +158,9 @@ Browse the full list: [.claude/skills/MANIFEST.md](.claude/skills/MANIFEST.md)
 
 | Provider | Config |
 |----------|--------|
-| **Claude Code** | `.mcp.json` (project-local) |
+| **opencode Code** | `.mcp.json` (project-local) |
 | **OpenCode** | `.opencode/opencode.json` (project-local) |
-| **Codex** | User-owned, opt-in via `scripts/harness_doctor.py --install-codex-mcp` |
+| **opencode** | User-owned, opt-in via `scripts/harness_doctor.py --install-opencode-mcp` |
 
 ---
 
@@ -197,8 +197,8 @@ For full details — program setup, daily hunt loop, scheduled missions, REST AP
 ```
 bb-huge/
 ├── app/                         # Flask portal (models, routes, templates)
-├── .claude/skills/bb-huge/      # SKILL.md + references + scripts
-├── .claude/skills/MANIFEST.md   # 350+ skill catalog
+├── .opencode/skills/bb-huge/      # SKILL.md + references + scripts
+├── .opencode/skills/MANIFEST.md   # 350+ skill catalog
 ├── documentations/              # Guides and docs
 ├── memory/                      # Obsidian knowledge base
 │   └── snippets/                # shared script, hunt-guide, and escalation catalog

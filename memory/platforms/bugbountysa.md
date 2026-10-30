@@ -63,7 +63,7 @@ platform gates edit permission to admins and triagers only. There is no undo.
 This is why submission always requires explicit operator approval and why every
 report is reviewed as a draft first. Never file a test or placeholder report.
 
-Full copy-paste template: `.claude/references/report-style-bugbountysa.txt`.
+Full copy-paste template: `.opencode/references/report-style-bugbountysa.txt`.
 Every report must also follow the active program's rules (PoC requirements,
 one-vulnerability-per-report, scope, no scanner-output bodies).
 

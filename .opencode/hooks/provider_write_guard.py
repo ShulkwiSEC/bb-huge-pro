@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Reject structured writes to secret/environment files.
 
-Each provider harness (.claude/, .codex/, .opencode/) is independently
-hand-authored — none is generated from another, so none is blocked here.
-See .claude/rules/harness-integrity.md."""
+The OpenCode harness is hand-authored; this hook protects secrets."""
 
 import argparse
 import json
@@ -29,7 +27,7 @@ def protected_path(path: str, provider: str) -> str | None:
     normalized = str(PurePosixPath(path.replace("\\", "/").removeprefix("./")))
     while normalized.startswith("../"):
         normalized = normalized[3:]
-    for marker in (".claude/", ".codex/", ".opencode/", "programs/"):
+    for marker in (".opencode/", "programs/"):
         embedded = f"/{marker}"
         if embedded in normalized:
             normalized = marker + normalized.split(embedded, 1)[1]
@@ -42,7 +40,7 @@ def protected_path(path: str, provider: str) -> str | None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=("claude", "codex", "opencode"), required=True)
+    parser.add_argument("--provider", choices=("opencode",), required=True)
     args = parser.parse_args()
     try:
         payload = json.load(sys.stdin)

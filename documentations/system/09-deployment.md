@@ -1,6 +1,6 @@
 # 09 — Deployment architecture
 
-Owner: **`deployment-architect`** (`.claude/agents/deployment-architect.md`). How bb-huge is
+Owner: **`deployment-architect`** (`.opencode/agents/deployment-architect.md`). How bb-huge is
 configured, served, containerized, kept healthy, and rolled back. Ground truth: `run.py`,
 `config.py`, `Dockerfile`, `entrypoint.sh`, `docker-compose.yml`, `requirements.txt`.
 
@@ -21,7 +21,7 @@ configured, served, containerized, kept healthy, and rolled back. Ground truth: 
 | `FLASK_PORT` | Listen port | `5000` | **docker sets 5500** |
 | `FLASK_DEBUG` | Dev server + reload | `0` | `1` in docker-compose (dev-style stack) |
 | `PROGRAMS_ROOT` | Workspaces root | `./programs` | `/app/programs` in docker |
-| `HARNESS_ROOT` | Harness root | `./.claude` | `/app/.claude` (mounted read-only) in docker |
+| `HARNESS_ROOT` | Harness root | `./.opencode` | `/app/.opencode` (mounted read-only) in docker |
 | `SESSION_COOKIE_SECURE` | HTTPS-only cookie + `https` scheme | `0` | set `1` behind TLS |
 | `BB_HUGE_URL` | Base URL for `mcp_server.py` + `bb.py` | `http://127.0.0.1:5000` | **must match the real port** |
 
@@ -32,7 +32,7 @@ Uploads: `app/static/uploads`, 16 MB cap, extension allowlist. Sessions: 7-day l
 - Publishes **`5500:5500`**, sets `FLASK_PORT=5500`, `FLASK_DEBUG=1`.
 - Volumes: `bb_huge_db:/app/instance` (persist DB), `bb_huge_go_local` + `bb_huge_go_path` (persist
   the recon toolkit built by `assets/scripts/bb-install-tools.sh`), and hot-reload bind-mounts of
-  `./app`, `./.claude` (ro), `./programs`.
+  `./app`, `./.opencode` (ro), `./programs`.
 - Healthcheck: `GET http://localhost:5500/login` every 30s.
 - `entrypoint.sh` starts the portal immediately and installs the recon toolkit **in the
   background** (capped `GOMAXPROCS=2 nice -19 ionice -c3` so a slow `go install` can't starve

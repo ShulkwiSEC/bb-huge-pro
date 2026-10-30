@@ -2,7 +2,7 @@
 name: graphql-idor-via-introspection-leak
 description: Covers object-level authorization bypass in GraphQL APIs where introspection reveals hidden fields or mutations that accept arbitrary user/resource IDs without ownership checks. Trigger on keywords like "GraphQL", "query", "mutation", "introspection", "resolver", "node ID", "relay", "object type", "schema", "batching", or "alias". Applies to dual-stack REST+GraphQL apps, Relay-style global IDs, and unauthenticated resolvers.
 license: MIT
-compatibility: Designed for Claude Code. Burp Suite, Insomnia, or GraphQL Voyager recommended.
+compatibility: Designed for opencode Code. Burp Suite, Insomnia, or GraphQL Voyager recommended.
 metadata:
   category: api
   version: "0.1"

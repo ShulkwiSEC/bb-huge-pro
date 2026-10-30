@@ -14,7 +14,7 @@ metadata:
 
 ```bash
 # ALWAYS read the schema first to understand tables, constraints, views
-cat .claude/skills/audit-flow/schema.sql
+cat .opencode/skills/audit-flow/schema.sql
 ```
 
 **Step 2: Check if DB exists — NEVER recreate**
@@ -27,7 +27,7 @@ ls -la .audit/audit.db 2>/dev/null && echo "DB EXISTS - DO NOT RECREATE" || echo
 **Step 3: If DB exists, show current state**
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py list
+python .opencode/skills/audit-flow/scripts/audit.py list
 ```
 
 ### 🚫 FORBIDDEN ACTIONS
@@ -199,22 +199,22 @@ Session (audit container)
 
 ```bash
 # Core
-python .claude/skills/audit-flow/scripts/audit.py init              # Initialize DB
-python .claude/skills/audit-flow/scripts/audit.py list              # List sessions
-python .claude/skills/audit-flow/scripts/audit.py show <session>    # Show flows
-python .claude/skills/audit-flow/scripts/audit.py show <session> <flow>  # Show flow details
-python .claude/skills/audit-flow/scripts/audit.py export <session>  # Export all
-python .claude/skills/audit-flow/scripts/audit.py export <session> -f <flow>  # Export one flow
-python .claude/skills/audit-flow/scripts/audit.py validate <session>         # Validate flows
+python .opencode/skills/audit-flow/scripts/audit.py init              # Initialize DB
+python .opencode/skills/audit-flow/scripts/audit.py list              # List sessions
+python .opencode/skills/audit-flow/scripts/audit.py show <session>    # Show flows
+python .opencode/skills/audit-flow/scripts/audit.py show <session> <flow>  # Show flow details
+python .opencode/skills/audit-flow/scripts/audit.py export <session>  # Export all
+python .opencode/skills/audit-flow/scripts/audit.py export <session> -f <flow>  # Export one flow
+python .opencode/skills/audit-flow/scripts/audit.py validate <session>         # Validate flows
 
 # Git integration
-python .claude/skills/audit-flow/scripts/audit.py git-setup         # Configure merge/diff drivers (once)
-python .claude/skills/audit-flow/scripts/audit.py db-merge %O %A %B # Git merge driver (auto-called)
+python .opencode/skills/audit-flow/scripts/audit.py git-setup         # Configure merge/diff drivers (once)
+python .opencode/skills/audit-flow/scripts/audit.py db-merge %O %A %B # Git merge driver (auto-called)
 
 # CSV backup/portability (optional)
-python .claude/skills/audit-flow/scripts/audit.py csv-export               # DB → .audit/csv/*.csv
-python .claude/skills/audit-flow/scripts/audit.py csv-import               # .audit/csv/*.csv → DB
-python .claude/skills/audit-flow/scripts/audit.py csv-merge <theirs_dir>   # Merge two CSV sets
+python .opencode/skills/audit-flow/scripts/audit.py csv-export               # DB → .audit/csv/*.csv
+python .opencode/skills/audit-flow/scripts/audit.py csv-import               # .audit/csv/*.csv → DB
+python .opencode/skills/audit-flow/scripts/audit.py csv-merge <theirs_dir>   # Merge two CSV sets
 ```
 
 ## Non-Linear Flows
@@ -249,7 +249,7 @@ Capture on session start: commit hash, branch, working tree status. Include in a
 
 ## Mermaid Validation
 
-Run `python .claude/skills/audit-flow/scripts/audit.py validate <session>` before export.
+Run `python .opencode/skills/audit-flow/scripts/audit.py validate <session>` before export.
 
 | Check                      | Severity | Description                                     |
 | -------------------------- | -------- | ----------------------------------------------- |
@@ -308,7 +308,7 @@ Run `python .claude/skills/audit-flow/scripts/audit.py validate <session>` befor
 ### One-Time Setup
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py git-setup
+python .opencode/skills/audit-flow/scripts/audit.py git-setup
 ```
 
 This configures (in `.git/config`):
@@ -347,8 +347,8 @@ All INTEGER PKs remapped sequentially. Foreign keys updated.
 CSV export/import still available for portability and backup:
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py csv-export   # DB → .audit/csv/*.csv (QUOTE_ALL)
-python .claude/skills/audit-flow/scripts/audit.py csv-import   # CSV → DB (recreates from scratch)
+python .opencode/skills/audit-flow/scripts/audit.py csv-export   # DB → .audit/csv/*.csv (QUOTE_ALL)
+python .opencode/skills/audit-flow/scripts/audit.py csv-import   # CSV → DB (recreates from scratch)
 ```
 
 ---

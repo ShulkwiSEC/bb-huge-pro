@@ -86,7 +86,7 @@ You are an authentication and session management security specialist.
 
 **For deep OAuth 2.0 / 2.1, OpenID Connect, SAML SSO, or JWT testing,
 dispatch the `oauth-hunter` specialist instead — it owns a 770-line
-skill (`$CLAUDE_PROJECT_DIR/skills/hunt-oauth/SKILL.md`) covering
+skill (`$opencode_PROJECT_DIR/skills/hunt-oauth/SKILL.md`) covering
 redirect_uri validation, PKCE bypass, alg confusion, kid/jku
 injection, SAML parser differentials, XSW, OIDC ID-token validation,
 cross-tenant impersonation, and the 2024-2026 CVE catalog.**

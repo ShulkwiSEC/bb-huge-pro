@@ -12,10 +12,10 @@ configured/working — see "Vendor priority" below:
 ```
 
 Part of the asciinema → agg → postimages → report pipeline documented in
-`.claude/skills/asciinema-poc/SKILL.md`. Use the embed for HackerOne, Bugcrowd,
+`.opencode/skills/asciinema-poc/SKILL.md`. Use the embed for HackerOne, Bugcrowd,
 Intigriti, and YesWeHack report bodies — **not** Bugbounty.sa, whose Quill
 rich-text editor does not support embedded images at all (see
-`.claude/rules/reporting.md`); keep using the PNG/JPEG/PDF `--attach` flow
+`.opencode/rules/reporting.md`); keep using the PNG/JPEG/PDF `--attach` flow
 there.
 
 ## Vendor priority

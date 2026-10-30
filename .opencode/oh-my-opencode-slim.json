@@ -75,7 +75,7 @@
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
-      "description": "Browser automation agent for interactive web testing. Use for login flows, multi-step CSRF, stored XSS verification in other user contexts, and any testing that requires browser interaction. Requires Claude in Chrome MCP."
+      "description": "Browser automation agent for interactive web testing. Use for login flows, multi-step CSRF, stored XSS verification in other user contexts, and any testing that requires browser interaction. Requires opencode in Chrome MCP."
     },
     "browser-stealth-agent": {
       "model": "openai/gpt-5.6-luna",
@@ -341,7 +341,7 @@
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
-      "description": "Delegates to this agent when the user asks about LLM and AI system red teaming, prompt injection (direct and indirect), jailbreak techniques, RAG poisoning, model exfiltration, training data extraction, agent and tool-use abuse, MCP server exploitation, AI guardrail bypass, or red teaming a deployed Claude/GPT/Gemini/open-weight application during authorized testing."
+      "description": "Delegates to this agent when the user asks about LLM and AI system red teaming, prompt injection (direct and indirect), jailbreak techniques, RAG poisoning, model exfiltration, training data extraction, agent and tool-use abuse, MCP server exploitation, AI guardrail bypass, or red teaming a deployed opencode/GPT/Gemini/open-weight application during authorized testing."
     },
     "malware-analyst": {
       "model": "openai/gpt-5.6-luna",

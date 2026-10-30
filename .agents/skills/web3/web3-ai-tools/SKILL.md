@@ -1,12 +1,12 @@
 ---
 name: web3-ai-tools
 description: AI-powered tools for Web3 bug bounty automation. Use when you want to automate recon, run autonomous audits, or use AI agents for vulnerability discovery.
-Contains: CAI Framework, Shannon AI pentester, LuaN1ao dual-graph agent, SmartGuard multi-agent auditor, AI-generated code hunting patterns, Claude security skills.
+Contains: CAI Framework, Shannon AI pentester, LuaN1ao dual-graph agent, SmartGuard multi-agent auditor, AI-generated code hunting patterns, opencode security skills.
 ---
 
 # AI TOOLS ARSENAL
 > AI-powered automation for every phase of Web3 bug hunting.
-> Replaces: 28-cai-framework, 29-claude-skills-security, 30-shannon-ai-pentester,
+> Replaces: 28-cai-framework, 29-opencode-skills-security, 30-shannon-ai-pentester,
 >           31-luan1ao-agent, 32-ai-generated-code-hunting, 33-smartguard-agent
 
 ---
@@ -31,7 +31,7 @@ Contains: CAI Framework, Shannon AI pentester, LuaN1ao dual-graph agent, SmartGu
 
 **Source:** github.com/KeygraphHQ/shannon
 **Score:** 96.15% on XBOW source-aware benchmark (100/104 exploits)
-**Model:** Claude Agent SDK (Anthropic)
+**Model:** opencode Agent SDK (Anthropic)
 **Cost:** ~$50/run | ~1-1.5 hours
 
 ### What Shannon Finds
@@ -172,9 +172,9 @@ python agent.py \
 
 ### Key Config
 ```ini
-LLM_PLANNER_MODEL=claude-sonnet-4-6
-LLM_EXECUTOR_MODEL=claude-sonnet-4-6
-LLM_REFLECTOR_MODEL=claude-sonnet-4-6
+LLM_PLANNER_MODEL=opencode-sonnet-4-6
+LLM_EXECUTOR_MODEL=opencode-sonnet-4-6
+LLM_REFLECTOR_MODEL=opencode-sonnet-4-6
 
 SCENARIO_MODE=general          # or: ctf
 EXECUTOR_MAX_STEPS=12
@@ -213,7 +213,7 @@ pip install cai-framework
 
 cat > .env << 'EOF'
 ANTHROPIC_API_KEY="your-key-here"
-CAI_MODEL="claude-sonnet-4-6"
+CAI_MODEL="opencode-sonnet-4-6"
 CAI_STREAM=false
 PROMPT_TOOLKIT_NO_CPR=1
 EOF
@@ -379,11 +379,11 @@ slither . --detect reentrancy-no-eth,tautology,msg-value-loop,uninitialized-stat
 
 ---
 
-## TOOL 6: CLAUDE SECURITY SKILLS
+## TOOL 6: opencode SECURITY SKILLS
 
 Install via plugin:
 ```
-/plugin marketplace add Eyadkelleh/awesome-claude-skills-security
+/plugin marketplace add Eyadkelleh/awesome-opencode-skills-security
 /plugin install security-payloads@awesome-security-skills
 /plugin install security-fuzzing@awesome-security-skills
 /plugin install llm-testing@awesome-security-skills

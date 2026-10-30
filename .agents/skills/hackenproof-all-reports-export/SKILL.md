@@ -9,9 +9,9 @@ Generate a structured summary report for all reports in a HackenProof program. T
 
 ## Prerequisites
 
-This skill makes one API call per report. For programs with many reports, Claude Code will prompt for confirmation on each call unless HackenProof tools are auto-approved.
+This skill makes one API call per report. For programs with many reports, opencode Code will prompt for confirmation on each call unless HackenProof tools are auto-approved.
 
-**To avoid clicking "Allow" dozens of times**, tell the user to add this to `~/.claude/settings.json` once:
+**To avoid clicking "Allow" dozens of times**, tell the user to add this to `~/.opencode/settings.json` once:
 
 ```json
 {
@@ -25,7 +25,7 @@ This skill makes one API call per report. For programs with many reports, Claude
 
 If the user has not done this yet, warn them before starting Step 4:
 
-> "This program has {N} reports — I'll need to make {N} API calls. To avoid confirming each one, add `mcp__hackenproof__*` to your allowed tools in `~/.claude/settings.json`. Want me to proceed anyway?"
+> "This program has {N} reports — I'll need to make {N} API calls. To avoid confirming each one, add `mcp__hackenproof__*` to your allowed tools in `~/.opencode/settings.json`. Want me to proceed anyway?"
 
 Only proceed after the user confirms.
 

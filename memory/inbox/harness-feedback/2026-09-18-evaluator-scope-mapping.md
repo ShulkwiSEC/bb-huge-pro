@@ -1,7 +1,7 @@
 ---
 title: vuln-eval-2 fails to resolve active program asset scope during finding triage
 status: proposed
-provider: codex
+provider: opencode
 reported: 2026-09-18
 inbox_id: 55f7327569ae4154899d2c04400f568b
 ---
@@ -30,7 +30,7 @@ Normalize URL/host matching against active asset identifiers and program scope b
 
 ## Progress
 - 2026-09-18: Report created. Next: operator review.
-- 2026-09-18 (claude): Shipped a related but narrower fix — the merged `AMBIGUOUS_POLICY`
+- 2026-09-18 (opencode): Shipped a related but narrower fix — the merged `AMBIGUOUS_POLICY`
   reason code (used for both scope-ambiguous and policy-ambiguous results) is now split
   into `AMBIGUOUS_SCOPE` and `AMBIGUOUS_POLICY`, and every `vuln-eval-2` decision now
   carries a `triage_decision.reason`/`.next_action`/`.severity_justification`/

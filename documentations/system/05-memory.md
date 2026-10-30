@@ -1,13 +1,13 @@
 # 05 — Memory architecture (and how to upgrade it)
 
-Rule of the house (`.claude/CLAUDE.md`, `.claude/rules/memory.md`): **recall before you read;
+Rule of the house (`.opencode/opencode.md`, `.opencode/rules/memory.md`): **recall before you read;
 query the graph before you dump files.** Structured facts live in the portal; durable knowledge
 lives in the vault; nothing important lives only in chat.
 
 ## Current: two tiers
 
 ### Tier A — always-on (tiny)
-`.claude/agent-memory/<agent>/` — one-fact markdown files + a `MEMORY.md` index loaded each
+`.opencode/agent-memory/<agent>/` — one-fact markdown files + a `MEMORY.md` index loaded each
 session. Frontmatter typed `user | feedback | project | reference`. Keep it to a handful of
 one-liners pointing at Tier B or the portal.
 

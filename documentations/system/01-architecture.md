@@ -7,8 +7,8 @@ Status: current. Verify against code; update when an ownership boundary changes.
 
 ```text
         ┌─────────────────────────────────────────────────────────────┐
-        │  AGENT (Claude Code / Codex / OpenCode) — the hunter          │
-        │  provider harness generated from canonical .claude/           │
+        │  AGENT (opencode Code / opencode / OpenCode) — the hunter          │
+        │  provider harness generated from canonical .opencode/           │
         └───────────────┬───────────────────────────────────────────────┘
                         │ MCP tool calls  (bb_create_finding, bb_get_program_brief, …)
                         ▼
@@ -36,13 +36,13 @@ Status: current. Verify against code; update when an ownership boundary changes.
 1. **Portal** (`app/`) — Flask app factory `create_app()` in `app/__init__.py`. Registers
    blueprints, runs `db.create_all()` + `run_migrations()` on every startup, injects sidebar
    stats via a `context_processor`. Owns all durable structured state.
-2. **Skill layer** (`.claude/skills/bb-huge/`) — `SKILL.md` (persona + SOP-0…SOP-6) plus
+2. **Skill layer** (`.opencode/skills/bb-huge/`) — `SKILL.md` (persona + SOP-0…SOP-6) plus
    lazy-loaded `references/*.md`. Loaded into an agent's context; changes agent *behavior*, not
    the portal. The field-dispatch table (`web`/`mobile`/`binary`/`source_code`) picks which
    methodology/report reference loads.
-   `.claude/` is hand-authored; `scripts/sync_codex_harness.py` and
+   `.opencode/` is hand-authored; `scripts/sync_opencode_harness.py` and
    `scripts/sync_opencode_harness.py` produce exact independent provider trees.
-   `AGENTS.md` is the Codex/OpenCode root discovery entry point and program
+   `AGENTS.md` is the opencode/OpenCode root discovery entry point and program
    workspaces link the shared provider trees.
 3. **Bridge** (`mcp_server.py`) — stdio transport, logs only to `mcp_server.log` (never stdout —
    MCP clients treat non-JSON stdout as a protocol error). Every tool is a thin
@@ -76,7 +76,7 @@ rendered from the same structured facts — a real triage message, not a code du
 ## Orchestration model (lead + specialists)
 The top session is the **lead orchestrator**: it routes work, claims queue items, reviews
 specialist output, owns operator questions, and writes the final summary. Specialists (registered
-in `.claude/coordinators.json`) do the focused work and return an evidence-backed handoff:
+in `.opencode/coordinators.json`) do the focused work and return an evidence-backed handoff:
 
 | Specialist | Owns |
 |---|---|
@@ -88,7 +88,7 @@ in `.claude/coordinators.json`) do the focused work and return an evidence-backe
 | `report-writer` | Final triage, safe repro, drafts, lifecycle verdict, submission-ready rewrite |
 | `vulnerability-evaluator` | Thin native provider adapter to the shared `vuln-eval-2` core |
 
-Rules that bind this: `.claude/rules/{orchestration,handoffs,operator-questions,reporting,memory,scriptkid}.md`.
+Rules that bind this: `.opencode/rules/{orchestration,handoffs,operator-questions,reporting,memory,scriptkid}.md`.
 Ownership invariants: one item → one primary owner; helpers can't spawn children, claim work, mutate
 lifecycle, or submit; external submission always needs the operator. Full detail in [03-workflows.md](03-workflows.md).
 

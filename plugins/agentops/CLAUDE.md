@@ -1,1 +1,0 @@
-/tmp/codex-marketplace-Keq2rg/AGENTS.md

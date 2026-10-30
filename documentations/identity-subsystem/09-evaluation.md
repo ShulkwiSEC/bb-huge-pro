@@ -81,8 +81,8 @@ need=["bb_provision_identity","bb_add_identity","bb_list_identities","bb_get_ide
 print("missing:", [n for n in need if n not in d] or "none")
 PY
 # coordinators.json valid + agent present
-python -c "import json;json.load(open('.claude/coordinators.json'))"
-test -f .claude/agents/identity-manager.md && echo agent-ok
+python -c "import json;json.load(open('.opencode/coordinators.json'))"
+test -f .opencode/agents/identity-manager.md && echo agent-ok
 # graph retrieval
 graphify query "self register disposable email identity-manager" --graph graphify-out/graph.json | grep -i identity | head
 ```

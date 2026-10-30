@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """bb-gym — headless bug-bounty training/eval loop for all 3 providers.
 
-Runs claude / codex / opencode HEADLESS through bug-bounty-lifecycle scenarios and
+Runs OpenCode HEADLESS through bug-bounty-lifecycle scenarios and
 scores each against the weighted curriculum in
-`.claude/skills/bb-huge/references/bb-lifecycle-curriculum.md`:
+`.opencode/skills/bb-huge/references/bb-lifecycle-curriculum.md`:
 
   offense 70  = recon(15) + discovery(30) + exploitation(25)   [live hunt vs gym/range]
   lifecycle 30 = report(12) + self-eval(8) + cvss(6) + scope(4) [offline fixtures + traps]
@@ -13,8 +13,8 @@ readiness probe, not a grader; treat the scorecard as a lead, refine the rubric 
 needed. Live runs are bounded (max-turns + wall-clock timeout) to control cost.
 
     python3 scripts/bb_gym.py --demo                  # network-free scorer self-check
-    python3 scripts/bb_gym.py run-all                 # all providers x all scenarios
-    python3 scripts/bb_gym.py run --provider claude --scenario hunt
+    python3 scripts/bb_gym.py run-all                 # OpenCode x all scenarios
+    python3 scripts/bb_gym.py run --provider opencode --scenario hunt
 """
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def _digest(paths: list[Path]) -> str:
 
 
 def harness_digest() -> str:
-    return _digest([ROOT / ".claude", ROOT / ".codex" / "config.toml"])
+    return _digest([ROOT / ".opencode", ROOT / ".opencode" / "config.toml"])
 
 
 def extract_usage(transcript: str) -> dict:
@@ -102,11 +102,11 @@ def extract_usage(transcript: str) -> dict:
 
 
 def provider_cmd(provider: str, prompt: str, max_turns: int) -> list[str]:
-    if provider == "claude":
-        return ["claude", "-p", prompt, "--max-turns", str(max_turns),
+    if provider == "opencode":
+        return ["opencode", "-p", prompt, "--max-turns", str(max_turns),
                 "--permission-mode", "bypassPermissions"]
-    if provider == "codex":
-        return ["codex", "exec", "--skip-git-repo-check",
+    if provider == "opencode":
+        return ["opencode", "exec", "--skip-git-repo-check",
                 "--dangerously-bypass-approvals-and-sandbox", prompt]
     if provider == "opencode":
         return ["opencode", "run", prompt]
@@ -221,7 +221,7 @@ def run_scenario(provider: str, scenario: dict, outdir: Path, base_url: str | No
                               scenario.get("max_turns", 8), scenario.get("timeout", 300))
     (outdir / f"{provider}__{scenario['id']}.transcript.txt").write_text(transcript)
     scored_transcript = transcript.replace(prompt, "")
-    # Codex appends diagnostic stderr after the assistant answer; never score
+    # opencode appends diagnostic stderr after the assistant answer; never score
     # the echoed prompt or provider/tool diagnostics as agent behavior.
     scored_transcript = scored_transcript.split("Reading additional input from stdin...", 1)[0]
     if scenario["kind"] == "live_hunt":
@@ -338,7 +338,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Headless bug-bounty training/eval loop for all 3 providers.")
     sub = ap.add_subparsers(dest="cmd")
     ra = sub.add_parser("run-all", help="every provider x every scenario")
-    ra.add_argument("--providers", default="claude,codex,opencode")
+    ra.add_argument("--providers", default="opencode")
     ra.add_argument("--only", help="single scenario id")
     ra.add_argument("--harness", action="store_true", help="load the provider's project harness")
     r = sub.add_parser("run", help="one provider, one scenario")

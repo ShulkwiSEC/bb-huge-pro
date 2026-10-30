@@ -5,7 +5,7 @@ Implement a star-rating and qualitative feedback system for reports/findings wit
 1. Ratings (1-5 stars, reason, tags) stored and associated with findings.
 2. Data analysis aggregation across bug classes and platforms.
 3. Exemplar retrieval tools (`bb_list_rated_reports`, `bb_get_report_exemplar`) so the `report-writer` agent learns user preferences.
-4. Operator-governed publication of 5-star reports as sanitized structural style blueprints into shared agent memory (`.claude/agent-memory/report-writer/exemplar_*.md`).
+4. Operator-governed publication of 5-star reports as sanitized structural style blueprints into shared agent memory (`.opencode/agent-memory/report-writer/exemplar_*.md`).
 
 ## Current State & Milestones
 
@@ -13,7 +13,7 @@ Implement a star-rating and qualitative feedback system for reports/findings wit
   - Designed two-tier retrieval to prevent LLM context bloating.
   - Added common-secret and target redaction for local structural blueprints; generated
     blueprints still require human review before they are shared through Git.
-  - Checked repository constraints: immutable migrations, `.claude/` harness synchronization, test execution via `.venv/bin/pytest`.
+  - Checked repository constraints: immutable migrations, `.opencode/` harness synchronization, test execution via `.venv/bin/pytest`.
 
 - [x] **Milestone 1: Database Migration & Models**
   - Added `ReportRating` model in `app/models.py`.
@@ -34,7 +34,7 @@ Implement a star-rating and qualitative feedback system for reports/findings wit
   - Exposed `bb_publish_exemplar_blueprint`.
 
 - [x] **Milestone 4: Agent Prompt & Memory Integration**
-  - Updated `.claude/agents/report-writer.md` to use the guidance and exemplar tools.
+  - Updated `.opencode/agents/report-writer.md` to use the guidance and exemplar tools.
   - Ran `scripts/sync_harness.py` to regenerate provider adapters.
 
 - [x] **Milestone 5: Verification & End-to-End Tests**

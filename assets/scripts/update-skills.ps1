@@ -3,13 +3,13 @@
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
 # Define the source directory
-$sourceDir = ".\.claude\skills\bb-huge"
+$sourceDir = ".\.opencode\skills\bb-huge"
 
 # Define the target skill directories
 $targetDirs = @(
     "$HOME\.gemini\skills\bb-huge",
-    "$HOME\.codex\skills\bb-huge",
-    "$HOME\.claude\skills\bb-huge",
+    "$HOME\.opencode\skills\bb-huge",
+    "$HOME\.opencode\skills\bb-huge",
     "$HOME\.skillz\skills\bb-huge",
     "$HOME\.opencode\skills\bb-huge",
     "$HOME\.antigravity\skills\bb-huge",

@@ -6,7 +6,7 @@ Uploads PoC screenshots/GIFs to a public image host and returns a
 ready-to-embed `[![alt](direct_url)](page_url)` markdown link, for use in
 bug bounty report bodies on platforms that support inline Markdown images
 (HackerOne, Bugcrowd, Intigriti, YesWeHack — NOT Bugbounty.sa, whose Quill
-editor forbids embedded images; see `.claude/rules/reporting.md`).
+editor forbids embedded images; see `.opencode/rules/reporting.md`).
 
 Three vendors, tried in order, first configured/working one wins (see
 README.md "Vendor priority"):

@@ -15,9 +15,9 @@ async (page) => {
   await page.evaluate(() => BBUI.refresh(location.href,'findings-list','findings-results'));
   assert(await page.locator('.row-checkbox:checked').count() === 2, 'Refresh lost selection.');
   await page.locator('.bulk-popover').filter({has:page.locator('summary').filter({hasText:'Assign Agent'})}).locator('summary').click();
-  await page.locator('button[value=agent_codex]').click();
+  await page.locator('button[value=agent_opencode]').click();
   await page.waitForFunction(()=>document.getElementById('finding-bulk-toolbar').hidden);
-  assert(await page.locator('tbody tr').evaluateAll(rows=>rows.slice(0,2).every(row=>row.querySelector('.finding-agent').textContent.includes('codex'))), 'Bulk assignment did not save.');
+  assert(await page.locator('tbody tr').evaluateAll(rows=>rows.slice(0,2).every(row=>row.querySelector('.finding-agent').textContent.includes('opencode'))), 'Bulk assignment did not save.');
   await preserved();
   await page.locator('.row-checkbox').first().check();
   await page.locator('.row-checkbox').nth(1).check();

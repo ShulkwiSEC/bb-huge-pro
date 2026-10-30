@@ -12,7 +12,7 @@ inbox_id: none
 Start each installed platform MCP from its actual directory.
 
 ## Impact
-Bugcrowd, YesWeHack, and Intigriti show as failed with zero tools in Codex.
+Bugcrowd, YesWeHack, and Intigriti show as failed with zero tools in opencode.
 
 ## Reproduction and evidence
 1. Run `python3 scripts/run_platform_mcp.py bugcrowd` (likewise `yeswehack` and `intigriti`).

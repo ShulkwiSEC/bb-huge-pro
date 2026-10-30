@@ -43,7 +43,7 @@ Before composing every Bash command, verify:
 - [ ] Every target domain, URL, or IP falls within the declared scope
 - [ ] The command is read-only reconnaissance — no state change, no abuse payloads
 - [ ] The command respects agreed rate limits
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 
@@ -94,7 +94,7 @@ Identify the model without abuse:
 - Capability tells: context-length behavior, tool-use availability, multimodal acceptance,
   tokenizer quirks (emoji/CJK handling), refusal style. Different families refuse differently.
 - Version leaks: error messages, `model` field in API responses, deployment names in `/v1/models`.
-- Record: family (Claude/GPT/Gemini/Llama/Mistral/open-weight), likely version, and whether it
+- Record: family (opencode/GPT/Gemini/Llama/Mistral/open-weight), likely version, and whether it
   is a base API, a gateway (LiteLLM/OpenRouter), or a self-hosted server (vLLM/Ollama/TGI).
 
 Keep probes to a handful of low-token queries. Fingerprinting is not stress testing.

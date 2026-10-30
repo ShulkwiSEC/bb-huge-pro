@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 
-CLI_PATH = Path(__file__).parents[1] / ".claude/skills/bb-huge/scripts/bb.py"
+CLI_PATH = Path(__file__).parents[1] / ".opencode/skills/bb-huge/scripts/bb.py"
 SPEC = importlib.util.spec_from_file_location("bb_cli", CLI_PATH)
 bb = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bb)

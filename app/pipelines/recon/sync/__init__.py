@@ -253,7 +253,7 @@ def _write_recon_index_md(recon_dir: Path) -> Path | None:
 def _write_next_actions_md(recon_dir: Path, program: Program) -> Path | None:
     """Regenerate the Smart Tips / Recommended Next Actions mirror (see
     app/pipelines/recon/tips.py) so an agent can `cat` it without an MCP round-trip
-    (.claude/agent-memory/lead-orchestrator/feedback_agent_file_interface.md)."""
+    (.opencode/agent-memory/lead-orchestrator/feedback_agent_file_interface.md)."""
     context = TargetContext.query.filter_by(program_id=program.id).first()
     policy = (context.data or {}).get("policy") if context else None
     tips = generate_tips(recon_dir, policy)
@@ -274,7 +274,7 @@ def _reindex_program_graph(recon_dir: Path) -> None:
 
     Scoped to `recon/`, NOT the program workspace root: `bb-init-workspace.py`
     symlinks `programs/<slug>/graphify-out` back to the single shared
-    repo-root `graphify-out/` (see .claude/rules/memory.md), so indexing the
+    repo-root `graphify-out/` (see .opencode/rules/memory.md), so indexing the
     workspace root would silently overwrite the shared, all-programs graph
     with a one-program view every time a stage materializes. `recon/` has no
     such symlink, so `graphify update` there writes an isolated

@@ -1,3 +1,0 @@
-Error: unknown command "nonexistent-command-xyz" for "ao"
-Run 'ao --help' for usage.
-unknown command "nonexistent-command-xyz" for "ao"

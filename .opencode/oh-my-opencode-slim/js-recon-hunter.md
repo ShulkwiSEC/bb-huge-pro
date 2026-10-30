@@ -95,7 +95,7 @@ add these three before declaring the branch dry:
 3. **Real browser for JIT-resolved/webpack-chunked JS.** A `curl` of a `.js`
    URL only gets what's on disk at that path — code-split bundles, dynamic
    `import()` chunks, and runtime-constructed request URLs don't exist until
-   a real browser executes the page. Use `claude-in-chrome` or
+   a real browser executes the page. Use `opencode-in-chrome` or
    `cloakbrowser` (per the tool catalog) to load the target, let it settle,
    then pull `read_network_requests`/`browser_network_requests` for the
    actual chunk URLs and runtime-constructed API calls a static crawl can't

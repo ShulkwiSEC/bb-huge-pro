@@ -265,7 +265,7 @@ does not resurrect a completed provider session; later sessions recover the
 same answer with `bb_get_inbox_message`.
 
 **Agent identity rule**: Always set `agent` to your identity (dont use other agents identity or name)
-(`gemini-cli`, `claude`, `claude-code`, `opencode`, `codex`).
+(`gemini-cli`, `opencode`, `opencode`, `opencode`, `opencode`).
 as ai agent , Never use `manual` unless a human is entering through the web UI.
 
 Full tool reference: `<skill-base-path>/references/tools-list.md`

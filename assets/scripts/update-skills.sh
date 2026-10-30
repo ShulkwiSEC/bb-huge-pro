@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # Define the source directory (your updated bb-huge folder)
-SOURCE_DIR="./.claude/skills/bb-huge/"
+SOURCE_DIR="./.opencode/skills/bb-huge/"
 
 # Define the target skill directories for all your agents
 # Adjust these paths if your agents store skills in a different location
 TARGET_DIRS=(
   "$HOME/.gemini/skills/bb-huge"
-  "$HOME/.codex/skills/bb-huge"
-  "$HOME/.claude/skills/bb-huge"
+  "$HOME/.opencode/skills/bb-huge"
+  "$HOME/.opencode/skills/bb-huge"
   "$HOME/.skillz/skills/bb-huge"
   "$HOME/.opencode/skills/bb-huge"
   "$HOME/.antigravity/skills/bb-huge"

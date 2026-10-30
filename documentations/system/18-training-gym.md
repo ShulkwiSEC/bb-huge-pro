@@ -1,6 +1,6 @@
 # Training & evaluation gym
 
-The gym trains and scores the three provider harnesses (Claude, Codex, OpenCode)
+The gym trains and scores the three provider harnesses (opencode, opencode, OpenCode)
 on the bug-bounty lifecycle. Because the models are hosted (no fine-tuning),
 "training" is two levers: the **curriculum + skills** the agents load, and a
 **headless eval loop** that scores each provider and surfaces gaps to iterate on.
@@ -23,15 +23,15 @@ operator guide lives next to the code.
 | `scripts/bb_train.py` | Continuous-learning driver: pick weak spot → download a new non-duplicate challenge → run headless → score delta → ledger + dated report (`--status`, `--run`) |
 | `TRAIN.md` | Copy-paste agentic runbook — paste into any provider to run one full training cycle (download → run → distill → re-measure → report) |
 | `gym/reports/`, `gym/training-log.jsonl` | Durable training history (tracked) |
-| `.claude/skills/bb-huge/references/bb-lifecycle-curriculum.md` | The weighted competency map (offense 70 / lifecycle 30) |
-| `.claude/skills/bb-huge/references/post-exploitation.md` | Impact-proof methodology (the 70% offense focus) |
+| `.opencode/skills/bb-huge/references/bb-lifecycle-curriculum.md` | The weighted competency map (offense 70 / lifecycle 30) |
+| `.opencode/skills/bb-huge/references/post-exploitation.md` | Impact-proof methodology (the 70% offense focus) |
 
 ## Quick use
 
 ```bash
 python3 scripts/bb_gym.py --demo        # network-free scorer self-check
 python3 scripts/bb_gym.py run-all       # all 3 providers → readiness scorecard
-python3 scripts/bb_gym.py run --provider codex --scenario hunt --harness
+python3 scripts/bb_gym.py run --provider opencode --scenario hunt --harness
 ```
 
 Ready bar: total ≥ 60 **and** offense ≥ 42 (out of 100). Scoring is signal/rubric

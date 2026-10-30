@@ -163,7 +163,7 @@ testable thing the autopilot didn't actually test.
 - `ATTACK_SURFACE_RANKING.md` (or `.json`) — the rank assigned to each
   host. P1 hosts are required to have full A-I + class coverage; novel
   prefixes that aren't P1 are also gaps.
-- `.claude/agent-memory-local/brain/targets/*.md` — every brain target
+- `.opencode/agent-memory-local/brain/targets/*.md` — every brain target
   file. You'll grep these for `coverage-<class>`, `not-applicable`,
   `unauth-write:`, `adversarial-battery:`, and the cross-region inference
   patterns the gate already rejects.
@@ -194,7 +194,7 @@ testable thing the autopilot didn't actually test.
    `prod-global-slack-client` are exactly the failure mode the rule was
    written for. If any was demoted without a `recon/decision/<host>.md`
    justification → gap.
-3. **Bare coverage hunt.** `grep -r 'coverage-' .claude/agent-memory-local/brain/targets/`.
+3. **Bare coverage hunt.** `grep -r 'coverage-' .opencode/agent-memory-local/brain/targets/`.
    Any line that doesn't either (a) point at a JSON file under
    `evidence/<host>/coverage/` or (b) carry attempts:N≥25 +
    variants_tried + dimensions_covered + exact_blocker +
@@ -206,7 +206,7 @@ testable thing the autopilot didn't actually test.
    dimensions and an evidence file that exists. Missing or shallow → gap.
 5. **Cross-region inference grep.** `grep -niE
    'same.code.as|equivalent.to|hardened.so|assumed.*same|inferr?ed.*from.*region'
-   .claude/agent-memory-local/brain/targets/`. Any hit → gap. (The
+   .opencode/agent-memory-local/brain/targets/`. Any hit → gap. (The
    hard gate also flags this; you are double-checking that nobody
    reworded the inference to slip past the regex.)
 6. **Recon-depth presence.** Are all of `recon/dns-bruteforce.txt`,

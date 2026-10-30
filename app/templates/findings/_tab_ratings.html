@@ -45,11 +45,11 @@
             <div style="margin-top: 14px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between;">
               {% if r.is_published_exemplar %}
               <span style="color: #22c55e; font-size: 0.82rem; font-weight: 500;">
-                ✓ Published to Shared Agent Memory (<code>{{ r.published_memory_path or '.claude/agent-memory' }}</code>)
+                ✓ Published to Shared Agent Memory (<code>{{ r.published_memory_path or '.opencode/agent-memory' }}</code>)
               </span>
               {% else %}
               <form method="POST" action="{{ url_for('findings.publish_exemplar', fid=finding.id) }}" style="margin: 0;">
-                <button type="submit" class="btn btn-sm btn-ghost" style="color: #f59e0b; border-color: #f59e0b;" onclick="return confirm('Sanitize and publish this 5-star report as an anonymized reference exemplar to .claude/agent-memory/report-writer/?')">
+                <button type="submit" class="btn btn-sm btn-ghost" style="color: #f59e0b; border-color: #f59e0b;" onclick="return confirm('Sanitize and publish this 5-star report as an anonymized reference exemplar to .opencode/agent-memory/report-writer/?')">
                   ★ Publish as Shared Exemplar
                 </button>
               </form>

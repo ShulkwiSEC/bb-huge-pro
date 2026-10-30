@@ -1,7 +1,7 @@
 ---
 title: Validate impact.demonstrated type before evaluation
 status: shipped
-provider: codex
+provider: opencode
 reported: 2026-09-16
 inbox_id: 9df5739c76214077b0232d5f15fc31a6
 ---
@@ -47,7 +47,7 @@ error for booleans and other non-iterables. Add a regression case in
 - [x] A list of consequence strings continues through evaluation unchanged.
 - [x] Non-string iterable values are rejected or normalized deterministically.
 - [x] API and local evaluator tests pass.
-- [x] Claude, Codex, and OpenCode parity verified when applicable (shared portal
+- [x] OpenCode parity verified when applicable (shared portal
       code path; no provider-generated copy involved).
 
 ## Progress

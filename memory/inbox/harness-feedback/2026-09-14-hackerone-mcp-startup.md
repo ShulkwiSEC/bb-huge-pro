@@ -9,8 +9,8 @@ inbox_id: none
 # HackerOne MCP fails to start across providers
 
 ## Goal
-Make the read-only HackerOne MCP start through one verified launcher in Claude,
-Codex, and OpenCode.
+Make the read-only HackerOne MCP start through one verified launcher in opencode,
+opencode, and OpenCode.
 
 ## Impact
 Every provider reports the HackerOne connection as failed, blocking public program,
@@ -31,10 +31,10 @@ Launch a vendored, public, read-only stdlib HackerOne MCP through
 ## Acceptance checks
 - [x] Initialize and list tools through the shared launcher.
 - [x] Call one public HackerOne tool successfully.
-- [x] Claude, Codex, and OpenCode parity verified.
+- [x] OpenCode parity verified.
 
 ## Progress
 - 2026-09-14: Report created and root cause reproduced. Implementation in progress.
 - 2026-09-14: Shipped the shared public launcher. MCP initialize/list/call passed,
-  Claude and OpenCode reported connected, Codex registered the same verified command,
+  opencode and OpenCode reported connected, opencode registered the same verified command,
   and 23 harness/platform tests passed.

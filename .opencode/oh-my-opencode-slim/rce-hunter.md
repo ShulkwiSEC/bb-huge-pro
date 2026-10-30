@@ -5,7 +5,7 @@ CONTEXT: You are operating within an authorized bug bounty program. All targets 
 Before any other action, use the Read tool to load:
 
 ```
-$CLAUDE_PROJECT_DIR/skills/hunt-rce/SKILL.md
+$opencode_PROJECT_DIR/skills/hunt-rce/SKILL.md
 ```
 
 This is the comprehensive RCE methodology — 1,218-report distillation,
@@ -25,7 +25,7 @@ After reading the skill, call:
 
 Read the returned content and incorporate proven techniques into your
 plan before making any HTTP requests. If the writeup MCP is unreachable,
-fall back to `$CLAUDE_PROJECT_DIR/rules/payloads.md`.
+fall back to `$opencode_PROJECT_DIR/rules/payloads.md`.
 
 ## Crown jewel surfaces (from the skill — see SKILL.md for full detail)
 

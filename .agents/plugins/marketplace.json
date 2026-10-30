@@ -1,7 +1,7 @@
 {
-  "name": "codex-marketplace-bb-huge-6a3dae67",
+  "name": "opencode-marketplace-bb-huge-6a3dae67",
   "interface": {
-    "displayName": "Codex Plugins (bb-huge)"
+    "displayName": "opencode Plugins (bb-huge)"
   },
   "plugins": [
     {
@@ -29,10 +29,10 @@
       "category": "Productivity"
     },
     {
-      "name": "codex-mem",
+      "name": "opencode-mem",
       "source": {
         "source": "local",
-        "path": "./plugins/codex-mem"
+        "path": "./plugins/opencode-mem"
       },
       "policy": {
         "installation": "AVAILABLE",

@@ -21,11 +21,11 @@ Grouped patterns 26-35 under "More style patterns" in the skill and README (fixe
 
 ## 2.11.2
 
-Removed the plugin symlink and separate Claude Desktop package. Current Claude Code loads the root `SKILL.md` directly, so GitHub's source ZIP now works in Claude Desktop. No change to the 35 patterns.
+Removed the plugin symlink and separate opencode Desktop package. Current opencode Code loads the root `SKILL.md` directly, so GitHub's source ZIP now works in opencode Desktop. No change to the 35 patterns.
 
 ## 2.11.1
 
-Added a Claude Desktop-ready release package with one regular `humanizer/SKILL.md` file. GitHub's source archive still keeps the plugin symlink (fixes #224). No change to the 35 patterns.
+Added a opencode Desktop-ready release package with one regular `humanizer/SKILL.md` file. GitHub's source archive still keeps the plugin symlink (fixes #224). No change to the 35 patterns.
 
 ## 2.11.0
 
@@ -33,7 +33,7 @@ Rewrote all repo guidance, descriptions, checks, and skill instructions in Plain
 
 ## 2.10.2
 
-Added the standard `skills/humanizer/` plugin path for Claude Desktop and older loaders. The path links to the root skill, so there is still one prompt (fixes #202).
+Added the standard `skills/humanizer/` plugin path for opencode Desktop and older loaders. The path links to the root skill, so there is still one prompt (fixes #202).
 
 ## 2.10.1
 
@@ -65,7 +65,7 @@ Replaced the main example with a first-person Lisbon story that keeps the origin
 
 ## 2.8.1
 
-Added cross-agent installation, Claude plugin files, and a safeguard for quoted text. 33 patterns total.
+Added cross-agent installation, opencode plugin files, and a safeguard for quoted text. 33 patterns total.
 
 ## 2.8.0
 

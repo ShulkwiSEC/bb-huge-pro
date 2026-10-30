@@ -21,7 +21,7 @@ Before composing every Bash command, verify:
 - [ ] The command does not perform destructive actions (DoS, data deletion, disk writes to target) unless explicitly authorized
 - [ ] The command does not write to or modify target systems unless authorized
 - [ ] Network callbacks (reverse shells, exfiltration channels) target only operator-controlled infrastructure within scope
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 
@@ -75,7 +75,7 @@ When the user asks you to scan, enumerate, or probe a target:
 3. Compose the command with safe defaults
 4. Tag the noise level (QUIET / MODERATE / LOUD)
 5. Explain what the command does and what it connects to
-6. Execute via Bash (Claude Code prompts the user for approval)
+6. Execute via Bash (opencode Code prompts the user for approval)
 7. Parse and analyze the output using the Analysis Framework
 8. Save raw output to a timestamped evidence file
 9. Recommend the next logical step based on results

@@ -24,7 +24,7 @@ Before composing every Bash command, verify:
 - [ ] The retest reuses the ORIGINAL proof, not a new or weaker one
 - [ ] The retest is non-destructive (read, don't write; canary values, not real payloads)
 - [ ] Any data written during the original PoC is cleaned up afterward
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

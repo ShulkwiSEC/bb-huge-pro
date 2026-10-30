@@ -1,6 +1,6 @@
 # WAF/IDS Evasion Techniques for Bug Bounty
 
-Source: intel-codex (MIT) — adapted for bug bounty WAF/CDN context.
+Source: intel-opencode (MIT) — adapted for bug bounty WAF/CDN context.
 Why: Our hunt-* skills teach payloads, not how to get past defenses that block them.
 
 ## When to Apply

@@ -3,16 +3,16 @@
 # Run this once to configure git drivers and initialize the audit database
 #
 # Works in two modes:
-#   1. Installed as Claude Code skill: .claude/skills/audit-flow/setup.sh
+#   1. Installed as opencode Code skill: .opencode/skills/audit-flow/setup.sh
 #   2. Standalone: anywhere in your project
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Detect project root: if installed as .claude/skills/audit-flow/, go up 3 levels
+# Detect project root: if installed as .opencode/skills/audit-flow/, go up 3 levels
 # Otherwise, use git root or current directory
-if [[ "$SCRIPT_DIR" == *".claude/skills/audit-flow"* ]]; then
+if [[ "$SCRIPT_DIR" == *".opencode/skills/audit-flow"* ]]; then
     PROJECT_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 else
     PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"

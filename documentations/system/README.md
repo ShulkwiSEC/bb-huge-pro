@@ -1,7 +1,7 @@
 # bb-huge system documentation
 
 bb-huge is the shared portal, REST API, MCP server, workflow library, and memory
-vault used from normal interactive Claude, Codex, and OpenCode sessions. The
+vault used from normal interactive OpenCode sessions. The
 provider harnesses expose the same agents, skills, rules, and tools; bb-huge does
 not launch or manage provider SDK sessions.
 
@@ -27,15 +27,15 @@ not launch or manage provider SDK sessions.
 18. [OpenCode-only persona roster](21-opencode-persona-roster.md)
 
 For resuming a hunt in a fresh interactive provider session, use
-[`interactive-session-resume.md`](../../.claude/skills/bb-huge/references/interactive-session-resume.md).
+[`interactive-session-resume.md`](../../.opencode/skills/bb-huge/references/interactive-session-resume.md).
 
 ## Source of truth
 
 - Portal records hold shared operational state.
 - `memory/` holds durable reusable knowledge.
-- `.claude/` is the canonical provider harness. Codex gets generated native
+- `.opencode/` is the canonical provider harness. opencode gets generated native
   roles, rules, and skills; OpenCode gets least-privilege subagents and rules
-  while discovering canonical skills directly from `.claude/skills`.
+  while discovering canonical skills directly from `.opencode/skills`.
 - Program workspaces hold target-specific evidence and progress notes.
 
 Run `python3 scripts/harness_eval.py` for the 14-case offline behavior and

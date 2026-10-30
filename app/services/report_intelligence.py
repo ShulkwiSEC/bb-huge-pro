@@ -155,7 +155,7 @@ def publish_finding_as_memory_exemplar(
     base_dir: Optional[str] = None,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """Publish a 5-star finding as a sanitized reference exemplar into
-    .claude/agent-memory/report-writer/ so it syncs across git repos."""
+    .opencode/agent-memory/report-writer/ so it syncs across git repos."""
     finding = Finding.query.get(finding_id)
     if not finding:
         return False, f"Finding {finding_id} not found", {}
@@ -176,7 +176,7 @@ def publish_finding_as_memory_exemplar(
     if not base_dir:
         base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
-    memory_dir = os.path.join(base_dir, ".claude", "agent-memory", "report-writer")
+    memory_dir = os.path.join(base_dir, ".opencode", "agent-memory", "report-writer")
     os.makedirs(memory_dir, exist_ok=True)
 
     slug_title = re.sub(r"[^a-z0-9]+", "_", (finding.title or f"finding_{finding.id}").lower()).strip("_")

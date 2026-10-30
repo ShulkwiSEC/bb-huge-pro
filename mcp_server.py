@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 bb-huge MCP Server (stdio transport)
-Exposes Finding CRUD tools so any MCP-compatible agent (gemini-cli, claude-code, etc.)
+Exposes Finding CRUD tools so any MCP-compatible agent (gemini-cli, opencode, etc.)
 can create, read, update, and search findings directly.
 
 Usage:
@@ -9,7 +9,7 @@ Usage:
 
 Configure in your agent:
     gemini-cli:   add to .gemini/settings.json -> mcpServers
-    claude-code:  add to claude_desktop_config.json -> mcpServers
+    opencode:  add to opencode_desktop_config.json -> mcpServers
 """
 
 import json
@@ -163,9 +163,6 @@ TOOLS = [
                     "type": "string",
                     "enum": [
                         "gemini-cli",
-                        "claude-code",
-                        "claude",
-                        "codex",
                         "opencode",
                         "emmu",
                         "manual",
@@ -1998,7 +1995,7 @@ TOOLS = [
                 "label": {"type": "string", "description": "Short label, e.g. 'SSRF /api/fetch'"},
                 "purpose": {"type": "string", "enum": ["ssrf", "xss", "canary", "email", "general"], "default": "general"},
                 "finding_id": {"type": "integer"},
-                "created_by": {"type": "string", "enum": ["claude", "codex", "opencode", "manual"]},
+                "created_by": {"type": "string", "enum": ["opencode", "manual"]},
             },
         },
     },
@@ -2139,7 +2136,7 @@ TOOLS = [
         "name": "bb_publish_exemplar_blueprint",
         "description": (
             "Operator action: sanitizes a 5-star report into an anonymized reference exemplar "
-            "and saves it to .claude/agent-memory/report-writer/ so it syncs across git repos safely."
+            "and saves it to .opencode/agent-memory/report-writer/ so it syncs across git repos safely."
         ),
         "inputSchema": {
             "type": "object",

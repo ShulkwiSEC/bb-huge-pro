@@ -233,7 +233,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
 
 class BinaryResolutionTest(unittest.TestCase):
     """`_binary()` is the single choke point every stage resolves tools through
-    (`.claude/agent-memory/dev-lifecycle-architect/`); a regression here silently
+    (`.opencode/agent-memory/dev-lifecycle-architect/`); a regression here silently
     breaks every stage at once. Uses a dir that's in `_TOOL_DIRS` but genuinely
     absent from PATH on this host (`~/go/bin`, not the populated `~/.go/bin`),
     so this fails if `_binary` reverts to plain `shutil.which(name)`.

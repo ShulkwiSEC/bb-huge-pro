@@ -2,7 +2,7 @@
 
 OpenCode has a second, smaller agent roster beside the shared bug-bounty
 hunting coordinators. It is adapted from the general-purpose OpenCode plugin
-`oh-my-opencode-slim` and exists only in OpenCode — Claude and Codex have no
+`oh-my-opencode-slim` and exists only in OpenCode — opencode and opencode have no
 equivalent, by design (see "Why OpenCode-only" below).
 
 ## What was vendored
@@ -35,7 +35,7 @@ toward security engineering:
 | Explorer (fast codebase search, read-only) | Attack-surface/evidence explorer | `.opencode/agent/bb-explorer.md` | Direct mapping — search recon data, source, JS bundles instead of a generic codebase. |
 | Librarian (external docs/library research) | Vulnerability research librarian | `.opencode/agent/bb-librarian.md` | Direct mapping — CVE/advisory/exploit-DB research, wired to the existing `bb_recon_cve_lookup` tool and `memory/kb/` corpora instead of generic library docs. |
 | Oracle (strategic advisor, read-only) | Hunt-strategy oracle | `.opencode/agent/bb-oracle.md` | Direct mapping — EV/chaining/triage judgment calls, explicitly deferring the lifecycle verdict to `report-writer`/`vulnerability-evaluator` per the reporting hard rule. |
-| Designer (UI/UX implementer, writes files) | Evidence-presentation advisor | `.opencode/agent/bb-designer.md` | **Judgment call, narrowed on two axes.** Not portal UI (that's `ux-lead`/`ux-web-architect`/`ux-cli-architect`'s job already) and not a report writer (`.claude/rules/reporting.md`: "only `report-writer` writes, creates, edits, repairs, or hands off report drafts"). Reframed as advisory-only: recommends how to lay out multi-image PoC evidence (step tables, before/after pairs, captions per `.opencode/rules/report-images.md`); `report-writer` applies the recommendation. Permission dropped from read+write to read-only to make that boundary load-bearing, not just stated. |
+| Designer (UI/UX implementer, writes files) | Evidence-presentation advisor | `.opencode/agent/bb-designer.md` | **Judgment call, narrowed on two axes.** Not portal UI (that's `ux-lead`/`ux-web-architect`/`ux-cli-architect`'s job already) and not a report writer (`.opencode/rules/reporting.md`: "only `report-writer` writes, creates, edits, repairs, or hands off report drafts"). Reframed as advisory-only: recommends how to lay out multi-image PoC evidence (step tables, before/after pairs, captions per `.opencode/rules/report-images.md`); `report-writer` applies the recommendation. Permission dropped from read+write to read-only to make that boundary load-bearing, not just stated. |
 | Fixer (bounded implementer, writes files) | PoC/exploit-script implementer | `.opencode/agent/bb-fixer.md` | Direct mapping — writes and runs the `poc_<id>_<slug>.py`/`.sh` artifact `.opencode/rules/reporting.md` already requires. Explicitly no portal-mutation tools: hands the script + run output back to the caller, same "implement, don't decide" posture as upstream. |
 | Observer (visual analysis, read-only, vision model) | Visual evidence analyst | `.opencode/agent/bb-observer.md` | Direct mapping — Burp/DevTools/terminal-recording frame analysis feeding `.opencode/rules/report-images.md`'s evidence requirement, same OCR-exact / no-paraphrase behavior as upstream. |
 
@@ -80,7 +80,7 @@ a synthesis-only `council` agent reconciles them). Neither was adapted:
 
 - bb-huge already owns orchestration end to end
   (`.opencode/modes/bb-huge.md`, generated from
-  `.claude/provider-contexts/orchestrator.md`); a second competing
+  `.opencode/provider-contexts/orchestrator.md`); a second competing
   orchestrator agent would fragment, not extend, the lead's authority.
 - The need council solves — multiple independent perspectives on a
   high-stakes call before committing — is already covered by
@@ -96,7 +96,7 @@ reference (type deps, pattern documentation) — not wired into the harness.
 
 Every existing specialist's purpose is already documented in one place —
 the "Work | Existing specialist owner" table in
-`.claude/provider-contexts/orchestrator.md` (rendered into
+`.opencode/provider-contexts/orchestrator.md` (rendered into
 `.opencode/modes/bb-huge.md`): 22 rows, one per baseline specialist, from
 `recon-agent` through `vulnerability-evaluator`. That table predates this
 change and was read in full, unedited, before any new file was written —
@@ -120,9 +120,9 @@ renamed or quietly substituted to manufacture a match.
 
 ## Wired into the lead orchestrator
 
-`.claude/provider-contexts/opencode.md` — the OpenCode-exclusive section
+`.opencode/provider-contexts/opencode.md` — the OpenCode-exclusive section
 appended to the orchestrator persona by `scripts/sync_opencode_harness.py`
-(never shared with `.claude/`'s Claude-facing prompt or `.codex/`) — names
+(never shared with `.opencode/`'s opencode-facing prompt or `.opencode/`) — names
 `.opencode/coordinators-local.json` and all six personas explicitly,
 alongside an explicit statement that the goal's four requested core
 categories (Reconnaissance, Vulnerability Analysis, PoC Verification,
@@ -132,7 +132,7 @@ that canonical file, then run `scripts/sync_harness.py`, to change this —
 never hand-edit the generated `.opencode/modes/bb-huge.md`,
 `.opencode/context.md`, or `.opencode/agents/bb-huge.md` directly (all three
 are in `sync_opencode_harness.py`'s `GENERATED_DIRS`/`GENERATED_FILES` and
-get overwritten on the next sync). Verified post-sync: `.codex/` has zero
+get overwritten on the next sync). Verified post-sync: `.opencode/` has zero
 references to `coordinators-local` or the six persona names — the addition
 is OpenCode-exclusive, as intended, confirmed by grep rather than assumed.
 
@@ -141,17 +141,17 @@ is OpenCode-exclusive, as intended, confirmed by grep rather than assumed.
 These six are generic dev-support personas with no bug-bounty function —
 there is nothing for `access-control-hunter` or `report-writer` to hand off
 to a "codebase explorer" or "UI designer" that isn't already covered by an
-existing bb-huge specialist or by direct tool use. `.claude/coordinators.json`
-and `.codex/`'s generated roster stay bounty-hunting-only
-(`.claude/agent-memory/dev-lifecycle-architect/project_system_build_agents.md`
+existing bb-huge specialist or by direct tool use. `.opencode/coordinators.json`
+and `.opencode/`'s generated roster stay bounty-hunting-only
+(`.opencode/agent-memory/dev-lifecycle-architect/project_system_build_agents.md`
 already documents the same boundary for the system-build agents). Neither
-`.claude/` nor `.codex/` was touched for this change.
+`.opencode/` nor `.opencode/` was touched for this change.
 
-## How the wiring works (and why it's not a `.claude/` edit)
+## How the wiring works (and why it's not a `.opencode/` edit)
 
 `.opencode/agents/` (plural) is fully regenerated by
-`scripts/sync_opencode_harness.py` from `.claude/agents/` on every run — any
-file dropped there with no `.claude/` counterpart is wiped on the next sync.
+`scripts/sync_opencode_harness.py` from `.opencode/agents/` on every run — any
+file dropped there with no `.opencode/` counterpart is wiped on the next sync.
 OpenCode's own CLI help text documents that a custom agent may instead live
 in `.opencode/agent/` (**singular** — confirmed via `strings` on the
 installed `opencode` binary: `.opencode/agent/my-reviewer.md  OR
@@ -266,7 +266,7 @@ edits stay optional extras for `build`-mode discoverability.
 ## Verification performed
 
 - `python3 scripts/sync_opencode_harness.py --check` and
-  `sync_codex_harness.py --check` both report clean before and after adding
+  `sync_opencode_harness.py --check` both report clean before and after adding
   the new directory/file/edits (neither sync script's `SYNCED_DIRS` /
   `GENERATED_DIRS` / `SYNCED_FILES` / `GENERATED_FILES` lists include
   `.opencode/agent/`, `.opencode/coordinators-local.json`, or

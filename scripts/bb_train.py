@@ -129,7 +129,7 @@ def cmd_run(forced: str | None) -> None:
     slug = _slug(ch["url"])
     man = json.loads(MANIFEST.read_text()).get(slug, {}) if MANIFEST.is_file() else {}
 
-    print("[bb-train] running gym headless (all providers)...")
+    print("[bb-train] running gym headless (OpenCode)...")
     outdir = bb_gym.run_all(bb_gym_providers(), None)  # returns scorecard.md path
     after = json.loads((outdir.parent / "scorecard.json").read_text())
 
@@ -150,7 +150,7 @@ def cmd_run(forced: str | None) -> None:
 
 
 def bb_gym_providers() -> list[str]:
-    return ["claude", "codex", "opencode"]
+    return ["opencode"]
 
 
 def _write_report(row: dict, before: list[dict]) -> None:

@@ -140,9 +140,9 @@ This enables replayable investigations and richer report generation.
 
 Examples:
 
-* Claude Code
+* opencode Code
 * Gemini CLI
-* Codex
+* opencode
 * manual workflows
 * custom MCP-compatible agents
 

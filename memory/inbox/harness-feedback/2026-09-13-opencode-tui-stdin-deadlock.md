@@ -20,12 +20,12 @@ The first `session.idle` event deadlocks the plugin and prevents typing or scrol
 3. The child inherits the TUI's open stdin and never reaches EOF, so the awaited event handler never returns.
 
 ## Proposed change
-OpenCode hooks use event arguments or workspace context and never read stdin; Claude and Codex retain their JSON stdin contract.
+OpenCode hooks use event arguments or workspace context and never read stdin; opencode and opencode retain their JSON stdin contract.
 
 ## Acceptance checks
 - [x] Regression processes exit while their inherited stdin pipes remain open.
 - [x] Hook/continuity tests pass.
-- [x] Generated Codex and OpenCode harnesses pass parity checks.
+- [x] Generated opencode and OpenCode harnesses pass parity checks.
 - [x] Installed OpenCode discovers the fixed plugin and completes a first message.
 
 ## Progress

@@ -25,7 +25,7 @@ body:
     attributes:
       label: How you called it
       description: The agent and model you used, and your exact prompt.
-      placeholder: "Claude Code, Opus 5.5: /humanizer then pasted the text"
+      placeholder: "opencode Code, Opus 5.5: /humanizer then pasted the text"
     validations:
       required: true
   - type: textarea

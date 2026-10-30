@@ -249,7 +249,7 @@ def _recon_graph_path(program_id):
 
     Scoped to recon/graphify-out, NOT the workspace-root graphify-out: the
     latter is a symlink back to the single shared repo-wide graph (see
-    .claude/rules/memory.md), so indexing there would silently overwrite it
+    .opencode/rules/memory.md), so indexing there would silently overwrite it
     with a one-program view. recon/ has no such symlink."""
     return _recon_dir(program_id) / "graphify-out" / "graph.json"
 
@@ -521,7 +521,7 @@ def build_parser():
     for name in ("observation", "hypothesis", "finding"):
         subjects.add_argument(f"--{name}", type=int)
     run.add_argument("--phase", choices=("intake", "validation", "submission"), required=True)
-    run.add_argument("--draft", type=int); run.add_argument("--facts-file", required=True); run.add_argument("--reasoning-file"); run.add_argument("--actor", default="codex"); output_flags(run, dry_run=True)
+    run.add_argument("--draft", type=int); run.add_argument("--facts-file", required=True); run.add_argument("--reasoning-file"); run.add_argument("--actor", default="opencode"); output_flags(run, dry_run=True)
     show = evaluation_actions.add_parser("show", help="show one or the latest subject evaluation")
     show_subject = show.add_mutually_exclusive_group(required=True); show_subject.add_argument("--id", type=int); show_subject.add_argument("--finding", type=int); show_subject.add_argument("--hypothesis", type=int); show_subject.add_argument("--observation", type=int); output_flags(show)
     for action in ("list", "history"):

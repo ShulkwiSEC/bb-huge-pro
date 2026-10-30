@@ -57,7 +57,7 @@ longer an active acceptance requirement.
 ## Acceptance checks
 - [ ] `/tmp/.bb-worktrees/` is empty before and after a full `pytest tests/test_continuity.py` run
 - [ ] `pytest tests/test_harness_parity.py tests/test_workspaces.py tests/test_continuity.py -q` run 10x back-to-back with zero failures
-- [ ] Claude, Codex, and OpenCode parity verified when applicable (test-only change, N/A)
+- [ ] OpenCode parity verified when applicable (test-only change, N/A)
 
 ## Progress
 - 2026-09-17: Report created while building `scripts/git-hooks/pre-commit`.

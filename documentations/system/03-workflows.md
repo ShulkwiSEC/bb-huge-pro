@@ -2,7 +2,7 @@
 
 A workflow is a bounded, repeatable sequence inside a lifecycle. This file zooms from the largest
 orchestration loop down to a single record mutation. Source of rules:
-`.claude/rules/{orchestration,handoffs}.md`.
+`.opencode/rules/{orchestration,handoffs}.md`.
 
 ## Simple live-hunt map
 
@@ -15,7 +15,7 @@ START HUNT
 Load program + scope + previous progress
     |
     v
-Open Claude / Codex / OpenCode interactively
+Open opencode / opencode / OpenCode interactively
     |
     v
 Check portal + login + scope + limits
@@ -179,7 +179,7 @@ material state or next action changes.
 
 ## Level 2 — Specialist dispatch + handoff
 The lead passes a task-scoped prompt (never credentials, unrestricted session material, unrelated
-PII, or raw vault secrets). The specialist returns a compact handoff (`.claude/rules/handoffs.md`):
+PII, or raw vault secrets). The specialist returns a compact handoff (`.opencode/rules/handoffs.md`):
 
 1. **Item** — program, record type + ID, scope, objective.
 2. **Verdict** — confirmed / rejected / exact blocker.
@@ -195,13 +195,13 @@ mutation accounting. Merge by proof, not consensus; send deficient work back to 
 Fingerprint → choose the narrowest specialist tool at lowest useful intensity → save
 machine-readable output → manually verify candidates → log evidence/observations to the portal →
 record the exact command/version/objective/artifact in Portal evidence or Memory when reusable; put
-only a critical reference in `PROGRESS.md`. `.claude/rules/scriptkid.md`:
+only a critical reference in `PROGRESS.md`. `.opencode/rules/scriptkid.md`:
 scanner output is a lead, never a finding. (Recon-agent caps nuclei to one pass — no
 rate-escalating reruns.) Each specialist has its own SOP; recon shown as the pattern.
 
 ## Level 4 — The report workflow (special: has its own queue)
 Every report-format or program-rule change creates a **report review queue** for retained findings
-on that platform (`.claude/rules/reporting.md`). Dispatch `report-writer` across the full affected
+on that platform (`.opencode/rules/reporting.md`). Dispatch `report-writer` across the full affected
 set; require an immutable canonical `bb_create_draft` and profile-valid TestRuns; verify every
 original finding ID receives a structured verdict. `bb_evaluate_vulnerability` alone advances
 UNDER_REVIEW to a triage decision. Remediation and retest are explicit records; pass resolves and

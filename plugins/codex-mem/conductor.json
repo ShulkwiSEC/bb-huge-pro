@@ -1,6 +1,0 @@
-{
-    "scripts": {
-        "setup": "mkdir -p .codex && cp ../settings.local.json .codex/settings.local.json && npm install",
-        "run": "npm run build-and-sync"
-    }
-}

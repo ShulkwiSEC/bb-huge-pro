@@ -68,16 +68,16 @@ an operator decision.
 - [x] `DELETE /findings/<id>` leaves zero `Note` rows with that `finding_id` (regression test).
 - [x] A new finding that reuses a freed id has an empty `notes` array.
 - [ ] One-time cleanup pass removes any pre-existing orphaned `Note` rows (audit query, not blind delete, since some may be legitimately recoverable research history — confirm with operator before deleting).
-- [x] Claude, Codex, and OpenCode parity (server-side fix, provider-agnostic).
+- [x] OpenCode parity (server-side fix, provider-agnostic).
 
 ## Progress
-- 2026-10-10: Report created by `claude` (report-writer) while promoting hypothesis
+- 2026-10-10: Report created by `opencode` (report-writer) while promoting hypothesis
   67 on program 33 (BigCommerce). Worked around it in-session by deleting the
   affected finding 27 and re-promoting to a clean finding 28 (no stray notes).
   Did not attempt the model/migration fix myself (report-writer scope is the
   finding/report lifecycle, not portal core schema changes) — routed to the lead
   for operator review and dispatch to whichever agent owns `app/models.py`.
-- 2026-10-10: Codex corrected the root cause, added the missing parent validation
+- 2026-10-10: opencode corrected the root cause, added the missing parent validation
   in `app/routes/api.py`, and added a regression covering missing-parent rejection,
   cascade deletion, SQLite ID reuse, and cross-program isolation. Targeted test
   and all 36 `tests/test_api.py` tests pass. The live database audit found the 10

@@ -23,7 +23,7 @@ Concrete end-to-end recipes for humans (portal UI) and agents (MCP).
 5. bb_update_identity(id, login_username=.., login_secret=..)
 
 6. Log in once in a real browser → export HAR →
-   python .claude/skills/bb-huge/scripts/bb-import-har.py <har> --program-id <id> --label attacker
+   python .opencode/skills/bb-huge/scripts/bb-import-har.py <har> --program-id <id> --label attacker
    (or bb_save_session directly). Then bb_update_identity(id, status="active").
 
 7. Every other fork: bb_get_session(program_id, "attacker") — reuse, never re-login.

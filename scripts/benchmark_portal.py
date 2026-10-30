@@ -29,7 +29,7 @@ def main():
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             UPLOAD_FOLDER = str(root / "uploads")
             PROGRAMS_ROOT = str(root / "programs")
-            HARNESS_ROOT = str(ROOT / ".claude")
+            HARNESS_ROOT = str(ROOT / ".opencode")
 
         app = create_app(Config)
         client = app.test_client()

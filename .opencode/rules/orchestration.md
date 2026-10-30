@@ -93,7 +93,7 @@ viewpoints (see `brainstorm-poll.md`):
 
 When the operator explicitly gives a terminal, long-running objective and the
 provider exposes native Goal mode or a goal tool, start that goal immediately
-with the operator's outcome as its completion criterion. In Codex, use `/goal`
+with the operator's outcome as its completion criterion. In opencode, use `/goal`
 in an interactive CLI/IDE session or `create_goal` when that tool is available.
 The native goal owns turn continuation; `PROGRESS.md` owns recovery across
 compaction, interruption, and later sessions.
@@ -172,7 +172,7 @@ reasoning is rejected.
      "This endpoint returns PII — IF attacker can obtain UUIDs via [X], this
      is an IDOR."
    - Evidence-backed candidates go to `report-writer` for validated hypothesis
-     promotion and draft preparation under `.codex/rules/reporting.md`.
+     promotion and draft preparation under `.opencode/rules/reporting.md`.
      `bb_create_finding_path` creates a draft record; it does not confirm a vulnerability.
      After `EVALUATION_REQUIRED`, preserve the hypothesis and resolve the missing
      evidence. Never route around rejection through direct creation, manual/import

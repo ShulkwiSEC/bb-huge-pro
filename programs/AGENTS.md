@@ -1,6 +1,6 @@
 # Agent instructions — programs/
 
-Read the repository-root `AGENTS.md` and `CLAUDE.md` first.
+Read the repository-root `AGENTS.md` and `opencode.md` first.
 
 This directory holds one local workspace per bb-huge portal program, at
 `programs/<workspace_slug>/`. **Never nest a `workspaces/` subfolder** —
@@ -10,13 +10,13 @@ contains.
 ## Initializing a new program
 
 1. Look up or create the program in the portal (`bb_list_programs` then
-   `bb_create_program`, per `.claude/skills/bb-huge/SKILL.md` SOP-1/init
+   `bb_create_program`, per `.opencode/skills/bb-huge/SKILL.md` SOP-1/init
    sequence). This alone creates `programs/<workspace_slug>/` with the
    *managed* files. New workspaces get canonical `CONTEXT.md`, thin
-   `CLAUDE.md`/`AGENTS.md` bootstraps,
+   `opencode.md`/`AGENTS.md` bootstraps,
    `.agent-context-manifest.json`, a shared
    `agent-modules` symlink, `PROGRESS.md`, bounded context support, and symlinks
-   to `.claude/`, `.codex/`, `.opencode/`, `.agents/`, `.mcp.json`, `memory/`, and
+   to `.opencode/`, `.opencode/`, `.opencode/`, `.agents/`, `.mcp.json`, `memory/`, and
    `graphify-out/` (`app/workspaces.py::ensure_program_workspace`). Existing
    legacy workspaces are deliberately NOT auto-migrated by a harness upgrade;
    migrate them explicitly with `bb-init-workspace.py <program_id>
@@ -52,9 +52,9 @@ contains.
    freehanding files:
    From the repository root:
    ```bash
-   python .claude/skills/bb-huge/scripts/bb-init-workspace.py <program_id>
+   python .opencode/skills/bb-huge/scripts/bb-init-workspace.py <program_id>
    ```
-   It writes the hand-written/local layer: `CLAUDE.local.md`, `README.md`,
+   It writes the hand-written/local layer: `opencode.local.md`, `README.md`,
    `Scope.txt`, `Out-of-Scope.txt`, `Policy.txt`, `Rewards.txt`, `scope.yaml`,
    `notes.md`, and `recon/`/`findings/`/`reports/` — idempotent, skips files that
    already exist unless `--force`.
@@ -92,7 +92,7 @@ prioritization, and 403/429 handling: your active harness's
 
 Once a workspace exists, `cd programs/<slug>/` (or dispatch a specialist
 there). In v2 workspaces, `CONTEXT.md` is the canonical execution context;
-`CLAUDE.md` and `AGENTS.md` are provider bootstraps, while
-`CLAUDE.local.md` is the preserved local overlay. Load `agent-modules/*.md` only
+`opencode.md` and `AGENTS.md` are provider bootstraps, while
+`opencode.local.md` is the preserved local overlay. Load `agent-modules/*.md` only
 when the trigger in `CONTEXT.md` fires. Legacy workspaces keep their previous
 layout until migrated with the one-time current-state migration command. Do not duplicate program instructions here.

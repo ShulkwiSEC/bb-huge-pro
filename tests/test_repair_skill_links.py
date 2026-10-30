@@ -17,7 +17,7 @@ class RepairSkillLinksTests(unittest.TestCase):
             self.assertEqual(count, 1)
             self.assertEqual(repaired, "[good](../kept/SKILL.md) dead")
             self.assertIn(
-                "../../../.claude/skills/kept/SKILL.md",
+                "../../../.opencode/skills/kept/SKILL.md",
                 rewrite_catalog_links(repaired, root, set()),
             )
 

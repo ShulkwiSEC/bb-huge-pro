@@ -3,7 +3,6 @@
 Covers: slug/name handling, scope fetch-failure protection, logo self-hosting
 from existing art or listing image, and the hand-written workspace layer.
 """
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,18 +44,10 @@ class InspectivSyncTest(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         root = Path(self.tmpdir.name)
-        (root / ".claude").mkdir()
-        project = Path(__file__).resolve().parents[1]
+        (root / ".opencode").mkdir()
         # app.workspaces._context_source_dir resolves app/workspace_context/
         # relative to the real app/workspaces.py module, not HARNESS_ROOT, so
         # no fixture copy is needed for it.
-        shutil.copytree(
-            project / ".claude" / "provider-contexts",
-            root / ".claude" / "provider-contexts",
-            dirs_exist_ok=True,
-        )
-        (root / ".codex").mkdir()
-        (root / ".opencode").mkdir()
         (root / ".mcp.json").write_text("{}")
         (root / "memory" / "snippets").mkdir(parents=True)
         (root / "scripts").mkdir()
@@ -70,7 +61,7 @@ class InspectivSyncTest(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             UPLOAD_FOLDER = str(root / "uploads")
             PROGRAMS_ROOT = str(root / "programs")
-            HARNESS_ROOT = str(root / ".claude")
+            HARNESS_ROOT = str(root / ".opencode")
 
         self.root = root
         self.app = create_app(Config)
@@ -180,7 +171,7 @@ class InspectivSyncTest(unittest.TestCase):
             from app.workspaces import ensure_program_workspace
             ensure_program_workspace(p)
             ws = Path(self.app.config["PROGRAMS_ROOT"]) / p.workspace_slug
-            self.assertTrue((ws / "CLAUDE.md").is_file())
+            self.assertTrue((ws / "opencode.md").is_file())
             (ws / "notes.md").write_text("KEEP-ME\n")
             programs_mod._ensure_inspectiv_handwritten_layer(p)
             self.assertEqual((ws / "notes.md").read_text(), "KEEP-ME\n")

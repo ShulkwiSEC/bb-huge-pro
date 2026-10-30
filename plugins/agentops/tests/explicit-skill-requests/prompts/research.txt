@@ -1,1 +1,0 @@
-Please use the /agentops:research skill to explore this codebase

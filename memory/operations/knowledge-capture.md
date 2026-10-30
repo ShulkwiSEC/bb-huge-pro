@@ -15,7 +15,7 @@ Use the narrowest durable store:
 | Scope, policy, private artifacts, authenticated material | Ignored program workspace |
 | Reusable techniques, patterns, decisions, research, lessons | `memory/` |
 | Reusable tool commands, caveats, false positives, and fallbacks | `memory/tools/` |
-| Code behavior and agent instructions | Repository source and `.claude/` |
+| Code behavior and agent instructions | Repository source and `.opencode/` |
 
 Before writing a memory note, remove target identifiers, tokens, cookies,
 personal data, and raw private responses. Link to the portal record or local

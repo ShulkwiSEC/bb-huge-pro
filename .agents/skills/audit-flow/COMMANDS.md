@@ -7,9 +7,9 @@ Detailed SQL commands for the audit-flow skill.
 ## Database Setup
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py init
+python .opencode/skills/audit-flow/scripts/audit.py init
 # Or manually:
-mkdir -p .audit && sqlite3 .audit/audit.db < .claude/skills/audit-flow/schema.sql
+mkdir -p .audit && sqlite3 .audit/audit.db < .opencode/skills/audit-flow/schema.sql
 ```
 
 ## Session Management
@@ -184,13 +184,13 @@ SELECT * FROM findings WHERE flow_id = {flow_id};
 
 ```bash
 # Export all flows in session
-python .claude/skills/audit-flow/scripts/audit.py export {session}
+python .opencode/skills/audit-flow/scripts/audit.py export {session}
 
 # Export specific flow
-python .claude/skills/audit-flow/scripts/audit.py export {session} -f {flow}
+python .opencode/skills/audit-flow/scripts/audit.py export {session} -f {flow}
 
 # Export specific format
-python .claude/skills/audit-flow/scripts/audit.py export {session} -F mermaid
+python .opencode/skills/audit-flow/scripts/audit.py export {session} -F mermaid
 ```
 
 ## Validation
@@ -198,7 +198,7 @@ python .claude/skills/audit-flow/scripts/audit.py export {session} -F mermaid
 ### Validate Flow Data
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py validate {session}
+python .opencode/skills/audit-flow/scripts/audit.py validate {session}
 ```
 
 Checks for common issues before export:
@@ -242,10 +242,10 @@ docs/audits/{session-name}/
 
 ```bash
 # Default top-down
-python .claude/skills/audit-flow/scripts/audit.py export {session} -F mermaid
+python .opencode/skills/audit-flow/scripts/audit.py export {session} -F mermaid
 
 # Horizontal layout for wide decision trees
-python .claude/skills/audit-flow/scripts/audit.py export {session} -F mermaid --direction LR
+python .opencode/skills/audit-flow/scripts/audit.py export {session} -F mermaid --direction LR
 ```
 
 Example output:
@@ -286,7 +286,7 @@ flowchart TD
 ### Setup (once per clone)
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py git-setup
+python .opencode/skills/audit-flow/scripts/audit.py git-setup
 ```
 
 Configures:
@@ -322,7 +322,7 @@ The driver:
 
 ```bash
 # If the auto-driver fails (exit 1), merge manually:
-python .claude/skills/audit-flow/scripts/audit.py db-merge ancestor.db ours.db theirs.db
+python .opencode/skills/audit-flow/scripts/audit.py db-merge ancestor.db ours.db theirs.db
 ```
 
 ## CSV Backup (Optional)
@@ -330,9 +330,9 @@ python .claude/skills/audit-flow/scripts/audit.py db-merge ancestor.db ours.db t
 CSV commands still available for backup/portability:
 
 ```bash
-python .claude/skills/audit-flow/scripts/audit.py csv-export               # DB → .audit/csv/*.csv
-python .claude/skills/audit-flow/scripts/audit.py csv-import               # CSV → DB
-python .claude/skills/audit-flow/scripts/audit.py csv-merge <theirs_dir>   # Merge CSV sets
+python .opencode/skills/audit-flow/scripts/audit.py csv-export               # DB → .audit/csv/*.csv
+python .opencode/skills/audit-flow/scripts/audit.py csv-import               # CSV → DB
+python .opencode/skills/audit-flow/scripts/audit.py csv-merge <theirs_dir>   # Merge CSV sets
 ```
 
 CSV uses `QUOTE_ALL`, deterministic PK sort, multiline-safe (RFC 4180).

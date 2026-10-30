@@ -1,13 +1,13 @@
 # Agent, Orchestration & Context Wiring
 
-How the subsystem plugs into how Claude actually works in this repo — the specialist
+How the subsystem plugs into how opencode actually works in this repo — the specialist
 agent, the ownership rules, the operator-escalation policy, and the skill/context
 surfaces that make an agent use it instead of stalling.
 
 ## The specialist: `identity-manager`
 
-`.claude/agents/identity-manager.md` — a coordinator agent registered in
-`.claude/coordinators.json`. It **owns authenticated access** end to end and is the
+`.opencode/agents/identity-manager.md` — a coordinator agent registered in
+`.opencode/coordinators.json`. It **owns authenticated access** end to end and is the
 only specialist allowed to provision accounts and mutate identity/session state.
 
 **Responsibilities:** check the gate → provision disposable email → drive signup
@@ -25,11 +25,11 @@ for the lead to escalate — not forced.
 Glob`, and the browsermcp browser tools (`browser_navigate/click/type/snapshot/…`).
 
 > **Browser stack note:** the repo's documented browser MCP is **browsermcp**. In a
-> session where a different browser MCP is connected (e.g. claude-in-chrome), the
+> session where a different browser MCP is connected (e.g. opencode-in-chrome), the
 > lead maps to whatever's live. The bb-huge MCP + Bash tools are unambiguous and
 > always present.
 
-## Orchestration model (`.claude/rules/orchestration.md`)
+## Orchestration model (`.opencode/rules/orchestration.md`)
 
 The lead orchestrator routes; specialists own bounded stages. Additions:
 
@@ -48,7 +48,7 @@ Dispatch table (`references/bb-multiagent-orchestration.md`) gains an `auth-acce
 row: target needs a login / second account, none active → `identity-manager` →
 "active account(s) by label + captured reusable session, or exact blocker."
 
-## Operator escalation (`.claude/rules/operator-questions.md`)
+## Operator escalation (`.opencode/rules/operator-questions.md`)
 
 Refined so agents don't waste a human round-trip: **account acquisition is
 self-service** via `identity-manager`. Only escalate about accounts when:
@@ -59,7 +59,7 @@ self-service** via `identity-manager`. Only escalate about accounts when:
 
 Never put a password, token, or verification code in a message.
 
-## Handoff (`.claude/rules/handoffs.md`)
+## Handoff (`.opencode/rules/handoffs.md`)
 
 identity-manager returns the standard compact handoff: item, verdict (per label:
 `active` + session captured, or the exact blocker), evidence (identity IDs + labels +
@@ -70,7 +70,7 @@ verification (`bb_get_session`/`bb_get_identity`), next action (one owner, one s
 
 | Surface | What it says |
 |---|---|
-| `.claude/CLAUDE.md` → "Test accounts (self-service)" | Don't stop to ask for a login; self-register; gated; use labels; SMS/CAPTCHA need a human |
+| `.opencode/opencode.md` → "Test accounts (self-service)" | Don't stop to ask for a login; self-register; gated; use labels; SMS/CAPTCHA need a human |
 | `SKILL.md` → "Identities — Self-Managed Target Accounts" | Tool table + gate/multi-account/session/human-only rules |
 | `references/identity-management.md` | Full SOP (the agent playbook) |
 | `references/tools-list.md` | The 7 tools in the master list |
@@ -81,7 +81,7 @@ verification (`bb_get_session`/`bb_get_identity`), next action (one owner, one s
 
 - `memory/architecture/identity-subsystem.md` — vault note (graph-indexed), names the
   owner agent + rules.
-- `.claude/agent-memory/lead-orchestrator/feedback_self_register_accounts.md` — lead's
+- `.opencode/agent-memory/lead-orchestrator/feedback_self_register_accounts.md` — lead's
   behavioral memory: "don't stop to ask for a target login; dispatch identity-manager."
 
 Both are retrievable via `graphify query` after `memory/rebuild.sh`.

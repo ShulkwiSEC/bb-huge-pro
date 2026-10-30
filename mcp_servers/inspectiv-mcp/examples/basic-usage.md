@@ -1,6 +1,6 @@
 # Example sessions
 
-Ask any MCP client (Claude Code, ZCode, gemini-cli, …) with the `inspectiv`
+Ask any MCP client (opencode Code, ZCode, gemini-cli, …) with the `inspectiv`
 server connected:
 
 ## 1. Verify the token and profile

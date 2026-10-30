@@ -4,8 +4,8 @@
 # (third-party code, not vendored into our history).
 #
 # After running: set the tokens in .env (see .env.example) and flip the matching
-# server to enabled in .mcp.json (Claude), .opencode/opencode.json (OpenCode), and
-# .codex/config.toml (Codex, uncomment the block). These are read-only intel servers;
+# server to enabled in .mcp.json (opencode), .opencode/opencode.json (OpenCode), and
+# .opencode/config.toml (opencode, uncomment the block). These are read-only intel servers;
 # bb-huge never auto-submits externally.
 set -euo pipefail
 cd "$(dirname "$0")/../mcp_servers"
@@ -62,6 +62,6 @@ Done. Next:
        INTIGRITI_API_TOKEN=...             # Intigriti (required even to start)
        YWH_PAT=...                         # YesWeHack
   2. The servers ship ENABLED by default in .mcp.json / .opencode/opencode.json /
-     .codex/config.toml. Disable any you do not use to avoid startup errors.
+     .opencode/config.toml. Disable any you do not use to avoid startup errors.
   3. Restart the harness. Verify with:  python scripts/run_platform_mcp.py h1-brain
 NOTE

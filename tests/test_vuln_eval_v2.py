@@ -15,7 +15,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         root = self.tmp.name
         self.root = root
         os.makedirs(f"{root}/uploads")
-        os.makedirs(f"{root}/.claude")
+        os.makedirs(f"{root}/.opencode")
 
         class Config:
             TESTING = True
@@ -24,7 +24,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode")
             MAX_CONTENT_LENGTH = 999999
             ALLOWED_EXTENSIONS = {"txt"}
             EVALUATION_ENFORCEMENT = "full"
@@ -71,7 +71,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
             "profile": "AUTHORIZATION", "run_kind": kind, "outcome": "PASS",
             "principal_label": principal,
             "record": {"facts": facts, "evidence_refs": [f"artifact:{artifact.get_json()['id']}"]},
-            "actor": "codex",
+            "actor": "opencode",
         })
         self.assertEqual(response.status_code, 201, response.get_json())
         return response.get_json()
@@ -127,7 +127,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
             "severity": self._severity(refs),
             "root_cause": {"component": "invoice query", "failure_mode": "missing ownership predicate",
                            "security_boundary": "customer account", "remediation_key": "owner-scoped query"},
-            "assertions": {"severity": "critical"}, "defense": {"decisive": True}, "actor": "codex",
+            "assertions": {"severity": "critical"}, "defense": {"decisive": True}, "actor": "opencode",
         })
         self.assertEqual(response.status_code, 201, response.get_json())
         return program, finding, runs, response.get_json()
@@ -182,14 +182,14 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         })
         retest = self.post(f"/api/v1/findings/{finding['id']}/retests", {
             "remediation_id": remediation["id"], "successful": False,
-            "test_run_ids": [retest_run["id"]], "actor": "codex",
+            "test_run_ids": [retest_run["id"]], "actor": "opencode",
         })
         self.assertEqual(retest.status_code, 201, retest.get_json())
         current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
         self.assertEqual(current["lifecycle_state"], "RESOLVED")
         outcome = self.post(f"/api/v1/findings/{finding['id']}/platform-outcome", {
             "external_report_id": "H1-123", "platform_status": "rewarded",
-            "bounty_amount": 500, "bounty_currency": "USD", "actor": "codex",
+            "bounty_amount": 500, "bounty_currency": "USD", "actor": "opencode",
         })
         self.assertEqual(outcome.status_code, 201, outcome.get_json())
         current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()
@@ -244,7 +244,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
             "ids": [finding["id"]], "status": "confirmed"}, headers=self.headers)
         self.assertEqual(bypass.status_code, 409)
         result = self.post(f"/api/v1/findings/{finding['id']}/evaluate", {
-            "profile": "AUTHORIZATION", "severity": {}, "root_cause": {}, "actor": "codex",
+            "profile": "AUTHORIZATION", "severity": {}, "root_cause": {}, "actor": "opencode",
         }).get_json()
         self.assertEqual(result["decision"], "OUT_OF_SCOPE")
         self.assertEqual(self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()["lifecycle_state"],
@@ -397,7 +397,7 @@ class AutonomousVulnerabilityEvaluationTests(unittest.TestCase):
         })
         response = self.post(f"/api/v1/findings/{finding['id']}/retests", {
             "remediation_id": remediation["id"], "successful": True,
-            "test_run_ids": [retest_run["id"]], "actor": "codex",
+            "test_run_ids": [retest_run["id"]], "actor": "opencode",
         })
         self.assertEqual(response.status_code, 201, response.get_json())
         current = self.client.get(f"/api/v1/findings/{finding['id']}", headers=self.headers).get_json()

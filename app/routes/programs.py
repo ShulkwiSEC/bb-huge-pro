@@ -1276,7 +1276,7 @@ _LOGO_CONTENT_TYPES = {
 }
 _INIT_SCRIPT = (
     Path(__file__).resolve().parents[2]
-    / ".claude" / "skills" / "bb-huge" / "scripts" / "bb-init-workspace.py"
+    / ".opencode" / "skills" / "bb-huge" / "scripts" / "bb-init-workspace.py"
 )
 _init_module = None
 
@@ -1338,7 +1338,7 @@ def _ensure_inspectiv_handwritten_layer(program):
 
     mod = _handwritten_init_module()
     workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
-    if not (workspace / "CLAUDE.md").is_file():
+    if not (workspace / "opencode.md").is_file():
         return  # workspace not materialized yet; nothing safe to fill
     for sub in ("recon", "findings", "reports"):
         (workspace / sub).mkdir(exist_ok=True)

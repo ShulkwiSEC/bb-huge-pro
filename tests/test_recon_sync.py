@@ -30,7 +30,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode")
             MEMORY_VAULT_ROOT = f"{root}/vault"
 
         os.makedirs(Config.UPLOAD_FOLDER)
@@ -298,7 +298,7 @@ class ReconPipelineJobRaceTest(unittest.TestCase):
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/test.db"
             UPLOAD_FOLDER = f"{root}/uploads"
             PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude")
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode")
             MEMORY_VAULT_ROOT = f"{root}/vault"
 
         os.makedirs(Config.UPLOAD_FOLDER)

@@ -64,15 +64,15 @@ class FindingsListDesignTests(unittest.TestCase):
         with self.app.app_context():
             other = Finding(program_id=self.pid, title='Untouched', target='fixture.invalid', severity='low', status='discovered', agent='manual')
             db.session.add(other); db.session.commit(); oid = other.id
-        response = self.client.post('/findings/bulk', data={'finding_ids':str(self.fid), 'action':'agent_codex'}, headers={'X-BB-Action':'1'})
+        response = self.client.post('/findings/bulk', data={'finding_ids':str(self.fid), 'action':'agent_opencode'}, headers={'X-BB-Action':'1'})
         self.assertEqual(response.status_code, 200)
         with self.app.app_context():
-            self.assertEqual(db.session.get(Finding,self.fid).agent, 'codex')
+            self.assertEqual(db.session.get(Finding,self.fid).agent, 'opencode')
             self.assertEqual(db.session.get(Finding,oid).agent, 'manual')
         invalid = self.client.post('/findings/bulk', data={'finding_ids':str(self.fid), 'action':'agent_unknown'}, headers={'X-BB-Action':'1'})
         self.assertEqual(invalid.get_json()['messages'][0][0], 'error')
         with self.app.app_context():
-            self.assertEqual(db.session.get(Finding,self.fid).agent, 'codex')
+            self.assertEqual(db.session.get(Finding,self.fid).agent, 'opencode')
 
     def test_bulk_status_keeps_existing_evaluation_gate_and_rolls_back(self):
         from app.services.vuln_eval import EvaluationV2Error

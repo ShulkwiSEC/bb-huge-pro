@@ -12,7 +12,7 @@ patterns; our agents cite the distilled arsenal in `../tool-arsenal.md`.
 
 ## Provenance & license
 - `pentest-ai-agents/` — from **0xSteph/pentest-ai-agents** (MIT, LICENSE included). Web-relevant subset.
-- `voltagent/` — from **VoltAgent/awesome-claude-code-subagents**, `04-quality-security` (MIT, LICENSE included).
+- `voltagent/` — from **VoltAgent/awesome-opencode-subagents**, `04-quality-security` (MIT, LICENSE included).
 
 Blueprint-only sources NOT copied (no redistribution license): H-mmer/pentest-agents,
 Gabson0x/bountyforge — mirrored as design only in `memory/research/bb-hunting-agent-roster.md`.

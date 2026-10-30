@@ -1,7 +1,0 @@
-cli/cmd/ao/.tmp
-
-# Beads / Dolt files (added by bd init)
-.dolt/
-*.db
-.beads-credential-key
-agent_ergonomics_audit/

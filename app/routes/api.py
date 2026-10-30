@@ -972,7 +972,7 @@ def get_report_exemplar(fid):
 @api_key_required
 def publish_finding_exemplar(fid):
     """Operator approval endpoint: sanitizes a 5-star report into a reference exemplar
-    and publishes it to .claude/agent-memory/report-writer/."""
+    and publishes it to .opencode/agent-memory/report-writer/."""
     success, err, data = report_intelligence.publish_finding_as_memory_exemplar(fid)
     if not success:
         return jsonify({"error": err}), 400
@@ -1259,12 +1259,12 @@ def delete_credential(cid):
 
 # ── Auth Sessions (browser-captured, reusable across agents) ──────────────────
 #
-# Populated by .claude/skills/bb-huge/scripts/bb-import-har.py after someone logs in
+# Populated by .opencode/skills/bb-huge/scripts/bb-import-har.py after someone logs in
 # via a real browser (browsermcp) and exports a HAR. Any other agent calls
 # GET .../sessions/active to get ready-to-use cookies/headers instead of
 # handling login/MFA/CSRF itself. One row per (program_id, label) — saving
 # again with the same label upserts in place. See
-# .claude/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
+# .opencode/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
 
 
 @api_bp.get("/programs/<int:pid>/sessions")
@@ -2771,7 +2771,7 @@ def get_executive_report(pid):
 # Generic claim mechanism over the three pipeline stages so a coordinator
 # session can dispatch specialist subagents (recon/validate/report) without
 # two dispatches grabbing the same item. See
-# .claude/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
+# .opencode/skills/bb-huge/references/bb-multiagent-orchestration.md for the SOP.
 
 _WORK_QUEUE_MODELS = {
     "triage": Observation,

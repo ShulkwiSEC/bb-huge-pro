@@ -1,12 +1,12 @@
 ---
 name: parallel-task-tmux
 description: >
-  Only to be triggered by explicit /parallel-task-tmux commands. Dependency-aware parallel plan execution that launches each unblocked Codex worker in a live tmux pane, keeps pane output visible in real time, and shrinks the layout by closing panes as tasks complete.
+  Only to be triggered by explicit /parallel-task-tmux commands. Dependency-aware parallel plan execution that launches each unblocked opencode worker in a live tmux pane, keeps pane output visible in real time, and shrinks the layout by closing panes as tasks complete.
 ---
 
 # Parallel Task Executor (tmux Live Workers)
 
-Run dependency-ordered plan execution like `parallel-task`, but route each worker through `codex exec` inside tmux panes so progress is visible in real time.
+Run dependency-ordered plan execution like `parallel-task`, but route each worker through `opencode exec` inside tmux panes so progress is visible in real time.
 
 Use this skill when you want:
 - Live visibility into each running worker
@@ -28,13 +28,13 @@ Run these checks before launching workers:
 
 ```bash
 command -v tmux >/dev/null
-command -v codex >/dev/null
+command -v opencode >/dev/null
 ```
 
 Resolve the skill directory once so helper script paths are stable:
 
 ```bash
-SKILL_ROOT="$(fd -td -p 'parallel-task-tmux' "$PWD" "$HOME/.codex/skills" "$HOME/.agents/skills" 2>/dev/null | head -n 1)"
+SKILL_ROOT="$(fd -td -p 'parallel-task-tmux' "$PWD" "$HOME/.opencode/skills" "$HOME/.agents/skills" 2>/dev/null | head -n 1)"
 ```
 
 Fail fast if `SKILL_ROOT` is empty.
@@ -79,7 +79,7 @@ Use the same task context and completion requirements as `parallel-task`:
 
 ## Launching tmux Workers
 
-When running inside tmux, prefer in-place splits so the user can keep chatting in the current Codex pane while workers appear beside it.
+When running inside tmux, prefer in-place splits so the user can keep chatting in the current opencode pane while workers appear beside it.
 
 In-place mode (recommended inside tmux):
 
@@ -111,7 +111,7 @@ Behavior:
 - In split-current mode, launches workers as new panes in the current tmux window.
 - In detached mode, creates tmux session/window if missing.
 - Re-tiles panes after each launch so the grid expands live.
-- Streams `codex exec` output live in each pane while also writing logs to `logs/<TASK_ID>.log`.
+- Streams `opencode exec` output live in each pane while also writing logs to `logs/<TASK_ID>.log`.
 - Tracks pane ids in `task_map.tsv` for deterministic cleanup.
 
 In detached mode, if not already attached, print:

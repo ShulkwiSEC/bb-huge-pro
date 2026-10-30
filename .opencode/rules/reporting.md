@@ -11,7 +11,7 @@ creates, edits, repairs, and hands off report drafts. Other agents — including
 `report-writer` rather than drafting it themselves. External submission and
 follow-up always require explicit operator approval, by anyone.
 
-**All providers (Claude, Codex, OpenCode) must follow identical report standards.**
+**All providers (opencode, opencode, OpenCode) must follow identical report standards.**
 The provider name affects only agent attribution — never report quality, structure,
 or evidence requirements.
 
@@ -104,7 +104,7 @@ than treating it as a blocker.
 
 Before testing or writing, read:
 
-- The program's `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `scope.yaml`, policy,
+- The program's `opencode.md`, `opencode.local.md`, `AGENTS.md`, `scope.yaml`, policy,
   rewards, and other local program documents.
 - `bb_get_program_brief` and the complete finding, notes, artifacts, and linked work.
 - `.opencode/skills/report-writing/references/creative-markdown.md`, the one adaptive
@@ -119,7 +119,7 @@ Before testing or writing, read:
   - Intigriti: `.opencode/rules/intigriti.md` +
     `.opencode/references/report-style-intigriti.md`
   - YesWeHack: `.opencode/references/report-style-yeswehack.md` (plus the official
-    `yeswehack/claude-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
+    `yeswehack/opencode-kit` skills: `ywh:write`, `ywh:triage`, `ywh:gotchas`)
   - Inspectiv: `.opencode/references/report-style-inspectiv.md` (Markdown supported;
     severity is triage-assigned, PoC video+screenshots+code mandatory, two-tier triage)
   - HackenProof: `.opencode/references/report-style-hackenproof.md` (Markdown
@@ -251,7 +251,7 @@ requirement and does not replace the profile's decisive control and consequence 
    is.
 2. **Minimum tooling a triager can actually redo.** Use the fewest tools
    genuinely needed to show that impact — a PoC script, a real agent-driven
-   browser (`claude-in-chrome`/`cloakbrowser`), `asciinema`+`agg` for
+   browser (`opencode-in-chrome`/`cloakbrowser`), `asciinema`+`agg` for
    terminal capture. Don't build a PoC around a tool no agent session can
    drive (a proxy tool like Burp, for instance) — it can't be reproduced by
    the next agent or redone easily by a triager, which defeats the point of

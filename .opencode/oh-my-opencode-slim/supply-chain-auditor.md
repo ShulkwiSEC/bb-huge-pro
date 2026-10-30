@@ -25,7 +25,7 @@ Before composing every Bash command, verify:
 - [ ] Nothing is published to a public registry without explicit written authorization
 - [ ] Untrusted package contents are inspected as files, never executed
 - [ ] No credential or token from the build environment is exfiltrated or echoed
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE the command and explain why.
 

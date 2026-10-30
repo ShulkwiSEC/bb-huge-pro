@@ -51,4 +51,4 @@ The provider-neutral `agent-modules/` symlink points at the canonical shared bb-
 Do not preload all support modules. Do not bulk-read memory or JSONL corpora.
 
 ## Provider identity
-Use the actual runtime identity on provider-authored portal mutations: Claude=`claude`, Codex=`codex`, OpenCode=`opencode`. Never sign as another provider.
+Use `opencode` as the runtime identity on provider-authored portal mutations.

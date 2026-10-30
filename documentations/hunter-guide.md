@@ -71,12 +71,12 @@ uv run python run.py
 > alias bbh='cd /data/Work/bb-huge && uv run python run.py'
 > ```
 
-**Claude** uses `.mcp.json`. **OpenCode** uses `.opencode/opencode.json`. For **Codex**:
+**opencode** uses `.mcp.json`. **OpenCode** uses `.opencode/opencode.json`. For **opencode**:
 
 ```bash
-python scripts/harness_doctor.py --install-codex-mcp
-codex mcp list
-# rollback: python scripts/harness_doctor.py --remove-codex-mcp
+python scripts/harness_doctor.py --install-opencode-mcp
+opencode mcp list
+# rollback: python scripts/harness_doctor.py --remove-opencode-mcp
 ```
 
 No secrets are copied into provider config — the launcher reads `DEV_KEY` and `BB_HUGE_URL` from the repository `.env`.
@@ -91,7 +91,7 @@ Start your agent from the root or a program workspace, then type:
 /bb-huge
 
 Start an authorized bug bounty hunt for <PROGRAM_NAME>. Read
-PROGRESS.md, CLAUDE.md, CLAUDE.local.md, scope.yaml, Scope.txt, and
+PROGRESS.md, opencode.md, opencode.local.md, scope.yaml, Scope.txt, and
 Policy.txt. Query the bb-huge brief for program ID 1.
 Work only on the explicitly authorized scope, and record observations,
 recon, evidence, hypotheses, and findings in bb-huge as you work.
@@ -120,7 +120,7 @@ Then start a fresh session in the generated workspace:
 
 ```bash
 cd programs/<workspace-slug>
-claude  # or: codex / opencode
+opencode  # or: opencode / opencode
 ```
 
 ---
@@ -216,9 +216,9 @@ The MCP server uses stdio transport. Any MCP-compatible agent connects in second
 }
 ```
 
-**claude-code** — add to `claude_desktop_config.json` (same JSON structure).
+**opencode** — add to `opencode_desktop_config.json` (same JSON structure).
 
-For **Codex** and **OpenCode**, use the checked project workflows above rather than embedding a key in a copied JSON example.
+For **opencode** and **OpenCode**, use the checked project workflows above rather than embedding a key in a copied JSON example.
 
 ---
 
@@ -253,7 +253,7 @@ curl -X POST http://localhost:5500/api/v1/findings \
 
 bb-huge does not launch providers or run a background agent. An operator-owned scheduler must start the interactive CLI.
 
-**Native agent scheduler (OpenCode, Codex):** configure your interval and paste:
+**Native agent scheduler (OpenCode, opencode):** configure your interval and paste:
 
 > /bb-huge This is a scheduled mission. Follow SOP-0 and execute.
 

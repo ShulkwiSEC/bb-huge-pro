@@ -49,7 +49,7 @@ runs strictly after the stage is `completed`, never inline.
 
 **Misconfig scanning is exactly one nuclei pass per run, never escalated.** Do not
 ask for or accept a "rerun with higher intensity" — a new pipeline run is the only
-way to scan again (`.claude/agent-memory/lead-orchestrator/
+way to scan again (`.opencode/agent-memory/lead-orchestrator/
 feedback_recon_agent_scan_intensity.md` records why: an operator previously had to
 manually stop an over-scanning recon agent).
 

@@ -6,7 +6,7 @@ description: >
   Unicode bypasses (..%c0%af), and Windows UNC paths. PHP include/require with $_GET/$_POST/$_COOKIE
   pattern. Target /etc/passwd, boot.ini, web.config. Tools: DotDotPwn, WFuzz, Burp Suite, ZAP.
 license: MIT
-compatibility: Designed for Claude Code. Requires Burp Suite, DotDotPwn, or WFuzz.
+compatibility: Designed for opencode Code. Requires Burp Suite, DotDotPwn, or WFuzz.
 metadata:
   category: web
   version: "0.1"

@@ -12,7 +12,7 @@ class OpsSafetyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = self.tmp.name
-        os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
+        os.makedirs(os.path.join(root, ".opencode"), exist_ok=True)
         os.makedirs(os.path.join(root, "up"), exist_ok=True)
 
         class C:
@@ -20,7 +20,7 @@ class OpsSafetyTests(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{root}/t.db"
             UPLOAD_FOLDER = f"{root}/up"; PROGRAMS_ROOT = f"{root}/programs"
-            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".claude"); MAX_CONTENT_LENGTH = 999999
+            HARNESS_ROOT = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".opencode"); MAX_CONTENT_LENGTH = 999999
             ALLOWED_EXTENSIONS = {"txt"}
             SESSION_COOKIE_NAME = "s"; SESSION_COOKIE_HTTPONLY = True
             SESSION_COOKIE_SAMESITE = "Lax"; SESSION_COOKIE_SECURE = False

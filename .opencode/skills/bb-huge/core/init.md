@@ -197,7 +197,7 @@ Then autofill everything else as "unknown" and save context.
 (`app/workspaces.py`) creates it **directly at `programs/<workspace_slug>/`
 — never nested under a `workspaces/` subfolder** — and writes the *managed*
 files. New v2 workspaces receive canonical `CONTEXT.md`, thin
-`CLAUDE.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, the shared
+`opencode.md`/`AGENTS.md` bootstraps, `.agent-context-manifest.json`, the shared
 `agent-modules` symlink, `.git/`, `.gitignore`, `PROGRESS.md`, and
 symlinks to `bb-context`, every provider harness, `.mcp.json`, `memory/`, and
 `graphify-out/`. Never hand-write or `cp` these managed files. Existing legacy
@@ -208,12 +208,12 @@ workspaces remain legacy until explicitly migrated.
 python <skill-base-path>/scripts/bb-init-workspace.py <program_id>
 ```
 
-This script creates: `CLAUDE.local.md`, `README.md`, `Scope.txt`, `Out-of-Scope.txt`,
+This script creates: `opencode.local.md`, `README.md`, `Scope.txt`, `Out-of-Scope.txt`,
 `Policy.txt`, `Rewards.txt`, `scope.yaml`, `notes.md`, `recon/`, `findings/`, `reports/`.
 It is idempotent — safe to re-run; skips files that already exist unless `--force`.
 
 In v2, `CONTEXT.md` carries the always-on program contract and hunting kernel.
-`CLAUDE.md` and `AGENTS.md` only bootstrap that canonical file; shared support
+`opencode.md` and `AGENTS.md` only bootstrap that canonical file; shared support
 modules under `agent-modules/` are lazy-loaded on trigger. Lifecycle assessment
 still routes through `vulnerability-evaluator`, and `report-writer` only runs for
 a current non-stale `TRIAGED` evaluation. Executive prose consumes

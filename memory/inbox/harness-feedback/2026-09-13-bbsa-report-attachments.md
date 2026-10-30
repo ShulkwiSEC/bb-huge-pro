@@ -34,7 +34,7 @@ report-writer handoff/dry-run to account for the attached PoC and evidence.
 - [x] Disabled push fails before any upload.
 - [x] Authorized push uploads files and sends returned IDs in `attachments`.
 - [x] Missing paths block readiness.
-- [x] Claude, Codex, and OpenCode report-writer parity verified.
+- [x] OpenCode report-writer parity verified.
 
 ## Progress
 - 2026-09-13: SHIPPED in the working trees. bbsa supports attachment paths in

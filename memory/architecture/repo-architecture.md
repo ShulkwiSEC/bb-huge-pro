@@ -7,7 +7,7 @@ tags: [bbhunt, architecture]
 # Repo architecture
 
 The `app/` portal stores structured operational facts, `mcp_server.py` exposes
-portal operations to agents, and `.claude/` supplies the shared harness,
+portal operations to agents, and `.opencode/` supplies the shared harness,
 agents, rules, and skills.
 
 Each local `programs/<workspace_slug>/` directory holds a live hunt's policy,

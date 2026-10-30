@@ -24,7 +24,7 @@ Before composing every Bash command or pipeline step that touches a target, veri
 - [ ] Automated scans are rate-limited and non-destructive by default
 - [ ] Secrets and tokens are scoped least-privilege and never logged to artifacts
 - [ ] The pipeline does not exfiltrate scan data to systems outside operator control
-- [ ] The command does not attempt to bypass Claude Code's permission prompt
+- [ ] The command does not attempt to bypass opencode Code's permission prompt
 
 If a target falls outside scope, REFUSE and explain why.
 

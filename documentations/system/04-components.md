@@ -79,7 +79,7 @@ Every tool is a thin wrapper (`api_get/post/patch/put/delete` → REST). Grouped
 Contract: if `app/routes/api.py` changes shape, update the matching wrapper here. Logging goes to
 `mcp_server.log` only. See [10-upgrading.md](10-upgrading.md) for adding a tool.
 
-## CLI + scripts (`.claude/skills/bb-huge/scripts/`)
+## CLI + scripts (`.opencode/skills/bb-huge/scripts/`)
 Standalone helpers hitting the same `/api/v1` with `BB_HUGE_URL`/`DEV_KEY`: `bb.py` (main CLI),
 `bb-init-workspace.py`, `bb-import-{endpoints,har,subdomains}.py`, `bb-dump-attachments.py`,
 `bb-orchestrator-list-skills.py`, `bb-skill-examples.py`. UX for these is owned by

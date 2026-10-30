@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Regenerate memory/SKILLs.md, an index of every skill under .claude/skills/
+"""Regenerate memory/SKILLs.md, an index of every skill under .opencode/skills/
 — both the ones built for oh-my-ctf itself and any installed from a
 marketplace — from each skill's own SKILL.md frontmatter. Not hand-maintained.
 
 Also keeps memory/skills/<name>/SKILL.md in sync as individual file symlinks
-back to .claude/skills/<name>/SKILL.md — the same per-file mirror pattern
+back to .opencode/skills/<name>/SKILL.md — the same per-file mirror pattern
 build_memory_index.py uses for memory/writeups/own/. A single directory-level
-symlink (memory/skills -> .claude/skills) was tried first and broke inside
+symlink (memory/skills -> .opencode/skills) was tried first and broke inside
 Obsidian ("folder already exists" — some Obsidian operations try to manage
 that path as a real directory and collide with the symlink already there);
 per-file symlinks inside a real directory don't have that problem.
 
 Also keeps .agents/skills/<name> in sync as directory-level symlinks back to
-.claude/skills/<name> for every skill that ISN'T already a marketplace skill
+.opencode/skills/<name> for every skill that ISN'T already a marketplace skill
 sourced from .agents/skills/ in the other direction (i.e. every repo-native
 skill this project wrote itself: write-writeup, the ctf-* category skills,
-etc.). This is Codex's own native skill-discovery convention — confirmed
-live 2026-08-15: Codex proactively
+etc.). This is opencode's own native skill-discovery convention — confirmed
+live 2026-08-15: opencode proactively
 matches and loads a SKILL.md under <repo>/.agents/skills/<name>/ with no
-prompting needed, the same way Claude's skills="all" works, but it does NOT
-look under .claude/skills/ on its own. Marketplace skills already live under
+prompting needed, the same way opencode's skills="all" works, but it does NOT
+look under .opencode/skills/ on its own. Marketplace skills already live under
 .agents/skills/ for the opposite reason (skills.md's convention), so this
 only ever creates the missing repo-native half — no Obsidian directory-symlink
 caveat here (unlike memory/skills/ below), since .agents/skills/ isn't an
@@ -39,7 +39,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILLS_ROOT = REPO_ROOT / ".claude" / "skills"
+SKILLS_ROOT = REPO_ROOT / ".opencode" / "skills"
 MIRROR_ROOT = REPO_ROOT / "memory" / "skills"
 AGENTS_SKILLS_ROOT = REPO_ROOT / ".agents" / "skills"
 INDEX_FILE = REPO_ROOT / "memory" / "SKILLs.md"
@@ -135,7 +135,7 @@ def broken_agents_skill_links() -> list[Path]:
 
 
 def sync_agents_skill_links(skills: list[dict[str, str]]) -> tuple[list[str], list[Path]]:
-    """Create missing Codex-discovery mirrors, prune broken ones. Idempotent."""
+    """Create missing opencode-discovery mirrors, prune broken ones. Idempotent."""
     linked = []
     for dir_name in missing_agents_skill_links(skills):
         source = SKILLS_ROOT / dir_name
@@ -158,8 +158,8 @@ def build_index(skills: list[dict[str, str]]) -> str:
         "",
         "Every skill available to an agent in this project — the ones built for "
         "oh-my-ctf itself and any installed from a marketplace — indexed from "
-        "`.claude/skills/`'s own `SKILL.md` frontmatter. `memory/skills/<name>/SKILL.md` "
-        "mirrors `.claude/skills/<name>/SKILL.md` as an individual symlink (not one "
+        "`.opencode/skills/`'s own `SKILL.md` frontmatter. `memory/skills/<name>/SKILL.md` "
+        "mirrors `.opencode/skills/<name>/SKILL.md` as an individual symlink (not one "
         "directory-level symlink — Obsidian doesn't handle that cleanly), so this "
         "always reflects what's actually installed, not a separate list to keep in "
         "sync by hand.",
@@ -174,7 +174,7 @@ def build_index(skills: list[dict[str, str]]) -> str:
     for s in skills:
         lines.append(f"## [[skills/{s['dir']}/SKILL|{s['name']}]]")
         lines.append("")
-        lines.append(f"- **Directory:** `.claude/skills/{s['dir']}/`")
+        lines.append(f"- **Directory:** `.opencode/skills/{s['dir']}/`")
         if s["version"]:
             lines.append(f"- **Version:** {s['version']}")
         lines.append("")

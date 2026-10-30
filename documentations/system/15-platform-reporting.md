@@ -7,24 +7,24 @@ always overrides a platform default.
 
 ## Where the rules live
 
-`.claude/` is the only hand-authored provider harness:
+`.opencode/` is the only hand-authored provider harness:
 
-- `.claude/rules/reporting.md` — shared validation and completion gates.
-- `.claude/agents/report-writer.md` — specialist workflow and platform routing.
-- `.claude/references/report-style-<platform>.*` — exact platform format,
+- `.opencode/rules/reporting.md` — shared validation and completion gates.
+- `.opencode/agents/report-writer.md` — specialist workflow and platform routing.
+- `.opencode/references/report-style-<platform>.*` — exact platform format,
   limits, metadata, attachments, and submission procedure.
 - `memory/platforms/<platform>.md` — durable facts and operational caveats
   retrieved in later sessions.
 
-Never hand-edit `.codex/` or `.opencode/`. After changing `.claude/`, run:
+Never hand-edit `.opencode/` or `.opencode/`. After changing `.opencode/`, run:
 
 ```bash
 python3 scripts/sync_harness.py
-python3 scripts/sync_codex_harness.py --check
+python3 scripts/sync_opencode_harness.py --check
 python3 scripts/sync_opencode_harness.py --check
 ```
 
-Claude reads the canonical files. Codex receives generated native rules and
+opencode reads the canonical files. opencode receives generated native rules and
 roles. OpenCode receives generated rules and agents. This keeps the behavioral
 contract identical while preserving each provider's native format.
 
@@ -61,14 +61,14 @@ is platform-owned.
 - Submission is irreversible for researchers. Draft, show, and dry-run first;
   never push without explicit operator authorization.
 
-Canonical detail: `.claude/references/report-style-bugbountysa.txt` and
+Canonical detail: `.opencode/references/report-style-bugbountysa.txt` and
 `memory/platforms/bugbountysa.md`.
 
 ### HackerOne
 
 - Markdown is native.
 - CWE/CVSS use supported structured fields when available.
-- The report body follows `.claude/references/report-style-hackerone.md`.
+- The report body follows `.opencode/references/report-style-hackerone.md`.
 
 ## Adding a new platform
 
@@ -79,21 +79,21 @@ Canonical detail: `.claude/references/report-style-bugbountysa.txt` and
 
 1. Verify current behavior from official documentation or observed requests;
    save reusable facts in `memory/platforms/<platform>.md`.
-2. Add `.claude/references/report-style-<platform>.md` with a copy-ready
+2. Add `.opencode/references/report-style-<platform>.md` with a copy-ready
    template, supported syntax, field limits, severity ownership, attachments,
    and submission lifecycle.
 3. Add the platform route and minimum completion gate to
-   `.claude/rules/reporting.md`.
-4. Add the specialist procedure to `.claude/agents/report-writer.md`. Keep
+   `.opencode/rules/reporting.md`.
+4. Add the specialist procedure to `.opencode/agents/report-writer.md`. Keep
    transport or conversion logic in the platform client, not agent prose.
 5. If tooling is required, implement draft/preview first and keep external
    submission behind explicit operator approval. Test payload conversion,
    attachments, failure ordering, and no-send dry-run behavior.
-6. Regenerate Codex and OpenCode, rebuild memory, and verify:
+6. Regenerate opencode and OpenCode, rebuild memory, and verify:
 
 ```bash
 python3 scripts/sync_harness.py
-python3 scripts/sync_codex_harness.py --check
+python3 scripts/sync_opencode_harness.py --check
 python3 scripts/sync_opencode_harness.py --check
 ./memory/rebuild.sh
 git diff --check

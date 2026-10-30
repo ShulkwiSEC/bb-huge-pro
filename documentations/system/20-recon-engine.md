@@ -24,7 +24,7 @@ helpers that are never on the critical path: (1) `bb recon query` — a thin
 `graphify query` wrapper, no pipeline state footprint at all — and (2) a
 Stage-4b JS-candidate triage side-channel, dispatched as the `js-recon-hunter`
 specialist (see "Start from the pipeline's own JS stage" in
-`.claude/agents/js-recon-hunter.md`): it reads only the already-`completed`
+`.opencode/agents/js-recon-hunter.md`): it reads only the already-`completed`
 `js-findings.jsonl` as its starting inventory, then runs its own deeper,
 user-triggered passes (historical JS via Wayback/`waymore`, beautified
 extraction, browser-rendered JIT/chunk discovery) and persists results through
@@ -120,7 +120,7 @@ pipeline, never widen it back to something the operator removed.
 - Stage 4/5 (`js-findings.jsonl`, `misconfig.jsonl`) sync as **run-level artifact
   metadata only** (path, hash, count, status) onto the `ReconJob` row — never
   auto-promoted into `Observation`/`Hypothesis`/`Finding`. That stays a hunter's
-  manual-verification job per `.claude/rules/scriptkid.md`.
+  manual-verification job per `.opencode/rules/scriptkid.md`.
 - When a push leaves the run in a terminal state, sync also writes the Graphify
   run-summary note (see below) and returns `"vault_rebuild_needed": true` so the
   caller runs `memory/rebuild.sh` — the write itself never shells out or calls
@@ -209,7 +209,7 @@ live in `app/routes/programs.py` (`start_pipeline`, `resume_pipeline`,
 matching that tech/version, via the NVD CVE 2.0 API with a 6h in-process cache.
 MCP wrapper: `bb_recon_cve_lookup`. This is a lookup tool the recon agent calls
 per fingerprinted hit — never an automatic background scan, per
-`.claude/rules/scriptkid.md`. Results are not persisted; call it again to refresh.
+`.opencode/rules/scriptkid.md`. Results are not persisted; call it again to refresh.
 
 ## Dashboard
 
@@ -222,7 +222,7 @@ backward.
 
 ## CLI
 
-`bb recon start|resume|sync|status|query` in `.claude/skills/bb-huge/scripts/bb.py`
+`bb recon start|resume|sync|status|query` in `.opencode/skills/bb-huge/scripts/bb.py`
 (same `BB_HUGE_URL`/`DEV_KEY` contract as every other `bb` command). `start`,
 `resume`, and `sync` are thin HTTP clients against the four routes above.
 `status --run-id <id>` GETs and renders one run's full state; `status` without
@@ -253,7 +253,7 @@ $ bb recon sync --program 7 --run-id example-com-20260918-120301-97a7d10e --dire
 ## Graphify / Obsidian mapping
 
 Raw per-run JSONL never becomes individual vault notes (that would be exactly
-the "dumping the vault" anti-pattern `.claude/rules/memory.md` warns against).
+the "dumping the vault" anti-pattern `.opencode/rules/memory.md` warns against).
 `app/pipelines/recon/graph/write_run_summary` writes one deterministic, zero-AI
 Markdown note per run to `memory/programs/<slug>/recon/<run_id>-summary.md`
 with stable frontmatter (`id: recon-run:<slug>:<run_id>`) and `[[wikilinks]]` to
@@ -266,7 +266,7 @@ walks the repo respecting `.gitignore`, so the run-summary note above does not
 surface in the shared, repo-wide `graphify query` — verified during this work
 that `memory/technologies/` (tracked) indexes fine while
 `memory/programs/<slug>/*.md` (git-ignored) does not. This is a deliberate
-scope boundary (`.claude/rules/memory.md`: "Private program workspaces remain
+scope boundary (`.opencode/rules/memory.md`: "Private program workspaces remain
 excluded"), not a bug to fix by widening the shared graph to private data.
 
 **Per-program recon graph (`bb recon query --program <id>`):** the six agent
@@ -290,7 +290,7 @@ This is scoped to `recon/`, not the program workspace root, on purpose:
 `bb-init-workspace.py`/`ensure_program_workspace` symlinks
 `programs/<slug>/graphify-out` back to the single shared root
 `graphify-out/` (so `graphify query` resolves the same file whether run from
-the repo root or from inside a program — see `.claude/rules/memory.md`).
+the repo root or from inside a program — see `.opencode/rules/memory.md`).
 Running `graphify update` against the workspace root would silently overwrite
 that shared, all-programs graph with a one-program view on every pipeline
 stage; `recon/` has no such symlink, so its `graphify-out/` is a genuinely
@@ -328,7 +328,7 @@ Two injection points, both driven by the same `generate_tips()` call:
   regenerates `RECON_INDEX.generated.md`), writing
   `programs/<slug>/recon/NEXT_ACTIONS.generated.md` so an agent can `cat` it
   without an MCP round-trip
-  (`.claude/agent-memory/lead-orchestrator/feedback_agent_file_interface.md`).
+  (`.opencode/agent-memory/lead-orchestrator/feedback_agent_file_interface.md`).
   Only written when there is at least one tip (same "skip if nothing to say"
   convention as `RECON_INDEX.generated.md`).
 
@@ -368,10 +368,10 @@ Tests: `tests/test_recon_tips.py` (pure detector + policy-gate unit tests) and
 - Nuclei runs exactly one severity-filtered pass (`critical,high,medium`,
   `-c 15 -rl 100`) per run; there is no "rerun with higher intensity" — start a
   new run instead. This is deliberate (see
-  `.claude/agent-memory/lead-orchestrator/feedback_recon_agent_scan_intensity.md`).
+  `.opencode/agent-memory/lead-orchestrator/feedback_recon_agent_scan_intensity.md`).
 - The pipeline only ever targets assets already in-scope; discovery output that
   expands the attack surface is recon evidence to review, not automatic scope
   expansion.
 - Secrets are redacted before being committed to any JSONL; raw candidate values
-  are never sent to AI, matching `.claude/rules/reporting.md`'s evidence-hygiene
+  are never sent to AI, matching `.opencode/rules/reporting.md`'s evidence-hygiene
   discipline.

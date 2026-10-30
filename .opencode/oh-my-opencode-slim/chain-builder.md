@@ -69,7 +69,7 @@ Before choosing the next link, read the current graph and plan candidates:
 
 ```bash
 uv run python3 tools/intel_engine.py chain-plan \
-  --capability-file .claude/agent-memory-local/brain/patterns/capability-graph.json \
+  --capability-file .opencode/agent-memory-local/brain/patterns/capability-graph.json \
   --output CHAIN_PLAN.md
 ```
 

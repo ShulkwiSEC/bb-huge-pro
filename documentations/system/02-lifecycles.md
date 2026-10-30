@@ -55,7 +55,7 @@ Phase → owner → record:
 - Passive/active recon, enumeration, tech/trust-boundary mapping — recon-agent → ReconEntry, Asset, Endpoint
 - **Sort promising gates (prioritize)** — lead → Observation `priority`+`rationale` **[design gap; see 06]**
 - Hypothesis generation (techstack / parameter / authz / state / business-logic) — lead → Hypothesis
-- Specialized-tool use, fuzzing — recon-agent / lead → Observation/evidence (`.claude/rules/scriptkid.md`)
+- Specialized-tool use, fuzzing — recon-agent / lead → Observation/evidence (`.opencode/rules/scriptkid.md`)
 - Testing, differential testing — lead → Hypothesis update
 - Chaining & impact escalation — chain-builder → Hypothesis/evidence
 - Validation, reproduction, false-positive elimination — validator → verdict

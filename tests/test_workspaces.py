@@ -1,5 +1,4 @@
 import json
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,18 +10,6 @@ class WorkspaceTests(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         root = Path(self.tmpdir.name)
-        (root / ".claude").mkdir()
-        project = Path(__file__).resolve().parents[1]
-        # app.workspaces._context_source_dir resolves app/workspace_context/
-        # relative to the real app/workspaces.py module, not HARNESS_ROOT, so
-        # no fixture copy is needed for it — only provider-contexts is used
-        # via HARNESS_ROOT below.
-        shutil.copytree(
-            project / ".claude" / "provider-contexts",
-            root / ".claude" / "provider-contexts",
-            dirs_exist_ok=True,
-        )
-        (root / ".codex").mkdir()
         (root / ".opencode").mkdir()
         (root / ".agents").mkdir()
         (root / ".mcp.json").write_text("{}")
@@ -38,7 +25,7 @@ class WorkspaceTests(unittest.TestCase):
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             UPLOAD_FOLDER = str(root / "uploads")
             PROGRAMS_ROOT = str(root / "programs")
-            HARNESS_ROOT = str(root / ".claude")
+            HARNESS_ROOT = str(root / ".opencode")
             MAX_CONTENT_LENGTH = 1024
             ALLOWED_EXTENSIONS = {"txt"}
 
@@ -83,7 +70,7 @@ class WorkspaceTests(unittest.TestCase):
         pid = self.client.post("/api/v1/programs", json={"name": "Retry"},
                                headers=self.headers).get_json()["id"]
         url = f"/api/v1/programs/{pid}/observations"
-        body = {"title": "Signal", "agent": "codex", "idempotency_key": "signal-123"}
+        body = {"title": "Signal", "agent": "opencode", "idempotency_key": "signal-123"}
         first = self.client.post(url, json=body, headers=self.headers)
         retry = self.client.post(url, json=body, headers=self.headers)
         self.assertEqual(first.status_code, 201)
@@ -237,8 +224,6 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(response.get_json()["workspace_slug"], "acme-corp")
 
         workspace = self.root / "programs" / "acme-corp"
-        self.assertEqual((workspace / ".claude").resolve(), self.root / ".claude")
-        self.assertEqual((workspace / ".codex").resolve(), self.root / ".codex")
         self.assertEqual((workspace / ".opencode").resolve(), self.root / ".opencode")
         self.assertFalse((workspace / ".github").exists())
         self.assertEqual((workspace / ".agents").resolve(), self.root / ".agents")
@@ -247,7 +232,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((workspace / "memory" / "snippets").resolve(), self.root / "memory" / "snippets")
         self.assertEqual((workspace / "graphify-out").resolve(), self.root / "graphify-out")
 
-        self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+        self.assertEqual((workspace / "opencode.md").read_text(), "@CONTEXT.md\n")
         context = (workspace / "CONTEXT.md").read_text()
         self.assertIn("https://acme.test", context)
         self.assertIn("lead orchestrator", context)
@@ -282,7 +267,7 @@ class WorkspaceTests(unittest.TestCase):
                         "Blockers", "Next action", "Critical references"):
             self.assertIn(f"## {section}", state)
 
-        local = workspace / "CLAUDE.local.md"
+        local = workspace / "opencode.local.md"
         local.write_text("keep me")
         updated = self.client.patch(
             f"/api/v1/programs/{response.get_json()['id']}",
@@ -291,7 +276,7 @@ class WorkspaceTests(unittest.TestCase):
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(local.read_text(), "keep me")
-        self.assertEqual((workspace / "CLAUDE.md").read_text(), "@CONTEXT.md\n")
+        self.assertEqual((workspace / "opencode.md").read_text(), "@CONTEXT.md\n")
         self.assertIn("https://new.acme.test", (workspace / "CONTEXT.md").read_text())
 
     def test_existing_legacy_workspace_is_not_auto_migrated(self):
@@ -307,7 +292,7 @@ class WorkspaceTests(unittest.TestCase):
         (workspace / "CONTEXT.md").unlink()
         (workspace / "AGENTS.md").unlink()
         (workspace / "agent-modules").unlink()
-        (workspace / "CLAUDE.md").write_text("legacy managed prompt\n")
+        (workspace / "opencode.md").write_text("legacy managed prompt\n")
 
         response = self.client.patch(
             f"/api/v1/programs/{created['id']}",
@@ -317,7 +302,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse((workspace / "CONTEXT.md").exists())
         self.assertFalse((workspace / ".agent-context-manifest.json").exists())
-        self.assertIn("https://legacy-new.test", (workspace / "CLAUDE.md").read_text())
+        self.assertIn("https://legacy-new.test", (workspace / "opencode.md").read_text())
 
     def test_workspace_slug_is_valid_unique_and_immutable(self):
         invalid = self.client.post(
@@ -375,8 +360,8 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_coordinator_registry_resolves_installed_agents(self):
         project = Path(__file__).resolve().parents[1]
-        registry = json.loads((project / ".claude/coordinators.json").read_text())
-        definitions = "\n".join(path.read_text() for path in (project / ".claude/agents").glob("*.md"))
+        registry = json.loads((project / ".opencode/coordinators.json").read_text())
+        definitions = "\n".join(path.read_text() for path in (project / ".opencode/agents").glob("*.md"))
         for coordinator in registry["coordinators"]:
             self.assertIn(f"name: {coordinator}\n", definitions)
             self.assertEqual(registry["coordinators"].count(coordinator), 1)
