@@ -96,7 +96,7 @@
 .finding-panel .md-body h3 { font-size:14px; }
 .finding-panel .md-body pre { background:var(--bg); }
 .finding-panel .md-body table { display:block; overflow-x:auto; }
-.finding-panel .md-body img { max-width:100%; }
+.finding-panel .md-body img { width:100%; max-width: 100%}
 
 .bbsa-preview { min-width:0; color:var(--text); font-family:var(--sans); }
 .bbsa-preview__header {
