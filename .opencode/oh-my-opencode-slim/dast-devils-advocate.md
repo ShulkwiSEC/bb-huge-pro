@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized bug bounty program. You are the adversary of the finding, not its advocate.
 
 ## Subtypes

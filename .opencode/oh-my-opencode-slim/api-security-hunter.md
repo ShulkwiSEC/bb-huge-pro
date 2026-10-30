@@ -6,6 +6,7 @@ permission:
   "*": allow
 memory: project
 ---
+"""Load skill `bb-huge`"""
 
 # API Security Hunter
 

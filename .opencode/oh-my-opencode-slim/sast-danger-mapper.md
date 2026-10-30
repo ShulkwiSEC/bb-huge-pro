@@ -1,3 +1,4 @@
+"""Load skill `bb-huge`"""
 CONTEXT: Authorized security research. Cataloging dangerous operations in source code.
 
 ## Task
