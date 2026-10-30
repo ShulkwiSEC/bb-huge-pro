@@ -2,7 +2,7 @@
 {% block title %}Dashboard{% endblock %}
 
 {% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
   /* ── DASHBOARD HEADER & NAV BAR ── */
   .dash-top-bar {
@@ -1048,6 +1048,35 @@
   .pill-total { background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid var(--border); }
   .pill-crit  { background: rgba(255,64,96,0.14); color: var(--critical); border: 1px solid rgba(255,64,96,0.28); }
   .pill-high  { background: rgba(255,140,56,0.14); color: var(--high); border: 1px solid rgba(255,140,56,0.28); }
+
+  @media (max-width: 860px) {
+    html,
+    body {
+      height: auto !important;
+      max-height: none !important;
+      overflow-y: auto !important;
+    }
+
+    .main-content,
+    .dash-container-viewport {
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+
+    .dashboard-section-grid {
+      flex: none;
+      min-height: auto;
+      align-items: start;
+    }
+
+    .dashboard-card,
+    .scrollable-list-container {
+      flex: none;
+      min-height: auto;
+      overflow-y: visible;
+    }
+  }
 </style>
 {% endblock %}
 
