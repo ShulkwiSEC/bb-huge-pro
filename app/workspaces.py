@@ -106,28 +106,17 @@ def platform_report_guidance(platform: str | None) -> tuple[str, str]:
 
     Keeps the generated opencode.md/AGENTS.md pointing at the right report-style
     reference and platform-correct submission mechanics, instead of assuming
-    bugbounty.sa/bbsa for every program.
+    one platform for every program.
     """
-    key = (platform or "").lower().replace(" ", "").replace("-", "")
+    key = (platform or "").lower().replace(" ", "").replace("-", "").replace(".", "")
     generic_sync = (
         "The submitted platform report is NOT auto-synced. When the portal finding "
         "differs from the submitted copy, prepare a fresh platform-format draft and "
         "flag the mismatch to the operator via `bb_ask_operator`. External submission "
         "and follow-up always require operator approval."
     )
-    if key in {"bugbounty.sa", "bugbountysa"}:
-        return (
-            "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
-            "Markdown and let the `bbsa` CLI convert. Read "
-            "`.opencode/references/report-style-bugbountysa.txt` and the worked model "
-            "`.opencode/references/report-example-bugbountysa.md` before writing.",
-            "The submitted/pushed platform report is NOT auto-synced. When the portal "
-            "finding differs from the platform copy, regenerate a bbsa draft with "
-            "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
-            "mismatch to the operator via `bb_ask_operator` instead of editing. Never "
-            "push without operator approval.",
-        )
     references = {
+        "bugbountysa": "`.opencode/references/report-style-bugbountysa.txt` (platform notes only; write the report as standard Markdown. Pushed reports are irreversible, never push without operator approval)",
         "hackerone": "`.opencode/references/report-style-hackerone.md` (Markdown supported)",
         "bugcrowd": "`.opencode/references/report-style-bugcrowd.md` (Markdown; VRT drives P1–P5 severity)",
         "intigriti": "`.opencode/rules/intigriti.md` + `.opencode/skills/bb-huge/references/intigriti-report-writing.md`",

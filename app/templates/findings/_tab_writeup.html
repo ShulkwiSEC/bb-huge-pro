@@ -1,12 +1,11 @@
 <section class="finding-panel report-panel is-active" id="tab-writeup" role="tabpanel" aria-labelledby="tab-button-writeup" tabindex="0">
-  {% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
   <div class="report-reader"><div class="report-doc">
-  <article class="writeup-section{{ ' writeup-section--bbsa' if platform in ('bugbounty.sa', 'bugbountysa') else ' writeup-section--doc' }}">
+  <article class="writeup-section writeup-section--doc">
     <div class="section-content">
-      {% if report_content.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ report_content.description }}</textarea>{% if platform in ('bugbounty.sa', 'bugbountysa') %}{% include "findings/_writeup_bugbountysa.html" %}{% else %}<div class="md-body writeup-content">{{ report_content.description|report_md|safe }}</div>{% endif %}{% else %}<div class="empty-state"><strong>No report yet</strong><span>{{ 'Report file is empty or unreadable.' if finding.report_path else 'Add the impact, root cause, and PoC before submission.' }}</span></div>{% endif %}
+      {% if report_content.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ report_content.description }}</textarea><div class="md-body writeup-content">{{ report_content.description|report_md|safe }}</div>{% else %}<div class="empty-state"><strong>No report yet</strong><span>{{ 'Report file is empty or unreadable.' if finding.report_path else 'Add the impact, root cause, and PoC before submission.' }}</span></div>{% endif %}
     </div>
   </article>
-  {% if not finding.report_path and platform not in ('bugbounty.sa', 'bugbountysa') %}
+  {% if not finding.report_path %}
   <article class="writeup-section">
     <div class="section-content">
       <div class="section-heading"><div><span>Verification</span><h3>PoC / Steps</h3></div>{% if report_content.poc %}<button class="copy-action" type="button" data-copy-target="raw-poc">⎘ Copy</button>{% endif %}</div>

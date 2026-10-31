@@ -3,8 +3,6 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-{% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
-{% if platform in ('bugbounty.sa', 'bugbountysa') %}<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css" integrity="sha384-ecIckRi4QlKYya/FQUbBUjS4qp65jF/J87Guw5uzTbO1C1Jfa/6kYmd6dXUF6D7i" crossorigin="anonymous">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/finding-detail.css') }}">
 {% include "findings/_writeup_enhancements.html" %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/report-view.css') }}">
