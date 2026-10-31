@@ -1,28 +1,30 @@
 <header id="finding-header" data-bb-fragment="finding-header" data-bb-poll="20000" class="finding-header severity-theme-{{ finding.severity }}">
   <div class="finding-header__top">
-    <a href="{{ url_for('findings.list_findings') }}" class="back-link">← Back to findings</a>
+    <a href="{{ url_for('findings.list_findings') }}" class="back-link" aria-label="Back to findings"><span aria-hidden="true">←</span> Findings</a>
     <div class="finding-actions">
-      <a href="{{ url_for('findings.download_report', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a standalone HTML report" download>Export HTML</a>
-      <a href="{{ url_for('findings.download_report_md', fid=finding.id) }}" class="btn btn-ghost btn-sm" title="Download a Markdown (.md) report" download>Export MD</a>
-      <button type="button" class="btn btn-ghost btn-sm" data-copy-md="{{ url_for('findings.download_report_md', fid=finding.id) }}" title="Copy the report as Markdown to the clipboard">Copy MD</button>
-      {% if finding.program and (finding.program.platform or "")|lower == "inspectiv" %}
-      {% if finding.inspectiv_submission_uuid %}
-      <span class="btn btn-ghost btn-sm" title="Already submitted to Inspectiv: {{ finding.inspectiv_submission_uuid }}">&#10003; Inspectiv</span>
-      {% else %}
-      <button type="button" class="btn btn-ghost btn-sm" data-open-inspectiv title="Submit this finding as a report to an Inspectiv program">Submit &rarr; Inspectiv</button>
-      {% endif %}
-      {% endif %}
-      <button type="button" class="btn btn-ghost btn-sm" data-open-share>Share</button>
-      <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit finding</a>
+      <a href="{{ url_for('findings.edit_finding', fid=finding.id) }}" class="btn btn-primary btn-sm">Edit</a>
+      <details class="action-menu">
+        <summary class="btn btn-ghost btn-sm" aria-label="More actions">Actions <span aria-hidden="true">▾</span></summary>
+        <div class="action-menu__panel">
+          <a href="{{ url_for('findings.download_report', fid=finding.id) }}" title="Download a standalone HTML report" download>Export HTML</a>
+          <a href="{{ url_for('findings.download_report_md', fid=finding.id) }}" title="Download a Markdown (.md) report" download>Export Markdown</a>
+          <button type="button" data-copy-md="{{ url_for('findings.download_report_md', fid=finding.id) }}" title="Copy the report as Markdown to the clipboard">Copy Markdown</button>
+          {% if finding.program and (finding.program.platform or "")|lower == "inspectiv" %}
+          {% if finding.inspectiv_submission_uuid %}
+          <span title="Already submitted to Inspectiv: {{ finding.inspectiv_submission_uuid }}">&#10003; Submitted to Inspectiv</span>
+          {% else %}
+          <button type="button" data-open-inspectiv title="Submit this finding as a report to an Inspectiv program">Submit &rarr; Inspectiv</button>
+          {% endif %}
+          {% endif %}
+          <button type="button" data-open-share>Share</button>
+        </div>
+      </details>
     </div>
   </div>
 
   <div class="finding-title-row">
-    <span class="severity-label">{{ finding.severity }}</span>
-    <div>
-      <div class="finding-id mono">Finding #{{ finding.id }}</div>
-      <h1>{{ finding.title }}</h1>
-    </div>
+    <div class="finding-id mono"><span class="severity-label">{{ finding.severity }}</span>Finding #{{ finding.id }}{% if finding.cvss is not none %}<span class="finding-id__cvss">CVSS {{ '%.1f'|format(finding.cvss) }}</span>{% endif %}</div>
+    <h1>{{ finding.title }}</h1>
   </div>
 
   <div class="finding-meta">
@@ -55,14 +57,14 @@
   <div class="finding-summary" aria-label="Finding summary">
     <div><span>Lifecycle</span><strong class="badge badge-{{ status_class }}">{{ finding.lifecycle_state.replace('_', ' ').title() }}</strong></div>
     <div><span>Confidence</span><strong>{{ finding.confidence }}</strong></div>
-    <div><span>CVSS</span><strong>{{ '%.1f'|format(finding.cvss) if finding.cvss is not none else '—' }}</strong></div>
     <div><span>Artifacts</span><strong>{{ artifacts|length }}</strong></div>
     <div><span>Evaluation</span><strong>{{ evaluations[0].decision if evaluations else 'Not evaluated' }}</strong></div>
     <div><span>Rating</span><strong style="color: {% if finding.average_rating and finding.average_rating >= 4 %}#22c55e{% elif finding.average_rating %}#f59e0b{% else %}var(--text-muted){% endif %};">{% if finding.average_rating %}{{ finding.average_rating }}★ ({{ finding.ratings|length }}){% else %}Unrated{% endif %}</strong></div>
-    <div><span>Platform</span><strong>{{ finding.platform_status or 'Not submitted' }}</strong></div>
+    <div><span>Submission</span><strong>{{ finding.platform_status or 'Not submitted' }}</strong></div>
     <div><span>Updated</span><strong>{{ finding.updated_at.strftime('%Y-%m-%d %H:%M') if finding.updated_at else '—' }}</strong></div>
   </div>
 
+  <details class="finding-manage"><summary>Manage status &amp; program <span aria-hidden="true">▾</span></summary>
   <div class="finding-controls">
     <form data-bb-action="finding-header" data-bb-target="finding-header" method="POST" action="{{ url_for('findings.update_status', fid=finding.id) }}">
       <label for="finding-status">Compatibility action</label>
@@ -76,4 +78,5 @@
       <select name="program_id" id="program-switch" data-bb-auto-submit><option value="">— None —</option>{% for program in programs %}<option value="{{ program.id }}" {{ 'selected' if finding.program and finding.program.id == program.id }}>{{ program.name }}</option>{% endfor %}</select>
     </form>
   </div>
+  </details>
 </header>

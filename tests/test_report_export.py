@@ -80,7 +80,7 @@ class ReportExportTests(unittest.TestCase):
     def test_rich_markup_is_shared_and_stable(self):
         rendered = render_report(RICH)
         assert 'id="evidence"' in rendered
-        assert 'class="highlight"' in rendered and 'class="hll"' in rendered
+        assert ' highlight"' in rendered and 'class="hll"' in rendered
         assert 'class="admonition warning"' in rendered
         assert "<details>" in rendered
         assert 'class="tabbed-set tabbed-alternate"' in rendered

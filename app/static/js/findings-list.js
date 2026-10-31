@@ -34,7 +34,7 @@
       else link.removeAttribute('aria-current');
     });
     page.querySelectorAll('[data-filter-group]').forEach(detail => {
-      const names = detail.dataset.filterGroup === 'more' ? ['agent','field','platform','decision','stale'] : [detail.dataset.filterGroup];
+      const names = detail.dataset.filterGroup === 'more' ? ['severity','status','program_id','agent','field','platform','decision','stale'] : [detail.dataset.filterGroup];
       detail.querySelector('.filter-indicator').hidden = !names.some(name => form.elements.namedItem(name)?.value);
     });
   }
