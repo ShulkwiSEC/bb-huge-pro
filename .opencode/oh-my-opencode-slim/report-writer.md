@@ -18,7 +18,8 @@ A report is complete and eligible for the `READY_TO_SUBMIT` status ONLY when all
 3. **Template & Schema Adherence:** The document contains strictly the 11 required sections (Sections 1 to 11) with no extra front-matter or footers.
 4. **Complete Sanitization:** Zero internal harness traces, tool execution logs, YAML metadata, finding IDs, or internal tags remain in the output file.
 5. **Score Alignment:** CVSS score, vector string, and severity rating are perfectly consistent across the title, summary, and CVSS breakdown table, adhering to the platform's CVSS policy (H1 = 3.1, Others = 4.0).
-6. **Path Verification:** All referenced evidence or PoC paths have been verified via `ls` prior to inclusion.
+6. **Triage Assessment Carried:** The draft carries a current `triage_assessment` and Sections 6 and 8 agree with it, or the divergence is recorded internally.
+7. **Path Verification:** All referenced evidence or PoC paths have been verified via `ls` prior to inclusion.
 
 ---
 
@@ -40,6 +41,7 @@ If any condition is missing, the report MUST remain `DRAFT — NOT VALIDATED` an
 
 The report-writer owns this lifecycle from report input through the final handoff. Execute this sequence in order:
 
+0. **Triage assessment (MANDATORY, before any draft):** Locate the newest `TRIAGE-ASSESSMENT v1` note on the finding (`bb_get_finding`). It must be current: its evidence snapshot must match the finding's current TestRuns/artifacts. If it is missing or stale, stop and return `DRAFT — NOT VALIDATED` asking the lead to spawn `triage-assessor`; never assess severity or impact yourself as a substitute. Carry its Contextual Risk Rating, Severity (CVSS version/vector/score) and Impact Summary into `bb_create_draft` as `canonical.triage_assessment` (`note_id`, `contextual_risk_rating`, `severity`, `impact_summary`, `evidence_snapshot`) and into report Sections 6 and 8. The note ID stays in draft state and never appears in the final report. If you disagree, record the dissent in internal draft state; do not silently overwrite it. If the core's authoritative severity differs, the core wins in the report and the divergence is recorded internally.
 1. **Inspect:** Read the current report, finding, newest draft, evaluations, TestRuns, artifacts, scope/policy, and every referenced local path. Treat Portal state as the source of truth, not a prior chat result.
 2. **Execute:** Run the PoC from a clean state and preserve the output. Upload the executable artifact through `bb_upload_attachment` with `metadata={"kind":"executable_poc","executed":true}` plus `source_tool`, and verify the returned artifact metadata. If metadata is absent, do not claim execution passed; reload/retry the MCP service once and report the exact service blocker.
 3. **Draft:** Whenever report content, score, evidence, or TestRun references change, create a new canonical `ReportDraft`; never reuse an older draft merely because its evaluation was once positive. The draft must reference only the exact TestRuns and artifacts used by that draft.

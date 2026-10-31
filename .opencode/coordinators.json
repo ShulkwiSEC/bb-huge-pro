@@ -105,6 +105,7 @@
     "quality-check",
     "monitor",
     "gaps-hunter",
+    "triage-assessor",
     "correlator",
     "nuclei-writer",
     "osint-collector",

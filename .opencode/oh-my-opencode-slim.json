@@ -15,6 +15,12 @@
       "mcps": ["*"],
       "skills_include_local": true
     },
+    "triage-assessor": {
+      "description": "Independent, impartial triage assessor for one finding. Reads recorded evidence, the evaluation lifecycle and finding status; returns a Contextual Risk Rating, evidence-derived Severity and Impact Summary that report-writer must carry into the finding draft. Read-only on lifecycle; may be spawned by the lead or any specialist.",
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true
+    },
     "gaps-hunter": {
       "description": "Read-only advisory gap review for each evaluated report draft; aggressively surfaces plausible evidence, scope, impact, severity, reproducibility, duplication, stale-state, format, or redaction concerns without lifecycle authority.",
       "skills": ["*"],      
