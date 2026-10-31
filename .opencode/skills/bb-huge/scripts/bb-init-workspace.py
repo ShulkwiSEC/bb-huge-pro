@@ -320,27 +320,16 @@ def split_lines(text: str | None) -> list[str]:
 
 def platform_report_guidance(platform: str | None) -> tuple[str, str]:
     """(report-reference line, submission/sync line) for the program's platform,
-    so a non-bugbounty.sa workspace does not get bbsa-only instructions."""
-    key = (platform or "").lower().replace(" ", "").replace("-", "")
+    so each workspace gets its own platform notes."""
+    key = (platform or "").lower().replace(" ", "").replace("-", "").replace(".", "")
     generic_sync = (
         "The submitted platform report is NOT auto-synced: when the portal finding "
         "differs from the submitted copy, prepare a fresh platform-format draft and "
         "flag the mismatch to the operator via `bb_ask_operator`. External submission "
         "always requires operator approval."
     )
-    if key in {"bugbounty.sa", "bugbountysa"}:
-        return (
-            "Report format: Bugbounty.sa is Quill rich text, NOT Markdown — write "
-            "Markdown and let the `bbsa` CLI convert. Read report-style-bugbountysa.txt "
-            "and the worked model report-example-bugbountysa.md (in your harness "
-            "references) before writing.",
-            "The submitted/pushed platform report is NOT auto-synced: when the portal "
-            "finding differs from the platform copy, regenerate a bbsa draft with "
-            "`bbsa reports draft`; a pushed bbsa report is irreversible, so flag the "
-            "mismatch to the operator via `bb_ask_operator`. Never push without "
-            "operator approval.",
-        )
     refs = {
+        "bugbountysa": "report-style-bugbountysa.txt (platform notes only; write the report as standard Markdown. Pushed reports are irreversible, never push without operator approval)",
         "hackerone": "report-style-hackerone.md (Markdown supported)",
         "bugcrowd": "report-style-bugcrowd.md (Markdown; VRT drives P1–P5 severity)",
         "intigriti": "report-style-intigriti.md (Markdown; contextual CVSS and body-contained evidence)",
