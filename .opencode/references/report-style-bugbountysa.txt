@@ -1,10 +1,11 @@
-BUGBOUNTY.SA — REPORT STYLE (RICH TEXT, NOT MARKDOWN)
+BUGBOUNTY.SA — PLATFORM NOTES (observations only)
 
 This file is requirements insurance, not a prose template. A worked report may
 show the quality bar, but its order and phrasing are not reusable constraints.
 
 
-HARD RULE: Bugbounty.sa does NOT render Markdown. Its report fields are a Quill
+OBSERVATION (delivery format is the operator's call; reports are written as
+standard Markdown like every other platform): Bugbounty.sa does not render Markdown. Its report fields are a Quill
 rich-text editor that stores HTML. Markdown syntax pasted into them shows up as
 literal **asterisks**, ## and backticks. Never describe this platform as
 "basic Markdown".

@@ -24,9 +24,7 @@ It is **not** confirmed safe for the literal text pasted into an external
 platform's own submission form, and `reporting.md` requires `report_path` to
 be platform copy-ready. Two different renderers, two different guarantees:
 
-- **Bugbounty.sa** — never. Its Quill editor isn't Markdown at all (HTML via
-  the `bbsa` CLI conversion); none of this applies, per `reporting.md`.
-- **HackerOne, Bugcrowd, Intigriti, YesWeHack, HackenProof** — these platforms'
+- **HackerOne, Bugcrowd, Bugbounty.sa, Intigriti, YesWeHack, HackenProof** — these platforms'
   own editors are a different renderer than bb-huge's, with no confirmed
   pymdown-extensions support. Stick to the subset that's standard GFM and
   renders correctly almost everywhere — tables, footnotes, plain fenced code

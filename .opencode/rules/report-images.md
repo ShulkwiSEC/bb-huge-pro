@@ -18,8 +18,8 @@ MCP's `postimages_upload` tool first, then embedded with the markdown it returns
 ```
 
 This applies on HackerOne, Bugcrowd, Intigriti, YesWeHack, and HackenProof.
-**Not Bugbounty.sa** — its Quill editor has no embedded-image support at all;
-keep using the PNG/JPEG/PDF `--attach` flow there instead (see `reporting.md`).
+Bugbounty.sa may not render embedded images; see its platform notes under
+`.opencode/references/report-style-bugbountysa.txt`.
 
 Paste the `markdown` field byte-for-byte; never retype or reassemble it by
 hand, even to change the alt text — a hand-rebuilt `[![alt](url)](page_url)`

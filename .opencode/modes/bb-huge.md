@@ -210,7 +210,7 @@ names the mandatory startup rules.
 | Blind/asynchronous proof | `.opencode/skills/webhook-oob/SKILL.md`, `.opencode/rules/webhook-oob.md` |
 | Technical evaluation | `.opencode/rules/reporting.md`, `.opencode/skills/vulnerability-evaluation/SKILL.md`, `.opencode/skills/bb-huge/references/vulnerability-evaluation.md` |
 | Reporting and reproduction | `.opencode/skills/report-writing/SKILL.md`, `.opencode/skills/bb-huge/references/playbooks/confirm-and-report.md` |
-| Bugbounty.sa format and worked example | `.opencode/references/report-style-bugbountysa.txt`, `.opencode/references/report-example-bugbountysa.md` |
+| Bugbounty.sa platform notes and quality-bar example | `.opencode/references/report-style-bugbountysa.txt`, `.opencode/references/report-example-bugbountysa.md` |
 | HackerOne reports and research | `.opencode/references/report-style-hackerone.md`, `.opencode/skills/bb-huge/references/hackerone-report-writing.md`, `.opencode/skills/bb-huge/references/h1-brain.md` |
 | Bugcrowd reporting | `.opencode/references/report-style-bugcrowd.md` |
 | Intigriti policy, setup and reports | `.opencode/rules/intigriti.md`, `.opencode/skills/bb-huge/references/intigriti-program-init.md`, `.opencode/references/report-style-intigriti.md` |

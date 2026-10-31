@@ -110,9 +110,7 @@ Before testing or writing, read:
 - `.opencode/skills/report-writing/references/creative-markdown.md`, the one adaptive
   Markdown guide used for every report.
 - The platform requirements reference selected by the program documents:
-  - Bugbounty.sa (rich text / Quill HTML, NOT Markdown — write Markdown and let
-    the `bbsa` CLI convert, or format by hand in the web editor):
-    `.opencode/references/report-style-bugbountysa.txt` for the parser and field rules.
+  - Bugbounty.sa: `.opencode/references/report-style-bugbountysa.txt`
   - HackerOne: `.opencode/references/report-style-hackerone.md`
   - Bugcrowd: `.opencode/references/report-style-bugcrowd.md`
   - Immunefi: `.opencode/references/report-style-immunefi.md`
@@ -202,26 +200,10 @@ platform's own UI would, not the way this harness tracks it internally.
 - Never delete or change the lifecycle status of `reported` or `rewarded` findings.
 - Never submit externally. Submission and follow-up always require operator approval.
 - Bugbounty.sa specifically: submission is irreversible (a researcher cannot edit,
-  withdraw, or delete a filed report). Prepare it as a local draft via
-  `bbsa reports draft`, have the operator review with `bbsa reports show`, and let
-  the operator push it — `bbsa reports push` is disabled unless `BBSA_ALLOW_PUSH=1`
-  and `--agree` are both set. Never push, and never persist `BBSA_ALLOW_PUSH`.
-  A Bugbounty.sa report is not complete until the handoff records the bbsa draft ID
-  and path and `bbsa reports push <id> --dry-run --agree` shows HTML in `summary`,
-  `poc`, `impact`, and `remediation`; never give raw Markdown as the platform-ready
-  copy. Attachments are PNG/JPEG/PDF only, max 5 — the platform rejects any other
-  type, so put the executed PoC script and text/JSON evidence INLINE in the body
-  as fenced code blocks and `--attach` only screenshots (.png) or PDFs (bbsa
-  refuses a bad type at draft/push time); confirm the attached paths appear in the
-  dry-run. Do not attach credentials, unredacted PII,
-  raw bulk scanner output, or unrelated artifacts. Re-drafting is idempotent:
-  a new draft sharing an existing pending draft's program and `# Title` overwrites
-  it, so revise a finding by drafting it again under the same title rather than
-  creating d4/d5-style duplicates; change the title only to fork a different
-  report. The submission API has no
-  severity field, so the platform may display `Unspecified` until triage. Put the
-  evidence-backed CVSS vector and severity in Summary; never claim the agent or
-  bbsa can set the platform severity badge.
+  withdraw, or delete a filed report). The operator reviews and pushes; `bbsa reports
+  push` is disabled unless `BBSA_ALLOW_PUSH=1` and `--agree` are both set. Never push,
+  and never persist `BBSA_ALLOW_PUSH`. Platform quirks (attachment types, severity
+  badge, re-drafting) are in `.opencode/references/report-style-bugbountysa.txt`.
 
 For a confirmed finding, `title` and the `report_path` file content must be
 copy-ready for the chosen platform. In the writer's chosen structure, that file
@@ -352,9 +334,8 @@ For HackerOne, Bugcrowd, Intigriti, and YesWeHack — whose report bodies
 support Markdown images — upload the produced GIF/PNG with the `postimages`
 MCP's `postimages_upload` tool and paste the returned `markdown` field
 (`[![alt](direct_url)](page_url)`) directly into the report body at the PoC
-step. Bugbounty.sa's Quill editor forbids embedded images entirely, so do
-NOT use postimages hosting there — keep the existing PNG/JPEG/PDF `--attach`
-flow unchanged for that platform. Full pipeline and the one-time
+step. Bugbounty.sa's editor may not render embedded images; see its platform notes.
+Full pipeline and the one-time
 account/gallery setup: load `.opencode/skills/asciinema-poc/SKILL.md`.
 
 ## Filesystem mirror (mandatory — portal alone is not enough)
