@@ -230,6 +230,10 @@ reasoning is rejected.
      evidence, and returns `CONFIRMED`, `CONDITIONAL`, `INVALID`, or `INCONCLUSIVE`
      with calibrated confidence. It also invokes the core for the writer's exact
      draft, but never writes or submits reports.
+   - `triage-assessor`: independent read-only triage seat. Returns the Contextual
+     Risk Rating, evidence-derived Severity, and Impact Summary as a
+     `TRIAGE-ASSESSMENT v1` finding note. Spawnable by the lead or by any specialist
+     once evidence is recorded; never nests agents or mutates lifecycle.
    - `report-writer`: independently reviews evaluator evidence, owns canonical and
      platform drafts, and predicts acceptance, severity treatment, and the reward-table-
      bounded bounty range. It never fabricates or performs missing technical validation.
@@ -246,13 +250,16 @@ reasoning is rejected.
 
 - The lead claims queue items before dispatch and releases them after failure or
   timeout. A successful mutation must move the item out of its ready state.
-- One item has one primary owner. Helpers may not spawn children, claim work,
+- One item has one primary owner. The single exception to "no helper-spawned
+  agents" is `triage-assessor`, which the lead or any specialist may spawn for a
+  finding with recorded evidence; it is a leaf and spawns nothing. Otherwise helpers may not spawn children, claim work,
   modify lifecycle state, contact platforms, or submit reports.
 - Recon, validation, chaining, and Web3 specialists return evidence to the lead.
   For each candidate, the lead mediates one sequential contract: technical validation
   by `vulnerability-evaluator`; independent review and canonical drafting by
   `report-writer`; exact-draft `vuln-eval-2` invocation by `vulnerability-evaluator`;
-  final readiness/prediction handoff by `report-writer`. The evaluator owns no prose
+  final readiness/prediction handoff by `report-writer`. A current
+  `triage-assessor` assessment must exist before the writer drafts. The evaluator owns no prose
   draft, the writer owns no missing technical proof, and only the portal core owns
   lifecycle state and authoritative severity.
   This ownership concerns bounty findings, not synthetic/local harness evaluations.

@@ -299,6 +299,14 @@ writes Portal, hunts or contacts targets, authors reports, or replaces Dreamer.
 Unlike `bb-oracle`, which remains a high-stakes escalation for strategic hunt or
 chain-priority decisions, `bb-reasoning` is common decision support. Dispatch via
 `subagent_type=bb-reasoning` and retain all decision and mutation ownership.
+`triage-assessor` is the independent, read-only triage seat for one finding. The
+lead, or any specialist that has recorded evidence, may spawn it directly (the
+one sanctioned specialist-to-agent dispatch; it is a leaf and spawns nothing).
+It returns a Contextual Risk Rating, evidence-derived Severity, and Impact Summary
+as a `TRIAGE-ASSESSMENT v1` finding note. Forward that note ID to `report-writer`:
+the draft cannot be created without a current assessment, and the exact-draft core
+gate rejects a draft that lacks it. It never mutates lifecycle; the `vuln-eval-2`
+core alone decides state and authoritative severity.
 For every candidate validation/report handoff, the lead mediates the sequence:
 `vulnerability-evaluator` returns the four-class validation packet;
 `report-writer` independently reviews it, drafts, and predicts outcomes; the lead
