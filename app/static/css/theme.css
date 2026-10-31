@@ -97,16 +97,7 @@ html[data-theme="light"] .quick-replies button:hover { background: var(--surface
 
 html[data-theme="light"] .finding-meta b,
 html[data-theme="light"] .finding-tags-row > b,
-html[data-theme="light"] .bbsa-preview__header p,
-html[data-theme="light"] .bbsa-field-status { color: var(--muted); }
 html[data-theme="light"] .finding-panel .md-body,
-html[data-theme="light"] .bbsa-field .ql-editor { color: var(--text); }
-html[data-theme="light"] .bbsa-field .ql-editor pre { color: var(--text); background: var(--bg3); }
-html[data-theme="light"] .bbsa-field-empty { color: var(--muted); }
-html[data-theme="light"] .bbsa-field-empty code { color: var(--critical); }
-html[data-theme="light"] .bbsa-field .ql-editor code { color: var(--accent2); }
-html[data-theme="light"] .bbsa-field .ql-editor pre code { color: var(--text); }
-html[data-theme="light"] .bbsa-field .ql-editor blockquote { color: var(--muted); }
 html[data-theme="light"] .writeup-content {
   --wu-accent: var(--accent2);
   --wu-good: #08765c;

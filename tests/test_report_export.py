@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app import create_app, db
 from app.models import Finding, Program
-from app.reports import bugbounty_sa_fields, render_report
+from app.reports import render_report
 
 RICH = """# Demo
 
@@ -157,29 +157,3 @@ class ReportExportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-    def test_bugbounty_sa_program_previews_submission_fields(self):
-        fields = bugbounty_sa_fields("# T\n\n## Summary\n**bold** [x](javascript:alert(1))\n\n## Impact\n| a | b |")
-        assert [f["label"] for f in fields] == ["Summary", "Proof of Concept", "Impact", "Remediation"]
-        assert "<strong>bold</strong>" in fields[0]["html"] and "javascript:" not in fields[0]["html"]
-        assert fields[1]["length"] == 0 and "| a | b |" in fields[2]["html"]
-        with self.app.app_context():
-            program = Program(name="SA", platform="Bugbounty.sa")
-            db.session.add(program)
-            db.session.flush()
-            finding = db.session.get(Finding, self.fid)
-            finding.program_id = program.id
-            finding.description = (
-                "# Report\n\n## Summary\nSummary body.\n\n"
-                "## Proof of Concept\nPreview PoC.\n\n## Impact\nImpact body.\n\n"
-                "## Remediation\nRemediation body."
-            )
-            finding.poc = "standalone-poc-marker"
-            db.session.commit()
-        page = self.client.get(f"/findings/{self.fid}").get_data(as_text=True)
-        assert 'class="bbsa-preview"' in page and "quill.snow.css" in page
-        assert "writeup-section--bbsa" in page
-        assert "Bugbounty.sa submission preview" in page and "Quill HTML" in page
-        assert 'class="admonition warning"' not in page
-        assert "Missing: add" not in page and "Preview PoC." in page
-        assert 'id="raw-poc"' not in page and "standalone-poc-marker" not in page
