@@ -134,3 +134,10 @@
   });
   document.getElementById('copy-share-link').addEventListener('click', (event) => copy(document.getElementById('share-link-url').value, event.currentTarget));
 })();
+
+// Action menu: close after choosing an item or tapping elsewhere.
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('.action-menu[open]').forEach((menu) => {
+    if (!menu.contains(event.target) || event.target.closest('.action-menu__panel a, .action-menu__panel button')) menu.open = false;
+  });
+});

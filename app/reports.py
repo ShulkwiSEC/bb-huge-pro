@@ -4,6 +4,7 @@ Ported from oh-my-ctf's writeup renderer. Findings routinely carry raw XSS
 payloads, so the rendered HTML is sanitized before it reaches any browser.
 """
 
+import re
 from datetime import datetime, timezone
 from html import escape
 
@@ -37,9 +38,16 @@ _EXTENSIONS = [
 _CONFIG = {
     "toc": {"marker": "", "permalink": False},
     "pymdownx.highlight": {
-        "anchor_linenums": True,
         "guess_lang": False,
         "linenums_style": "pymdownx-inline",
+        "pygments_lang_class": True,
+        # Language label above each block, e.g. "HTTP" / "SQL"; the browser adds copy/wrap controls.
+        "auto_title": True,
+        "auto_title_map": {
+            "Http": "HTTP", "Sql": "SQL", "Xml": "XML", "Json": "JSON", "Html": "HTML", "Yaml": "YAML",
+            "Php": "PHP", "Graphql": "GraphQL", "Javascript": "JavaScript", "Typescript": "TypeScript",
+            "Text Only": "Text", "Python 3": "Python", "Shell Session": "Shell", "Bash Session": "Shell",
+        },
     },
     "pymdownx.superfences": {
         "custom_fences": [
@@ -50,6 +58,25 @@ _CONFIG = {
     "pymdownx.blocks.tab": {"alternate_style": True},
     "pymdownx.arithmatex": {"generic": True},
 }
+
+_ALERT_TITLES = {"note": "Note", "tip": "Tip", "important": "Important", "warning": "Warning", "caution": "Caution"}
+_ALERT_CLASS = {"note": "note", "tip": "success", "important": "important", "warning": "warning", "caution": "danger"}
+# GitHub alerts (`> [!NOTE]`) and portable bold-label quotes (`> **Note:** ...`) become callouts;
+# platforms without alert support still show them as ordinary quotes.
+_ALERT_RE = re.compile(
+    r"<blockquote>\s*<p>(?:\[!(?P<gh>NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]|<strong>(?P<bold>Note|Tip|Important|Warning|Caution):?</strong>:?)"
+    r"(?P<rest>.*?)</blockquote>",
+    re.S | re.I,
+)
+
+
+def _alert(match):
+    kind = (match["gh"] or match["bold"]).lower()
+    rest = match["rest"].lstrip()
+    rest = rest[4:] if rest.startswith("</p>") else "<p>" + rest
+    return (f'<div class="admonition {_ALERT_CLASS[kind]}"><p class="admonition-title">{_ALERT_TITLES[kind]}</p>'
+            f'{rest}</div>')
+
 
 _TAGS = {
     "a", "abbr", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div",
@@ -157,6 +184,8 @@ def finding_markdown(finding, generated_at=None) -> str:
 def render_report(source: str) -> str:
     """Render once so the Writeup tab and the HTML export share exact markup."""
     html = markdown.markdown(source or "", extensions=_EXTENSIONS, extension_configs=_CONFIG)
+    # ponytail: non-greedy match stops at the first </blockquote>; nested quotes inside an alert are not supported.
+    html = _ALERT_RE.sub(_alert, html)
     return nh3.clean(
         html,
         tags=_TAGS,

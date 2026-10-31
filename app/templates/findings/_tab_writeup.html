@@ -1,6 +1,7 @@
-<section class="finding-panel is-active" id="tab-writeup" role="tabpanel" aria-labelledby="tab-button-writeup" tabindex="0">
+<section class="finding-panel report-panel is-active" id="tab-writeup" role="tabpanel" aria-labelledby="tab-button-writeup" tabindex="0">
   {% set platform = (finding.program.platform if finding.program else finding.platform)|lower|replace(' ', '') %}
-  <article class="writeup-section{{ ' writeup-section--bbsa' if platform in ('bugbounty.sa', 'bugbountysa') }}">
+  <div class="report-reader"><div class="report-doc">
+  <article class="writeup-section{{ ' writeup-section--bbsa' if platform in ('bugbounty.sa', 'bugbountysa') else ' writeup-section--doc' }}">
     <div class="section-content">
       {% if report_content.description %}<textarea id="raw-description" class="raw-copy-source" readonly>{{ report_content.description }}</textarea>{% if platform in ('bugbounty.sa', 'bugbountysa') %}{% include "findings/_writeup_bugbountysa.html" %}{% else %}<div class="md-body writeup-content">{{ report_content.description|report_md|safe }}</div>{% endif %}{% else %}<div class="empty-state"><strong>No report yet</strong><span>{{ 'Report file is empty or unreadable.' if finding.report_path else 'Add the impact, root cause, and PoC before submission.' }}</span></div>{% endif %}
     </div>
@@ -13,4 +14,5 @@
     </div>
   </article>
   {% endif %}
+  </div><aside class="report-toc" aria-label="Report contents" hidden></aside></div>
 </section>
