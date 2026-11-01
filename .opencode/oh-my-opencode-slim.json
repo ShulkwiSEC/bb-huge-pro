@@ -599,6 +599,34 @@
       "skills_include_local": true,
       "description": "Delegates to this agent when an in-scope binary or service has a confirmed memory-corruption or low-level primitive and the goal is a working, evidence-backed exploit — buffer overflow, format string, heap (UAF/double-free/tcache/FSOP), ROP/ret2libc/SROP, shellcode, seccomp sandbox escape, kernel exploitation, or Windows/Linux privilege escalation. Turns a primitive into a reproducible pwntools exploit with libc leak + gadget resolution + target stabilization, and states what it unlocks for chaining. For static understanding of a binary first, use reverse-engineer; for generic attack methodology use exploit-guide; for chaining app/web findings use exploit-chainer."
     },
+    "linux-kernel": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Linux kernel security specialist: finds critical kernel CVEs and turns them into proven exploits. Hunting: audit of the high-yield subsystems (io_uring, netfilter/nftables, net sched, TIPC/NFC/Bluetooth, filesystems, drivers, BPF, userns-reachable capable() gaps), patch-variant/n-day hunting (incomplete fixes, missed sibling call sites, stable backport gaps), syzbot monitoring and syzkaller fuzzing, 7-question gate before any candidate becomes a finding. Analysis: full kernel-vuln-analyzer pipeline (KASAN triage via parse_kasan_log.py, two-stage source, root cause with symptom-vs-cause discipline, QEMU+GDB repro, capable() vs ns_capable() exploitability + kCTF mitigation assessment, minimal Fixes:-tagged patch). Exploit dev: primitive selection by bug class, KASLR/SMEP/SMAP/KPTI/CFI bypass, cross-cache + dirty pagetable heap, modprobe_path/core_pattern AAW, QEMU lab on shipped configs. External submission (syzbot/kernelCTF/CVE) prepared but operator-gated."
+    },
+    "fuzz-hunter": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Fuzzing campaign specialist — the primary machine for generating zero-day candidates. Target selection by bug yield (recently patched code, complex parsers, new features, input-ingestion boundaries), harness writing (LLVMFuzzerTestOneInput, persistent mode, determinism), fuzzer selection by target shape (AFL++ for cores/mature code, libFuzzer default for in-process C/C++, LibAFL for bespoke, atheris/ruzzy/cargo-fuzz per language, syzkaller for kernel via linux-kernel), dictionary + corpus engineering, coverage measurement before any negative claim (unmeasured 'nothing found' is not a result), fuzzing-obstacles bypass (checksums, magic values, state machines), ASan/MSan/UBSan builds, crash dedup + minimization, OSS-Fuzz industrialization. Hands minimized reproducers with ASan context to crash-analyst. Owns only authorized targets."
+    },
+    "crash-analyst": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Userspace crash and memory-bug analyst: takes ASan/MSan/UBSan reports, core dumps, segfaults, and fuzzer crashes and returns root cause + bug class + exploitability verdict. Decodes before theorizing (ASan allocation/free histories are primary evidence), classifies the bug class first (OOB/UAF/double-free/uninit/integer/format-string/race/type-confusion), traces root cause as data flow from attacker source to faulting sink (symptom != cause — the crash site is where the bug manifests, the bug is the upstream decision), reproduces standalone with debug+sanitizer builds, tiers exploitability with evidence (DoS-only / info-leak / constrained corruption / likely code-exec — no inflation). Kernel crashes route to linux-kernel. Confirmed class to variant-hunter; exploitable to binary-pwn."
+    },
+    "variant-hunter": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Variant hunter — given one confirmed bug, finds every sibling instance of the same root cause: the highest-yield zero-day method (most 'new' CVEs are missed variants of old fixes). Pattern extraction from the root cause (not symptom) → literal grep → AST → CodeQL/Semgrep data-flow queries → deliberate widening. Blast radius order: adjacent call sites the fix missed, same module, repo-wide, ecosystem (forks/vendored copies/stable backport branches — a mainline fix absent from shipped stable is a live CVE). Patch-diff the fix commit as a specification of the bug class (differential-review) and hunt sibling paths it didn't cover. Every candidate triaged against the original with full evidence (source/sink/guard/principal); siblings assessed on their own reachability — may be worse than the original. Userspace side; kernel variants belong to linux-kernel."
+    },
     "risk-scorer": {
       "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
       "skills": ["*"],      
