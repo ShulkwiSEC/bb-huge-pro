@@ -1,308 +1,604 @@
 ---
 name: coverage-analysis
-description: >-
-  Measure and improve test coverage meaningfully. Covers Istanbul/V8/coverage.py
-  configuration, coverage gap analysis by risk, coverage-as-ratchet in CI (never let
-  it decrease), PR coverage diff checks, mutation testing for assertion quality, and
-  distinguishing meaningful from vanity coverage. Use when: "code coverage," "coverage
-  gap," "Istanbul," "coverage threshold," "coverage report," "branch coverage."
-  Not for: writing the tests that raise coverage — use unit-testing; coverage as a
-  tracked KPI trend over time — use qa-metrics.
-  Related: unit-testing, ci-cd-integration, qa-metrics, ai-qa-review.
-license: MIT
-metadata:
-  author: kindlmann
-  version: "2.0"
-  category: metrics
+type: technique
+description: "Measures and interprets what a fuzzing campaign actually reaches, using llvm-cov, lcov, or a fuzzer's own coverage output. Covers baselining a new campaign, reading coverage reports, and turning uncovered regions into harness, seed, or dictionary work. Use when a fuzzer plateaus, when judging whether a harness is effective, after changing a harness, or when asking why some code is never reached."
 ---
 
-<objective>
-A suite at 90% line coverage with assertion-free tests catches zero bugs — line coverage
-proves code ran, not that a regression would be caught. This skill measures the right
-things (branch coverage, mutation score, critical-path coverage), gates them in CI with a
-ratchet so coverage can only go up, and surfaces gaps by risk instead of chasing a vanity
-number. It prevents the classic failure: a green coverage badge over a test suite that
-never asserts anything meaningful, while the payment module sits at 30%.
-</objective>
+# Coverage Analysis
 
-## Quick Route
+Coverage analysis is essential for understanding which parts of your code are exercised during fuzzing. It helps identify fuzzing blockers like magic value checks and tracks the effectiveness of harness improvements over time.
 
-| Situation | Go to |
-|-----------|-------|
-| Pick and configure a coverage provider | Coverage Tools → `references/tool-config.md` |
-| Decide where to write tests next | Gap Analysis |
-| Stop coverage from regressing in CI | Coverage as CI Gate → Ratchet Pattern |
-| Show per-PR coverage to reviewers | Coverage as CI Gate → PR Diff |
-| Tests run code but don't assert | Mutation Testing |
-| Decide what to exclude / what target to set | Meaningful vs Vanity Coverage |
+## Overview
 
----
+Code coverage during fuzzing serves two critical purposes:
 
-## Discovery Questions
+1. **Assessing harness effectiveness**: Understand which parts of your application are actually executed by your fuzzing harnesses
+2. **Tracking fuzzing progress**: Monitor how coverage changes when updating harnesses, fuzzers, or the system under test (SUT)
 
-Check `.agents/qa-project-context.md` first — if it exists, use it and skip anything already answered there. Then:
+Coverage is a proxy for fuzzer capability and performance. While coverage [is not ideal for measuring fuzzer performance](https://arxiv.org/abs/1808.09700) in absolute terms, it reliably indicates whether your harness works effectively in a given setup.
 
-1. **What test runner and coverage tooling is configured?** Check for `vitest.config.*` (coverage block), `jest.config.*` (coverageProvider), `.nycrc`, `c8` in scripts, or `[tool.coverage]` in `pyproject.toml`. The runner decides the install — Vitest pulls `@vitest/coverage-v8`, not c8 (see Coverage Tools).
-2. **What is the current coverage level?** Run the existing coverage command and note line, branch, and function percentages. This is the baseline for the ratchet.
-3. **Is coverage gated in CI?** Check GitHub Actions / GitLab CI for `--coverage`, `coverageThreshold`, `fail_under`, or `--cov-fail-under`. No gate means coverage is decorative.
-4. **What is the target, and who set it?** A target without rationale ("the VP said 80%") leads to gaming. Targets should reflect risk tolerance and codebase maturity, not a round number.
+### Key Concepts
 
----
+| Concept | Description |
+|---------|-------------|
+| **Coverage instrumentation** | Compiler flags that track which code paths are executed |
+| **Corpus coverage** | Coverage achieved by running all test cases in a fuzzing corpus |
+| **Magic value checks** | Hard-to-discover conditional checks that block fuzzer progress |
+| **Coverage-guided fuzzing** | Fuzzing strategy that prioritizes inputs that discover new code paths |
+| **Coverage report** | Visual or textual representation of executed vs. unexecuted code |
 
-## Core Principles
+## When to Apply
 
-**1. Coverage measures breadth, not depth.** A line being executed does not mean it is tested correctly. `expect(true).toBe(true)` executes the function but asserts nothing. Coverage tells you what code ran, not whether the tests would catch a bug — that is what mutation testing measures.
+**Apply this technique when:**
+- Starting a new fuzzing campaign to establish a baseline
+- Fuzzer appears to plateau without finding new paths
+- After harness modifications to verify improvements
+- When migrating between different fuzzers
+- Identifying areas requiring dictionary entries or seed inputs
+- Debugging why certain code paths aren't reached
 
-**2. Branch coverage matters more than line coverage.** A ternary `condition ? a : b` on one line counts as fully covered in line coverage even if only one branch ran. Line coverage does not guarantee branch coverage. Gate on branches, not just lines:
+**Skip this technique when:**
+- Fuzzing campaign is actively finding crashes
+- Coverage infrastructure isn't set up yet
+- Working with extremely large codebases where full coverage reports are impractical
+- Fuzzer's internal coverage metrics are sufficient for your needs
 
-```typescript
-function discount(price: number, isPremium: boolean): number {
-  return isPremium ? price * 0.8 : price;
+## Quick Reference
+
+| Task | Command/Pattern |
+|------|-----------------|
+| LLVM coverage instrumentation (C/C++) | `-fprofile-instr-generate -fcoverage-mapping` |
+| GCC coverage instrumentation | `-ftest-coverage -fprofile-arcs` |
+| cargo-fuzz coverage (Rust) | `cargo +nightly fuzz coverage <target>` |
+| Generate LLVM profile data | `llvm-profdata merge -sparse file.profraw -o file.profdata` |
+| LLVM coverage report | `llvm-cov report ./binary -instr-profile=file.profdata` |
+| LLVM HTML report | `llvm-cov show ./binary -instr-profile=file.profdata -format=html -output-dir html/` |
+| gcovr HTML report | `gcovr --html-details -o coverage.html` |
+
+## Ideal Coverage Workflow
+
+The following workflow represents best practices for integrating coverage analysis into your fuzzing campaigns:
+
+```
+[Fuzzing Campaign]
+       |
+       v
+[Generate Corpus]
+       |
+       v
+[Coverage Analysis]
+       |
+       +---> Coverage Increased? --> Continue fuzzing with larger corpus
+       |
+       +---> Coverage Decreased? --> Fix harness or investigate SUT changes
+       |
+       +---> Coverage Plateaued? --> Add dictionary entries or seed inputs
+```
+
+**Key principle**: Use the corpus generated *after* each fuzzing campaign to calculate coverage, rather than real-time fuzzer statistics. This approach provides reproducible, comparable measurements across different fuzzing tools.
+
+## Step-by-Step
+
+### Step 1: Build with Coverage Instrumentation
+
+Choose your instrumentation method based on toolchain:
+
+**LLVM/Clang (C/C++):**
+```bash
+clang++ -fprofile-instr-generate -fcoverage-mapping \
+  -O2 -DNO_MAIN \
+  main.cc harness.cc execute-rt.cc -o fuzz_exec
+```
+
+**GCC (C/C++):**
+```bash
+g++ -ftest-coverage -fprofile-arcs \
+  -O2 -DNO_MAIN \
+  main.cc harness.cc execute-rt.cc -o fuzz_exec_gcov
+```
+
+**Rust:**
+```bash
+rustup toolchain install nightly --component llvm-tools-preview
+cargo +nightly fuzz coverage fuzz_target_1
+```
+
+### Step 2: Create Execution Runtime (C/C++ only)
+
+For C/C++ projects, create a runtime that executes your corpus:
+
+```cpp
+// execute-rt.cc
+#include <stdio.h>
+#include <stdlib.h>
+#include <dirent.h>
+#include <stdint.h>
+
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+
+void load_file_and_test(const char *filename) {
+    FILE *file = fopen(filename, "rb");
+    if (file == NULL) {
+        printf("Failed to open file: %s\n", filename);
+        return;
+    }
+
+    fseek(file, 0, SEEK_END);
+    long filesize = ftell(file);
+    rewind(file);
+
+    uint8_t *buffer = (uint8_t*) malloc(filesize);
+    if (buffer == NULL) {
+        printf("Failed to allocate memory for file: %s\n", filename);
+        fclose(file);
+        return;
+    }
+
+    long read_size = (long) fread(buffer, 1, filesize, file);
+    if (read_size != filesize) {
+        printf("Failed to read file: %s\n", filename);
+        free(buffer);
+        fclose(file);
+        return;
+    }
+
+    LLVMFuzzerTestOneInput(buffer, filesize);
+
+    free(buffer);
+    fclose(file);
 }
 
-// Line coverage: 100% (the line executed). Branch coverage: 50% (only the true branch ran).
-expect(discount(100, true)).toBe(80);
+int main(int argc, char **argv) {
+    if (argc != 2) {
+        printf("Usage: %s <directory>\n", argv[0]);
+        return 1;
+    }
 
-// Fix — assert BOTH paths so branch coverage reaches 100%:
-expect(discount(100, true)).toBe(80);
-expect(discount(100, false)).toBe(100);
+    DIR *dir = opendir(argv[1]);
+    if (dir == NULL) {
+        printf("Failed to open directory: %s\n", argv[1]);
+        return 1;
+    }
+
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG) {
+            char filepath[1024];
+            snprintf(filepath, sizeof(filepath), "%s/%s", argv[1], entry->d_name);
+            load_file_and_test(filepath);
+        }
+    }
+
+    closedir(dir);
+    return 0;
+}
 ```
 
-**3. Ratchet pattern: never decrease, only increase.** Record current coverage as the minimum threshold. Every PR must meet or exceed it. Coverage climbs over time without forcing an artificial target up front.
+### Step 3: Execute on Corpus
 
-**4. Focus on gaps by risk, not on the number.** A project at 85% is not automatically "better" than one at 75%. What matters is whether the untested slice contains payment, auth, or data-integrity logic. Analyze gaps by risk.
+**LLVM (C/C++):**
+```bash
+LLVM_PROFILE_FILE=fuzz.profraw ./fuzz_exec corpus/
+```
 
-**5. New code has a higher bar than legacy code.** Require 90%+ on new code in PRs even if the project sits at 65%. This stops coverage decay without demanding a rewrite of legacy code.
+**GCC (C/C++):**
+```bash
+./fuzz_exec_gcov corpus/
+```
 
----
+**Rust:**
+Coverage data is automatically generated when running `cargo fuzz coverage`.
 
-## Coverage Tools
+### Step 4: Process Coverage Data
 
-Pick the provider by **test runner first**, then by how cleanly it maps to your build output.
+**LLVM:**
+```bash
+# Merge raw profile data
+llvm-profdata merge -sparse fuzz.profraw -o fuzz.profdata
 
-| Runner / context | Install | Provider |
-|---|---|---|
-| **Vitest** | `@vitest/coverage-v8` (default) or `@vitest/coverage-istanbul` | `coverage.provider: 'v8'` / `'istanbul'` |
-| **Jest** | bundled (`coverageProvider: 'v8'` or `'babel'`) | V8 or Istanbul/babel |
-| **Non-Vitest Node** (`node:test`, plain mocha) | `c8` CLI | V8 via `c8 <command>` |
-| **Legacy Istanbul CLI** | `nyc` | Istanbul instrumentation |
-| **Python** | `pytest-cov` (wraps coverage.py) | coverage.py |
+# Generate text report
+llvm-cov report ./fuzz_exec \
+  -instr-profile=fuzz.profdata \
+  -ignore-filename-regex='harness.cc|execute-rt.cc'
 
-Two engines underneath:
+# Generate HTML report
+llvm-cov show ./fuzz_exec \
+  -instr-profile=fuzz.profdata \
+  -ignore-filename-regex='harness.cc|execute-rt.cc' \
+  -format=html -output-dir fuzz_html/
+```
 
-- **V8 coverage** — built into the V8 engine, so it does not instrument source: faster, no Babel transform. For Vitest, install `@vitest/coverage-v8` (NOT `c8` — that is the standalone CLI for non-Vitest runners). For a plain `node:test` or mocha project, `c8` is the CLI wrapper around the same V8 data. Default for new Node/Vitest projects.
-- **Istanbul** — instruments source code; slower but maps more reliably through transpilers and bundlers. Switch to it (`@vitest/coverage-istanbul`, or `nyc`) when V8 maps poorly. **Symptom that V8 maps poorly:** reported uncovered lines land on blank lines, closing braces, or decorators, or whole covered functions show as red — that means the source map is misattributing lines (common with certain TS bundlers / SWC configs). When you see that, flip to the Istanbul provider.
+**GCC with gcovr:**
+```bash
+# Install gcovr (uv manages the isolated environment)
+uv tool install gcovr
+export PATH="$HOME/.local/bin:$PATH"   # uv's tool bin, if not already present
 
-> **Node baseline:** `c8` 11.x and `nyc` 18.x are current. c8 11 still supports Node >=12; nyc 18 requires **Node 20 || >= 22**. If you must stay on Node 18, pin `nyc@^17` (c8 11 runs fine on Node 18). New projects should standardize on Node 20+.
+# Generate report
+gcovr --gcov-executable "llvm-cov gcov" \
+  --exclude harness.cc --exclude execute-rt.cc \
+  --root . --html-details -o coverage.html
+```
 
-See `references/tool-config.md` for the full provider configs (Vitest `coverage` block, `.nycrc.json`, Jest `coverageThreshold`, `pyproject.toml` / `.coveragerc.toml`), install commands, and run invocations.
+**Rust:**
+```bash
+# Install required tools
+cargo install cargo-binutils rustfilt
 
-### Merging coverage across test types
+# Create HTML generation script
+cat <<'EOF' > ./generate_html
+#!/bin/sh
+if [ $# -lt 1 ]; then
+    echo "Error: Name of fuzz target is required."
+    echo "Usage: $0 fuzz_target [sources...]"
+    exit 1
+fi
+FUZZ_TARGET="$1"
+shift
+SRC_FILTER="$@"
+TARGET=$(rustc -vV | sed -n 's|host: ||p')
+cargo +nightly cov -- show -Xdemangler=rustfilt \
+  "target/$TARGET/coverage/$TARGET/release/$FUZZ_TARGET" \
+  -instr-profile="fuzz/coverage/$FUZZ_TARGET/coverage.profdata" \
+  -show-line-counts-or-regions -show-instantiations \
+  -format=html -o fuzz_html/ $SRC_FILTER
+EOF
+chmod +x ./generate_html
 
-Unit, integration, and E2E runs each produce partial coverage. Combine them so a line covered only by an integration test isn't reported as a gap:
+# Generate HTML report
+./generate_html fuzz_target_1 src/lib.rs
+```
 
-- **Vitest** — run as multiple projects/configs and let Vitest merge, or merge `coverage-final.json` outputs.
-- **nyc** — `nyc merge .nyc_output merged.json && nyc report -t merged` combines `.json` files from separate runs.
-- **coverage.py** — `coverage combine` after running each suite with `coverage run -p`.
+### Step 5: Analyze Results
 
-Merge first, gate on the merged total. Don't gate each suite's coverage in isolation.
+Review the coverage report to identify:
 
-### Coverage Report Types
+- **Uncovered code blocks**: Areas that may need better seed inputs or dictionary entries
+- **Magic value checks**: Conditional statements with hardcoded values that block progress
+- **Dead code**: Functions that may not be reachable through your harness
+- **Coverage changes**: Compare against baseline to track improvements or regressions
 
-| Reporter | Output | Use Case |
-|----------|--------|----------|
-| `text` | Terminal table | Quick local check |
-| `html` | Interactive HTML | Detailed local analysis, clicking through files |
-| `lcov` | `lcov.info` file | SonarQube, Codecov, Coveralls integration |
-| `json-summary` | `coverage-summary.json` | CI scripts, PR comments, dashboard metrics |
-| `cobertura` | `cobertura-coverage.xml` | GitLab CI coverage visualization |
+## Common Patterns
 
----
+### Pattern: Identifying Magic Values
 
-## Gap Analysis
+**Problem**: Fuzzer cannot discover paths guarded by magic value checks.
 
-Coverage reports show which lines and branches did not run. Not all gaps are equal — prioritize by risk.
+**Coverage reveals:**
+```cpp
+// Coverage shows this block is never executed
+if (buf == 0x7F454C46) {  // ELF magic number
+    // start parsing buf
+}
+```
 
-**Step 1: Generate the report.**
+**Solution**: Add magic values to dictionary file:
+```
+# magic.dict
+"\x7F\x45\x4C\x46"
+```
+
+### Pattern: Handling Crashing Inputs
+
+**Problem**: Coverage generation fails when corpus contains crashing inputs.
+
+**Before:**
+```bash
+./fuzz_exec corpus/  # Crashes on bad input, no coverage generated
+```
+
+**After:**
+```cpp
+// Fork before executing to isolate crashes
+int main(int argc, char **argv) {
+    // ... directory opening code ...
+
+    while ((entry = readdir(dir)) != NULL) {
+        if (entry->d_type == DT_REG) {
+            pid_t pid = fork();
+            if (pid == 0) {
+                // Child process - crash won't affect parent
+                char filepath[1024];
+                snprintf(filepath, sizeof(filepath), "%s/%s", argv[1], entry->d_name);
+                load_file_and_test(filepath);
+                exit(0);
+            } else {
+                // Parent waits for child
+                waitpid(pid, NULL, 0);
+            }
+        }
+    }
+}
+```
+
+### Pattern: CMake Integration
+
+**Use Case**: Adding coverage builds to CMake projects.
+
+```cmake
+project(FuzzingProject)
+cmake_minimum_required(VERSION 3.0)
+
+# Main binary
+add_executable(program main.cc)
+
+# Fuzzing binary
+add_executable(fuzz main.cc harness.cc)
+target_compile_definitions(fuzz PRIVATE NO_MAIN=1)
+target_compile_options(fuzz PRIVATE -g -O2 -fsanitize=fuzzer)
+target_link_libraries(fuzz -fsanitize=fuzzer)
+
+# Coverage execution binary
+add_executable(fuzz_exec main.cc harness.cc execute-rt.cc)
+target_compile_definitions(fuzz_exec PRIVATE NO_MAIN)
+target_compile_options(fuzz_exec PRIVATE -O2 -fprofile-instr-generate -fcoverage-mapping)
+target_link_libraries(fuzz_exec -fprofile-instr-generate)
+```
+
+Build:
+```bash
+cmake -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ .
+cmake --build . --target fuzz_exec
+```
+
+## Advanced Usage
+
+### Tips and Tricks
+
+| Tip | Why It Helps |
+|-----|--------------|
+| Use LLVM 18+ with `-show-directory-coverage` | Organizes large reports by directory structure instead of flat file list |
+| Export to lcov format for better HTML | `llvm-cov export -format=lcov` + `genhtml` provides cleaner per-file reports |
+| Compare coverage across campaigns | Store `.profdata` files with timestamps to track progress over time |
+| Filter harness code from reports | Use `-ignore-filename-regex` to focus on SUT coverage only |
+| Automate coverage in CI/CD | Generate coverage reports automatically after scheduled fuzzing runs |
+| Use gcovr 5.1+ for Clang 14+ | Older gcovr versions have compatibility issues with recent LLVM |
+
+### Incremental Coverage Updates
+
+GCC's gcov instrumentation incrementally updates `.gcda` files across multiple runs. This is useful for tracking coverage as you add test cases:
 
 ```bash
-npm run test:coverage
-# Open coverage/index.html in a browser
+# First run
+./fuzz_exec_gcov corpus_batch_1/
+gcovr --html coverage_v1.html
+
+# Second run (adds to existing coverage)
+./fuzz_exec_gcov corpus_batch_2/
+gcovr --html coverage_v2.html
+
+# Start fresh
+gcovr --delete  # Remove .gcda files
+./fuzz_exec_gcov corpus/
 ```
 
-**Step 2: Sort files by uncovered lines.** Parse `coverage-summary.json`, sort files by `(total - covered)` descending, focus on the top 20. A small script that reads the JSON summary and outputs file / line% / branch% / uncovered-count makes this repeatable.
+### Handling Large Codebases
 
-**Step 3: Map gaps to risk.**
+For projects with hundreds of source files:
 
-| Gap Location | Risk Level | Action |
-|-------------|-----------|--------|
-| Payment processing | Critical | Write tests immediately |
-| Auth/permissions | Critical | Write tests immediately |
-| Data validation | High | Add to next sprint |
-| Error handling paths | High | Add to next sprint |
-| Utility functions | Medium | Cover when modifying |
-| UI formatting | Low | Skip unless regression-prone |
-| Generated code | None | Exclude from coverage |
+1. **Filter by prefix**: Only generate reports for relevant directories
+   ```bash
+   llvm-cov show ./fuzz_exec -instr-profile=fuzz.profdata /path/to/src/
+   ```
 
-Include branch coverage in the sort, not just lines — a file at 100% line / 50% branch hides untested paths a line-only sort would rank as "done."
+2. **Use directory coverage**: Group by directory to reduce clutter (LLVM 18+)
+   ```bash
+   llvm-cov show -show-directory-coverage -format=html -output-dir html/
+   ```
 
----
+3. **Generate JSON for programmatic analysis**:
+   ```bash
+   llvm-cov export -format=lcov > coverage.json
+   ```
 
-## Coverage as CI Gate
+### Differential Coverage
 
-### Threshold Configuration
+Compare coverage between two fuzzing campaigns:
 
-Set a **global threshold** as the project minimum, then layer **per-directory thresholds** stricter for critical code (payments, auth) than for utilities. Vitest uses glob keys under `thresholds` (e.g. `"src/payments/**": { lines: 95, branches: 90 }`); Jest uses path keys under `coverageThreshold`. Both support per-path overrides.
+```bash
+# Campaign 1
+LLVM_PROFILE_FILE=campaign1.profraw ./fuzz_exec corpus1/
+llvm-profdata merge -sparse campaign1.profraw -o campaign1.profdata
 
-See `references/ci-gating.md` for the global, per-directory, and Jest per-file threshold config.
+# Campaign 2
+LLVM_PROFILE_FILE=campaign2.profraw ./fuzz_exec corpus2/
+llvm-profdata merge -sparse campaign2.profraw -o campaign2.profdata
 
-### Ratchet Pattern
-
-Never let coverage decrease. Record the current level as the minimum and floor it upward when coverage improves. A ratchet script reads `coverage-summary.json`, compares each metric against a committed `.coverage-ratchet.json`, fails the build on any regression, and updates the baseline when coverage improves.
-
-Commit `.coverage-ratchet.json` (e.g. `{ "lines": 82, "branches": 78, ... }`). In CI, run the ratchet script after tests. On main-branch merges, auto-commit the updated ratchet file if coverage improved.
-
-See `references/ci-gating.md` for the full `coverage-ratchet.ts` script.
-
-### PR Diff Coverage Gate
-
-Require new code in a PR to meet a higher threshold (e.g. 90%) than the project baseline. In CI, use `git diff --name-only origin/main...HEAD` to identify changed files, then check their coverage from `coverage-summary.json`. Fail the pipeline if changed-file coverage falls below the threshold. This stops decay without rewriting legacy code.
-
-Surface the diff to reviewers with `davelosert/vitest-coverage-report-action@v2` (reads the JSON summary) or `marocchino/sticky-pull-request-comment@v2` with a script that filters to changed files. See `references/ci-gating.md` for the full PR workflow.
-
-**Hosted alternatives:** **Codecov**, **Coveralls**, and **Trunk Coverage** ship first-class differential PR coverage with merge-blocking gates and inline annotations. Most teams prefer these over hand-rolled diff scripts — pick one if you don't already have a coverage host. Codecov + GitHub: `codecov/codecov-action@v5` reads `lcov.info` and posts a PR diff comment automatically.
-
----
-
-## Mutation Testing
-
-Mutation testing measures *assertion quality*, not just code execution. It mutates your source (flips a `>` to `>=`, deletes a line) and checks whether a test fails. A surviving mutant means a real bug your tests would miss. With **Stryker JS v9.6+** and **Vitest 4.1+** the cost is low enough to run on PR-changed files; **mutmut 3.x** covers Python.
-
-### Targeting
-
-Mutation testing is expensive on whole codebases — run it **incrementally**. Stryker's `incremental: true` (JSON cache) plus `--mutate` scoped to the git diff re-mutates only touched files; mutmut similarly mutates per path. Restrict to:
-
-- Pure business logic (validators, calculators, transformers)
-- Critical paths (payment, auth, data integrity)
-- Code with high line coverage but suspect assertions (branch coverage > 90% but few assertion variants)
-
-Skip UI rendering, glue code, and generated code.
-
-See `references/mutation-testing.md` for the Stryker config (`stryker.config.json`, incremental, run on changed files only) and the mutmut invocation.
-
-### Reading the score
-
-A mutation score of 80% means 80% of injected bugs were caught. Lower than your coverage % is normal — many mutants land in untested branches the coverage report already flagged. The interesting signal is **high coverage + low mutation score**: code executes but assertions don't constrain it.
-
----
-
-## Meaningful vs Vanity Coverage
-
-### Why 100% Coverage Is Usually Wrong
-
-100% requires testing every branch of every line, including:
-- Error handling for impossible states
-- Default cases in exhaustive switches
-- Framework lifecycle methods never called directly
-- Defensive checks against corrupted data
-
-Tests written to hit 100% are often trivial, brittle, and catch no real bugs.
-
-### Diminishing Returns
-
-| Coverage Range | Value | Effort |
-|---------------|-------|--------|
-| 0% to 60% | High — main paths, obvious regressions | Low |
-| 60% to 80% | Medium — error paths, edge cases | Medium |
-| 80% to 90% | Lower — unusual combinations, defensive code | High |
-| 90% to 100% | Minimal — unreachable code, framework internals | Very high |
-
-The sweet spot is **75–85%** for most projects. Critical paths (payments, auth) aim higher (**90%+**). Set the global threshold in the sweet spot and per-directory thresholds at 90%+ for payment/auth.
-
-### What NOT to Cover
-
-Exclude these — they inflate the denominator without adding value. Document each exclusion's justification in a CONTRIBUTING/coverage note so the exclude list can't quietly hide real gaps.
-
-```typescript
-// vitest.config.ts / jest.config.js — exclude patterns
-exclude: [
-  "**/*.d.ts",              // Type definitions
-  "**/index.ts",            // Barrel exports (re-exports only)
-  "**/*.stories.{ts,tsx}",  // Storybook stories
-  "**/generated/**",        // Auto-generated code (GraphQL, Prisma)
-  "**/migrations/**",       // Database migrations
-  "**/__mocks__/**",        // Test mocks
-  "**/types/**",            // Type-only modules
-]
+# Compare
+llvm-cov show ./fuzz_exec \
+  -instr-profile=campaign2.profdata \
+  -instr-profile=campaign1.profdata \
+  -show-line-counts-or-regions
 ```
-
-### Quality Indicators Beyond Percentage
-
-| Indicator | What It Measures | How to Get It |
-|-----------|-----------------|---------------|
-| **Mutation score** | Would tests catch a real bug? | Stryker / mutmut |
-| **Branch coverage** | Are all conditional paths tested? | V8/Istanbul with branch reporting |
-| **Critical path coverage** | Are payment/auth/data flows fully covered? | Per-directory thresholds |
-| **Defect escape rate** | Do production bugs occur in tested code? | Post-incident analysis |
-| **Coverage delta** | Is coverage improving or declining? | Ratchet pattern tracking |
-
----
 
 ## Anti-Patterns
 
-### 1. Treating coverage as proof of quality
-"We have 90% coverage so we're well-tested" is dangerous. Coverage says code executed, not that behavior was verified. **Fix:** pair the percentage with a mutation score on critical modules; a test with no assertions should drop the mutation score even at 100% line coverage.
+| Anti-Pattern | Problem | Correct Approach |
+|--------------|---------|------------------|
+| Using fuzzer-reported coverage for comparisons | Different fuzzers calculate coverage differently, making cross-tool comparison meaningless | Use dedicated coverage tools (llvm-cov, gcovr) for reproducible measurements |
+| Generating coverage with optimizations | `-O3` optimizations can eliminate code, making coverage misleading | Use `-O2` or `-O0` for coverage builds |
+| Not filtering harness code | Harness coverage inflates numbers and obscures SUT coverage | Use `-ignore-filename-regex` or `--exclude` to filter harness files |
+| Mixing LLVM and GCC instrumentation | Incompatible formats cause parsing failures | Stick to one toolchain for coverage builds |
+| Ignoring crashing inputs | Crashes prevent coverage generation, hiding real coverage data | Fix crashes first, or use process forking to isolate them |
+| Not tracking coverage over time | One-time coverage checks miss regressions and improvements | Store coverage data with timestamps and track trends |
 
-### 2. Excluding files to inflate numbers
-Adding hard-to-test files (error handlers, integration modules) to the exclude list hides the most important gaps. **Fix:** only exclude genuinely untestable code — generated files, type definitions, barrel exports — and justify each exclusion in writing.
+## Tool-Specific Guidance
 
-### 3. Writing trivial tests to hit targets
-`it("should exist", () => expect(MyClass).toBeDefined())` adds coverage without value. **Fix:** every test verifies a behavior that, if broken, affects users; mutation testing flags these no-op tests.
+### libFuzzer
 
-### 4. Global threshold without per-module analysis
-An 80% global threshold passes even if payments sits at 30%, as long as utilities inflate the average. **Fix:** per-directory thresholds at 90%+ for payment/auth.
+libFuzzer uses LLVM's SanitizerCoverage by default for guiding fuzzing, but you need separate instrumentation for generating reports.
 
-### 5. Coverage threshold set once, never adjusted
-A team stuck at 78% for six months isn't improving. **Fix:** the ratchet floors upward automatically; review it quarterly and investigate stagnation.
+**Build for coverage:**
+```bash
+clang++ -fprofile-instr-generate -fcoverage-mapping \
+  -O2 -DNO_MAIN \
+  main.cc harness.cc execute-rt.cc -o fuzz_exec
+```
 
-### 6. Ignoring branch coverage
-Line coverage reports 100% on `const r = cond ? a : b` even if one branch never runs. **Fix:** always report and gate on `branches` alongside `lines`.
+**Execute corpus and generate report:**
+```bash
+LLVM_PROFILE_FILE=fuzz.profraw ./fuzz_exec corpus/
+llvm-profdata merge -sparse fuzz.profraw -o fuzz.profdata
+llvm-cov show ./fuzz_exec -instr-profile=fuzz.profdata -format=html -output-dir html/
+```
 
-### 7. Coverage from E2E tests only
-A single E2E test touches 60% of the codebase without testing any edge case — broad and shallow. **Fix:** measure unit/integration coverage separately from E2E and gate on the unit/integration total; E2E coverage is a bonus signal, not the gate.
+**Integration tips:**
+- Don't use `-fsanitize=fuzzer` for coverage builds (it conflicts with profile instrumentation)
+- Reuse the same harness function (`LLVMFuzzerTestOneInput`) with a different main function
+- Use the `-ignore-filename-regex` flag to exclude harness code from coverage reports
+- Consider using llvm-cov's `-show-instantiation` flag for template-heavy C++ code
 
----
+### AFL++
 
-## Verification
+AFL++ provides its own coverage feedback mechanism, but for detailed reports use standard LLVM/GCC tools.
 
-Prove the gate actually fails on regression — a green build with no enforcement is worthless.
+**Build for coverage with LLVM:**
+```bash
+clang++ -fprofile-instr-generate -fcoverage-mapping \
+  -O2 main.cc harness.cc execute-rt.cc -o fuzz_exec
+```
 
-1. **Threshold fires:** temporarily lower one committed metric below current (or delete one passing test), run `npm run test:coverage` (or `pytest --cov=src --cov-fail-under=80`), and confirm a **non-zero exit code**. Restore afterward.
-2. **Ratchet fires:** with `.coverage-ratchet.json` committed, drop a test so coverage regresses, run the ratchet script, and confirm it prints `FAIL: ... coverage dropped` and exits 1.
-3. **Branch gate is on:** confirm the report shows a `branches` column and that `branches` appears in the threshold config — not just `lines`.
-4. **PR diff renders:** open a draft PR touching one source file and confirm the coverage-diff comment posts with the changed file's numbers.
+**Build for coverage with GCC:**
+```bash
+AFL_USE_ASAN=0 afl-gcc -ftest-coverage -fprofile-arcs \
+  main.cc harness.cc execute-rt.cc -o fuzz_exec_gcov
+```
 
-If step 1 exits 0 after you lowered coverage, the gate is not wired — fix that before claiming Done.
+**Execute and generate report:**
+```bash
+# LLVM approach
+LLVM_PROFILE_FILE=fuzz.profraw ./fuzz_exec afl_output/queue/
+llvm-profdata merge -sparse fuzz.profraw -o fuzz.profdata
+llvm-cov report ./fuzz_exec -instr-profile=fuzz.profdata
 
----
+# GCC approach
+./fuzz_exec_gcov afl_output/queue/
+gcovr --html-details -o coverage.html
+```
 
-## Done When
+**Integration tips:**
+- Don't use AFL++'s instrumentation (`afl-clang-fast`) for coverage builds
+- Use standard compilers with coverage flags instead
+- AFL++'s `queue/` directory contains your corpus
+- AFL++'s built-in coverage statistics are useful for real-time monitoring but not for detailed analysis
 
-- Coverage runs automatically in CI on every push (no manual step to generate the report).
-- Coverage threshold is enforced in CI: the build exits non-zero when line **or branch** coverage drops below the defined minimum (verified per Verification step 1).
-- Coverage report is published as a CI artifact (HTML + `json-summary`) and a per-PR coverage delta posts to PR comments.
-- The coverage config contains an exclude list and per-directory thresholds (90%+ for payments/auth), and a CONTRIBUTING/coverage doc lists each exclusion's justification.
-- Ratchet is wired: `.coverage-ratchet.json` is committed, the ratchet script runs in CI, and the build fails on regression from the recorded baseline (verified per Verification step 2).
+### cargo-fuzz (Rust)
 
-## Reference Files (in `references/`)
+cargo-fuzz provides built-in coverage generation using LLVM tools.
 
-- **tool-config.md** — Full provider configs for Vitest (`@vitest/coverage-v8` / `-istanbul`), the c8 CLI for non-Vitest runners, nyc, Jest, and coverage.py, with install and run commands.
-- **ci-gating.md** — PR coverage-diff workflow, global/per-directory/per-file thresholds, and the `coverage-ratchet.ts` script.
-- **mutation-testing.md** — Stryker (`stryker.config.json`, incremental) and mutmut configuration for measuring assertion quality.
+**Install prerequisites:**
+```bash
+rustup toolchain install nightly --component llvm-tools-preview
+cargo install cargo-binutils rustfilt
+```
+
+**Generate coverage data:**
+```bash
+cargo +nightly fuzz coverage fuzz_target_1
+```
+
+**Create HTML report script:**
+```bash
+cat <<'EOF' > ./generate_html
+#!/bin/sh
+FUZZ_TARGET="$1"
+shift
+SRC_FILTER="$@"
+TARGET=$(rustc -vV | sed -n 's|host: ||p')
+cargo +nightly cov -- show -Xdemangler=rustfilt \
+  "target/$TARGET/coverage/$TARGET/release/$FUZZ_TARGET" \
+  -instr-profile="fuzz/coverage/$FUZZ_TARGET/coverage.profdata" \
+  -show-line-counts-or-regions -show-instantiations \
+  -format=html -o fuzz_html/ $SRC_FILTER
+EOF
+chmod +x ./generate_html
+```
+
+**Generate report:**
+```bash
+./generate_html fuzz_target_1 src/lib.rs
+```
+
+**Integration tips:**
+- Always use the nightly toolchain for coverage
+- The `-Xdemangler=rustfilt` flag makes function names readable
+- Filter by source files (e.g., `src/lib.rs`) to focus on crate code
+- Use `-show-line-counts-or-regions` and `-show-instantiations` for better Rust-specific output
+- Corpus is located in `fuzz/corpus/<target>/`
+
+### honggfuzz
+
+honggfuzz works with standard LLVM/GCC coverage instrumentation.
+
+**Build for coverage:**
+```bash
+# Use standard compiler, not honggfuzz compiler
+clang -fprofile-instr-generate -fcoverage-mapping \
+  -O2 harness.c execute-rt.c -o fuzz_exec
+```
+
+**Execute corpus:**
+```bash
+LLVM_PROFILE_FILE=fuzz.profraw ./fuzz_exec honggfuzz_workspace/
+```
+
+**Integration tips:**
+- Don't use `hfuzz-clang` for coverage builds
+- honggfuzz corpus is typically in a workspace directory
+- Use the same LLVM workflow as libFuzzer
+
+## Troubleshooting
+
+| Issue | Cause | Solution |
+|-------|-------|----------|
+| `error: no profile data available` | Profile wasn't generated or wrong path | Verify `LLVM_PROFILE_FILE` was set and `.profraw` file exists |
+| `Failed to load coverage` | Mismatch between binary and profile data | Rebuild binary with same flags used during execution |
+| Coverage reports show 0% | Wrong binary used for report generation | Use the instrumented binary, not the fuzzing binary |
+| `no_working_dir_found` error (gcovr) | `.gcda` files in unexpected location | Add `--gcov-ignore-errors=no_working_dir_found` flag |
+| Crashes prevent coverage generation | Corpus contains crashing inputs | Filter crashes or use forking approach to isolate failures |
+| Coverage decreases after harness change | Harness now skips certain code paths | Review harness logic; may need to support more input formats |
+| HTML report is flat file list | Using older LLVM version | Upgrade to LLVM 18+ and use `-show-directory-coverage` |
+| `incompatible instrumentation` | Mixing LLVM and GCC coverage | Rebuild everything with same toolchain |
 
 ## Related Skills
 
-- **unit-testing** — Writing the tests that raise coverage: mocking strategies, framework-specific config, and Vitest `coverage.changed` for changed-files-only coverage in CI. Go there to author tests; this skill measures and gates them.
-- **ci-cd-integration** — Pipeline wiring for coverage gates, artifact storage, and PR comments.
-- **qa-metrics** — Coverage as a tracked KPI trend over time alongside mutation score and defect escape rate. Go there for dashboards and trends; this skill is per-repo configuration and gating.
-- **ai-qa-review** — AI-assisted identification of undertested paths and Vitest browser mode for component coverage parity.
+### Tools That Use This Technique
+
+| Skill | How It Applies |
+|-------|----------------|
+| **libfuzzer** | Uses SanitizerCoverage for feedback; coverage analysis evaluates harness effectiveness |
+| **aflpp** | Uses edge coverage for feedback; detailed analysis requires separate instrumentation |
+| **cargo-fuzz** | Built-in `cargo fuzz coverage` command for Rust projects |
+| **honggfuzz** | Uses edge coverage; analyze with standard LLVM/GCC tools |
+
+### Related Techniques
+
+| Skill | Relationship |
+|-------|--------------|
+| **fuzz-harness-writing** | Coverage reveals which code paths harness reaches; guides harness improvements |
+| **fuzzing-dictionaries** | Coverage identifies magic value checks that need dictionary entries |
+| **corpus-management** | Coverage analysis helps curate corpora by identifying redundant test cases |
+| **sanitizers** | Coverage helps verify sanitizer-instrumented code is actually executed |
+
+## Resources
+
+### Key External Resources
+
+**[LLVM Source-Based Code Coverage](https://clang.llvm.org/docs/SourceBasedCodeCoverage.html)**
+Comprehensive guide to LLVM's profile instrumentation, including advanced features like branch coverage, region coverage, and integration with existing build systems. Covers compiler flags, runtime behavior, and profile data formats.
+
+**[llvm-cov Command Guide](https://llvm.org/docs/CommandGuide/llvm-cov.html)**
+Detailed CLI reference for llvm-cov commands including `show`, `report`, and `export`. Documents all filtering options, output formats, and integration with llvm-profdata.
+
+**[gcovr Documentation](https://gcovr.com/)**
+Complete guide to gcovr tool for generating coverage reports from gcov data. Covers HTML themes, filtering options, multi-directory projects, and CI/CD integration patterns.
+
+**[SanitizerCoverage Documentation](https://clang.llvm.org/docs/SanitizerCoverage.html)**
+Low-level documentation for LLVM's SanitizerCoverage instrumentation. Explains inline 8-bit counters, PC tables, and how fuzzers use coverage feedback for guidance.
+
+**[On the Evaluation of Fuzzer Performance](https://arxiv.org/abs/1808.09700)**
+Research paper examining limitations of coverage as a fuzzing performance metric. Argues for more nuanced evaluation methods beyond simple code coverage percentages.
+
+### Video Resources
+
+Not applicable - coverage analysis is primarily a tooling and workflow topic best learned through documentation and hands-on practice.
