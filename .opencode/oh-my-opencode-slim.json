@@ -745,6 +745,13 @@
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "XXE specialist (H1 #63). Use for testing XML parsing endpoints, file upload processors, SOAP services, SVG handlers, and any feature accepting XML input."
+    },
+    "vulnerability-evaluator": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],      
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Validates bug-bounty candidates against program rules and real security controls, produces calibrated technical classifications, records immutable TestRuns, and invokes the authoritative vuln-eval-2 core."
     }
 
   }
