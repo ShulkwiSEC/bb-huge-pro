@@ -136,6 +136,11 @@ This enables replayable investigations and richer report generation.
 | `mobile_static_analysis` | mobile | JADX/MobSF analysis, Android manifest review, iOS plist |
 | `source_code_vulnerability` | source_code | Vulnerable code patterns, SAST findings, manual review snippets |
 
+### Awesome BugBounty tools
+- skills/bb-huge/references/awesome-bugbounty-tools.md 
+- skills/bb-huge/references/tool-arsenal.md
+
+
 ## Supported Agent Types
 
 Examples:
