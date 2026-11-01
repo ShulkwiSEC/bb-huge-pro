@@ -3907,7 +3907,7 @@ def create_webhook_endpoint(pid):
     label = str(data.get("label", "")).strip()
     purpose = data.get("purpose", "general")
     created_by = data.get("created_by", "manual")
-    invalid = _validate_choice(purpose, ["ssrf", "xss", "canary", "email", "general"], "purpose")
+    invalid = _validate_choice(purpose, ["ssrf", "xss", "xxe", "ssti", "blind_sqli", "canary", "email", "general"], "purpose")
     if invalid:
         return invalid
     invalid = _validate_choice(created_by, AGENTS, "created_by")
