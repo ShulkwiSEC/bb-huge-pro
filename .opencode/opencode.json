@@ -3,6 +3,7 @@
   "plugin": [
     "@cortexkit/opencode-magic-context@latest",
     "@prevalentware/opencode-goal-plugin",
+    "opencode-agent-memory",
     "@plannotator/opencode@latest"
   ],
   "compaction": {

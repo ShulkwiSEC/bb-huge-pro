@@ -1,0 +1,334 @@
+{% extends "base.html" %}
+{% block title %}{{ identity.label }} · {{ program.name }}{% endblock %}
+
+{% block extra_head %}
+<style>
+/* ── Reuse prog-hero styles from detail.html ──────────────── */
+.prog-hero { background:var(--bg2); border:1px solid var(--border); border-radius:14px; overflow:hidden; margin-bottom:16px; }
+.prog-hero-banner {
+  height:70px; position:relative;
+  background:color-mix(in srgb, var(--accent) 12%, var(--bg3));
+}
+.prog-hero-banner::after {
+  content:''; position:absolute; right:0; bottom:0; left:0; height:1px;
+  background:linear-gradient(90deg, var(--accent), transparent 72%);
+}
+.prog-banner-nav {
+  position:absolute; top:12px; left:16px;
+  display:inline-flex; align-items:center; gap:7px;
+  min-height:36px; padding:0 10px; border-radius:8px;
+  font-size:12px; color:var(--text); text-decoration:none; z-index:1;
+  background:rgba(7,7,13,.28); border:1px solid rgba(255,255,255,.08);
+}
+.prog-banner-nav:hover { color:#fff; background:rgba(7,7,13,.5); }
+.prog-action-icon { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.prog-identity { padding:0 16px 16px; display:flex; align-items:flex-end; gap:12px; }
+.prog-logo-wrap {
+  width:56px; height:56px; border-radius:12px;
+  border:2px solid var(--bg2); background:var(--bg3);
+  display:flex; align-items:center; justify-content:center;
+  margin-top:-22px; flex-shrink:0; overflow:hidden;
+}
+.prog-logo-wrap img { width:34px; height:34px; border-radius:6px; object-fit:contain; }
+.prog-title-block { flex:1; min-width:0; padding-top:6px; }
+.prog-name { font-size:20px; font-weight:700; margin:0 0 4px; }
+.prog-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.prog-url { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--accent2); text-decoration:none; }
+.prog-url:hover { text-decoration:underline; }
+.prog-created { color:var(--muted); font:11px var(--mono); }
+
+/* ── Breadcrumb sub-nav ───────────────────────────────────── */
+.idp-breadcrumb {
+  display:flex; align-items:center; gap:6px;
+  font-size:12px; color:var(--muted);
+  padding:10px 0 16px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:20px;
+}
+.idp-breadcrumb a { color:var(--muted); text-decoration:none; }
+.idp-breadcrumb a:hover { color:var(--accent2); }
+.idp-breadcrumb-sep { opacity:.35; }
+.idp-breadcrumb-current { color:var(--text); font-weight:600; }
+
+/* ── Identity hero card ───────────────────────────────────── */
+{% set _sc = {'active':'34,197,94','verified':'59,130,246','registered':'168,85,247','email_ready':'234,179,8','burned':'239,68,68','expired':'249,115,22'} %}
+{% set _rgb = _sc.get(identity.status, '148,163,184') %}
+
+.idp-hero {
+  background:var(--bg2); border:1px solid var(--border); border-radius:12px;
+  overflow:hidden; margin-bottom:20px;
+}
+.idp-hero-banner {
+  height:64px;
+  background:linear-gradient(135deg, rgba({{ _rgb }},.16) 0%, color-mix(in srgb, var(--accent) 5%, var(--bg3)) 70%);
+  border-bottom:1px solid rgba({{ _rgb }},.25);
+}
+.idp-avatar {
+  width:52px; height:52px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; font-weight:700; letter-spacing:-.5px;
+  border:2px solid var(--bg2); margin-top:-26px; position:relative; z-index:1;
+  background:rgba({{ _rgb }},.16); color:rgb({{ _rgb }});
+  box-shadow:0 0 0 1px rgba({{ _rgb }},.3);
+}
+.idp-hero-body { padding:0 18px 16px; }
+.idp-dot {
+  display:inline-block; width:8px; height:8px; border-radius:50%;
+  background:rgb({{ _rgb }}); box-shadow:0 0 6px rgba({{ _rgb }},.5);
+  vertical-align:middle; margin-right:5px;
+}
+.idp-title { font-size:20px; font-weight:700; margin:12px 0 4px; display:flex; align-items:center; gap:0; }
+.idp-sub { font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.idp-hero-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
+.idp-hero-actions { display:flex; gap:6px; align-items:center; flex-shrink:0; padding-top:14px; }
+
+/* ── Body grid ────────────────────────────────────────────── */
+.idp-body { display:grid; grid-template-columns:1fr 340px; gap:20px; align-items:start; }
+@media(max-width:860px){ .idp-body { grid-template-columns:1fr; } }
+
+/* ── Section ──────────────────────────────────────────────── */
+.idp-section { margin-bottom:16px; }
+.idp-section-title {
+  font-size:10px; font-weight:700; text-transform:uppercase;
+  letter-spacing:.08em; color:var(--muted);
+  margin-bottom:8px; display:flex; align-items:center; gap:8px;
+}
+.idp-card { background:var(--bg2); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+
+/* ── Rows inside cards ────────────────────────────────────── */
+.idp-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 14px; border-bottom:1px solid var(--border);
+  font-size:12px; gap:12px;
+}
+.idp-row:last-child { border-bottom:none; }
+.idp-row-key { color:var(--muted); flex-shrink:0; }
+.idp-row-val { font-weight:500; text-align:right; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* ── Credential rows ──────────────────────────────────────── */
+.idp-cred-row {
+  display:grid; grid-template-columns:120px 1fr auto;
+  gap:10px; align-items:center;
+  padding:10px 14px; border-bottom:1px solid var(--border);
+}
+.idp-cred-row:last-child { border-bottom:none; }
+.idp-cred-key { font-size:11px; color:var(--muted); }
+.idp-cred-val {
+  font-family:monospace; font-size:11px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
+  filter:blur(3.5px); transition:filter .2s; cursor:pointer;
+}
+.idp-cred-val:hover { filter:blur(0); }
+
+/* ── Session rows ─────────────────────────────────────────── */
+.idp-sess-dot { width:7px; height:7px; border-radius:50%; display:inline-block; flex-shrink:0; margin-top:3px; }
+.idp-sess-dot[data-s="active"]  { background:#22c55e; box-shadow:0 0 5px rgba(34,197,94,.5); }
+.idp-sess-dot[data-s="expired"] { background:#f97316; }
+.idp-sess-dot[data-s="burned"]  { background:#ef4444; }
+.idp-sess-dot[data-s="revoked"] { background:#6b7280; }
+
+.idp-sess-row { display:flex; align-items:flex-start; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
+.idp-sess-row:last-child { border-bottom:none; }
+.idp-sess-body { flex:1; min-width:0; }
+.idp-sess-head { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.idp-sess-head strong { font-size:12px; }
+.idp-sess-url { font-size:10px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:3px; }
+.idp-sess-foot { font-size:10px; color:var(--muted); margin-top:3px; display:flex; gap:8px; flex-wrap:wrap; }
+
+.idp-empty { padding:24px 14px; text-align:center; color:var(--muted); font-size:12px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:24px">
+
+  <!-- ── Program hero (no stats, no tabs) ─────────────────── -->
+  <div class="prog-hero">
+    <div class="prog-hero-banner">
+      <a href="{{ url_for('programs.list_programs') }}" class="prog-banner-nav">
+        <svg class="prog-action-icon" viewBox="0 0 20 20"><path d="m12.5 4.5-5 5 5 5M8 9.5h8"/></svg>
+        Programs
+      </a>
+    </div>
+    <div class="prog-identity">
+      <div class="prog-logo-wrap">
+        {% if program.logo_url %}
+          <img src="{{ program.logo_url }}" alt="" onerror="this.style.display='none'">
+        {% elif program.program_url %}
+          <img src="https://www.google.com/s2/favicons?domain={{ program.program_url }}&sz=64" alt="" onerror="this.style.display='none'">
+        {% endif %}
+      </div>
+      <div class="prog-title-block">
+        <h1 class="prog-name" style="font-size:16px;margin-bottom:3px">{{ program.name }}</h1>
+        <div class="prog-meta">
+          <span class="badge badge-informational">{{ program.platform }}</span>
+          {% if program.program_url %}
+            <a href="{{ program.program_url }}" target="_blank" rel="noopener" class="prog-url">Program page
+              <svg class="prog-action-icon" viewBox="0 0 20 20"><path d="M8 5h7v7M15 5 7 13M13 10v5H5V7h5"/></svg>
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Breadcrumb ────────────────────────────────────────── -->
+  <div class="idp-breadcrumb">
+    <a href="{{ url_for('programs.detail', pid=program.id) }}">{{ program.name }}</a>
+    <span class="idp-breadcrumb-sep">›</span>
+    <a href="{{ url_for('programs.detail', pid=program.id) }}#identities">Identities</a>
+    <span class="idp-breadcrumb-sep">›</span>
+    <span class="idp-breadcrumb-current">{{ identity.label }}</span>
+  </div>
+
+  <!-- ── Identity hero ─────────────────────────────────────── -->
+  <div class="idp-hero">
+    <div class="idp-hero-banner"></div>
+    <div class="idp-hero-body">
+      <div class="idp-hero-top">
+        <div>
+          <div class="idp-avatar">{{ identity.label[:2].upper() }}</div>
+          <div class="idp-title">
+            <span class="idp-dot" title="{{ identity.status }}"></span>{{ identity.label }}
+          </div>
+          <div class="idp-sub">
+            {% if identity.email_address %}<code style="font-size:12px">{{ identity.email_address }}</code>{% endif %}
+            {% if identity.email_provider %}<span>via {{ identity.email_provider }}</span>{% endif %}
+            {% if identity.oauth_provider %}<span>oauth · {{ identity.oauth_provider }}</span>{% endif %}
+            {% if identity.login_url %}<span style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ identity.login_url }}">{{ identity.login_url }}</span>{% endif %}
+            <span class="badge badge-{{ 'low' if identity.status in ['active','verified'] else ('critical' if identity.status == 'burned' else 'informational') }}">{{ identity.status }}</span>
+          </div>
+        </div>
+        <div class="idp-hero-actions">
+          <form method="POST" action="{{ url_for('programs.update_identity', iid=identity.id) }}">
+            <select name="status" onchange="this.form.submit()" style="font-size:11px;padding:5px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+              {% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == identity.status }}>{{ s }}</option>{% endfor %}
+            </select>
+          </form>
+          <form method="POST" action="{{ url_for('programs.delete_identity', iid=identity.id) }}" onsubmit="return confirm('Delete {{ identity.label | e }}? This cannot be undone.')">
+            <button type="submit" class="btn btn-danger btn-sm" style="padding:5px 12px">Delete</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Body ──────────────────────────────────────────────── -->
+  <div class="idp-body">
+
+    <!-- Left: info + credentials + notes -->
+    <div>
+
+      <div class="idp-section">
+        <div class="idp-section-title">Account</div>
+        <div class="idp-card">
+          <div class="idp-row"><span class="idp-row-key">Identity ID</span><span class="idp-row-val mono-tiny">#{{ identity.id }}</span></div>
+          <div class="idp-row"><span class="idp-row-key">Created by</span><span class="idp-row-val">{{ identity.created_by or '—' }}</span></div>
+          <div class="idp-row"><span class="idp-row-key">Provisioned</span><span class="idp-row-val">{{ identity.created_at.strftime('%Y-%m-%d %H:%M') if identity.created_at else '—' }}</span></div>
+          <div class="idp-row"><span class="idp-row-key">Last updated</span><span class="idp-row-val">{{ identity.updated_at.strftime('%Y-%m-%d %H:%M') if identity.updated_at else '—' }}</span></div>
+          {% if sessions %}
+          <div class="idp-row"><span class="idp-row-key">Last session</span><span class="idp-row-val">{{ sessions[0].captured_at[:16] if sessions[0].captured_at else '—' }}</span></div>
+          <div class="idp-row"><span class="idp-row-key">Total sessions</span><span class="idp-row-val">{{ sessions|length }}</span></div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% set creds = [
+        ('Email address',  identity.email_address),
+        ('Email password', identity.email_password_encrypted),
+        ('Email token',    identity.email_token_encrypted),
+        ('Login username', identity.login_username_encrypted),
+        ('Login secret',   identity.login_secret_encrypted),
+      ] %}
+      {% set has_creds = creds | selectattr('1') | list %}
+      {% if has_creds %}
+      <div class="idp-section">
+        <div class="idp-section-title">Credentials <span style="font-weight:400;opacity:.5">hover to reveal</span></div>
+        <div class="idp-card">
+          {% for lbl, val in creds %}{% if val %}
+          <div class="idp-cred-row">
+            <span class="idp-cred-key">{{ lbl }}</span>
+            <span class="idp-cred-val" title="{{ val }}">{{ val }}</span>
+            <button type="button" class="btn btn-sm" data-copy="{{ val }}" onclick="copySecret(this)" style="font-size:10px;padding:2px 8px;flex-shrink:0">Copy</button>
+          </div>
+          {% endif %}{% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if identity.notes %}
+      <div class="idp-section">
+        <div class="idp-section-title">Notes</div>
+        <div class="idp-card" style="padding:12px 14px;font-size:12px;line-height:1.7;color:var(--muted)">{{ identity.notes }}</div>
+      </div>
+      {% endif %}
+
+    </div>
+
+    <!-- Right: sessions + quick actions -->
+    <div>
+
+      <div class="idp-section">
+        <div class="idp-section-title">
+          Sessions{% if sessions %} <span style="font-weight:400;opacity:.5">{{ sessions|length }}</span>{% endif %}
+        </div>
+        <div class="idp-card">
+          {% if sessions %}
+            {% for s in sessions %}
+            <div class="idp-sess-row">
+              <span class="idp-sess-dot" data-s="{{ s.status }}"></span>
+              <div class="idp-sess-body">
+                <div class="idp-sess-head">
+                  <strong>{{ s.auth_type }}</strong>
+                  <span class="badge badge-{{ 'low' if s.status == 'active' else 'informational' }}" style="font-size:9px">{{ s.status }}</span>
+                  <span class="mono-tiny" style="opacity:.35">#{{ s.id }}</span>
+                </div>
+                {% if s.base_url %}<div class="idp-sess-url" title="{{ s.base_url }}">{{ s.base_url }}</div>{% endif %}
+                <div class="idp-sess-foot">
+                  {% if s.captured_by %}<span>{{ s.captured_by }}</span>{% endif %}
+                  {% if s.captured_at %}<span>{{ s.captured_at[:16] }}</span>{% endif %}
+                </div>
+                {% if s.cookies is not none %}
+                <details style="margin-top:6px">
+                  <summary style="font-size:10px;color:var(--accent2);cursor:pointer;list-style:none;display:flex;align-items:center;gap:5px">
+                    <span style="opacity:.5">›</span> Cookies
+                    <button type="button" class="btn btn-sm" data-copy="{{ s.cookies | tojson }}" onclick="copySecret(this);event.preventDefault()" style="font-size:9px;padding:1px 6px;margin-left:auto">Copy</button>
+                  </summary>
+                  <pre style="margin-top:5px;max-height:160px;overflow:auto;background:var(--bg3,var(--bg2));border:1px solid var(--border);border-radius:5px;padding:8px;font-size:10px;line-height:1.5;margin-bottom:0"><code>{{ s.cookies | tojson(indent=2) }}</code></pre>
+                </details>
+                {% endif %}
+                {% if s.headers is not none %}
+                <details style="margin-top:4px">
+                  <summary style="font-size:10px;color:var(--accent2);cursor:pointer;list-style:none;display:flex;align-items:center;gap:5px">
+                    <span style="opacity:.5">›</span> Headers
+                    <button type="button" class="btn btn-sm" data-copy="{{ s.headers | tojson }}" onclick="copySecret(this);event.preventDefault()" style="font-size:9px;padding:1px 6px;margin-left:auto">Copy</button>
+                  </summary>
+                  <pre style="margin-top:5px;max-height:120px;overflow:auto;background:var(--bg3,var(--bg2));border:1px solid var(--border);border-radius:5px;padding:8px;font-size:10px;line-height:1.5;margin-bottom:0"><code>{{ s.headers | tojson(indent=2) }}</code></pre>
+                </details>
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          {% else %}
+            <div class="idp-empty">No sessions captured yet.<br>An agent calls <code class="mono-tiny">bb_save_session</code> after login.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="idp-section">
+        <div class="idp-section-title">Quick status change</div>
+        <div class="idp-card" style="padding:12px 14px">
+          <form method="POST" action="{{ url_for('programs.update_identity', iid=identity.id) }}">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              {% for s in identity_statuses %}{% if s != identity.status %}
+                <button type="submit" name="status" value="{{ s }}" class="btn btn-sm" style="font-size:11px">→ {{ s }}</button>
+              {% endif %}{% endfor %}
+            </div>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}

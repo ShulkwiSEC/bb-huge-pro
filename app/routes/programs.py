@@ -1116,6 +1116,25 @@ def delete_endpoint(eid):
 
 # ── Identities: self-managed target accounts ──────────────────────────────────
 
+@programs_bp.get("/programs/<int:pid>/identities/<int:iid>")
+@login_required
+def identity_profile(pid, iid):
+    program = Program.query.get_or_404(pid)
+    identity = Identity.query.filter_by(id=iid, program_id=pid).first_or_404()
+    sessions = [
+        s.to_dict(include_secret=True)
+        for s in AuthSession.query.filter_by(program_id=pid, label=identity.label)
+        .order_by(AuthSession.created_at.desc()).all()
+    ]
+    return render_template(
+        "programs/identity_profile.html",
+        program=program,
+        identity=identity,
+        sessions=sessions,
+        identity_statuses=IDENTITY_STATUSES,
+    )
+
+
 @programs_bp.route("/programs/<int:pid>/self-registration/toggle", methods=["POST"])
 @login_required
 def toggle_self_registration(pid):
