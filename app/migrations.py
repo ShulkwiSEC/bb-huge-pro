@@ -41,6 +41,7 @@ MIGRATION_RECON_PIPELINE = "20260918_recon_pipeline"
 MIGRATION_FINDING_INSPECTIV_SUBMISSION = "20261005_finding_inspectiv_submission"
 MIGRATION_REPORT_PATH = "20261011_report_path"
 MIGRATION_REPORT_RATINGS = "20261012_report_ratings"
+MIGRATION_SESSION_AUTH_UPGRADE = "20261101_session_auth_upgrade"
 
 
 def _migration_finding_inspectiv_submission(conn):
@@ -160,6 +161,7 @@ def _migrations():
         ("20261003_portal_write_performance", _migration_portal_write_performance),
         (MIGRATION_REPORT_PATH, _migration_report_path),
         (MIGRATION_REPORT_RATINGS, _migration_report_ratings),
+        (MIGRATION_SESSION_AUTH_UPGRADE, _migration_session_auth_upgrade),
     ]
 
 
@@ -1245,3 +1247,33 @@ def _migration_report_ratings(conn):
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_finding_id ON report_ratings (finding_id)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_stars ON report_ratings (stars)"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_report_ratings_exemplar ON report_ratings (is_published_exemplar)"))
+
+
+def _migration_session_auth_upgrade(conn):
+    """Automated session capture upgrade:
+    - auth_sessions gains browser_profile_encrypted (Playwright storageState JSON).
+    - identities gains oauth_provider (google/github/apple/microsoft/other).
+    - programs.self_registration_allowed flipped to 1 for all existing rows
+      (new default is enabled; operator can disable per-program).
+    """
+    inspector = inspect(conn)
+
+    if "auth_sessions" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("auth_sessions")}
+        _add_column_if_missing(
+            conn, cols,
+            "browser_profile_encrypted",
+            "ALTER TABLE auth_sessions ADD COLUMN browser_profile_encrypted TEXT",
+        )
+
+    if "identities" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("identities")}
+        _add_column_if_missing(
+            conn, cols,
+            "oauth_provider",
+            "ALTER TABLE identities ADD COLUMN oauth_provider VARCHAR(30)",
+        )
+
+    # Flip existing programs to enabled — new default is on, operator disables explicitly.
+    if "programs" in inspector.get_table_names():
+        conn.execute(text("UPDATE programs SET self_registration_allowed = 1 WHERE self_registration_allowed = 0"))

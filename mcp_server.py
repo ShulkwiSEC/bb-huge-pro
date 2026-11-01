@@ -1776,19 +1776,20 @@ TOOLS = [
     },
     {
         "name": "bb_save_session",
-        "description": "Save/refresh a captured authenticated session (cookies + headers) for a program + identity label. Called by bb-import-har.py after a HAR import, or directly if you captured a session another way. Upserts by (program_id, label).",
+        "description": "Save/refresh a captured authenticated session for a program + identity label. Call after session-capturer extracts cookies from browser_network_requests or a JSON login response. Upserts by (program_id, label). Prefer source='browser_capture' for browser flows, 'api_capture' for JSON API flows.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
             "properties": {
                 "program_id": {"type": "integer"},
-                "label": {"type": "string", "description": "Identity label, e.g. user_a, user_b, admin. Defaults to 'default'."},
+                "label": {"type": "string", "description": "Identity label, e.g. attacker, victim, admin. Defaults to 'default'."},
                 "base_url": {"type": "string"},
                 "auth_type": {"type": "string", "enum": ["cookie", "bearer", "custom_header", "mixed"]},
-                "cookies": {"type": "object", "description": "Cookie name/value map"},
+                "cookies": {"type": "object", "description": "Cookie name/value map, extracted from browser_network_requests Cookie header or Set-Cookie response headers"},
                 "headers": {"type": "object", "description": "Auth-relevant headers, e.g. Authorization, CSRF token header"},
+                "browser_profile": {"type": "object", "description": "Playwright storageState JSON (cookies incl. HttpOnly + localStorage). Enables full browser context restore without re-login."},
                 "captured_by": {"type": "string"},
-                "source": {"type": "string"},
+                "source": {"type": "string", "description": "browser_capture | api_capture | har_import"},
                 "notes": {"type": "string"},
                 "expires_at": {"type": "string"},
             },
@@ -1820,7 +1821,7 @@ TOOLS = [
     },
     {
         "name": "bb_update_session",
-        "description": "Update a captured session — e.g. mark status=invalid after a 401/redirect-to-login so the next consumer knows to ask for a fresh HAR import instead of testing unauthenticated.",
+        "description": "Update a captured session — e.g. mark status=invalid after a 401/redirect-to-login, then dispatch session-capturer to re-login and call bb_save_session under the same label.",
         "inputSchema": {
             "type": "object",
             "required": ["id"],
@@ -1830,6 +1831,7 @@ TOOLS = [
                 "base_url": {"type": "string"},
                 "cookies": {"type": "object"},
                 "headers": {"type": "object"},
+                "browser_profile": {"type": "object"},
                 "notes": {"type": "string"},
             },
         },

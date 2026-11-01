@@ -265,7 +265,7 @@ class Program(db.Model):
     auto_brief = db.Column(db.Text, nullable=False, default="")
     _tech_stack = db.Column("tech_stack", db.Text, nullable=False, default="[]")
     # Creating target accounts can violate program policy; enable per program.
-    self_registration_allowed = db.Column(db.Boolean, nullable=False, default=False)
+    self_registration_allowed = db.Column(db.Boolean, nullable=False, default=True)
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
@@ -1091,9 +1091,12 @@ class AuthSession(db.Model):
     auth_type = db.Column(db.String(50), nullable=False, default="cookie")
     cookies_encrypted = db.Column(db.Text, nullable=True)
     headers_encrypted = db.Column(db.Text, nullable=True)
+    # Playwright storageState JSON (cookies incl. HttpOnly + localStorage).
+    # Lets session-capturer restore a full browser context without re-login.
+    browser_profile_encrypted = db.Column(db.Text, nullable=True)
     status = db.Column(db.String(20), nullable=False, default="active")
     captured_by = db.Column(db.String(100), nullable=True)
-    source = db.Column(db.String(50), nullable=False, default="har_import")
+    source = db.Column(db.String(50), nullable=False, default="browser_capture")
     captured_at = db.Column(db.DateTime, default=_now)
     expires_at = db.Column(db.DateTime, nullable=True)
     notes = db.Column(db.Text, nullable=False, default="")
@@ -1121,6 +1124,7 @@ class AuthSession(db.Model):
         if include_secret:
             result["cookies"] = _load_json(self.cookies_encrypted, None)
             result["headers"] = _load_json(self.headers_encrypted, None)
+            result["browser_profile"] = _load_json(self.browser_profile_encrypted, None)
         return result
 
 
@@ -1132,7 +1136,9 @@ class AuthSession(db.Model):
 #   expired      inbox/session no longer valid, re-verify before use
 #   burned       account locked/banned/rate-limited — do not reuse
 IDENTITY_STATUSES = ["email_ready", "registered", "verified", "active", "expired", "burned"]
-IDENTITY_PROVIDERS = ["mailtm", "mailgw", "manual"]
+# "oauth" = pre-created throwaway account on a provider (Google/GitHub/Apple/Microsoft).
+# No disposable inbox; session captured via OAuth browser flow → session-capturer.
+IDENTITY_PROVIDERS = ["mailtm", "mailgw", "manual", "oauth"]
 
 
 class Identity(db.Model):
@@ -1158,6 +1164,8 @@ class Identity(db.Model):
     login_secret_encrypted = db.Column(db.Text, nullable=True)
     login_url = db.Column(db.String(500), nullable=True)
     phone = db.Column(db.String(40), nullable=True)
+    # Set for email_provider="oauth" identities: google | github | apple | microsoft | other
+    oauth_provider = db.Column(db.String(30), nullable=True)
     status = db.Column(db.String(20), nullable=False, default="email_ready")
     created_by = db.Column(db.String(100), nullable=True)
     notes = db.Column(db.Text, nullable=False, default="")
@@ -1176,6 +1184,7 @@ class Identity(db.Model):
             "login_username": self.login_username_encrypted if include_secret else None,
             "login_url": self.login_url,
             "phone": self.phone,
+            "oauth_provider": self.oauth_provider,
             "status": self.status,
             "created_by": self.created_by,
             "notes": self.notes,

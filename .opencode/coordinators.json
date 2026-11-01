@@ -8,6 +8,7 @@
     "cloud-recon",
     "scope-check",
     "identity-manager",
+    "session-capturer",
     "validator",
     "chain-builder",
     "combinator-hunter",
