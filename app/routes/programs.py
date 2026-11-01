@@ -436,6 +436,92 @@ def delete_webhook_callback(pid, cid):
     return jsonify({"deleted": cid})
 
 
+def _wh_header(headers, name):
+    val = headers.get(name) if isinstance(headers, dict) else None
+    return ", ".join(map(str, val)) if isinstance(val, list) else val
+
+def _wh_parse_ts(ts):
+    if not ts:
+        return None
+    try:
+        return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+def _wh_extract_id(url):
+    try:
+        from urllib.parse import urlparse, parse_qs
+        return parse_qs(urlparse(url).query).get("id", [None])[0]
+    except Exception:
+        return None
+
+
+@programs_bp.post("/programs/<int:pid>/webhooks/<int:wid>/refresh")
+@login_required
+def refresh_webhook_ui(pid, wid):
+    hook = ProgramWebhook.query.filter_by(id=wid, program_id=pid).first_or_404()
+    if hook.webhook_token.startswith("demo-"):
+        return jsonify({"new": 0, "total": hook.callback_count})
+    from mcp_servers.webhook import WebhookSiteError, get_requests
+    try:
+        requests_data = get_requests(hook.webhook_token)
+    except WebhookSiteError as exc:
+        return jsonify({"error": str(exc)}), 502
+    existing = {c.request_uuid for c in WebhookCallback.query.filter_by(webhook_id=wid).all()}
+    new_count = 0
+    for req in requests_data:
+        ruuid = req.get("uuid")
+        if not ruuid or ruuid in existing:
+            continue
+        cb_url = req.get("url", "")
+        hdrs = req.get("headers") or {}
+        cb = WebhookCallback(
+            webhook_id=wid,
+            request_uuid=ruuid,
+            callback_type=req.get("type", "http"),
+            method=req.get("method"),
+            source_ip=req.get("ip"),
+            url=cb_url,
+            identifier=_wh_extract_id(cb_url),
+            user_agent=req.get("user_agent") or _wh_header(hdrs, "user-agent"),
+            headers_json=json.dumps(hdrs),
+            body_preview=str(req.get("content") or "")[:262144],
+            raw_json=json.dumps(req),
+            received_at=_wh_parse_ts(req.get("created_at")),
+        )
+        db.session.add(cb)
+        db.session.flush()  # get cb.id before commit
+        existing.add(ruuid)
+        new_count += 1
+    if new_count:
+        hook.callback_count = (hook.callback_count or 0) + new_count
+        hook.last_callback_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+    # Return new callbacks so the JS can inject them without a page reload
+    new_cbs = []
+    if new_count:
+        fresh = (
+            WebhookCallback.query.filter_by(webhook_id=wid)
+            .order_by(WebhookCallback.received_at.desc())
+            .limit(new_count)
+            .all()
+        )
+        for c in fresh:
+            new_cbs.append({
+                "id": c.id,
+                "webhook_id": c.webhook_id,
+                "method": c.method or c.callback_type.upper(),
+                "source_ip": c.source_ip or "Unknown",
+                "received_at": c.received_at.strftime("%m/%d %H:%M:%S") if c.received_at else "—",
+                "identifier": c.identifier,
+                "detail_url": url_for("programs.webhook_callback_detail", pid=pid, cid=c.id),
+                "save_url":   url_for("programs.save_webhook_callback",   pid=pid, cid=c.id),
+                "delete_url": url_for("programs.delete_webhook_callback", pid=pid, cid=c.id),
+            })
+    return jsonify({"new": new_count, "total": hook.callback_count, "callbacks": new_cbs})
+
+
 # ── Add ───────────────────────────────────────────────────────────────────────
 
 @programs_bp.route("/programs/add", methods=["GET", "POST"])
