@@ -1,142 +1,186 @@
-    <div id="tab-identities" data-bb-fragment="program-identities" data-bb-poll="20000" data-bb-visible class="tab-panel">
-      <div class="obs-card" style="margin-bottom:14px;display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:600">Self-registration
-            {% if program.self_registration_allowed %}
-              <span class="badge badge-low">enabled</span>
-            {% else %}
-              <span class="badge badge-informational">disabled</span>
-            {% endif %}
-          </div>
-          <div class="tiny" style="margin-top:6px;max-width:640px">
-            Creating accounts can violate target policy. Enable this only after confirming the
-            program permits disposable test-account registration.
-          </div>
-        </div>
-        <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST" action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}">
-          <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
-            {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
-          </button>
-        </form>
+<style>
+/* ── Identities tab ─────────────────────────────────────── */
+.idl-reg {
+  display: flex; align-items: flex-start; gap: 16px;
+  flex-wrap: wrap; justify-content: space-between; padding: 12px 14px;
+}
+.idl-reg-title { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.idl-reg-note { font-size: 11px; color: var(--muted); margin-top: 5px; max-width: 560px; line-height: 1.6; }
+
+.idl-section-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--muted);
+  margin: 20px 0 10px; display: flex; align-items: center; gap: 8px;
+}
+
+/* Profile card grid */
+.idl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+
+.idl-card {
+  display: block; text-decoration: none; color: inherit;
+  border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; background: var(--bg2);
+  transition: border-color .15s, box-shadow .15s;
+  cursor: pointer;
+}
+.idl-card:hover { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); color: inherit; }
+
+.idl-card-banner {
+  height: 48px; position: relative;
+}
+.idl-card[data-s="active"]     .idl-card-banner { background: linear-gradient(135deg, rgba(34,197,94,.18), transparent); }
+.idl-card[data-s="verified"]   .idl-card-banner { background: linear-gradient(135deg, rgba(59,130,246,.18), transparent); }
+.idl-card[data-s="registered"] .idl-card-banner { background: linear-gradient(135deg, rgba(168,85,247,.18), transparent); }
+.idl-card[data-s="email_ready"].idl-card-banner { background: linear-gradient(135deg, rgba(234,179,8,.18), transparent); }
+.idl-card[data-s="burned"]     .idl-card-banner { background: linear-gradient(135deg, rgba(239,68,68,.18), transparent); }
+.idl-card[data-s="expired"]    .idl-card-banner { background: linear-gradient(135deg, rgba(249,115,22,.18), transparent); }
+
+.idl-avatar {
+  position: absolute; left: 14px; bottom: -18px;
+  width: 40px; height: 40px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 700; letter-spacing: -.3px;
+  border: 2px solid var(--bg2); z-index: 1;
+}
+.idl-card[data-s="active"]     .idl-avatar { background: rgba(34,197,94,.15); color: #22c55e; }
+.idl-card[data-s="verified"]   .idl-avatar { background: rgba(59,130,246,.15); color: #3b82f6; }
+.idl-card[data-s="registered"] .idl-avatar { background: rgba(168,85,247,.15); color: #a855f7; }
+.idl-card[data-s="email_ready"].idl-avatar { background: rgba(234,179,8,.15); color: #eab308; }
+.idl-card[data-s="burned"]     .idl-avatar { background: rgba(239,68,68,.15); color: #ef4444; }
+.idl-card[data-s="expired"]    .idl-avatar { background: rgba(249,115,22,.15); color: #f97316; }
+
+.idl-card-body { padding: 26px 14px 14px; }
+.idl-card-name { font-weight: 700; font-size: 14px; }
+.idl-card-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); margin-top: 3px; }
+.idl-card-email { font-size: 11px; color: var(--muted); margin-top: 8px; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idl-card-footer {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+  font-size: 10px; color: var(--muted);
+}
+.idl-card-footer-right { color: var(--accent2); font-size: 11px; }
+
+/* Add forms */
+.idl-form-toggle { border-top: 1px solid var(--border); }
+.idl-form-toggle > summary {
+  list-style: none; padding: 10px 0; font-size: 11px;
+  color: var(--accent2); cursor: pointer; user-select: none;
+  display: flex; align-items: center; gap: 5px;
+}
+.idl-form-toggle > summary::-webkit-details-marker { display: none; }
+.idl-form-toggle > summary::before { content: "+"; font-size: 13px; font-weight: 300; }
+.idl-form-toggle[open] > summary::before { content: "−"; }
+</style>
+
+<div id="tab-identities" data-bb-fragment="program-identities" data-bb-poll="20000" data-bb-visible class="tab-panel">
+
+  <!-- Self-registration -->
+  <div class="obs-card idl-reg" style="margin-bottom: 16px">
+    <div style="flex:1;min-width:200px">
+      <div class="idl-reg-title">
+        Self-registration
+        {% if program.self_registration_allowed %}
+          <span class="badge badge-low">enabled</span>
+        {% else %}
+          <span class="badge badge-informational">disabled</span>
+        {% endif %}
       </div>
-
-      {% if identities %}
-        {% for i in identities %}
-          <div class="obs-card" data-live-key="identity-{{ i.id }}" style="margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap">
-              <div>
-                <div style="font-weight:600">
-                  <span class="brief-chip">{{ i.label }}</span>
-                  <span class="badge badge-{{ 'low' if i.status in ['active','verified'] else ('critical' if i.status == 'burned' else 'informational') }}">{{ i.status }}</span>
-                  {% if i.email_address %}<span class="mono-tiny" style="margin-left:6px">{{ i.email_address }}</span>{% endif %}
-                </div>
-                <div class="meta-line" style="margin-top:6px">
-                  {% if i.email_provider %}<span class="tiny">via {{ i.email_provider }}</span>{% endif %}
-                  {% if i.login_url %}<span class="tiny">· {{ i.login_url }}</span>{% endif %}
-                  <span class="mono-tiny">#{{ i.id }}</span>
-                </div>
-                {% if i.notes %}<div class="tiny" style="margin-top:6px">{{ i.notes }}</div>{% endif %}
-              </div>
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-                <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST" action="{{ url_for('programs.update_identity', iid=i.id) }}" style="display:flex;gap:4px;align-items:center">
-                  <select name="status" data-bb-auto-submit style="font-size:11px;padding:3px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--text)">
-                    {% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == i.status }}>{{ s }}</option>{% endfor %}
-                  </select>
-                </form>
-                <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST" action="{{ url_for('programs.delete_identity', iid=i.id) }}" onsubmit="return confirm('Delete identity {{ i.label }}?')">
-                  <button type="submit" class="btn btn-danger btn-sm" style="font-size:10px">Delete</button>
-                </form>
-              </div>
-            </div>
-            {% set secrets = [('Email address', i.email_address), ('Email password', i.email_password_encrypted), ('Email token', i.email_token_encrypted), ('Login username', i.login_username_encrypted), ('Login secret', i.login_secret_encrypted)] %}
-            {% if secrets | selectattr('1') | list %}
-              <details style="margin-top:8px">
-                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show secrets</summary>
-                <div style="display:grid;gap:4px;margin-top:6px">
-                  {% for name, val in secrets %}{% if val %}
-                    <div style="display:flex;align-items:center;gap:8px">
-                      <span class="tiny" style="width:120px;flex-shrink:0;color:var(--muted)">{{ name }}</span>
-                      <code class="mono-tiny" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{ val }}">{{ val }}</code>
-                      <button type="button" class="btn btn-sm" data-copy="{{ val }}" onclick="copySecret(this)" style="font-size:10px">Copy</button>
-                    </div>
-                  {% endif %}{% endfor %}
-                </div>
-              </details>
-            {% endif %}
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No accounts tracked yet. Provision a disposable one below, or add an existing account.</div>
-      {% endif %}
-
-      <!-- Captured sessions: reusable cookies/headers per label -->
-      <div class="brief-label" style="margin-top:18px">Captured sessions</div>
-      {% if sessions %}
-        {% for s in sessions %}
-          <div class="obs-card" data-live-key="session-{{ s.id }}" style="margin-bottom:10px">
-            <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
-              <div style="font-weight:600">
-                <span class="brief-chip">{{ s.label }}</span>
-                <span class="badge badge-{{ 'low' if s.status == 'active' else 'informational' }}">{{ s.status }}</span>
-                <span class="tiny" style="margin-left:6px">{{ s.auth_type }}</span>
-                {% if s.base_url %}<span class="mono-tiny" style="margin-left:6px" title="{{ s.base_url }}">{{ s.base_url }}</span>{% endif %}
-              </div>
-              <div class="meta-line">
-                {% if s.captured_by %}<span class="tiny">by {{ s.captured_by }}</span>{% endif %}
-                {% if s.captured_at %}<span class="tiny">· {{ s.captured_at[:19] }}</span>{% endif %}
-                <span class="mono-tiny">#{{ s.id }}</span>
-              </div>
-            </div>
-            {% if s.cookies is not none or s.headers is not none %}
-              <details style="margin-top:8px">
-                <summary style="font-size:11px;color:var(--accent2);cursor:pointer">Show session (cookies / headers)</summary>
-                {% if s.cookies is not none %}
-                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
-                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Cookies</span>
-                    <button type="button" class="btn btn-sm" data-copy="{{ s.cookies | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
-                  </div>
-                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.cookies | tojson(indent=2) }}</code></pre>
-                {% endif %}
-                {% if s.headers is not none %}
-                  <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
-                    <span class="tiny" style="width:70px;flex-shrink:0;color:var(--muted)">Headers</span>
-                    <button type="button" class="btn btn-sm" data-copy="{{ s.headers | tojson }}" onclick="copySecret(this)" style="font-size:10px">Copy JSON</button>
-                  </div>
-                  <pre style="margin-top:4px;max-height:220px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:8px"><code class="mono-tiny">{{ s.headers | tojson(indent=2) }}</code></pre>
-                {% endif %}
-              </details>
-            {% else %}
-              <div class="tiny" style="margin-top:6px;color:var(--muted)">No cookies/headers stored on this session record.</div>
-            {% endif %}
-          </div>
-        {% endfor %}
-      {% else %}
-        <div class="muted-box">No sessions captured yet. After logging in, an agent saves one with <code class="mono-tiny">bb_save_session</code> so the next run reuses it.</div>
-      {% endif %}
-
-      <div class="inline-form" style="margin-top:14px">
-        <div class="brief-label">+ Provision disposable account (temp email)</div>
-        <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST" action="{{ url_for('programs.provision_identity', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
-            <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
-            <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
-            <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="inline-form" style="margin-top:10px">
-        <div class="brief-label">+ Add existing account (operator-supplied)</div>
-        <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST" action="{{ url_for('programs.add_identity', pid=program.id) }}">
-          <div class="form-row">
-            <div><label>Label</label><input type="text" name="label" required></div>
-            <div><label>Username / email</label><input type="text" name="login_username"></div>
-            <div><label>Secret</label><input type="text" name="login_secret"></div>
-            <div><label>Status</label><select name="status">{% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == 'active' }}>{{ s }}</option>{% endfor %}</select></div>
-            <button type="submit" class="btn btn-primary btn-sm">Add</button>
-          </div>
-          <div class="form-row"><div style="flex:2"><label>Login URL</label><input type="text" name="login_url"></div><div style="flex:3"><label>Notes</label><input type="text" name="notes"></div></div>
-        </form>
+      <div class="idl-reg-note">
+        Creating accounts can violate target policy. Enable only after confirming the program permits disposable test-account registration.
       </div>
     </div>
+    <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST"
+          action="{{ url_for('programs.toggle_self_registration', pid=program.id) }}"
+          style="flex-shrink:0;align-self:center">
+      <button type="submit" class="btn btn-sm {{ 'btn-danger' if program.self_registration_allowed else 'btn-primary' }}">
+        {{ 'Disable' if program.self_registration_allowed else 'Enable' }}
+      </button>
+    </form>
+  </div>
+
+  <!-- Identities grid -->
+  <div class="idl-section-label">
+    Identities{% if identities %} <span style="font-weight:400;opacity:.5">{{ identities|length }}</span>{% endif %}
+  </div>
+
+  {% if identities %}
+    <div class="idl-grid">
+      {% for i in identities %}
+        {% set _sess_count = sessions | selectattr('label', 'equalto', i.label) | list | length %}
+        {% set _last_sess = (sessions | selectattr('label', 'equalto', i.label) | list | first) %}
+        <a href="{{ url_for('programs.identity_profile', pid=program.id, iid=i.id) }}"
+           class="idl-card" data-s="{{ i.status }}">
+          <div class="idl-card-banner">
+            <div class="idl-avatar">{{ i.label[:2].upper() }}</div>
+          </div>
+          <div class="idl-card-body">
+            <div class="idl-card-name">{{ i.label }}</div>
+            <div class="idl-card-badge">
+              <span class="badge badge-{{ 'low' if i.status in ['active','verified'] else ('critical' if i.status == 'burned' else 'informational') }}" style="font-size:9px">{{ i.status }}</span>
+              {% if i.email_provider %}<span>· {{ i.email_provider }}</span>{% endif %}
+              {% if i.oauth_provider %}<span>· oauth/{{ i.oauth_provider }}</span>{% endif %}
+            </div>
+            {% if i.email_address %}
+              <div class="idl-card-email" title="{{ i.email_address }}">{{ i.email_address }}</div>
+            {% elif i.login_username_encrypted %}
+              <div class="idl-card-email">{{ i.login_username_encrypted }}</div>
+            {% endif %}
+            {% if i.notes %}
+              <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ i.notes }}</div>
+            {% endif %}
+            <div class="idl-card-footer">
+              <span>
+                {% if _sess_count %}
+                  {{ _sess_count }} session{{ 's' if _sess_count != 1 }}
+                  {% if _last_sess and _last_sess.captured_at %}
+                    · {{ _last_sess.captured_at[:10] }}
+                  {% endif %}
+                {% else %}
+                  no sessions yet
+                {% endif %}
+              </span>
+              <span class="idl-card-footer-right">View profile →</span>
+            </div>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="muted-box">No accounts tracked yet. Provision or add one below.</div>
+  {% endif %}
+
+  <!-- Add forms -->
+  <div style="margin-top:16px">
+    <details class="idl-form-toggle">
+      <summary>Provision disposable account (temp email)</summary>
+      <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST"
+            action="{{ url_for('programs.provision_identity', pid=program.id) }}" style="margin-top:8px">
+        <div class="form-row">
+          <div><label>Label</label><input type="text" name="label" placeholder="attacker / victim / admin" required></div>
+          <div><label>Provider</label><select name="email_provider"><option value="mailtm">mail.tm</option><option value="mailgw">mail.gw</option></select></div>
+          <div style="flex:2"><label>Login URL (optional)</label><input type="text" name="login_url" placeholder="https://target/signup"></div>
+          <button type="submit" class="btn btn-primary btn-sm" {{ 'disabled title=Enable-self-registration-first' if not program.self_registration_allowed }}>Provision</button>
+        </div>
+      </form>
+    </details>
+
+    <details class="idl-form-toggle">
+      <summary>Add existing account (operator-supplied)</summary>
+      <form data-bb-action="program-identities" data-bb-target="tab-identities" method="POST"
+            action="{{ url_for('programs.add_identity', pid=program.id) }}" style="margin-top:8px">
+        <div class="form-row">
+          <div><label>Label</label><input type="text" name="label" required></div>
+          <div><label>Username / email</label><input type="text" name="login_username"></div>
+          <div><label>Secret</label><input type="text" name="login_secret"></div>
+          <div><label>Status</label><select name="status">{% for s in identity_statuses %}<option value="{{ s }}" {{ 'selected' if s == 'active' }}>{{ s }}</option>{% endfor %}</select></div>
+          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        </div>
+        <div class="form-row">
+          <div style="flex:2"><label>Login URL</label><input type="text" name="login_url"></div>
+          <div style="flex:3"><label>Notes</label><input type="text" name="notes"></div>
+        </div>
+      </form>
+    </details>
+  </div>
+
+</div>
