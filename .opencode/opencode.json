@@ -16,6 +16,7 @@
 	"CONTEXT.md",
 	"PROGRESS.md"
   ],
+  "subagent_depth": 100,
   "default_agent":"bb-huge",
   "experimental": {
     "todo": true,
@@ -134,6 +135,10 @@
       ],
       "enabled": true
     }
+  },
+  "env": {
+    "OPENCODE_EXPERIMENTAL_BACKGROUND_SUBAGENTS": "true",
+    "OPENCODE_ENABLE_EXA": 1
   },
   "lsp": true,
   "permission": {"*": "allow"}
