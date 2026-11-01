@@ -1297,9 +1297,11 @@ def save_session(pid):
     session_row.auth_type = auth_type
     session_row.cookies_encrypted = _json_text(data.get("cookies"))
     session_row.headers_encrypted = _json_text(data.get("headers"))
+    if "browser_profile" in data:
+        session_row.browser_profile_encrypted = _json_text(data.get("browser_profile"))
     session_row.status = "active"
     session_row.captured_by = data.get("captured_by")
-    session_row.source = data.get("source", "har_import")
+    session_row.source = data.get("source", "browser_capture")
     session_row.notes = data.get("notes", session_row.notes or "")
     session_row.captured_at = datetime.now(timezone.utc)
     session_row.expires_at = _parse_datetime(data.get("expires_at"))
@@ -1353,6 +1355,8 @@ def update_session(sid):
         session_row.cookies_encrypted = _json_text(data["cookies"])
     if "headers" in data:
         session_row.headers_encrypted = _json_text(data["headers"])
+    if "browser_profile" in data:
+        session_row.browser_profile_encrypted = _json_text(data["browser_profile"])
 
     _touch(session_row)
     _save()

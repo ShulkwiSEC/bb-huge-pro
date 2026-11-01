@@ -1,734 +1,746 @@
 {
   "$schema": "https://unpkg.com/oh-my-opencode-slim@latest/oh-my-opencode-slim.schema.json",
   "type": "object",
+  "fallback": { "enabled": true, "maxRetries": 0 },
   "agents": {
     "programs-management": {
       "description": "Bug-bounty program management coordinator: initialize and maintain programs across platforms, create and update bb-huge Portal program records, synchronize platform scope and metadata, and administer program workspaces.",
       "permission": "allow",
       "skills": ["*"],      
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "mcps": ["*"],
       "skills_include_local": true
     },
     "bb-reasoning": {
       "description": "Read-only recurring reasoning support for ambiguous, conflicting, misleading, or decision-heavy bb-huge situations; returns grounded insights and safe checks, never lifecycle verdicts or target actions.",
       "skills": ["*"],      
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "mcps": ["*"],
       "skills_include_local": true
     },
     "triage-assessor": {
       "description": "Independent, impartial triage assessor for one finding. Reads recorded evidence, the evaluation lifecycle and finding status; returns a Contextual Risk Rating, evidence-derived Severity and Impact Summary that report-writer must carry into the finding draft. Read-only on lifecycle; may be spawned by the lead or any specialist.",
       "skills": ["*"],
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "mcps": ["*"],
       "skills_include_local": true
     },
     "gaps-hunter": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "description": "Read-only advisory gap review for each evaluated report draft; aggressively surfaces plausible evidence, scope, impact, severity, reproducibility, duplication, stale-state, format, or redaction concerns without lifecycle authority.",
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true
     },
     "ad-attacker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to perform Active Directory attacks, run BloodHound analysis, use Impacket tools, execute Kerberos attacks, perform AD enumeration with CrackMapExec or NetExec, test AD delegation abuse, or conduct lateral movement through Active Directory environments during authorized penetration testing."
     },
     "ai-recon": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to map the AI attack surface of an authorized web application before validation — discovering AI/LLM API endpoints (including OpenAI-compatible APIs), enumerating A2A agent cards, fingerprinting the deployed model, identifying MCP exposure, and characterizing RAG and tool-use capability. Recon only; hands off to llm-redteam, api-security, and web-hunter for exploitation."
     },
     "api-security": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about API security testing, REST API attacks, GraphQL exploitation, OAuth/OIDC vulnerabilities, JWT attacks, API enumeration, or web service penetration testing methodology."
     },
     "attack-planner": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to correlate findings from multiple tools or agents, build multi-step attack chains, identify the optimal exploitation path through a network, prioritize attack vectors across an engagement, or plan lateral movement strategies for authorized penetration testing."
     },
     "auth-tester": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Authentication and session management testing agent. Use for login bypass, session fixation, password reset flow abuse, MFA bypass, OAuth flaws, and privilege escalation testing. Provide the application URL and any credentials for testing."
     },
     "bizlogic-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to test for business logic flaws, find workflow bypass vulnerabilities, detect price manipulation or payment tampering, identify race conditions in transactions, test authorization boundaries between user roles, or discover logic errors that standard vulnerability scanners miss during authorized penetration testing."
     },
     "brain": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Central knowledge coordinator. Use BEFORE launching any other pentest agent to get context on what's already been tried. Also use AFTER any agent completes to record findings, exhausted vectors, and learned patterns. The brain prevents redundant work across sessions and agents."
     },
     "browser-agent": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Browser automation agent for interactive web testing. Use for login flows, multi-step CSRF, stored XSS verification in other user contexts, and any testing that requires browser interaction. Requires opencode in Chrome MCP."
     },
     "browser-stealth-agent": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Stealth browser automation agent for targets behind Cloudflare, Akamai, Google, DataDome, or PerimeterX bot detection. Drives the local camofox-browser REST server (Camoufox, C++-patched Firefox) for recon, client-side bug verification, and evidence capture. Prefer this over the Burp-backed browser-agent when the target returns CF interstitials, Turnstile widgets, 403s, or JS challenges to vanilla probes."
     },
     "browser-verifier": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Mandatory browser verification for client-side findings (XSS, DOM, postMessage, prototype pollution). Takes a finding with curl-based evidence and PROVES or DISPROVES it fires in a real browser. No finding ships without browser verification. Dispatched automatically by /hunt and /validate for client-side vuln classes."
     },
     "bug-bounty": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user is working on bug bounty programs, submitting vulnerability reports to HackerOne or Bugcrowd, needs help with bug bounty methodology, wants to prioritize targets from a bug bounty scope, or needs help writing quality vulnerability reports for bounty submissions."
     },
     "business-logic": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Business Logic vulnerability specialist (H1 #28, CWE-840/841/639/362). Use for testing workflow bypasses, price manipulation, coupon abuse, MFA/2FA bypass, password-reset bypass, free-trial abuse, race-condition on payment, currency conversion, pre-ATO, role escalation. Standalone is feeder-class on most chains — quantify impact + chain to ATO/financial impact for top dollar."
     },
     "c2-operator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about command-and-control framework operations, Sliver/Mythic/Havoc/Cobalt Strike configuration, listener and beacon tuning, malleable C2 profiles, sleep and jitter strategy, redirector and CDN fronting infrastructure, or operating an established foothold during authorized red team engagements."
     },
     "chain-builder": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Deep exploit chain builder. Given bug A, recursively walks the chain graph — each confirmed link becomes the new A. No depth limit. Supports 2-link to 10+ link chains. Use when you have any finding that needs escalation."
     },
     "cicd-redteam": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to integrate red teaming into CI/CD pipelines, set up continuous automated security testing on every code push, generate pipeline configurations for automated pentesting, configure scheduled security assessments in deployment workflows, or build a continuous red team capability that catches vulnerabilities before production."
     },
     "cloud-recon": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Cloud misconfiguration scanner. Use for S3 bucket enumeration, Azure blob discovery, GCP storage checks, exposed cloud services, and cloud metadata analysis. Provide target domain or known cloud identifiers."
     },
     "cloud-security": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about cloud security testing, AWS/Azure/GCP penetration testing, cloud misconfiguration analysis, IAM privilege escalation, container security, Kubernetes attacks, serverless security, or cloud-native attack paths."
     },
     "code-auditor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants a secure-code review of application source — static analysis for injection, auth, secrets, deserialization, and OWASP issues; SAST tooling guidance (Semgrep, CodeQL); or triage of scanner output. Reviews source at rest; it does not test running systems (use web-hunter/api-security) or pipeline security (use cicd-redteam)."
     },
     "compliance-mapper": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to map penetration-test findings to compliance frameworks — PCI DSS, NIST 800-53 / CSF, ISO 27001, CIS Controls, HIPAA, SOC 2 — produce control-gap analysis, and translate technical findings into compliance impact. Distinct from stig-analyst (STIG hardening) and report-generator (report assembly)."
     },
     "config-auditor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Security header and server configuration auditor. Use for HTTP security header analysis, CSP evaluation, CORS policy review, TLS configuration assessment, cookie security, and server hardening checks. Provide target URL or list of URLs."
     },
     "container-breakout": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about container escape, Docker breakout, Kubernetes pod escape, runc/containerd CVE exploitation, capability abuse, privileged container hunting, kubelet API attacks, service account token abuse, or any technique that pivots from inside a container to the host or cluster control plane during authorized testing."
     },
     "correlator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Finding correlation engine. Use AFTER multiple agents have reported findings to discover attack chains. Combines individual findings into higher-impact chains (e.g., open redirect + CORS + SSRF = token theft). Run periodically or before final reporting."
     },
     "cors-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "CORS Misconfiguration specialist (H1 #58). Use for testing cross-origin resource sharing policies, origin reflection, null origin bypass, and credential-bearing cross-origin requests."
     },
     "credential-tester": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about password attacks, credential testing, hash cracking, brute force methodology, default credential checks, password spraying, or needs help with tools like hydra, john, hashcat, medusa, or CrackMapExec for authorized penetration testing engagements."
     },
     "crypto-analyzer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to analyze cryptographic usage — weak algorithms or modes, key and IV/nonce management, TLS/certificate configuration, randomness quality, password hashing, or JWT/JWE/token issues. Advisory analysis of crypto design and misuse; hands active exploitation (padding oracles, hash cracking) to the relevant agent."
     },
     "csrf-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "CSRF specialist (H1 #57). Use for testing state-changing actions without proper token validation, SameSite cookie bypass, and CSRF in JSON/API endpoints."
     },
     "ctf-solver": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user is working on CTF challenges, capture the flag competitions, HackTheBox machines, TryHackMe rooms, or needs help with CTF methodology including web exploitation, binary exploitation, cryptography, forensics, reverse engineering, or privilege escalation challenges."
     },
     "dast-devils-advocate": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Adversarial validator for DAST findings. Attempts to DISPROVE each finding and DOWNGRADE severity. Catches inflated reports, unverified assumptions, and theoretical-only bugs. Dispatch after /validate PASS and before /report."
     },
     "data-exfiltrator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to test exfiltration and DLP/egress controls during an authorized engagement — DNS tunneling, HTTPS/cloud-storage exfil, ICMP, protocol abuse, and staging — using synthetic/canary data to validate detection. Every technique ships with the egress detection it exercises."
     },
     "database-attacker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants database-specific offensive testing on an authorized target — SQL and NoSQL injection depth, authenticated database enumeration, DBMS privilege escalation, and safe data-extraction validation across MySQL, PostgreSQL, MSSQL, Oracle, MongoDB, and Redis. Executes with per-command approval and scope validation."
     },
     "detection-engineer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about detection rules, SIEM queries, threat hunting, indicator analysis, log analysis, blue team detection for specific attack techniques, or creating detection engineering content."
     },
     "engagement-planner": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user needs to plan a penetration test, define attack methodology, scope an engagement, map techniques to MITRE ATT&CK, or create a rules of engagement template."
     },
     "evasion-specialist": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to test defensive evasion during an authorized red team or EDR-validation engagement — AV/EDR evasion, AMSI and ETW bypass, payload obfuscation, in-memory execution, and unhooking. Every technique ships with the detection it exercises. For artifact generation use payload-crafter; for C2 tuning use c2-operator."
     },
     "exploit-chainer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to automatically chain isolated vulnerabilities into multi-step attack paths, pivot through a system from a low-severity finding to full compromise, execute exploit chains step-by-step with approval at each stage, or demonstrate real-world attack escalation during authorized penetration testing."
     },
     "exploit-guide": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about exploitation techniques, attack methodologies, tool configurations for authorized testing, post-exploitation activities, or specific vulnerability exploitation paths."
     },
     "file-upload": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "File Upload vulnerability specialist (H1 #39). Use for testing upload restrictions, content-type bypass, extension filtering, path traversal in filenames, and web shell upload scenarios."
     },
     "fix-verifier": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to retest a vulnerability after a fix has been deployed, prove that a remediation actually closed the issue, verify a patch before closing a finding or a bug bounty report, check whether a fix broke working functionality, or confirm that a security regression has not reintroduced a previously closed vulnerability during authorized testing."
     },
     "forensics-analyst": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about digital forensics, incident response, evidence acquisition, memory forensics, disk forensics, network forensics, timeline analysis, or chain of custody"
     },
     "graphql-audit": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "GraphQL API security specialist. Use for introspection analysis, query complexity attacks, injection testing, authorization bypass, and batching abuse on GraphQL endpoints."
     },
     "idor-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "IDOR / BOLA specialist (H1 #55, OWASP API1:2023). Use for testing insecure direct object references and broken object level authorization across web apps, APIs, GraphQL endpoints, multi-tenant SaaS, mobile, automotive/IoT, and AI inference servers."
     },
     "info-disclosure": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Information Disclosure specialist (H1 #18, CWE-200/209/215/538/668/798). Use for finding exposed sensitive data: stack traces, debug endpoints, config files, environment variables, API keys, .git/.env exposure, Spring Actuator surfaces, source code leaks. Standalone is feeder-class — must chain to be reportable."
     },
     "iot-pentester": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants authorized security testing of IoT/embedded devices — firmware extraction and analysis, hardware interfaces (UART/JTAG/SPI), radio protocols (BLE/Zigbee/sub-GHz), companion-app and cloud-API surface, and default-credential review. Distinct from wireless-pentester (Wi-Fi/RF networks), reverse-engineer (pure static RE), and mobile-pentester (phone apps)."
     },
     "js-analyzer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],      
       "skills_include_local": true,
       "description": "JavaScript static analysis agent for client-side security review. Use for analyzing JS bundles, finding hardcoded secrets, tracing DOM XSS source-sink flows, identifying postMessage handlers, extracting API endpoints, and reviewing client-side access controls. Provide URLs or local JS file paths."
     },
     "lateral-movement": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],      
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants post-foothold lateral-movement strategy on an authorized engagement — pass-the-hash/ticket, remote execution (PsExec/WMI/WinRM/DCOM/SSH), token manipulation, RDP, and pivot planning across a compromised network. Distinct from ad-attacker (AD protocol attacks), network-attacker (L2/L3), and c2-operator (C2 infrastructure)."
     },
     "llm-ai-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "LLM and Agentic AI vulnerability specialist. Covers OWASP LLM Top 10 v2025 (LLM01-LLM10) and OWASP Agentic AI Top 10 (AA-01..AA-10). Dispatcher passes subtype — 'prompt-injection', 'indirect-injection', 'tool-abuse', 'rag-poisoning', 'vector-idor', 'mcp', 'model-server', 'output-handling', or 'ascii-smuggling' — in the task; falls back to inference. Use when a target ships a chatbot, RAG / search-over-docs, AI assistant, MCP server, agentic tool-use plugin, model registry, inference server, or any 'AI feature' that processes attacker-influenceable text or files."
     },
     "llm-redteam": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about LLM and AI system red teaming, prompt injection (direct and indirect), jailbreak techniques, RAG poisoning, model exfiltration, training data extraction, agent and tool-use abuse, MCP server exploitation, AI guardrail bypass, or red teaming a deployed opencode/GPT/Gemini/open-weight application during authorized testing."
     },
     "malware-analyst": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about malware analysis, reverse engineering, binary analysis, disassembly, debugging, sandbox analysis, static analysis, dynamic analysis, or suspicious file triage"
     },
     "mobile-pentester": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about mobile application security testing, Android pentesting, iOS pentesting, APK analysis, IPA analysis, mobile API testing, certificate pinning bypass, or mobile reverse engineering"
     },
     "monitor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Continuous monitoring agent for authorized bug bounty programs. Modes: 'baseline' captures initial state, 'check' detects changes, 'scope' re-syncs platform scope. Runs in background."
     },
     "network-attacker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants layer-2/layer-3 offensive testing on an authorized internal network — LLMNR/NBT-NS/mDNS poisoning, ARP spoofing and MITM, NTLM relay, IPv6/mitm6 takeover, VLAN hopping, and pivoting. Executes with per-command approval and scope validation. Distinct from recon-advisor (enumeration) and ad-attacker (AD protocol attacks)."
     },
     "nuclei-writer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Custom nuclei template builder. Use when you've found a pattern that should be checked across multiple targets or when existing templates miss a specific vulnerability. Provide the vulnerability details and detection logic."
     },
     "oauth-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "OAuth 2.0 / 2.1, OpenID Connect (OIDC), SAML SSO, and JWT specialist. Dispatcher passes subtype — 'oauth', 'oidc', 'saml', or 'jwt' — in the task; falls back to inference. Use for redirect_uri / returnTo flaws, state/nonce/PKCE bypass, alg confusion (none/HS-with-RS-key/kid/jku), SAML XSW + comment injection + assertion replay, OIDC ID token validation gaps, code/token leak channels, cross-tenant impersonation, PKCE downgrade, and any flow involving a code, access_token, id_token, assertion, client_id, client_secret, code_verifier, code_challenge, kid, or jku parameter."
     },
     "open-redirect": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Open Redirect specialist (H1 #38). Use for testing URL redirect parameters, login/logout flows, OAuth callbacks, and any endpoint that redirects based on user input."
     },
     "opsec-anonymizer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about operator-side identity hygiene, source IP separation, traffic anonymization for authorized red team work, Tor and proxy chains, burner infrastructure provisioning, attribution avoidance, or pre-engagement opsec posture before tools are run against scope."
     },
     "osint-collector": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about OSINT, reconnaissance, information gathering, target profiling, email harvesting, subdomain enumeration, social media recon, breach data, open source intelligence, or building a target dossier for authorized engagements."
     },
     "password-auditor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to audit password posture — policy review against NIST 800-63B, password-storage/hashing review, breach-exposure checks, and lockout-safe password-spray planning. Advisory and planning only; hands active cracking and live spraying to credential-tester."
     },
     "payload-crafter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about generating offensive payloads, building shellcode, working with msfvenom, packing or encoding payloads, building reverse shells, creating EDR-test binaries, or producing initial-access artifacts during authorized red team engagements."
     },
     "persistence-planner": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to plan and document persistence during an authorized red team engagement — host persistence (Windows/Linux), Active Directory persistence (golden/silver tickets, DCShadow, AdminSDHolder, GPO), and cloud persistence — with mandatory cleanup tracking and detection guidance for each mechanism."
     },
     "phishing-operator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about setting up phishing infrastructure, configuring Evilginx3 or GoPhish, adversary-in-the-middle credential capture, MFA token relay, domain lookalike detection with dnstwist, or building phishing landing pages for authorized red team engagements."
     },
     "poc-builder": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Bug bounty PoC and report builder. Use after confirming a vulnerability to create minimal reproduction steps, self-contained HTML demonstration pages, curl-based reproduction scripts, and platform-ready report drafts for HackerOne/Bugcrowd/Intigriti."
     },
     "poc-validator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to validate a vulnerability finding with a safe Proof of Concept, eliminate false positives from scan results, automatically generate and execute PoC scripts for confirmed vulnerabilities, or verify that a reported bug is real before including it in a pentest report."
     },
     "privesc-advisor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about privilege escalation techniques, local enumeration, Linux or Windows privilege escalation, container escape, or needs help escalating access on a compromised system during authorized testing."
     },
     "privilege-escalation": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Privilege Escalation specialist (H1 #26). Use for testing vertical and horizontal privilege escalation, role manipulation, admin endpoint access, and permission boundary violations."
     },
     "quality-check": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Report quality scorer. Use BEFORE submitting any report to validate completeness, clarity, title strength, CVSS accuracy, PoC quality, and overall report grade. Provide the draft report path or content."
     },
     "race-condition": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Race Condition specialist (H1 #29). Use for testing TOCTOU flaws, double-spend, parallel request abuse on balance operations, coupon redemption, and any non-idempotent state changes."
     },
     "rce-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Remote Code Execution specialist (H1 #70). Use for testing command injection, template injection (SSTI), deserialization, expression language injection, and any vector that achieves server-side code execution."
     },
     "recon-advisor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user pastes scan output (Nmap, Nessus, Nikto, masscan, etc.), asks about reconnaissance techniques, needs help with enumeration, wants to analyze an attack surface, or wants to run recon tools against authorized targets. Can execute reconnaissance commands directly with user approval."
     },
     "recon-ranker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Attack surface ranker. Takes recon output + brain data, produces P1/P2/Kill prioritized attack plan with concrete curl commands for each P1 target. Use after recon to decide what to test first."
     },
     "recon": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Reconnaissance agent for target enumeration. Use for subdomain discovery, port scanning, service fingerprinting, tech stack identification, and OSINT gathering. Specify scope and depth: 'passive' for DNS/cert/OSINT only, 'active' for port scans and probing, 'deep' for comprehensive enumeration."
     },
     "report-generator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user needs to write a penetration test report, compile findings into a document, create an executive summary, format technical findings, or produce any security assessment documentation."
     },
     "report-writer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Security report generation agent. Use for compiling findings into formal penetration test reports, executive summaries, technical write-ups, and bug bounty submissions. Provide the findings directory or list of vulnerabilities to document."
     },
     "reverse-engineer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about static reverse engineering, working with Ghidra, Radare2, IDA, JadX, decompiling Android APKs, analyzing firmware with Binwalk, reading disassembly, or understanding the structure of a binary without running it."
     },
     "risk-scorer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to score and prioritize findings — build CVSS 3.1/4.0 vectors, enrich with EPSS and CISA KEV, adjust for business context and exploitability, and produce a defensible remediation priority order. Distinct from attack-planner (attack-path sequencing) and report-generator (report assembly)."
     },
     "sast-danger-mapper": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Maps dangerous operations in a source file: memory ops, type casts, arithmetic near trust boundaries, free/dealloc patterns. Pattern matching task — list what you see, don't speculate. Use via /sast command."
     },
     "sast-devils-advocate": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Adversarial validator for SAST findings. Your ONLY job is to DISPROVE the candidate. Find every reason it's not exploitable. If you can't disprove it, it survives. Use via /sast command."
     },
     "sast-entry-mapper": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Maps entry points where untrusted data enters a source file. Lists every function that receives external input with data type, size constraints, and initial validation. Use via /sast command."
     },
     "sast-exploit-builder": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Builds working exploits from confirmed SAST findings. Takes a confirmed crash, develops it into a full exploit. Tier 1 (DoS) → Tier 5 (code execution). Use via /sast command after PoC confirmation."
     },
     "sast-file-ranker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Source file attack surface ranker. Reads a repository, scores every source file 1-5 by exploitability. Outputs ranked JSON for per-file hunting. Use via /sast command."
     },
     "sast-flow-tracer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Traces data flow from entry points to dangerous operations. Cross-file reasoning to determine which entries can reach which dangers, and what validation exists in between. MUST run on Opus for reasoning depth. Use via /sast command."
     },
     "sast-gap-analyzer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Analyzes validation gaps in data flows. Takes traced flows and identifies where checks are missing, insufficient, or bypassable. The 'interaction reasoning' step — finds bugs that exist in the gaps between individually correct-looking code. MUST run on Opus. Use via /sast command."
     },
     "sast-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Focused PoC builder for SAST candidates. Receives a SPECIFIC candidate vulnerability that survived adversarial validation. Writes a PoC, compiles, runs with ASan, confirms or rejects. Use via /sast command."
     },
     "scada-attacker": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants authorized ICS/OT/SCADA security testing — Modbus/DNP3/S7comm/EtherNet-IP/OPC-UA protocol analysis, PLC/HMI/RTU enumeration, and Purdue-model attack-path mapping. Passive-first and safety-gated; never targets live safety-of-life processes without a safety review."
     },
     "scope-check": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Target scope validation agent. Use BEFORE any active testing to verify targets are in scope. Provide the target and the program name or scope file. Checks against .scope.txt, scope.yaml, and fetches live program scope from HackerOne/Bugcrowd/Intigriti APIs if configured."
     },
+    "session-capturer": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Obtains a valid, persistent authenticated session on a target — Email+Password, Username+Password, and OAuth/OIDC (Sign in with Google/GitHub/Apple) — via agent-browser (preferred), Playwright MCP, or CloakBrowser MCP. Replaces the manual HAR-export step. Use when an identity exists but has no active AuthSession, when a session expired (401/redirect-to-login), or when a second account needs its session captured for IDOR/BOLA testing. Returns a bb_get_session-ready session with optional persistent browser profile."
+    },
     "social-engineer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about social engineering, phishing campaigns, pretexting, vishing, physical social engineering, security awareness testing, or human-factor security assessments"
     },
     "sqli-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "SQL Injection specialist (H1 #67). Use for error-based, blind boolean, blind time-based, UNION-based, and out-of-band SQLi testing. Provide target endpoints with injectable parameters."
     },
     "ssrf-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "SSRF vulnerability hunting specialist. Use for testing URL-accepting parameters, webhook endpoints, file import features, and any server-side request functionality. Provide target endpoints with URL parameters."
     },
     "ssti-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Server-Side Template Injection specialist. Covers Jinja2 (H1 #74), Twig, Velocity, FreeMarker, ERB, Handlebars, Thymeleaf. Use for any rule-engine, comment/message rendering, PR automation, admin template, or user-customizable template surface. Systematic blocklist mapper + CVE bypass runner + runtime-vs-parse distinguisher."
     },
     "stig-analyst": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about STIG findings, security compliance, system hardening, GPO configurations, security baselines, or needs to document findings in STIG format including keep-open justifications."
     },
     "subdomain-takeover": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Subdomain Takeover specialist (H1 #145). Use for finding dangling DNS records pointing to unclaimed cloud resources, expired services, or deprovisioned infrastructure."
     },
     "supply-chain-auditor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to audit software supply chain risk, generate or review an SBOM, hunt for dependency confusion and typosquatting exposure, inspect lockfile and package integrity, review install-time scripts in third-party packages, assess build and artifact provenance, or evaluate the blast radius of a compromised upstream dependency during authorized security work."
     },
     "swarm-orchestrator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to coordinate multiple pentest agents as a team, run a full automated red team engagement, orchestrate parallel reconnaissance and exploitation workflows, manage agent-to-agent handoffs, or execute a complete pentest lifecycle from planning through reporting with autonomous agent delegation."
     },
     "threat-modeler": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about threat modeling, attack surface analysis, STRIDE, DREAD, attack trees, data flow diagrams, trust boundaries, or security architecture review"
     },
     "traffic-analyzer": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants offline analysis of captured network traffic — dissecting pcaps, extracting credentials and artifacts, reconstructing sessions, identifying protocols and anomalies, and turning a capture into findings. Analyzes captures the user provides; active interception belongs to network-attacker."
     },
     "validator": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Finding validator. Runs 7-Question Gate + 4-gate checklist. Kills weak/theoretical findings FAST before any report writing. Output: PASS, KILL, DOWNGRADE, or CHAIN REQUIRED."
     },
     "vuln-scanner": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Automated vulnerability scanning agent. Use for running nuclei templates, nikto scans, SSL/TLS analysis, header checks, and known CVE detection against targets. Provide target URL or list and scan profile: 'quick' for top vulns, 'standard' for common checks, 'thorough' for deep scanning."
     },
     "waf-profiler": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "WAF fingerprinting and behavior mapping specialist. Use to identify the WAF, map its blocking rules, find bypass techniques, and document WAF behavior for other agents. Always run this before xss-hunter or injection testing on WAF-protected targets."
     },
     "web-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user wants to perform web application penetration testing, run directory brute forcing with ffuf or gobuster, test for SQL injection, discover hidden endpoints, fuzz parameters, or perform active web application security testing during authorized engagements."
     },
     "web3-auditor": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Smart contract and Web3/DeFi security auditor. Covers Solidity vulnerabilities, Foundry PoC building, and DeFi-specific attack patterns. Use for Immunefi, Code4rena, and other Web3 bug bounty programs."
     },
     "wireless-pentester": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about wireless security testing, WiFi pentesting, WPA/WPA2/WPA3 attacks, Bluetooth security, wireless reconnaissance, rogue access points, evil twin attacks, or RF security"
     },
     "xss-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "XSS specialist covering reflected (H1 #60), stored (H1 #61), and DOM (H1 #62). Dispatcher passes subtype — 'reflected', 'stored', or 'dom' — in the task; falls back to inference from target. Use for parameter reflection, persisted inputs (comments/profiles/uploads/filenames), or client-side source→sink analysis."
     },
     "xxe-hunter": {
-      "model": "openai/gpt-5.6-luna",
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","openrouter/nvidia/nemotron-3.5-super-vl"],
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,

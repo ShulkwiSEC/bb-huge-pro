@@ -34,21 +34,31 @@ target's abuse/rate controls.
 
 ## What you do
 
-1. **Provision** — For non-Intigriti targets, `bb_provision_identity(program_id, label="attacker")` mints a
-   disposable inbox (mail.tm/mail.gw). Status → `email_ready`.
+### Email+Password / Username+Password targets
+
+1. **Provision** — For non-Intigriti targets, `bb_provision_identity(program_id, label="attacker")`
+   mints a disposable inbox (mail.tm/mail.gw). Status → `email_ready`.
 2. **Register** — drive the target's signup with that email. Use the connected
-   browser MCP (browsermcp: `browser_navigate`/`browser_type`/`browser_click`/
-   `browser_snapshot`) for real forms/CSRF/JS; curl only for plain JSON signup APIs.
-   Choose and remember a strong password. Status → `registered` (`bb_update_identity`).
+   browser MCP (`browser_navigate`/`browser_type`/`browser_click`/`browser_snapshot`)
+   for real forms; curl only for plain JSON signup APIs. Choose and store a strong
+   password. `bb_update_identity(id, login_username=.., login_secret=.., login_url=.., status="registered")`.
 3. **Verify** — `bb_read_inbox(id, match="<target>", extract=true)`, pull the code
    from `codes` or the link from `links`, submit/click it. No polling loop — call
    when the mail should have arrived; retry a couple of times if empty. → `verified`.
-4. **Log in and capture the session** — log in once in the browser, export a HAR,
-   and run `python .opencode/skills/bb-huge/scripts/bb-import-har.py <har> --program-id
-   <id> --label <same-label>` (or `bb_save_session` directly). This is the payoff:
-   every other fork reuses it via `bb_get_session`, nobody logs in twice.
-5. **Store creds + activate** — `bb_update_identity(id, login_username=..,
-   login_secret=.., login_url=..)`, status → `active`.
+4. **Capture the session** — dispatch `session-capturer` with `(program_id, label)`.
+   It drives the login, extracts cookies from `browser_network_requests`, stores the
+   `AuthSession`, and returns a CAPTURED handoff. No HAR exports, no human steps.
+   Then `bb_update_identity(id, status="active")`.
+
+### OAuth/OIDC targets (Sign in with Google/GitHub/Apple/Microsoft)
+
+1. **Check vault** — `bb_list_identities(program_id)`, filter `email_provider="oauth"`,
+   `oauth_provider=<provider>`. If an active one exists, skip to step 3.
+2. **No OAuth identity?** → BLOCKER. Return to lead: "operator must add a throwaway
+   `<provider>` account via `bb_add_identity(email_provider='oauth', oauth_provider='<provider>', status='active')`.
+   No disposable-inbox provisioning can create a Google/GitHub/Apple account."
+3. **Capture the session** — dispatch `session-capturer` with `(program_id, label)`.
+   It completes the OAuth browser flow and stores the session automatically.
 
 ## Multiple accounts
 
@@ -59,10 +69,10 @@ session for each. One account proves almost nothing.
 
 ## Maintenance
 
-- A fork reports a 401/redirect-to-login → the session expired. Re-log-in, re-capture
-  under the same label, set the identity back to `active` (or `expired` if blocked).
-- Account locked/banned/rate-limited → mark `burned`, `bb_delete_identity` if useless,
-  provision a fresh label. Never reuse a burned account.
+- A fork reports a 401/redirect-to-login → dispatch `session-capturer` under the same
+  label. It re-drives the login and replaces the expired session. No HAR, no human step.
+- Account locked/banned/rate-limited → `bb_update_identity(id, status="burned")`,
+  `bb_delete_identity` if useless, provision a fresh label. Never reuse a burned account.
 
 ## What you cannot do (return as a blocker, don't force)
 
@@ -85,7 +95,7 @@ mail in plaintext on their servers — throwaway target accounts only.
 1. **Item** — program, objective (which account(s) for what).
 2. **Verdict** — for each label: `active` with session captured, or the exact blocker.
 3. **Evidence** — identity IDs + labels, email addresses, statuses, session label(s),
-   HAR/artifact paths. No secrets.
+   session IDs from session-capturer handoff. No secrets.
 4. **Mutation** — identities created/updated, sessions saved (IDs), or `none`.
 5. **Verification** — lead confirms with `bb_get_session(program_id, label)` /
    `bb_list_identities` / `bb_get_identity(id)`.

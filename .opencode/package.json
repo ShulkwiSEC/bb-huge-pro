@@ -1,6 +1,10 @@
 {
   "type": "module",
   "dependencies": {
-    "@opencode-ai/plugin": "1.18.34"
+    "@opencode-ai/plugin": "1.18.34",
+    "agent-browser": "^0.41.0"
+  },
+  "allowScripts": {
+    "agent-browser@0.41.0": true
   }
 }
