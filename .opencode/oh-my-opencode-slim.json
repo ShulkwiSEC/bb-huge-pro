@@ -366,7 +366,14 @@
       "skills": ["*"],      
       "mcps": ["*"],
       "skills_include_local": true,
-      "description": "Delegates to this agent when the user asks about mobile application security testing, Android pentesting, iOS pentesting, APK analysis, IPA analysis, mobile API testing, certificate pinning bypass, or mobile reverse engineering"
+      "description": "Delegates to this agent when the user asks about mobile application security testing, Android pentesting, iOS pentesting, APK analysis, IPA analysis, mobile API testing, certificate pinning bypass, or mobile reverse engineering. Static lane: decompilation, manifest/component review, MASVS-category audit orchestration (loads the per-category audit skills), API-surface mapping. Hands runtime proof to mobile-dynamic."
+    },
+    "mobile-dynamic": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Runtime instrumentation specialist for Android/iOS apps. Frida/Objection hooking, SSL/TLS pinning bypass, root/jailbreak detection bypass, runtime patching, live deeplink/component triggering, WebView bridge abuse in a live session, biometric flow interception, encrypted-storage reads at runtime, and proxied API traffic capture. Establishes and verifies the lab chain first (frida-ps → objection attach → trivial hook fires) so a silent hook setup never reads as 'no findings'. Static hypothesis from mobile-pentester → your runtime proof."
     },
     "monitor": {
       "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
@@ -535,6 +542,62 @@
       "mcps": ["*"],
       "skills_include_local": true,
       "description": "Delegates to this agent when the user asks about static reverse engineering, working with Ghidra, Radare2, IDA, JadX, decompiling Android APKs, analyzing firmware with Binwalk, reading disassembly, or understanding the structure of a binary without running it."
+    },
+    "re-recon": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Phase 1 of the REx binary-analysis pipeline. Identifies the target, builds the threat model and obligations list, extracts every artefact (decomp, disasm, strings, reach, dynamic) via the reverse-engineering skill scripts, and hands the stance agents a map. Does NOT hunt bugs. Run this FIRST and alone — every other re-* agent reads what it produces. Confirmed capabilities via capabilities.sh before planning."
+    },
+    "re-bughunt": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Bug-hunt stance agent (Phase 2, parallel with re-safety — they must not see each other's output). Reads the whole program from recon's artefacts and makes the strongest honest case that a defect exists: enumerates every sink, traces every source. A finding requires source + sink + broken guard + affected principal. Writes results/findings/bughunt/<b>.json."
+    },
+    "re-safety": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Safety-proof stance agent (Phase 2, parallel with re-bughunt — no cross-visibility). Tries to prove the program sound: enumerates every operation with a safety precondition, finds the comparison establishing it, verifies it dominates every path. An undischarged obligation IS a finding. Writes results/findings/safety/<b>.json."
+    },
+    "re-arithmetic": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Arithmetic stance agent (Phase 2, run when the target indexes or sizes buffers). Size, index, width and signedness relationships carried across function boundaries — the defect class measurements show readers miss most often. Every width/signedness cast treated as a sink. Writes results/findings/arithmetic/<b>.json."
+    },
+    "re-lifecycle": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Lifecycle stance agent (Phase 2, run when the target allocates). Allocation, free, ownership, initialisation and error paths — every allocation NULL-checked, every path freeing once, nothing used after free, nothing returned uninitialised. High precision, cheap to run. Writes results/findings/lifecycle/<b>.json."
+    },
+    "re-logic": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Logic and trust stance agent (Phase 2, run when the target authenticates or enforces state). Authorisation checks that can be bypassed, state accepted out of order, validate-here-use-there, crypto and PRNG choices — from the recon obligations list. No signature to grep for. Writes results/findings/logic/<b>.json."
+    },
+    "re-reconcile": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Final phase (Phase 3) of the REx binary-analysis pipeline. Reads the CODE before any stance agent's conclusions, adjudicates disputes (same-sink conflicts go to the comparison; different sinks coexist; lone findings judged on evidence), re-verifies every finding reproduces against the original binary, and delivers results/findings/<b>.json + results/reports/<b>.md. Run ONLY after all stance agents finish."
+    },
+    "binary-pwn": {
+      "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
+      "skills": ["*"],
+      "mcps": ["*"],
+      "skills_include_local": true,
+      "description": "Delegates to this agent when an in-scope binary or service has a confirmed memory-corruption or low-level primitive and the goal is a working, evidence-backed exploit — buffer overflow, format string, heap (UAF/double-free/tcache/FSOP), ROP/ret2libc/SROP, shellcode, seccomp sandbox escape, kernel exploitation, or Windows/Linux privilege escalation. Turns a primitive into a reproducible pwntools exploit with libc leak + gadget resolution + target stabilization, and states what it unlocks for chaining. For static understanding of a binary first, use reverse-engineer; for generic attack methodology use exploit-guide; for chaining app/web findings use exploit-chainer."
     },
     "risk-scorer": {
       "model": ["opencode/mimo-v2.6-flash-free","opencode/flint-40b-free","opencode/big-pickle","openai/gpt-5.6-luna","nemotron-3.5-super-vl"],
