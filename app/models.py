@@ -255,6 +255,7 @@ class Program(db.Model):
     name = db.Column(db.String(200), nullable=False, unique=True)
     workspace_slug = db.Column(db.String(100), nullable=False, unique=True)
     platform = db.Column(db.String(100), nullable=False, default="private")
+    folder = db.Column(db.String(100), nullable=True)
     program_url = db.Column(db.String(500), nullable=True)
     logo_url = db.Column(db.String(500), nullable=True)
     scope_in = db.Column(db.Text, nullable=False, default="")
@@ -269,6 +270,10 @@ class Program(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
+
+    @property
+    def effective_folder(self):
+        return self.folder or self.platform
 
     @property
     def tech_stack(self):
@@ -333,6 +338,7 @@ class Program(db.Model):
             "name": self.name,
             "workspace_slug": self.workspace_slug,
             "platform": self.platform,
+            "folder": self.folder,
             "program_url": self.program_url,
             "logo_url": self.logo_url,
             "scope_in": self.scope_in,

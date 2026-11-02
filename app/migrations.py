@@ -42,6 +42,15 @@ MIGRATION_FINDING_INSPECTIV_SUBMISSION = "20261005_finding_inspectiv_submission"
 MIGRATION_REPORT_PATH = "20261011_report_path"
 MIGRATION_REPORT_RATINGS = "20261012_report_ratings"
 MIGRATION_SESSION_AUTH_UPGRADE = "20261101_session_auth_upgrade"
+MIGRATION_PROGRAM_FOLDER = "20261102_program_folder"
+
+
+def _migration_program_folder(conn):
+    """Add optional folder column to programs for custom grouping."""
+    inspector = inspect(conn)
+    if "programs" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("programs")}
+        _add_column_if_missing(conn, cols, "folder", "ALTER TABLE programs ADD COLUMN folder VARCHAR(100)")
 
 
 def _migration_finding_inspectiv_submission(conn):
@@ -162,6 +171,7 @@ def _migrations():
         (MIGRATION_REPORT_PATH, _migration_report_path),
         (MIGRATION_REPORT_RATINGS, _migration_report_ratings),
         (MIGRATION_SESSION_AUTH_UPGRADE, _migration_session_auth_upgrade),
+        (MIGRATION_PROGRAM_FOLDER, _migration_program_folder),
     ]
 
 
