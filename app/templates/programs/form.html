@@ -70,6 +70,13 @@
           </select>
         </div>
         <div class="form-group">
+          <label for="folder">Folder <span style="font-weight:normal;color:var(--muted)">(optional — groups programs on the list page)</span></label>
+          <input type="text" id="folder" name="folder" list="folder-list"
+                 value="{{ program.folder if program and program.folder else '' }}"
+                 placeholder="e.g. VDPs, Client work, Research">
+          <datalist id="folder-list">{% for f in folders %}<option value="{{ f }}">{% endfor %}</datalist>
+        </div>
+        <div class="form-group">
           <label for="tech_stack">Tech Stack (comma separated)</label>
           <input type="text" id="tech_stack" name="tech_stack"
                  value="{{ program.tech_stack|join(', ') if program and program.tech_stack else '' }}"

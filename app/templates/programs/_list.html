@@ -30,14 +30,14 @@
     <p id="programs-count" role="status" aria-live="polite">{{ programs|length }} of {{ programs|length }} programs</p>
   </div>
   <div class="programs-sections" id="programs-sections">
-    {% for platform, platform_programs in programs|groupby('platform') %}
-    <section class="programs-platform" data-platform-section="{{ platform }}" aria-labelledby="platform-{{ loop.index }}">
+    {% for group, group_programs in programs|groupby('effective_folder') %}
+    <section class="programs-platform" data-platform-section="{{ group }}" aria-labelledby="platform-{{ loop.index }}">
       <header class="platform-heading">
-        <h2 id="platform-{{ loop.index }}">{{ platform }}</h2>
-        <span data-section-count>{{ platform_programs|length }} program{{ '' if platform_programs|length == 1 else 's' }}</span>
+        <h2 id="platform-{{ loop.index }}">{{ group }}</h2>
+        <span data-section-count>{{ group_programs|length }} program{{ '' if group_programs|length == 1 else 's' }}</span>
       </header>
       <div class="programs-list">
-        {% for p in platform_programs %}{{ program_row(p, program_stats[p.id], rows[p.id]) }}{% endfor %}
+        {% for p in group_programs %}{{ program_row(p, program_stats[p.id], rows[p.id]) }}{% endfor %}
       </div>
     </section>
     {% endfor %}

@@ -544,6 +544,7 @@ def add_program():
             name        = request.form["name"].strip(),
             workspace_slug = workspace_slug,
             platform    = request.form.get("platform", "private"),
+            folder      = request.form.get("folder", "").strip() or None,
             field       = request.form.get("field", "web"),
             summary     = request.form.get("summary", ""),
             tech_stack  = tech_stack,
@@ -560,8 +561,9 @@ def add_program():
         flash(f"Program '{p.name}' created ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 
+    folders = sorted({p.folder for p in Program.query.with_entities(Program.folder).all() if p.folder})
     return render_template("programs/form.html",
-                           program=None, platforms=PLATFORMS, fields=FIELDS)
+                           program=None, platforms=PLATFORMS, fields=FIELDS, folders=folders)
 
 
 # ── Edit ──────────────────────────────────────────────────────────────────────
@@ -577,6 +579,7 @@ def edit_program(pid):
 
         p.name        = request.form["name"].strip()
         p.platform    = request.form.get("platform", p.platform)
+        p.folder      = request.form.get("folder", "").strip() or None
         p.field       = request.form.get("field", p.field)
         p.summary     = request.form.get("summary", p.summary)
         p.tech_stack  = tech_stack
@@ -593,8 +596,9 @@ def edit_program(pid):
         flash("Program updated ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 
+    folders = sorted({q.folder for q in Program.query.with_entities(Program.folder).all() if q.folder})
     return render_template("programs/form.html",
-                           program=p, platforms=PLATFORMS, fields=FIELDS)
+                           program=p, platforms=PLATFORMS, fields=FIELDS, folders=folders)
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
