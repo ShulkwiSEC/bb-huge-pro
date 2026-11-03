@@ -1,0 +1,30 @@
+{
+  "tool": "gobuster",
+  "class": "content_discovery",
+  "binary": "gobuster",
+  "argv": [
+    "gobuster",
+    "dir",
+    "-u",
+    "{TARGET}",
+    "-w",
+    "{WORDLIST}",
+    "-t",
+    "{THREADS}",
+    "-q",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": "-t",
+  "threads_default": 4,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "gobuster_line"
+  },
+  "forbidden_flags": [],
+  "notes": "content discovery with explicit program permission; gobuster has no rate flag — threads are the throttle, keep them low",
+  "install": "apt install gobuster / go install github.com/OJ/gobuster/v3@latest"
+}

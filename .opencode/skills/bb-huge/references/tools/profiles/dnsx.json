@@ -1,0 +1,27 @@
+{
+  "tool": "dnsx",
+  "class": "passive_discovery",
+  "binary": "dnsx",
+  "argv": [
+    "dnsx",
+    "-l",
+    "{TARGETS}",
+    "-silent",
+    "-a",
+    "-resp",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "DNS resolution pass over the supplied targets file; A records + answers only",
+  "install": "go install -v github.com/projectdiscovery/dnsx/cmd/dnsx@latest"
+}

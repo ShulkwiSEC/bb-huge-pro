@@ -1,0 +1,25 @@
+{
+  "tool": "gau",
+  "class": "passive_discovery",
+  "binary": "gau",
+  "argv": [
+    "gau",
+    "{TARGET}",
+    "--subs",
+    "--json",
+    "--o",
+    "{OUT}/raw.jsonl"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "jsonl",
+    "path": "{OUT}/raw.jsonl",
+    "parser": "gau_jsonl"
+  },
+  "forbidden_flags": [],
+  "notes": "passive URL history from public archives (wayback/commoncrawl/otx/urlscan); no direct target requests; installed gau uses --o (not -o) for output",
+  "install": "go install -v github.com/lc/gau/v2/cmd/gau@latest"
+}

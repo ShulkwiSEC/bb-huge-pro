@@ -1,0 +1,33 @@
+{
+  "tool": "masscan",
+  "class": "port_scan",
+  "binary": "masscan",
+  "argv": [
+    "masscan",
+    "{TARGET}",
+    "-p1-1024",
+    "--rate",
+    "{RATE}",
+    "--wait",
+    "0",
+    "-oL",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": "--rate",
+  "rate_default": 1,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "masscan_line"
+  },
+  "forbidden_flags": [
+    "-p1-65535",
+    "-p0-65535",
+    "-p-"
+  ],
+  "notes": "never exceed rate 10 (profile rate_max enforced mechanically), never all-ports sweep; port scan class, program permission required",
+  "install": "apt install masscan",
+  "rate_max": 10
+}

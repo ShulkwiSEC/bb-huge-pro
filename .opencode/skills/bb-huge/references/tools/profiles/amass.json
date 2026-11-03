@@ -1,0 +1,26 @@
+{
+  "tool": "amass",
+  "class": "passive_discovery",
+  "binary": "amass",
+  "argv": [
+    "amass",
+    "enum",
+    "-passive",
+    "-d",
+    "{TARGET}",
+    "-oA",
+    "{OUT}/scan"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/scan.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "amass v5: passive is the default (-passive kept, deprecated but accepted); -oA is a path prefix and writes prefixed output files (scan.txt assumed); zero-result runs may create no files — manifest will record a missing output",
+  "install": "https://github.com/owasp-amass/amass (v5: install via package repo, not go install)"
+}

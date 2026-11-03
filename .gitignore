@@ -71,3 +71,6 @@ opencode-session-*.md
 !.opencode/prompts/
 !.opencode/prompts/**
 app/static/logos/
+
+# tool-runner run outputs (generated)
+.opencode/skills/bb-huge/references/tools/runs/

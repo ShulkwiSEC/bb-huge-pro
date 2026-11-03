@@ -1,0 +1,30 @@
+{
+  "tool": "wfuzz",
+  "class": "content_discovery",
+  "binary": "wfuzz",
+  "argv": [
+    "wfuzz",
+    "-z",
+    "file,{WORDLIST}",
+    "-u",
+    "{TARGET}",
+    "--hc",
+    "404",
+    "-t",
+    "{THREADS}",
+    "-f",
+    "{OUT}/raw.json,json"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": "-t",
+  "threads_default": 4,
+  "output": {
+    "kind": "json_file",
+    "path": "{OUT}/raw.json",
+    "parser": "wfuzz_json"
+  },
+  "forbidden_flags": [],
+  "notes": "content discovery with explicit program permission; installed wfuzz has no rate flag (threads only) and writes via -f file,printer (no --o-format)",
+  "install": "apt install wfuzz / pipx install wfuzz"
+}

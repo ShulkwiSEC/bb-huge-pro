@@ -144,6 +144,10 @@
     "ux-web-architect",
     "programs-management",
     "swarm-orchestrator",
-    "brain"
+    "brain",
+    "contract-miner",
+    "oauth-session-auditor",
+    "diff-hunter",
+    "tool-runner"
   ]
 }

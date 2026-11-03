@@ -1,0 +1,44 @@
+{
+  "tool": "sqlmap",
+  "class": "injection",
+  "binary": "sqlmap",
+  "argv": [
+    "sqlmap",
+    "-u",
+    "{TARGET}",
+    "--batch",
+    "--level",
+    "1",
+    "--risk",
+    "1",
+    "--threads",
+    "1",
+    "--timeout",
+    "10",
+    "--retries",
+    "1",
+    "--answers",
+    "follow=N,redirect=N"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "stdout",
+    "path": "{OUT}/raw.txt",
+    "parser": "sqlmap_log"
+  },
+  "forbidden_flags": [
+    "--os-shell",
+    "--os-cmd",
+    "--os-pwn",
+    "--tamper",
+    "--priv-esc",
+    "--file-write",
+    "--file-read"
+  ],
+  "notes": "never os-shell, never tamper, never batch-flag escalation, program permission required, one endpoint per run",
+  "install": "apt install sqlmap / git clone https://github.com/sqlmapproject/sqlmap",
+  "danger": true
+}

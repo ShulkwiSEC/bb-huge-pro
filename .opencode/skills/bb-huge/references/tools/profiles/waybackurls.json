@@ -1,0 +1,21 @@
+{
+  "tool": "waybackurls",
+  "class": "passive_discovery",
+  "binary": "waybackurls",
+  "argv": [
+    "waybackurls"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "stdout",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "reads domains from stdin (positional argv is ignored by the Go flag parser — runner feeds targets on stdin); passive archive URLs only",
+  "install": "go install -v github.com/tomnomnom/waybackurls@latest",
+  "stdin": "targets"
+}

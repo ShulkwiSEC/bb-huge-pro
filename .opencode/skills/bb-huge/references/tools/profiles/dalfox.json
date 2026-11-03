@@ -1,0 +1,27 @@
+{
+  "tool": "dalfox",
+  "class": "injection",
+  "binary": "dalfox",
+  "argv": [
+    "dalfox",
+    "url",
+    "{TARGET}",
+    "--timeout",
+    "10",
+    "--silence",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "one param per run; program permission required (injection class); installed dalfox exposes no --rate flag",
+  "install": "go install -v github.com/hahwul/dalfox/v2@latest"
+}

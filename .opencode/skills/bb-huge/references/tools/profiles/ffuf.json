@@ -1,0 +1,42 @@
+{
+  "tool": "ffuf",
+  "class": "content_discovery",
+  "binary": "ffuf",
+  "argv": [
+    "ffuf",
+    "-u",
+    "{TARGET}",
+    "-w",
+    "{WORDLIST}",
+    "-rate",
+    "{RATE}",
+    "-t",
+    "{THREADS}",
+    "-mc",
+    "200,301,302,401,403",
+    "-timeout",
+    "5",
+    "-s",
+    "-o",
+    "{OUT}/raw.json",
+    "-of",
+    "json",
+    "-H",
+    "User-Agent: bb-huge-toolrunner/1.0"
+  ],
+  "rate_flag": "-rate",
+  "rate_default": 1,
+  "threads_flag": "-t",
+  "threads_default": 4,
+  "output": {
+    "kind": "json_file",
+    "path": "{OUT}/raw.json",
+    "parser": "ffuf_json"
+  },
+  "forbidden_flags": [
+    "-recursion",
+    "-fs"
+  ],
+  "notes": "content discovery only with explicit program permission; never recursive; small wordlist; report as evidence, never as a finding. -mc stays in argv as the match-code filter; forbidden flags block caller-side broadening (-recursion, -fs)",
+  "install": "go install -v github.com/ffuf/ffuf/v2@latest / apt install ffuf"
+}

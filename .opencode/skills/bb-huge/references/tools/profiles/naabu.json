@@ -1,0 +1,30 @@
+{
+  "tool": "naabu",
+  "class": "port_scan",
+  "binary": "naabu",
+  "argv": [
+    "naabu",
+    "-host",
+    "{TARGET}",
+    "-rate",
+    "{RATE}",
+    "-Pn",
+    "-silent",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": "-rate",
+  "rate_default": 1,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [
+    "-p-"
+  ],
+  "notes": "port scan class, program permission required; default port set only — never -p- (full sweep)",
+  "install": "go install -v github.com/projectdiscovery/naabu/v2/cmd/naabu@latest"
+}

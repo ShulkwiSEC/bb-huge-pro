@@ -1,0 +1,32 @@
+{
+  "tool": "httpx-toolkit",
+  "class": "fingerprint",
+  "binary": "httpx-toolkit",
+  "argv": [
+    "httpx-toolkit",
+    "-u",
+    "{TARGET}",
+    "-silent",
+    "-status-code",
+    "-title",
+    "-tech-detect",
+    "-ip",
+    "-json",
+    "-o",
+    "{OUT}/raw.json",
+    "-rate-limit",
+    "{RATE}"
+  ],
+  "rate_flag": "-rate-limit",
+  "rate_default": 1,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "jsonl",
+    "path": "{OUT}/raw.json",
+    "parser": "httpx_json"
+  },
+  "forbidden_flags": [],
+  "notes": "same ProjectDiscovery engine as the httpx profile; shipped as its own tool entry per the harness tool list",
+  "install": "go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest (or apt install httpx-toolkit)"
+}
