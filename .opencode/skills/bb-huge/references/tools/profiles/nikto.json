@@ -1,0 +1,30 @@
+{
+  "tool": "nikto",
+  "class": "audit",
+  "binary": "nikto",
+  "argv": [
+    "nikto",
+    "-h",
+    "{TARGET}",
+    "-Format",
+    "json",
+    "-o",
+    "{OUT}/raw.json",
+    "-Tuning",
+    "x",
+    "-maxtime",
+    "60s"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "json_file",
+    "path": "{OUT}/raw.json",
+    "parser": "nikto_json"
+  },
+  "forbidden_flags": [],
+  "notes": "audit class, program permission required, noisy — never on a production host without explicit permission; -maxtime 60s bounds each run; -Tuning x is nikto's reverse-tuning prefix (include-all-except) as specified by the harness",
+  "install": "apt install nikto"
+}

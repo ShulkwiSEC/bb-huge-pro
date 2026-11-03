@@ -1,0 +1,25 @@
+{
+  "tool": "subfinder",
+  "class": "passive_discovery",
+  "binary": "subfinder",
+  "argv": [
+    "subfinder",
+    "-d",
+    "{TARGET}",
+    "-silent",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "passive subdomain discovery via provider APIs; no direct requests to the target; evidence only, never a finding on its own",
+  "install": "go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest"
+}

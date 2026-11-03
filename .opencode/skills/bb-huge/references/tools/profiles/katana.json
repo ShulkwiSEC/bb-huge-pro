@@ -1,0 +1,28 @@
+{
+  "tool": "katana",
+  "class": "passive_discovery",
+  "binary": "katana",
+  "argv": [
+    "katana",
+    "-u",
+    "{TARGET}",
+    "-silent",
+    "-d",
+    "2",
+    "-jc",
+    "-o",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "crawling is active despite the passive_discovery class: depth capped at 2 with JS crawl; keep rate at the policy ceiling",
+  "install": "go install -v github.com/projectdiscovery/katana/cmd/katana@latest"
+}

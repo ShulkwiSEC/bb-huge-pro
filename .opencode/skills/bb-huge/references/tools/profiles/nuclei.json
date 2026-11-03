@@ -1,0 +1,32 @@
+{
+  "tool": "nuclei",
+  "class": "template_scan",
+  "binary": "nuclei",
+  "argv": [
+    "nuclei",
+    "-u",
+    "{TARGET}",
+    "-t",
+    "{TEMPLATES}",
+    "-rate-limit",
+    "{RATE}",
+    "-c",
+    "{THREADS}",
+    "-jsonl",
+    "-o",
+    "{OUT}/raw.jsonl",
+    "-silent"
+  ],
+  "rate_flag": "-rate-limit",
+  "rate_default": 1,
+  "threads_flag": "-c",
+  "threads_default": 4,
+  "output": {
+    "kind": "jsonl",
+    "path": "{OUT}/raw.jsonl",
+    "parser": "nuclei_jsonl"
+  },
+  "forbidden_flags": [],
+  "notes": "template scanning requires explicit program permission; --templates <dir> must be supplied (runner enforces); installed nuclei v3 uses -rate-limit (not -rate); no tag allowlist is expressible in argv — pass a curated template dir; findings are evidence, dedupe before promotion",
+  "install": "go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest"
+}

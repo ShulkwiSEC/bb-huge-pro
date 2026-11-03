@@ -1,0 +1,32 @@
+{
+  "tool": "httpx",
+  "class": "fingerprint",
+  "binary": "httpx-toolkit",
+  "argv": [
+    "httpx-toolkit",
+    "-u",
+    "{TARGET}",
+    "-silent",
+    "-status-code",
+    "-title",
+    "-tech-detect",
+    "-ip",
+    "-json",
+    "-o",
+    "{OUT}/raw.json",
+    "-rate-limit",
+    "{RATE}"
+  ],
+  "rate_flag": "-rate-limit",
+  "rate_default": 1,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "jsonl",
+    "path": "{OUT}/raw.json",
+    "parser": "httpx_json"
+  },
+  "forbidden_flags": [],
+  "notes": "fingerprint only (status/title/tech/ip). binary is httpx-toolkit because /usr/bin/httpx on this host is Python's httpx CLI, which rejects PD flags; installed PD httpx uses -rate-limit (not -rate)",
+  "install": "go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest (or apt install httpx-toolkit)"
+}

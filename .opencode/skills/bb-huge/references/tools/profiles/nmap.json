@@ -1,0 +1,32 @@
+{
+  "tool": "nmap",
+  "class": "port_scan",
+  "binary": "nmap",
+  "argv": [
+    "nmap",
+    "-Pn",
+    "-T2",
+    "-sV",
+    "--max-rate",
+    "{RATE}",
+    "-oA",
+    "{OUT}/scan",
+    "{TARGET}"
+  ],
+  "rate_flag": "--max-rate",
+  "rate_default": 1,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/scan.gnmap",
+    "parser": "nmap_gnmap"
+  },
+  "forbidden_flags": [
+    "-A",
+    "-T4",
+    "-sU"
+  ],
+  "notes": "port scan class, program permission required, never -A/-T4/UDP flood",
+  "install": "apt install nmap"
+}

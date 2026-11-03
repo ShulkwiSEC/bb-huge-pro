@@ -1,0 +1,23 @@
+{
+  "tool": "wafw00f",
+  "class": "fingerprint",
+  "binary": "wafw00f",
+  "argv": [
+    "wafw00f",
+    "{TARGET}",
+    "--output",
+    "{OUT}/raw.txt"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "line_list"
+  },
+  "forbidden_flags": [],
+  "notes": "WAF fingerprint; installed wafw00f v2.x exposes --output (format by extension), not --log",
+  "install": "apt install wafw00f / pipx install wafw00f"
+}

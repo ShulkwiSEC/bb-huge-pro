@@ -1,0 +1,32 @@
+{
+  "tool": "feroxbuster",
+  "class": "content_discovery",
+  "binary": "feroxbuster",
+  "argv": [
+    "feroxbuster",
+    "-u",
+    "{TARGET}",
+    "-w",
+    "{WORDLIST}",
+    "--rate-limit",
+    "{RATE}",
+    "--threads",
+    "{THREADS}",
+    "-q",
+    "-o",
+    "{OUT}/raw.txt",
+    "--silent"
+  ],
+  "rate_flag": "--rate-limit",
+  "rate_default": 1,
+  "threads_flag": "--threads",
+  "threads_default": 4,
+  "output": {
+    "kind": "file",
+    "path": "{OUT}/raw.txt",
+    "parser": "ferox_line"
+  },
+  "forbidden_flags": [],
+  "notes": "content discovery with explicit program permission; installed feroxbuster has --rate-limit (not --rate); never enable recursion flags",
+  "install": "apt install feroxbuster / cargo install feroxbuster"
+}

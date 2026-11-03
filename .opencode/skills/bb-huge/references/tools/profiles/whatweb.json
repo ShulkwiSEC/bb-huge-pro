@@ -1,0 +1,23 @@
+{
+  "tool": "whatweb",
+  "class": "fingerprint",
+  "binary": "whatweb",
+  "argv": [
+    "whatweb",
+    "{TARGET}",
+    "--color=never",
+    "--log-json={OUT}/raw.json"
+  ],
+  "rate_flag": null,
+  "rate_default": null,
+  "threads_flag": null,
+  "threads_default": null,
+  "output": {
+    "kind": "json_file",
+    "path": "{OUT}/raw.json",
+    "parser": "whatweb_json"
+  },
+  "forbidden_flags": [],
+  "notes": "fingerprint only; single target per run",
+  "install": "apt install whatweb"
+}
