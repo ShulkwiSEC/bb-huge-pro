@@ -523,4 +523,4 @@ h2_conn.send_multiple_requests_at_once(all_headers, body_list=all_bodies)
 
 ## Related
 
-- **business-logic-vulnerabilities** — workflow, coupon abuse, and logic-first checklists (`business-logic-vulnerabilities`).
+- **business-logic-vulnerabilities** — workflow, coupon abuse, and logic-first checklists (`../business-logic-vulnerabilities/SKILL.md`).
