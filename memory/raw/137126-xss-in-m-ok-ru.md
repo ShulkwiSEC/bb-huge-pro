@@ -1,0 +1,37 @@
+---
+title: "Xss in m.ok.ru"
+type: raw-vuln-report
+source: hackerone
+program: ok
+platform_id: "137126"
+url: https://hackerone.com/reports/137126
+state: closed
+published: 2016-10-04
+submitted: 2016-05-08
+fetched_at: 2026-11-04
+immutable: true
+---
+
+# Xss in m.ok.ru
+
+## Report Details
+- **Report ID**: 137126
+- **URL**: https://hackerone.com/reports/137126
+- **State**: Closed
+- **Severity**: N/A
+- **Submitted**: 2016-05-08T15:27:27.725Z
+- **Disclosed**: 2016-10-04T21:17:32.654Z
+
+## Reporter
+- **Username**: halbess
+- **Name**: N/A
+
+## Team
+- **Name**: N/A
+- **Handle**: ok
+
+## Vulnerability Information
+
+
+## Attachments
+No attachments

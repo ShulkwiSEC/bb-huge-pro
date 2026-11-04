@@ -1,0 +1,38 @@
+---
+title: "Sub-Dept User Can Add User's To Main Department."
+type: raw-vuln-report
+source: hackerone
+program: lark_technologies
+platform_id: "890209"
+url: https://hackerone.com/reports/890209
+severity: medium
+state: closed
+published: 2022-10-18
+submitted: 2020-06-03
+fetched_at: 2026-11-04
+immutable: true
+---
+
+# Sub-Dept User Can Add User's To Main Department.
+
+## Report Details
+- **Report ID**: 890209
+- **URL**: https://hackerone.com/reports/890209
+- **State**: Closed
+- **Severity**: medium
+- **Submitted**: 2020-06-03T15:19:40.372Z
+- **Disclosed**: 2022-10-18T21:08:23.840Z
+
+## Reporter
+- **Username**: imran_nisar
+- **Name**: N/A
+
+## Team
+- **Name**: N/A
+- **Handle**: lark_technologies
+
+## Vulnerability Information
+
+
+## Attachments
+No attachments

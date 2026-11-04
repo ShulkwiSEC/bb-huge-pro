@@ -1,0 +1,62 @@
+---
+title: "Sensitive data exposure via https://███████/secure/QueryComponent!Default.jspa - CVE-2020-14179"
+type: raw-vuln-report
+source: hackerone
+program: deptofdefense
+platform_id: "1067004"
+url: https://hackerone.com/reports/1067004
+severity: medium
+state: closed
+published: 2021-01-12
+submitted: 2020-12-27
+fetched_at: 2026-11-04
+immutable: true
+---
+
+# Sensitive data exposure via https://███████/secure/QueryComponent!Default.jspa - CVE-2020-14179
+
+## Report Details
+- **Report ID**: 1067004
+- **URL**: https://hackerone.com/reports/1067004
+- **State**: Closed
+- **Severity**: medium
+- **Submitted**: 2020-12-27T13:46:56.482Z
+- **Disclosed**: 2021-01-12T21:43:53.661Z
+
+## Reporter
+- **Username**: ba56adcb299ff13a87475bf
+- **Name**: N/A
+
+## Team
+- **Name**: N/A
+- **Handle**: deptofdefense
+
+## Vulnerability Information
+##Summary:
+
+Information Disclosure vulnerability in outdated Jira.
+
+##Description:
+
+Affected versions of Atlassian Jira Server and Data Center allow remote, unauthenticated attackers to view custom field names and custom SLA names via an Information Disclosure vulnerability in the /secure/QueryComponent!Default.jspa endpoint.
+
+## Step-by-step Reproduction Instructions
+
+1.Go to
+
+      https://███/secure/QueryComponent!Default.jspa to view exposed information in any web browser.
+
+## Product, Version, and Configuration 
+
+The affected versions are before version 8.5.8, and from version 8.6.0 before 8.11.1.
+
+## Suggested Mitigation/Remediation Actions
+
+Update affected Jira version according to vendor instructions.
+
+## Impact
+
+Unauthenticated attackers to view custom Jira field names and custom SLA names.
+
+## Attachments
+No attachments

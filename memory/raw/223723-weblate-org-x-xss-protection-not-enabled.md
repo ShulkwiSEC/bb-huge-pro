@@ -1,0 +1,48 @@
+---
+title: "weblate.org: X-XSS-Protection not enabled"
+type: raw-vuln-report
+source: hackerone
+program: weblate
+platform_id: "223723"
+url: https://hackerone.com/reports/223723
+severity: low
+state: closed
+published: 2017-05-17
+submitted: 2017-04-25
+fetched_at: 2026-11-04
+immutable: true
+---
+
+# weblate.org: X-XSS-Protection not enabled
+
+## Report Details
+- **Report ID**: 223723
+- **URL**: https://hackerone.com/reports/223723
+- **State**: Closed
+- **Severity**: low
+- **Submitted**: 2017-04-25T10:48:46.895Z
+- **Disclosed**: 2017-05-17T14:20:54.144Z
+
+## Reporter
+- **Username**: amsda
+- **Name**: N/A
+
+## Team
+- **Name**: N/A
+- **Handle**: weblate
+
+## Vulnerability Information
+Hi,
+
+X-Xss-Protection @https://weblate.org has not been set.
+
+This header is used to configure the built in reflective XSS protection found in Internet Explorer, Chrome and Safari (Webkit). Valid settings for the header are 0, which disables the protection, 1 which enables the protection and 1; mode=block which tells the browser to block the response if it detects an attack rather than sanitising the script.
+
+NginX: add_header X-Xss-Protection "1; mode=block" always;
+
+Apache: Header always set X-Xss-Protection "1; mode=block"
+
+IIS:
+
+## Attachments
+- iis-xxss-header.png
