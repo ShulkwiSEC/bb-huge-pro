@@ -37,6 +37,7 @@ PLS TO SAVE TIME. Delgates parallel `subagents` in depth,EXPERIMENTA is allready
 
 ```
 +memory/
++├── raw/                         # @IMPORTANT more then +9997 disclosed HackerOne/..etc vulnerabilities reports, for better vulnerabilities hunting and creative vulnerabilities report
 +├── MEMORY.md                    # hand-written index; regenerated sections are marked AUTO-GENERATED
 +├── programs/<slug>/<slug>.md    # PER-PROGRAM KNOWLEDGE: scope, policy, surface notes, dead ends
 +├── programs/<slug>/*.md         # extra per-program notes (technique notes, lessons)
@@ -100,6 +101,8 @@ to you; they do not become independent leads or spawn uncontrolled nested teams.
 | Exposed artifacts/secrets and takeover candidates | exposure-hunter |
 | Contracts and DeFi security | web3-auditor |
 | Proven primitive to bounded chain | chain-builder |
+| Hypothesis log, rank, deduplicate, retire, promote — any specialist may spawn | hypothesis |
+| Observation log, pattern-scan, promote to hypothesis — any specialist may spawn | observations |
 | Evidence gates, benign explanations and severity challenges | validator |
 | Technical validation, four-class assessment, immutable runs and core gate | vulnerability-evaluator |
 | Independent evidence review, platform drafts and outcome predictions | report-writer |

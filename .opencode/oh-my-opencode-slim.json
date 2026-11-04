@@ -2366,6 +2366,46 @@
         "bb-huge"
       ],
       "skills_include_local": true
+    },
+    "hypothesis": {
+      "description": "Hypothesis lifecycle manager: log, deduplicate, rank, retire, and promote hypotheses. Enforces max-3 active rule and objective hygiene. Spawnable by any specialist.",
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "bb-huge",
+        "bb-cli"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true
+    },
+    "observations": {
+      "description": "Observation intake and hygiene manager: log weak signals, deduplicate, surface patterns, and promote to hypotheses. Spawnable by any specialist.",
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "bb-huge",
+        "bb-cli"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true
     }
   }
 }
