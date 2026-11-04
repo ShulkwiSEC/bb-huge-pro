@@ -35,8 +35,13 @@ def _chunks(label: str, content: str, query: set[str]) -> list[tuple[float, str]
     return results
 
 
-def assemble_context(root: Path, task: str, sources: list[tuple[str, Path]], token_budget: int) -> str:
-    """Assemble task, complete compact work state, and highest-relevance source blocks."""
+def assemble_context(root: Path, task: str, sources: list[tuple[str, Path]], token_budget: int,
+                     recall: list[tuple[str, str]] | None = None) -> str:
+    """Assemble task, complete compact work state, and highest-relevance source blocks.
+
+    `recall` holds pre-retrieved (label, text) excerpts; they are ranked, deduplicated
+    and budgeted exactly like the source files, so they can win or lose on relevance.
+    """
     task = task.strip()
     if not task:
         raise ValueError("task must describe the exact objective or next action")
@@ -60,8 +65,9 @@ def assemble_context(root: Path, task: str, sources: list[tuple[str, Path]], tok
         raise ValueError("task must include enough specific terms to retrieve relevant context")
     ranked: list[tuple[float, str]] = []
     seen: dict[str, int] = {}
-    for label, path in sources:
-        content = path.read_text(encoding="utf-8")
+    blocks = [(label, path.read_text(encoding="utf-8")) for label, path in sources]
+    blocks.extend(recall or ())
+    for label, content in blocks:
         for score, block in _chunks(label, content, query):
             header, _, body = block.partition("\n")
             canonical = re.sub(r"\s+", " ", body).casefold()

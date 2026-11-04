@@ -7,7 +7,7 @@ AI-powered analysis of recon data for: $ARGUMENTS
 
 ## Process
 1. Read all recon data: `ls recon/` and read key files
-2. Read brain data: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief $ARGUMENTS`
+2. Read brain data: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief $ARGUMENTS`
 3. Read tech stack intel: `uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py suggest <detected-stack>`
 4. Read hacktivity patterns: `uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py analyze`
 

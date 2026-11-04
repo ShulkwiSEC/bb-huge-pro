@@ -36,7 +36,7 @@ The synthesis happens through the PIPELINE, not inside one agent's head.
    find <repo_path> \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.rs' -o -name '*.java' -o -name '*.py' -o -name '*.go' -o -name '*.php' -o -name '*.phtml' -o -name '*.inc' \) | head -20
    ```
 4. Check build: `ls <repo_path>/{Makefile,CMakeLists.txt,Cargo.toml,pom.xml,go.mod,composer.json} 2>/dev/null`
-5. Brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief sast-<repo_name>`
+5. Brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief sast-<repo_name>`
 6. Create output dirs: `mkdir -p findings/sast poc/sast/exploits sast-work/`
 
 ## Phase 1: Build + Static Analysis
@@ -95,7 +95,7 @@ Dispatch `sast-gap-analyzer` agent (model: **opus**):
 - Output: `sast-work/<file_hash>-candidates.json`
 
 ### 3e: Brain update
-`uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record sast-<repo_name> analyzed "<file>" "entries: N, dangers: N, flows: N, candidates: N"`
+`uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record sast-<repo_name> analyzed "<file>" "entries: N, dangers: N, flows: N, candidates: N"`
 
 ## Phase 4: Adversarial Validation
 

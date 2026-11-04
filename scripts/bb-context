@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assemble a bounded context packet from Current Work State and retrieved excerpts."""
+"""Assemble a bounded context packet from Current Work State, retrieved excerpts, and vault notes."""
 
 import argparse
 import re
@@ -8,8 +8,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
-from app.services.context_assembly import assemble_context  # noqa: E402
+from app.services.context_assembly import assemble_context, token_estimate  # noqa: E402
+
+try:  # a missing recall module must not break a handoff
+    import knowledge_recall
+except ImportError:  # pragma: no cover
+    knowledge_recall = None
 
 
 def parse_source(value: str) -> tuple[str, Path]:
@@ -23,6 +29,33 @@ def parse_source(value: str) -> tuple[str, Path]:
     return f"{kind}: {reference}", Path(filename).expanduser()
 
 
+def gather_recall(repo_root: Path, task: str, program: str, limit: int):
+    """Vault excerpts as (label, text) blocks plus one notice when there are none."""
+    if limit < 1:
+        return [], None
+    if knowledge_recall is None:
+        return [], "- no vault recall available: knowledge_recall module not found"
+    try:
+        hits = knowledge_recall.recall(repo_root, task, program=program, limit=limit)
+    except Exception as exc:  # noqa: BLE001 — vault trouble must not break a handoff
+        return [], f"- no vault recall available: {exc}"
+    if not hits:
+        return [], "- no vault note matched this task's terms"
+    return [(f"memory:{hit.path}:{hit.line}", hit.excerpt) for hit in hits], None
+
+
+def attach_notice(packet: str, notice: str, budget: int) -> str:
+    """Put a recall notice inside the packet before the budget line, if it fits."""
+    body, marker, _ = packet.rpartition("\n\n[Context budget: ")
+    if not marker:
+        return packet
+    candidate = f"{body}\n{notice}\n"
+    used = token_estimate(candidate)
+    if used > budget:
+        return packet
+    return f"{candidate}\n[Context budget: ~{used}/{budget} tokens]\n"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="workspace containing PROGRESS.md")
@@ -30,11 +63,22 @@ def main() -> int:
     parser.add_argument("--token-budget", required=True, type=int, help="maximum estimated context tokens")
     parser.add_argument("--source", action="append", type=parse_source, default=[],
                         help="explicitly retrieved source; repeat for Portal/Memory excerpts")
+    parser.add_argument("--recall", type=int, default=4,
+                        help="vault notes to recall for this task; 0 disables recall")
+    parser.add_argument("--program", default="",
+                        help="program slug for vault scoping; derived from --root under programs/")
     args = parser.parse_args()
+
+    root = args.root.resolve()
+    program = args.program or (root.name if root.parent.name == "programs" else "")
     try:
-        print(assemble_context(args.root.resolve(), args.task, args.source, args.token_budget), end="")
+        recall_blocks, notice = gather_recall(ROOT, args.task, program, args.recall)
+        packet = assemble_context(root, args.task, args.source, args.token_budget, recall=recall_blocks)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
+    if notice:
+        packet = attach_notice(packet, notice, args.token_budget)
+    print(packet, end="")
     return 0
 
 

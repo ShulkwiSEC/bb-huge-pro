@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import uuid
 import threading
@@ -222,7 +223,8 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
 def detail(pid):
     program  = Program.query.get_or_404(pid)
     names = {"pipeline", "program-logs", "program-surface", "program-identities",
-             "program-observations", "program-hypotheses", "program-artifacts", "program-findings"}
+             "program-observations", "program-hypotheses", "program-artifacts", "program-findings",
+             "program-knowledge"}
     fragment = requested_fragment(names)
     if fragment in {"pipeline", "program-logs"}:
         jobs = PipelineJob.query.filter_by(program_id=pid).order_by(PipelineJob.started_at.desc()).all()
@@ -238,6 +240,11 @@ def detail(pid):
             grouped.setdefault(row.category, []).append(row)
         return fragment_response("programs/tabs/_program_data_tabs.html", program=program, assets=assets,
             endpoints=[endpoint for asset in assets for endpoint in asset.endpoints], recon_grouped=grouped)
+    if fragment == "program-knowledge":
+        # Same context as the full-page render: the lesson form refreshes this
+        # panel in place after it saves.
+        return fragment_response("programs/tabs/_knowledge.html", program=program,
+                                 **_knowledge_context(program))
     if fragment:
         context = dict(program=program, observation_categories=OBSERVATION_CATEGORIES,
             observation_statuses=OBSERVATION_STATUSES, hypothesis_statuses=HYPOTHESIS_STATUSES,
@@ -343,6 +350,8 @@ def detail(pid):
         ),
     }
 
+    knowledge = _knowledge_context(program)
+
     return render_template(
         "programs/detail.html",
         program=program,
@@ -371,6 +380,7 @@ def detail(pid):
         asset_kinds=ASSET_KINDS,
         asset_environments=ASSET_ENVIRONMENTS,
         endpoint_protocols=ENDPOINT_PROTOCOLS,
+        **knowledge,
     )
 
 
@@ -924,6 +934,184 @@ def recon_cve_lookup(pid):
 
     cves = cve_lookup.lookup_cves(tech, version)
     return jsonify({"tech": tech, "version": version, "cves": cves})
+
+
+# ── Knowledge: vault recall the lanes are handed ──────────────────────────────
+#
+# scripts/knowledge_recall.py feeds `## RECALLED KNOWLEDGE` in every dispatch
+# brief. These routes show the operator what it would return for a task, list
+# the program's private notes, and append an operator lesson back to the vault.
+
+_KNOWLEDGE_RECALL_SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "knowledge_recall.py"
+_knowledge_module = None
+
+# Secret material never reaches the vault note file: a lesson is copied into
+# every future brief, so anything session-shaped is refused before it lands.
+_LESSON_SECRET_RE = re.compile(
+    r"cookie|authorization:|bearer\s|session=|password=|api_key|secret=|eyJ[\w-]{20,}",
+    re.IGNORECASE,
+)
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+_BULLET_CHECKBOX_RE = re.compile(r"^\[[ xX]\]\s*")
+
+
+def _knowledge_recall_module():
+    """Load scripts/knowledge_recall.py once (hyphen-free, lazy like the rest)."""
+    global _knowledge_module
+    if _knowledge_module is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("knowledge_recall", _KNOWLEDGE_RECALL_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _knowledge_module = mod
+    return _knowledge_module
+
+
+def _knowledge_root():
+    """Vault root: MEMORY_VAULT_ROOT when configured, else the repo root."""
+    configured = current_app.config.get("MEMORY_VAULT_ROOT")
+    return Path(configured) if configured else Path(current_app.root_path).parent
+
+
+def _knowledge_program_dir(program):
+    return _knowledge_root() / "memory" / "programs" / program.workspace_slug
+
+
+def _first_heading(path):
+    """Title of a note: its first `## ` section, else its `# ` heading."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")[:4000]
+    except OSError:
+        return ""
+    fallback = ""
+    for raw in text.splitlines():
+        match = _HEADING_RE.match(raw.strip())
+        if not match:
+            continue
+        if len(match.group(1)) > 1:
+            return match.group(2)
+        fallback = fallback or match.group(2)
+    return fallback
+
+
+def _knowledge_program_notes(program):
+    """Markdown notes agents wrote into this program's private vault directory."""
+    directory = _knowledge_program_dir(program)
+    if not directory.is_dir():
+        return []
+    try:
+        paths = sorted(path for path in directory.rglob("*.md") if path.is_file())
+    except OSError:
+        return []
+    root = _knowledge_root()
+    notes = []
+    for path in paths:
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError:
+            continue
+        notes.append({"title": _first_heading(path) or path.stem, "path": relative})
+    return notes
+
+
+def _knowledge_session_notes(program):
+    """`## ` sections of the workspace notes.md that carry at least one bullet."""
+    path = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug / "notes.md"
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    sections = []
+    current = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("## "):
+            current = {"title": line[3:].strip(), "bullets": []}
+            sections.append(current)
+            continue
+        if current is not None and line.startswith(("- ", "* ")):
+            bullet = _BULLET_CHECKBOX_RE.sub("", line[2:].strip()).strip()
+            if bullet:
+                current["bullets"].append(bullet)
+    return [section for section in sections if section["bullets"]]
+
+
+def _knowledge_context(program):
+    """Template context shared by the full page and the `program-knowledge` fragment."""
+    return {
+        "knowledge_program_notes": _knowledge_program_notes(program),
+        "knowledge_session_notes": _knowledge_session_notes(program),
+        "knowledge_vault_dir": f"memory/programs/{program.workspace_slug}",
+    }
+
+
+def _clean_lesson_field(value, limit, collapse=False):
+    """Strip control characters, collapse whitespace (titles), cap the length."""
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", value or "")
+    text = re.sub(r"\s+", " ", text).strip() if collapse else text.strip()
+    return text[:limit]
+
+
+@programs_bp.post("/programs/<int:pid>/knowledge/recall")
+@login_required
+def knowledge_recall_preview(pid):
+    # Read-only preview of what a specialist would be told for this task.
+    program = Program.query.get_or_404(pid)
+    data = request.get_json(force=True, silent=True) or {}
+    task = (data.get("task") or "").strip()
+    if not task:
+        return jsonify({"error": "task is required"}), 400
+    agent = (data.get("agent") or "").strip()
+
+    hits, notice = [], ""
+    try:
+        found = _knowledge_recall_module().recall(
+            _knowledge_root(), task, program=program.workspace_slug, agent=agent, limit=8)
+        hits = [{"label": hit.label, "path": hit.path, "line": hit.line,
+                 "excerpt": hit.excerpt} for hit in found]
+    except Exception as exc:  # noqa: BLE001 - a vault problem must never break the tab
+        notice = f"Vault recall unavailable: {exc}"[:200]
+
+    payload = {"task": task, "hits": hits, "count": len(hits)}
+    if notice:
+        payload["notice"] = notice
+    return jsonify(payload)
+
+
+@programs_bp.post("/programs/<int:pid>/knowledge/lesson")
+@login_required
+def knowledge_add_lesson(pid):
+    program = Program.query.get_or_404(pid)
+    back = url_for("programs.detail", pid=pid) + "#knowledge"
+    title = _clean_lesson_field(request.form.get("title", ""), 120, collapse=True)
+    detail = _clean_lesson_field(request.form.get("detail", ""), 4000)
+
+    if not title:
+        flash("Refused: a lesson needs a title.", "error")
+        return redirect(back)
+    if _LESSON_SECRET_RE.search(f"{title}\n{detail}"):
+        flash("Refused: lesson looks like it contains credentials or session material.", "error")
+        return redirect(back)
+
+    directory = _knowledge_program_dir(program)
+    path = directory / "lessons.md"
+    block = f"## {title}\n\n{detail}\n\n" if detail else f"## {title}\n\n"
+    try:
+        content = (path.read_text(encoding="utf-8") if path.is_file()
+                   else f"# Lessons — {program.name}\n\n")
+        if content and not content.endswith("\n"):
+            content += "\n"
+        directory.mkdir(parents=True, exist_ok=True)
+        temporary = directory / f".lessons-{uuid.uuid4().hex}.md"
+        temporary.write_text(content + block, encoding="utf-8")
+        os.replace(temporary, path)
+    except OSError as exc:
+        flash(f"Lesson not saved: {exc.strerror or exc}", "error")
+        return redirect(back)
+
+    flash("Lesson saved ✓", "success")
+    return redirect(back)
 
 
 # ── Recon: Add ────────────────────────────────────────────────────────────────

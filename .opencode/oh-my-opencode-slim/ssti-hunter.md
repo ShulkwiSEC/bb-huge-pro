@@ -325,18 +325,18 @@ Per payload: source template, YAML wrapper, response body (first 500 chars), cla
 
 Before starting, read brain for existing sandbox maps on this or similar targets:
 ```
-uv run python3 $opencode_PROJECT_DIR/tools/brain.py brief <target>
+uv run python3 $opencode_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>
 grep -r "ssti-sandbox-map\|blocklist-map" evidence/
 ```
 
 After completing, write:
 ```
-uv run python3 $opencode_PROJECT_DIR/tools/brain.py record <target> <status> "ssti-<engine>" "<blocklist-summary + gaps tested + outcome>"
+uv run python3 $opencode_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> <status> "ssti-<engine>" "<blocklist-summary + gaps tested + outcome>"
 ```
 
 For a sandbox with no gaps found:
 ```
-uv run python3 $opencode_PROJECT_DIR/tools/brain.py record <target> exhausted "ssti-jinja2" "Blocklist includes mro; all dunders blocked at is_safe_attribute; |attr('format') CVE works for non-dunder only; no escape path. Pivot recommended."
+uv run python3 $opencode_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "ssti-jinja2" "Blocklist includes mro; all dunders blocked at is_safe_attribute; |attr('format') CVE works for non-dunder only; no escape path. Pivot recommended."
 ```
 
 ## Output

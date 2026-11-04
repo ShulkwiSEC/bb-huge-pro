@@ -30,7 +30,7 @@ KILLED: 3 findings → removed from queue
 ```
 
 6. Update brain with triage results
-7. For KILLED findings: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
+7. For KILLED findings: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
 8. For PASSED findings: suggest `/report` or `/validate` for full PoC + evidence
 
 ## Top-Tier Triage Standard

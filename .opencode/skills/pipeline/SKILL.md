@@ -15,15 +15,15 @@ It does NOT hunt, validate, or report. Use `/hunt` or `/autopilot` for that.
    - If `$ARGUMENTS` is a domain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_check.py $ARGUMENTS`
 2. Read `policy.md` — extract policy preamble for all agent dispatches
 3. Brain init or brief:
-   - If no brain exists: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py init`
-   - If brain exists: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>`
+   - If no brain exists: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py init`
+   - If brain exists: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>`
 
 ## Phase 1: RECON
 
 4. Dispatch `recon` agent (model: inherit) with policy preamble and scope
 5. After recon: dispatch `config-auditor` agent (model: inherit) for header/TLS/cookie review
 6. After config: dispatch `js-analyzer` agent (model: inherit) for JavaScript analysis
-7. Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "<results summary>"`
+7. Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> recon "<results summary>"`
 
 ## Phase 2: SCANNING (parallel, max 3)
 

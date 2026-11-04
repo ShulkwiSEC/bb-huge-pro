@@ -752,6 +752,7 @@
       <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
       <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
       <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
+      <button class="tab-btn" onclick="showTab('knowledge',this)" id="knowledge-tab-btn">Knowledge</button>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1038,6 +1039,11 @@
       {% endif %}
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════
+         KNOWLEDGE TAB — vault recall the lanes are handed
+    ════════════════════════════════════════════════════════ -->
+    {% include "programs/tabs/_knowledge.html" %}
+
   </div><!-- /card -->
 
   <div class="danger-zone">
@@ -1103,6 +1109,8 @@
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('tab-'+name).classList.add('active');
     btn.classList.add('active');
+    // The strip scrolls horizontally on narrow screens; keep the active tab visible.
+    btn.scrollIntoView({block: 'nearest', inline: 'nearest'});
     if (name === 'webhooks') window.whSelectFirst?.();
   }
 
@@ -1123,7 +1131,8 @@
     '#recon-endpoint': 'endpoints-tab-btn',
     '#observations': 'observations-tab-btn', '#hypotheses': 'hypotheses-tab-btn',
     '#artifacts': 'artifacts-tab-btn', '#identities': 'identities-tab-btn',
-    '#logs': 'logs-tab-btn', '#webhooks': 'webhooks-tab-btn'
+    '#logs': 'logs-tab-btn', '#webhooks': 'webhooks-tab-btn',
+    '#knowledge': 'knowledge-tab-btn'
   };
   const hash = window.location.hash;
   const tabId = hashToTab[hash] || (hash.startsWith('#recon-') ? `${hash.slice(1)}-tab-btn` : null);

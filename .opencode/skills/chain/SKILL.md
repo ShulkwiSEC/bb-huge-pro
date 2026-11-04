@@ -8,7 +8,7 @@ Build exploit chain from: $ARGUMENTS
 ## Process
 
 1. Read brain for current target context:
-   `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>`
+   `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>`
 
 2. Get bug A description:
    - If `$ARGUMENTS` contains a bug description → use it
@@ -28,11 +28,11 @@ Build exploit chain from: $ARGUMENTS
 
 6. After agent returns:
    - If chain found:
-     - `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed "chain: <summary>" "<full chain>"`
+     - `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> confirmed "chain: <summary>" "<full chain>"`
      - Show chain to user with combined impact and CVSS
      - Suggest: `/validate` then `/report`
    - If dead end:
-     - `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "chain from <bug A>" "<candidates tried>"`
+     - `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "chain from <bug A>" "<candidates tried>"`
      - Show what was tried and why it failed
 
 No inline chain logic. No capability table. The chain-builder agent does all the work.

@@ -16,7 +16,7 @@ Workflow:
    - Include all reproduction steps, impact, and remediation
 4. Show the draft to the user and ASK FOR CONFIRMATION before submitting.
 5. ONLY after explicit user approval, use MCP tool `submit_report` to submit.
-6. After submission, update the brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed <technique> "Submitted as report #<id> on <platform>"`
+6. After submission, update the brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> confirmed <technique> "Submitted as report #<id> on <platform>"`
 7. Update findings.json status to "reported".
 
 IMPORTANT: NEVER submit without showing the draft and getting explicit user confirmation.

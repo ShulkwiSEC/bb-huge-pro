@@ -16,8 +16,8 @@ Save current finding/pattern to brain memory.
    - Bounty: $___
    - Notes: ___
 3. Write to brain:
-   - If confirmed: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed "<description>" "<details>"`
-   - If rejected: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "<what failed>" "<why>"`
+   - If confirmed: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> confirmed "<description>" "<details>"`
+   - If rejected: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "<what failed>" "<why>"`
 4. Sync to global brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/global_brain.py learn technique "<pattern>"`
 5. Track response if submitted: `uv run python3 $CLAUDE_PROJECT_DIR/tools/response_tracker.py log <id> <status>`
 

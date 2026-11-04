@@ -86,7 +86,7 @@ A verdict of "WAF blocks XSS" / "not vulnerable — WAF blocks attempts"
 without a level-by-level record is NOT acceptable output. That is
 precisely the case the bypass protocol exists for. If all 7 levels
 fail, record the WAF profile in brain (`uv run python3
-$opencode_PROJECT_DIR/tools/brain.py record <target> waf-profile
+$opencode_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> waf-profile
 "<waf> <version>" "<levels attempted, nothing through>"`) and
 escalate to a different endpoint — but do not claim the endpoint is
 "not vulnerable".

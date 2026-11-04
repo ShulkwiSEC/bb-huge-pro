@@ -35,7 +35,7 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
    ALL accounts MUST follow naming conventions.
    ALL testing MUST stay within scope boundaries.
    ```
-5. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — load existing knowledge
+5. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>` — load existing knowledge
 6. If `--resume`: read brain for tested/exhausted/remaining targets, skip to HUNT LOOP
 7. Capture run metadata for the pre-completion gate and stash it in `.autopilot-run.env`:
    ```bash
@@ -139,7 +139,7 @@ Stopping early is allowed ONLY when:
 ## RECON (skip if `recon/` data < 7 days old)
 
 7. Dispatch `recon` agent (model: inherit) with policy preamble
-8. Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>" "<recon summary>"`
+8. Brain update: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> recon "<new endpoints, subdomains, tech stack>" "<recon summary>"`
 9. Increment subagent counter
 10. **Active recon depth (gated — every artifact below blocks completion unless a
     `recon-skip:<id> policy:<clause>` brain entry cites the policy clause that
@@ -157,7 +157,7 @@ Stopping early is allowed ONLY when:
       `recon/mobile/<package>.endpoints.txt`. Mobile reveals endpoints the web
       surface never exposes.
     - To skip any of the above for genuine policy reasons, record:
-      `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "recon-skip:<id> policy:<clause>" "<rationale>"`
+      `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> recon "recon-skip:<id> policy:<clause>" "<rationale>"`
 
 ## WAF/CF DETECTION (run once per target, cache in brain)
 
@@ -168,7 +168,7 @@ Stopping early is allowed ONLY when:
       [ -n "$WAF" ] && echo "$host: $WAF"
     done
     ```
-11. Record WAF map in brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf-map "<host→waf mappings>" "<counts by waf vendor>"`
+11. Record WAF map in brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> waf-map "<host→waf mappings>" "<counts by waf vendor>"`
 12. If ANY hosts are CF-protected:
     - Start camofox: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh status || $CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh start`
     - Verify stealth: check `/health` shows `browserRunning: true`
@@ -470,7 +470,7 @@ done
 
 # Master surface entry (markdown is fine here — this is informational, not
 # a coverage gate input)
-uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record "$TARGET" recon "surface-probe" \
+uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record "$TARGET" recon "surface-probe" \
   "discovery:<count non-404>; methods:<count anomalies>; cache-deception:<results>; \
    response-splitting:<results>; cors-perms:<results>; h2-desync:<results>; \
    takeover:<results>; cf-quirks:<results>; spa-routing:<results>"
@@ -485,7 +485,7 @@ awk '
     sub(/:$/, "", $2); print $1, $2, $3
   }' "evidence/$TARGET/surface/method-matrix.txt" \
 | while read -r METHOD PATH STATUS; do
-    uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record "$TARGET" recon \
+    uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record "$TARGET" recon \
       "unauth-write:$PATH" \
       "method:$METHOD; status:$STATUS; evidence:evidence/$TARGET/surface/method-matrix.txt"
   done
@@ -522,7 +522,7 @@ mode this contract was written to prevent.** For each marker:
 3. After hunters return, record the battery result via the structured
    writer of choice. The brain marker MUST cover every dimension:
    ```bash
-   uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record "$TARGET" recon \
+   uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record "$TARGET" recon \
      "adversarial-battery:$PATH" \
      "attempts:<≥10>; mass-assignment:<done|signal:<details>>; \
       payload-fields:<done|signal>; id-collision:<done|signal>; \
@@ -535,7 +535,7 @@ mode this contract was written to prevent.** For each marker:
 
 ## HUNT LOOP (for each P1 target)
 
-17. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — what's tested on this target?
+17. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>` — what's tested on this target?
 18. Tech stack detection:
     ```bash
     curl -sI https://<target> | grep -iE "server|x-powered-by|x-aspnet|x-runtime|x-generator"
@@ -732,7 +732,7 @@ and after every hunter return, the following anti-shallow rules are in force:
        - If hunter signals a DIFFERENT vuln class → adaptive re-search:
          Call `search_techniques` + `search_payloads` for the new class →
          dispatch appropriate specialized hunter with new intelligence
-       - Brain update for findings/exhausted entries: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> <status> "<technique>" "<details>"`
+       - Brain update for findings/exhausted entries: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> <status> "<technique>" "<details>"`
        - Coverage update — use the structured writer, NOT bare brain.py:
          ```bash
          uv run python3 $CLAUDE_PROJECT_DIR/tools/coverage_record.py \
@@ -740,7 +740,7 @@ and after every hunter return, the following anti-shallow rules are in force:
            --evidence evidence/<host>/coverage/<class>-attempts.jsonl
          ```
          Refusal from coverage_record.py = stay in the loop, deepen the matrix.
-       - If hunter reports WAF bypass results: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf-bypass "<level: result pairs>" "<bypass details>"`
+       - If hunter reports WAF bypass results: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> waf-bypass "<level: result pairs>" "<bypass details>"`
        - If a "potential" finding surfaces, dispatch a second-opinion
          specialist (dast-devils-advocate, or a sibling hunter) BEFORE
          advancing to the FINDING PIPELINE.
@@ -840,7 +840,7 @@ and after every hunter return, the following anti-shallow rules are in force:
        - Instruction: "Verify this payload executes in a real browser. Use DOM markers, not alert(). Diagnose failures."
     c. Parse verdict:
        - **BROWSER_CONFIRMED** → continue to Gate 3
-       - **BROWSER_REJECTED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> browser-rejected "<finding>" "<reason: CSP/framework/context>"`
+       - **BROWSER_REJECTED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> browser-rejected "<finding>" "<reason: CSP/framework/context>"`
          Log the rejection reason. DO NOT proceed to report. Move on.
        - **BROWSER_PARTIAL** → apply the verifier's severity adjustment, continue to Gate 3
 
@@ -858,7 +858,7 @@ and after every hunter return, the following anti-shallow rules are in force:
     Parse verdict:
     - **SURVIVES** → continue to reporting at the assessed severity
     - **DOWNGRADE** → update severity to devil's advocate's assessment, continue to reporting
-    - **KILLED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> da-killed "<finding>" "<reason>"`
+    - **KILLED** → brain update: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> da-killed "<finding>" "<reason>"`
       Log: "Devil's advocate killed: [reason]". Move on.
     - **BLOCK** → missing verification. Should not happen if Gates 1-2 ran correctly.
       If it does: dispatch the missing verifier, then re-run Gate 3.
@@ -905,8 +905,8 @@ and after every hunter return, the following anti-shallow rules are in force:
        ```
        If result is DOWNGRADE/KILL, adjust severity or drop the report.
     h. Brain update: confirmed finding with report path
-       `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed "<finding>" "<report path, severity, gates passed>"`
-       `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py capability <target> "<capability gained>" --source "<finding id>" --confidence 0.9 --details "<proof>"`
+       `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> confirmed "<finding>" "<report path, severity, gates passed>"`
+       `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py capability <target> "<capability gained>" --source "<finding id>" --confidence 0.9 --details "<proof>"`
 
     i. If `--interactive` mode: pause here, show finding + gate results to user:
        ```
@@ -922,7 +922,7 @@ and after every hunter return, the following anti-shallow rules are in force:
        ```
 
 28. After all vuln classes tested on target:
-    `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "all classes tested" "<final coverage summary>"`
+    `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "all classes tested" "<final coverage summary>"`
 29. Next P1 target → back to step 17
 
 ## PRE-COMPLETION GATE (mandatory; blocks COMPLETION until ALL pass)
@@ -1004,14 +1004,14 @@ After the gate passes AND the adversarial reviewer returns
 coverage matrix to brain:
 
 ```bash
-uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> coverage-final \
+uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> coverage-final \
   "<class:status pairs for all 26 classes>" "<gate pass timestamp>"
 ```
 
 ## COMPLETION
 
 30. Stop camofox if running: `$CLAUDE_PROJECT_DIR/tools/camofox_ctl.sh stop`
-31. Final brain sync: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py log` + `uv run python3 $CLAUDE_PROJECT_DIR/tools/global_brain.py sync-from-local`
+31. Final brain sync: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py log` + `uv run python3 $CLAUDE_PROJECT_DIR/tools/global_brain.py sync-from-local`
 32. Final surface re-rank: dispatch `recon-ranker` agent to show remaining surface
 33. Print summary:
     ```

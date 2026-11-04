@@ -59,7 +59,7 @@ Read `rules/chain-table.md` for the full process rules. Key points:
 After confirming each link, persist the gained capability:
 
 ```bash
-uv run python3 tools/brain.py capability <target> "<gained capability>" \
+uv run python3 .opencode/skills/bb-huge/references/tools/brain.py capability <target> "<gained capability>" \
   --source "chain-link-<n>" \
   --confidence 0.85 \
   --details "<request/response proof summary>" \

@@ -16,7 +16,7 @@ Read `rules/hunting.md` AND `rules/mistakes.md` FIRST. Both are always active.
 ## Phase 1: Read Before Touching (mandatory)
 
 1. Read scope.yaml — confirm target is in scope
-2. Read brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>` — what's tested, what's exhausted
+2. Read brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief <target>` — what's tested, what's exhausted
 3. Read hacktivity.md — what has been reported and paid for this program
 4. `uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_check.py <target>` — hard validation
 
@@ -187,7 +187,7 @@ Before declaring any endpoint "exhausted" for a vuln class, enforce every item:
 3. Execute at least **25 attempts per endpoint / vuln-class** unless blocked by scope / policy / WAF with level-by-level evidence.
 4. Include at least **8 combination tests**. Cross dimensions (encoding + method override, HPP + JSON↔form drift, parser-confusion + alt content-type) AND stack encodings within a single payload (`html-entity+url` → `%26lt%3Bscript%26gt%3B`, `double-url` → `%253Cscript%253E`, `unicode-escape+url`). WAFs typically decode once; targets decode twice.
 5. Record **structural response deltas**: status, length, body marker, cache/header changes, timing. A 200 is not proof of success; a 403 is not proof of block.
-6. Persist exhaustion to brain with what matrix cells were covered and what remains: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> recon "coverage-<class>" "<cells tested / skipped / remaining>"`.
+6. Persist exhaustion to brain with what matrix cells were covered and what remains: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> recon "coverage-<class>" "<cells tested / skipped / remaining>"`.
 
 This protocol is enforced by autopilot's Depth Engine and by Rule 24 in `rules/hunting.md`.
 
@@ -268,7 +268,7 @@ seq 1 20 | xargs -P 20 -I {} curl -s "https://$TARGET/api/apply-coupon" \
 ### Brain Update After Each Hunter
 
 After each hunter agent completes:
-`uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> <status> "<technique>" "<details>"`
+`uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> <status> "<technique>" "<details>"`
 `uv run python3 $CLAUDE_PROJECT_DIR/tools/intel_engine.py record-outcome --vuln-class "<class>" --result <confirmed|killed|downgraded|partial> --attempts <N> --elapsed-minutes <M>`
 
 ### Chain-Pressure Check (after every hunter)
@@ -297,8 +297,8 @@ When you confirm bug A, immediately check the chain table. Run /chain to find B.
 ## Phase 5: Document Every Lead
 
 For each endpoint tested, record to brain:
-- If finding: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> confirmed "<description>" "<details>"`
-- If dead end: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "<what failed>" "<why>"`
+- If finding: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> confirmed "<description>" "<details>"`
+- If dead end: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "<what failed>" "<why>"`
 
 ## Stop Signals (move on immediately)
 - WAF returns 403 AND you have already worked through all 7 levels of `rules/waf-bypass-protocol.md` (≥3 payloads per level, ≥20 minutes spent) → record WAF profile in brain and rotate. Three payloads and a shrug is NOT a stop signal — that's where the protocol starts.

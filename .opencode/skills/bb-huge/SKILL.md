@@ -72,6 +72,7 @@ until the current evaluation/profile and program rules support it.
 |---|---|
 | New program | `core/init.md` |
 | Portal/MCP semantics | `core/mcp-tools.md` |
+| Portal CLI usage | `../bb-cli/SKILL.md` (skill `bb-cli`) |
 | Session/resume/report SOP | `core/sops.md` |
 | Web recon | `references/bb-recon.md` |
 | Hunt strategy | `references/hunt-engine.md` |
