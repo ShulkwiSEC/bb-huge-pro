@@ -10,7 +10,7 @@ description: >-
 
 ## 0. RELATED ROUTING
 
-- heap-exploitation — obtaining the arbitrary write via heap attacks
+- [heap-exploitation](../heap-exploitation/SKILL.md) — obtaining the arbitrary write via heap attacks
 - [format-string-exploitation](../format-string-exploitation/SKILL.md) — obtaining the arbitrary write via %n
 - [stack-overflow-and-rop](../stack-overflow-and-rop/SKILL.md) — stack-based write primitives
 - [binary-protection-bypass](../binary-protection-bypass/SKILL.md) — which targets are available given protection configuration
@@ -239,7 +239,7 @@ kernel_write(modprobe_path_addr, b'/tmp/x\x00')
 # → kernel calls modprobe_path ("/tmp/x") as root
 ```
 
-See kernel-exploitation for kernel write primitives.
+See [kernel-exploitation](../kernel-exploitation/SKILL.md) for kernel write primitives.
 
 ---
 

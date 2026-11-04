@@ -6,7 +6,7 @@ description: >-
 
 # SKILL: Authentication Bypass — Expert Attack Playbook
 
-> **AI LOAD INSTRUCTION**: Expert authentication bypass techniques. Covers SQL injection-based login bypass, password reset flaws, token predictability, account enumeration, brute force bypass, and multi-factor auth bypass. Distinct from JWT/OAuth (covered in jwt-oauth-token-attacks). Focus on the login mechanism itself.
+> **AI LOAD INSTRUCTION**: Expert authentication bypass techniques. Covers SQL injection-based login bypass, password reset flaws, token predictability, account enumeration, brute force bypass, and multi-factor auth bypass. Distinct from JWT/OAuth (covered in ../jwt-oauth-token-attacks/SKILL.md). Focus on the login mechanism itself.
 
 ## 0. AUTHORIZED CREDENTIAL TEST PLANNING
 
