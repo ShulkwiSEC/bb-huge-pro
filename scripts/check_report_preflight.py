@@ -8,9 +8,10 @@ optional platform copy are checked identically):
                        image/* content-type (HEAD first, ranged GET fallback);
                        any other media URL is listed as WARN.
   2. INTERNAL LEAKS    FAIL on evidence/ findings/ recon/ reports/ notes/ work/
-                       .opencode/ /data/Work artifact: test-run: sha256: F-\\d\\d
-                       run_eval.sh eval.cast anywhere in the file (file-level
-                       grep, per .opencode/rules/published-no-internal-refs.md).
+                       memory/ programs/ secrets.md graphify-out/ .opencode/
+                       /data/Work artifact: test-run: sha256: F-\\d\\d run_eval.sh
+                       eval.cast anywhere in the file (file-level grep, per
+                       .opencode/rules/published-no-internal-refs.md).
                        The literal token `hex_md5` (the app's own client-side
                        hash) is allowed and never flagged.
   3. SELF-CONTAINMENT  WARN on bare local artifact filenames (*.hdr *.body
@@ -48,6 +49,10 @@ LEAK_PATTERNS = [
     (r"(?<![A-Za-z0-9_.-])reports/", "reports/"),
     (r"(?<![A-Za-z0-9_.-])notes/", "notes/"),
     (r"(?<![A-Za-z0-9_.-])work/", "work/"),
+    (r"(?<![A-Za-z0-9_.-])memory/", "memory/"),
+    (r"(?<![A-Za-z0-9_.-])programs/", "programs/"),
+    (r"(?<![A-Za-z0-9_.-])secrets\.md", "secrets.md"),
+    (r"(?<![A-Za-z0-9_.-])graphify-out/", "graphify-out/"),
     (r"\.opencode/", ".opencode/"),
     (r"/data/Work", "/data/Work"),
     (r"artifact:", "artifact:"),

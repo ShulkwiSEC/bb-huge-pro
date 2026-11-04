@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Generate (or check) a dispatch brief for a bb-huge specialist lane.
 
-The brief carries nine mandatory sections, in order, so no lane silently skips
+The brief carries eleven mandatory sections, in order, so no lane silently skips
 the harness rules:
 
-  ## ROLE  ## MISSION  ## SCOPE & POLICY  ## KNOWN EVIDENCE
-  ## RULES THAT MUST NOT BE SKIPPED  ## BUDGET & ORACLE  ## DO NOT REDO
-  ## DELIVERABLE CONTRACT  ## STATE RULES
+  ## ROLE  ## MISSION  ## RECALLED KNOWLEDGE  ## SCOPE & POLICY  ## TOOL POLICY
+  ## KNOWN EVIDENCE  ## RULES THAT MUST NOT BE SKIPPED  ## BUDGET & ORACLE
+  ## DO NOT REDO  ## DELIVERABLE CONTRACT  ## STATE RULES
 
 Sources are read from the program workspace (programs/<slug>/) and the repo
 rule files; missing sources are reported as "not present in workspace" and
 never invented.
+
+The recalled-knowledge section is filled by `scripts/knowledge_recall.py` and
+fails open: when the vault graph is missing or stale the brief still builds and
+says so explicitly.
 
 Modes: generate (default), --check <file>, --self-test.
 Exit: 0 = ok, 1 = missing sections / self-test failure / bad arguments.
@@ -24,9 +28,17 @@ import sys
 import tempfile
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    import knowledge_recall
+except ImportError:  # the section reports the gap instead of failing the brief
+    knowledge_recall = None
+
 HEADINGS = [
     "## ROLE",
     "## MISSION",
+    "## RECALLED KNOWLEDGE",
     "## SCOPE & POLICY",
     "## TOOL POLICY",
     "## KNOWN EVIDENCE",
@@ -202,6 +214,32 @@ def role_line(agent, registry_path):
     return "owns this lane per the contract file (no registry description on disk)"
 
 
+def recall_section(args):
+    """The RECALLED KNOWLEDGE body. Fail-open, never silently empty."""
+    head = ["Retrieved from the vault by `scripts/knowledge_recall.py`; "
+            "open a cited note before repeating a technique."]
+    if getattr(args, "no_recall", False):
+        return head + ["- recall skipped by `--no-recall` - the lane starts with "
+                       "no recalled knowledge."]
+    if knowledge_recall is None:
+        return head + ["- recall unavailable: knowledge_recall module not found - "
+                       "the lane starts with no recalled knowledge."]
+    try:
+        hits = knowledge_recall.recall(
+            ROOT, args.task, program=args.program or "", agent=args.agent or "",
+            limit=8)
+    except knowledge_recall.RecallUnavailable as exc:
+        return head + [f"- recall unavailable: {exc} - the lane starts with "
+                       f"no recalled knowledge."]
+    except Exception as exc:  # noqa: BLE001 — a recall bug must not break dispatch
+        return head + [f"- recall unavailable: {exc} - the lane starts with "
+                       f"no recalled knowledge."]
+    if not hits:
+        return head + ["- no vault note matched this lane's terms - the lane "
+                       "starts with no recalled knowledge."]
+    return head + [f"- {h.label} - {h.path}:{h.line}  {h.excerpt}" for h in hits]
+
+
 def build_brief(args, ws):
     files = workspace_files(ws)
     contract = args.contract or f".opencode/oh-my-opencode-slim/{args.agent}.md"
@@ -294,6 +332,9 @@ def build_brief(args, ws):
     else:
         evidence = ["- none supplied — pass `--evidence <path>` for artifacts the lane must read first."]
 
+    # RECALLED KNOWLEDGE
+    recalled = recall_section(args)
+
     # 5 RULES THAT MUST NOT BE SKIPPED
     rules_sec = [
         "- Browser/impact media before any draft — `.opencode/skills/bb-huge/references/poc-capture-by-class.md`: capture the impact, not the trigger.",
@@ -352,14 +393,15 @@ def build_brief(args, ws):
     parts = [
         (HEADINGS[0], role),
         (HEADINGS[1], mission),
-        (HEADINGS[2], scope),
-        (HEADINGS[3], toolpol),
-        (HEADINGS[4], evidence),
-        (HEADINGS[5], rules_sec),
-        (HEADINGS[6], budget),
-        (HEADINGS[7], redo),
-        (HEADINGS[8], deliver),
-        (HEADINGS[9], state),
+        (HEADINGS[2], recalled),
+        (HEADINGS[3], scope),
+        (HEADINGS[4], toolpol),
+        (HEADINGS[5], evidence),
+        (HEADINGS[6], rules_sec),
+        (HEADINGS[7], budget),
+        (HEADINGS[8], redo),
+        (HEADINGS[9], deliver),
+        (HEADINGS[10], state),
     ]
     out = [f"# Dispatch brief: {args.agent} @ {args.program}", ""]
     for heading, body in parts:
@@ -371,7 +413,7 @@ def build_brief(args, ws):
 
 
 def check_brief(text):
-    """Return a list of problems (empty = all ten headings present, in order)."""
+    """Return a list of problems (empty = all eleven headings present, in order)."""
     lines = [l.strip() for l in text.splitlines()]
     problems = []
     idx = []
@@ -388,7 +430,7 @@ def check_brief(text):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Generate or verify a ten-section bb-huge dispatch brief.",
+        description="Generate or verify an eleven-section bb-huge dispatch brief.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Exit: 0 = ok, 1 = missing sections / self-test failure / bad arguments.",
     )
@@ -407,8 +449,10 @@ def main():
                     help="known negative / exhausted probe (repeatable)")
     ap.add_argument("--contract", help="contract file path (default: .opencode/oh-my-opencode-slim/<agent>.md)")
     ap.add_argument("--out", metavar="FILE", help="write the brief to FILE instead of stdout")
+    ap.add_argument("--no-recall", action="store_true",
+                    help="skip the vault recall call (the section states it was skipped)")
     ap.add_argument("--check", metavar="FILE",
-                    help="validate an existing brief: exit 1 if any of the ten sections is missing or out of order")
+                    help="validate an existing brief: exit 1 if any of the eleven sections is missing or out of order")
     ap.add_argument("--self-test", action="store_true",
                     help="build a brief for --program (default ezviz), check it, print PASS/FAIL")
     args = ap.parse_args()
@@ -436,6 +480,7 @@ def main():
             print(f"SELF-TEST: FAIL (workspace not found: {ws})", file=sys.stderr)
             return 1
         args.program, args.agent, args.task = program, agent, task
+        args.no_recall = True  # self-test must never shell out to graphify
         brief = build_brief(args, ws)
         tmpdir = "/tmp/opencode" if Path("/tmp/opencode").is_dir() else None
         fd, tmp = tempfile.mkstemp(prefix="brief-", suffix=".md", dir=tmpdir)
@@ -445,6 +490,8 @@ def main():
             problems = check_brief(read_text(tmp) or "")
         finally:
             os.unlink(tmp)
+        if "## RECALLED KNOWLEDGE" not in brief:
+            problems.append("missing heading: ## RECALLED KNOWLEDGE")
         if problems:
             print("SELF-TEST: FAIL")
             for p in problems:

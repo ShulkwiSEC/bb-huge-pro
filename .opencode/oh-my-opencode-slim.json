@@ -2057,7 +2057,8 @@
       ],
       "description": "Recovers the exact client-side request contract for a target endpoint from the app bundles/SDKs so probes mirror the client.",
       "skills": [
-        "bb-huge"
+        "bb-huge",
+        "bb-cli"
       ],
       "mcps": [
         "bb-huge"
@@ -2074,7 +2075,8 @@
       ],
       "description": "Audits authorization-server internals (redirect_uri/state/PKCE/code binding/redemption) and session lifecycle (rotation at login, fixation, revocation, cookie attributes).",
       "skills": [
-        "bb-huge"
+        "bb-huge",
+        "bb-cli"
       ],
       "mcps": [
         "bb-huge"
@@ -2091,7 +2093,8 @@
       ],
       "description": "Finds fix drift between deployments of the same app: a control enforced on one instance and missing on another.",
       "skills": [
-        "bb-huge"
+        "bb-huge",
+        "bb-cli"
       ],
       "mcps": [
         "bb-huge"
@@ -2108,7 +2111,8 @@
       ],
       "description": "Policy-gated offensive tooling lanes: runs httpx/nuclei/ffuf/subfinder/gau/nmap/sqlmap through scripts/toolrun.py with the program's own rate limits, scope guard, and profile argv; normalizes output into a run manifest.",
       "skills": [
-        "bb-huge"
+        "bb-huge",
+        "bb-cli"
       ],
       "mcps": [
         "bb-huge"

@@ -9,8 +9,8 @@ ALL agents dispatched by this command MUST use `model: "inherit"` in the Agent t
 Full security assessment on: $ARGUMENTS
 
 ## Phase 0: Brain Briefing
-1. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py init` (if first run)
-2. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief $ARGUMENTS`
+1. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py init` (if first run)
+2. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py brief $ARGUMENTS`
 3. `uv run python3 $CLAUDE_PROJECT_DIR/tools/scope_check.py $ARGUMENTS`
 
 ## Phase 1: Recon (skip already-discovered assets)
@@ -34,10 +34,10 @@ Record all results to the brain.
 
 ## Phase 4: Reporting
 1. `uv run python3 $CLAUDE_PROJECT_DIR/tools/dedup_findings.py --scan-dir scans/ --db findings.json --stats`
-2. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py status`
+2. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py status`
 3. Launch `poc-builder` for each confirmed finding
 4. Launch `report-writer` with full brain context
-5. `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py log "Full scan completed on $ARGUMENTS"`
+5. `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py log "Full scan completed on $ARGUMENTS"`
 
 ## Top-Tier Fullscan Standard
 

@@ -185,9 +185,13 @@ reasoning is rejected.
 1. Read `bb_get_config`, the program brief, scope/policy, and `PROGRESS.md`.
    Check answered Inbox messages for the program and lead identity, then apply
    only replies tied to pending IDs in Current Work State.
-   Run a targeted `graphify query` for the program and task, open only the cited
-   notes, and include those note paths in the specialist handoff. Then read the
-   relevant queue summary and do only enough inspection to classify the work. Retrieve only
+   The dispatch brief (`scripts/make_brief.py`) already carries the vault notes
+   the lane needs in its `## RECALLED KNOWLEDGE` section, so the lead does not
+   search for them: cite the note paths the brief lists in the specialist
+   handoff, and open a cited note before repeating a technique. If that section
+   reports no recall, say so in the handoff rather than re-running the search
+   by hand. Then read the relevant queue summary and do only enough inspection
+   to classify the work. Retrieve only
    task-relevant Portal and Memory material; assemble the bounded context for
    each meaningful new task with `bb-context assemble` and an explicit token
    budget. Include only selected excerpts, critical evidence references, user

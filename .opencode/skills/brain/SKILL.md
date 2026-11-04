@@ -5,12 +5,15 @@ disable-model-invocation: false
 ---
 Brain management: $ARGUMENTS
 
-Route to the brain tool:
-- If "$ARGUMENTS" is "init": run `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py init`
-- If "$ARGUMENTS" starts with "brief": run `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py brief <target>`
-- If "$ARGUMENTS" is "status": run `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py status`
-- If "$ARGUMENTS" starts with "exhausted": run `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py exhausted <target>`
-- If "$ARGUMENTS" starts with "record": run `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> <status> <technique> "<details>"`
+Route to the brain tool. The tool is `.opencode/skills/bb-huge/references/tools/brain.py` at the repo root; run it with
+`python3 .opencode/skills/bb-huge/references/tools/brain.py <subcommand>` (it resolves its own paths, so any working
+directory works):
+
+- If "$ARGUMENTS" is "init": run `python3 .opencode/skills/bb-huge/references/tools/brain.py init`
+- If "$ARGUMENTS" starts with "brief": run `python3 .opencode/skills/bb-huge/references/tools/brain.py brief <target> --task "<task>"`
+- If "$ARGUMENTS" starts with "status": run `python3 .opencode/skills/bb-huge/references/tools/brain.py status`
+- If "$ARGUMENTS" starts with "exhausted": run `python3 .opencode/skills/bb-huge/references/tools/brain.py exhausted <target>`
+- If "$ARGUMENTS" starts with "record": run `python3 .opencode/skills/bb-huge/references/tools/brain.py record <target> <status> "<technique>" "<details>"`
 
 After running, also launch the `brain` agent to update the MEMORY.md index if any state changed.
 

@@ -26,7 +26,7 @@ Launch `validator` agent:
 6. Suggest: `/dupcheck <finding>` then `/submit <finding>`
 
 **If KILL:**
-1. Record to brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
+1. Record to brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> exhausted "<finding>" "<kill reason>"`
 2. Tell user: "Finding killed at Q[N]: [reason]. Move on."
 3. Suggest next action: `/hunt <target>` or `/surface <target>`
 

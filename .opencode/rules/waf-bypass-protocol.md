@@ -16,7 +16,7 @@ curl -s "https://TARGET/search?q=<script>alert(1)</script>" | head -c 1000
 wafw00f https://TARGET 2>/dev/null
 ```
 
-Record in brain: `uv run python3 $CLAUDE_PROJECT_DIR/tools/brain.py record <target> waf "<waf_name>" "<version if visible>"`
+Record in brain: `uv run python3 $CLAUDE_PROJECT_DIR/.opencode/skills/bb-huge/references/tools/brain.py record <target> waf "<waf_name>" "<version if visible>"`
 
 ## The Bypass Ladder
 

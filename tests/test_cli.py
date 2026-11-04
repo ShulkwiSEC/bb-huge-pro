@@ -107,7 +107,7 @@ class CliContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, \
                 patch.object(bb, "GRAPH_PATH", Path(directory) / "missing.json"), \
                 patch.object(sys, "argv", ["bb", "graph", "retrieve-method", "aws ssrf", "--json"]), \
-                redirect_stdout(output), patch("sys.stderr", new=output):
+                redirect_stdout(output):
             code = bb.main()
 
         self.assertEqual(code, 3)

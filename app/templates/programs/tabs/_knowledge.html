@@ -1,0 +1,178 @@
+<div id="tab-knowledge" data-bb-fragment="program-knowledge" data-bb-visible class="tab-panel">
+<style>
+  .knowledge-stack { display: grid; gap: 14px; }
+  .knowledge-hit {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+  }
+  .knowledge-hit-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .knowledge-path {
+    display: block; margin-top: 3px; font-family: var(--mono); font-size: 11px;
+    color: var(--muted); overflow-wrap: anywhere;
+  }
+  .knowledge-excerpt { margin-top: 6px; font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+  .knowledge-sections { display: grid; gap: 14px; }
+  .knowledge-section-title { font-size: 12px; font-weight: 600; color: var(--text); }
+  .knowledge-bullets {
+    margin: 6px 0 0; padding-left: 16px; display: grid; gap: 4px;
+    font-size: 12px; color: var(--muted);
+  }
+  .knowledge-bullets li { overflow-wrap: anywhere; }
+  .knowledge-hint { margin-left: 8px; }
+  @media (max-width: 700px) {
+    .knowledge-hint { display: block; margin: 8px 0 0; }
+    .knowledge-vault { display: none; }
+  }
+</style>
+
+<div class="knowledge-stack">
+
+  <!-- ── 1. Live recall preview ───────────────────────────────── -->
+  <div class="brief-panel">
+    <div class="brief-panel-head">
+      <div class="brief-panel-title">What a lane would be told</div>
+    </div>
+    <div class="brief-panel-body">
+      <div class="tiny" style="margin-bottom:12px">The vault notes a specialist is handed for a task on this program.</div>
+      <form class="inline-form" id="knowledge-recall-form" style="margin-top:0">
+        <div class="form-row">
+          <div><label>Task</label><input type="text" name="task" placeholder="test the image upload path traversal handling" required></div>
+          <div><label>Agent</label><input type="text" name="agent" placeholder="agent, optional"></div>
+          <button type="submit" class="btn btn-primary btn-sm" id="knowledge-recall-btn">Preview recall</button>
+        </div>
+      </form>
+      <div id="knowledge-recall-results" class="stack-list" aria-live="polite" style="margin-top:12px" hidden></div>
+    </div>
+  </div>
+
+  <!-- ── 2. Program notes ─────────────────────────────────────── -->
+  {% set notes = knowledge_program_notes|default([]) %}
+  <div class="brief-panel">
+    <div class="brief-panel-head">
+      <div class="brief-panel-title">Program notes <span class="badge badge-informational">{{ notes|length }}</span></div>
+      <span class="mono-tiny knowledge-vault">{{ knowledge_vault_dir|default('memory/programs', true) }}</span>
+    </div>
+    <div class="brief-panel-body">
+      {% if notes %}
+        <div class="stack-list">
+          {% for note in notes %}
+            <div class="knowledge-hit">
+              <div class="knowledge-hit-title">{{ note.title }}</div>
+              <div class="knowledge-path">{{ note.path }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="muted-box">No private program notes yet — the first agent that learns something here should write them.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── 3. Session notes ─────────────────────────────────────── -->
+  {% set sections = knowledge_session_notes|default([]) %}
+  <div class="brief-panel">
+    <div class="brief-panel-head">
+      <div class="brief-panel-title">Session notes</div>
+    </div>
+    <div class="brief-panel-body">
+      {% if sections %}
+        <div class="knowledge-sections">
+          {% for section in sections %}
+            <div>
+              <div class="knowledge-section-title">{{ section.title }}</div>
+              <ul class="knowledge-bullets">
+                {% for bullet in section.bullets %}<li>{{ bullet }}</li>{% endfor %}
+              </ul>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="muted-box">No session notes yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ── 4. Capture a lesson ──────────────────────────────────── -->
+  <div class="brief-panel">
+    <div class="brief-panel-head">
+      <div class="brief-panel-title">Capture a lesson</div>
+    </div>
+    <div class="brief-panel-body">
+      <div class="tiny" style="margin-bottom:12px">Writes back into the vault, so the next session starts with it.</div>
+      <form class="inline-form" style="margin-top:0" data-bb-action="program-knowledge" data-bb-target="tab-knowledge" method="POST" action="{{ url_for('programs.knowledge_add_lesson', pid=program.id) }}">
+        <div class="form-row">
+          <div><label>Title</label><input type="text" name="title" maxlength="120" required placeholder="Upload handler trusts the client filename"></div>
+        </div>
+        <div class="form-group" style="margin-top:12px"><label>Detail</label><textarea name="detail" maxlength="4000" placeholder="What happened, what it means, what to try next."></textarea></div>
+        <button type="submit" class="btn btn-primary btn-sm">Save lesson</button><span class="tiny knowledge-hint">No credentials, cookies or session data.</span>
+      </form>
+    </div>
+  </div>
+
+</div><!-- /.knowledge-stack -->
+
+  <script>
+(() => {
+  const url = {{ url_for('programs.knowledge_recall_preview', pid=program.id)|tojson }};
+
+  const line = (text, className) => {
+    const element = document.createElement('div');
+    element.className = className;
+    element.textContent = text;
+    return element;
+  };
+
+  // Delegated on document: the panel is patched in place after a lesson save,
+  // so nothing here may depend on a node staying the same object.
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches || form.id !== 'knowledge-recall-form') return;
+    event.preventDefault();
+    const button = form.querySelector('#knowledge-recall-btn');
+    const results = document.getElementById('knowledge-recall-results');
+    const idleLabel = 'Preview recall';
+    const task = form.elements.task.value.trim();
+    if (!task) { form.elements.task.focus(); return; }
+    const agent = form.elements.agent.value.trim();
+    button.disabled = true;
+    button.textContent = 'Recalling…';
+    results.hidden = false;
+    results.replaceChildren(line('Recalling…', 'tiny'));
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({task, agent})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Recall failed (${response.status}).`);
+      const hits = data.hits || [];
+      const rows = [];
+      if (data.notice) rows.push(line(data.notice, 'tiny'));
+      if (hits.length) {
+        rows.push(line(`${hits.length} note${hits.length === 1 ? '' : 's'} matched`, 'tiny'));
+        hits.forEach(hit => {
+          const card = document.createElement('div');
+          card.className = 'knowledge-hit';
+          card.append(line(hit.label, 'knowledge-hit-title'));
+          card.append(line(`${hit.path}:${hit.line}`, 'knowledge-path'));
+          if (hit.excerpt) card.append(line(hit.excerpt, 'knowledge-excerpt'));
+          rows.push(card);
+        });
+      } else if (!data.notice) {
+        rows.push(line('No vault note matched those terms.', 'tiny'));
+      }
+      results.replaceChildren(...rows);
+    } catch (error) {
+      const offline = error instanceof TypeError;
+      results.replaceChildren(line(offline ? 'Could not reach the portal. Try again.' : error.message, 'tiny'));
+    } finally {
+      button.disabled = false;
+      button.textContent = idleLabel;
+    }
+  });
+})();
+  </script>
+
+</div><!-- /#tab-knowledge -->
+

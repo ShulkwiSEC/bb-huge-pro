@@ -31,8 +31,27 @@ PLS TO SAVE TIME. Delgates parallel `subagents` in depth,EXPERIMENTA is allready
    - Load all core report-writing skills, rules, and reference materials.
    - Load the `skills/bb-methodology`
    - Load the `skills/brain`
+   - Load the `skills/bb-cli` (portal CLI: claims, records, handoffs, evidence)
    </critical_directive>
 </system_override>
+
+```
++memory/
++├── MEMORY.md                    # hand-written index; regenerated sections are marked AUTO-GENERATED
++├── programs/<slug>/<slug>.md    # PER-PROGRAM KNOWLEDGE: scope, policy, surface notes, dead ends
++├── programs/<slug>/*.md         # extra per-program notes (technique notes, lessons)
++├── lessons/                     # validated cross-program lessons
++├── patterns/                    # reusable attack patterns
++├── techniques/                  # technique-level knowledge (what worked, what did not)
++├── failures/                    # failed approaches with reasons
++├── decisions/                   # decisions and their rationale
++├── architecture/                # target and protocol architecture
++├── technologies/                # technology-specific notes
++├── hunting/                     # hunting playbooks
++├── observations/                # raw observations
++├── playbooks/  research/  heuristics/  snippets/  tools/  platforms/  operations/  wiki/
++└── kb/<source>/                 # ingested reference corpora (provenance preserved)
+```
 
 ## Start and recover
 

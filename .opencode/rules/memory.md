@@ -71,11 +71,13 @@ no portal/API or model call.
   `query`/`explain`/`path`.
 
 ## Discipline (why this exists)
-1. Session start: `bb_get_program_brief` / read `PROGRESS.md`, then run one
-   specific `graphify query` for the program and task. Open only the cited Tier-B
-   notes; do not dump the vault. Keep only decision-critical note references in
-   `PROGRESS.md`.
-   At program load and after meaningful new target evidence, read memory
+1. Session start: `bb_get_program_brief` / read `PROGRESS.md`. The dispatch brief
+   already carries the vault notes the lane needs (`## RECALLED KNOWLEDGE`, filled
+   by `scripts/knowledge_recall.py`), so a lane does not spend a turn searching for
+   them: open a cited note before repeating a technique, and if that section reports
+   no recall, proceed and say so in the handoff. Keep only decision-critical note
+   references in `PROGRESS.md`.
+   At program load and after meaningful new target evidence, the lead reads memory
    technology-first: (1) `memory/programs/<slug>/` for what was already tried on
    this exact target, (2) `memory/technologies/<tech>/` for what works and what to
    skip on this stack (`dead-ends.md`, `effective-techniques.md`, `fingerprints.md`,

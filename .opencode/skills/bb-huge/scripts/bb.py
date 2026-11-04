@@ -53,7 +53,7 @@ def emit(data, args, message=None, next_steps=None):
         elif isinstance(data, dict):
             data = {key: data.get(key) for key in names if key in data}
     if getattr(args, "json", False):
-        pretty({"status": "ok", "data": data, "warnings": [], "next_steps": next_steps or []})
+        pretty({"status": "ok", "schema_version": "1.0", "data": data, "warnings": [], "next_steps": next_steps or []})
         return
     pretty(data) if message is None else print(message)
     if next_steps:
@@ -92,7 +92,27 @@ def cmd_stats(args):
 def cmd_list(args):
     params = {key: getattr(args, key) for key in ("q", "severity", "status", "agent") if getattr(args, key)}
     query = urllib.parse.urlencode(params)
-    emit(req("GET", f"/findings{'?' + query if query else ''}"), args)
+    data = req("GET", f"/findings{'?' + query if query else ''}")
+    if getattr(args, "json", False):
+        emit(data, args)
+        return
+    rows = data if isinstance(data, list) else data.get("findings", data.get("items", []))
+    print(f"{'id':>5}  {'severity':<9}{'status':<12}{'title'}")
+    print("-" * 78)
+    for row in rows:
+        print(f"{row.get('id', '')!s:>5}  {str(row.get('severity', ''))[:8]:<9}{str(row.get('status', ''))[:11]:<12}{str(row.get('title', ''))[:60]}")
+
+
+def cmd_stats(args):
+    data = req("GET", "/stats")
+    if getattr(args, "json", False):
+        emit(data, args)
+        return
+    if isinstance(data, dict):
+        for key, value in data.items():
+            print(f"{key}: {value}")
+    else:
+        pretty(data)
 
 
 def cmd_get(args):
@@ -159,9 +179,142 @@ RESOURCE_FIELDS = {
     "hypothesis": ("observation_id", "title", "weakness_hint", "cwe", "severity_hint", "attack_path", "impact_hypothesis", "status", "agent", "confidence"),
 }
 
+# "hypothesis" -> "hypotheses", not "hypothesiss".
+RESOURCE_PLURAL = {"observation": "observations", "hypothesis": "hypotheses"}
+
+# Agent-friendly error taxonomy: code -> (category, retryable, safe_to_retry).
+ERROR_META = {
+    "GRAPH_NOT_FOUND": ("not_found", False, True),
+    "PORTAL_UNAVAILABLE": ("internal", True, True),
+    "INVALID_INPUT": ("validation", False, True),
+    "HTTP_ERROR": ("internal", False, False),
+}
+
+
+def _error_meta(code):
+    category, retryable, safe = ERROR_META.get(code, ("internal", False, False))
+    # HTTP_ERROR is refined by status code at the call site via _http_error_meta.
+    return category, retryable, safe
+
+
+def _http_error_meta(status):
+    if status in (401, 403):
+        return "authentication" if status == 401 else "authorization", False, True
+    if status == 404:
+        return "not_found", False, True
+    if status == 409:
+        return "conflict", False, True
+    if status == 429:
+        return "rate_limit", True, True
+    if status >= 500:
+        return "internal", True, True
+    return "validation", False, True
+
+
+# Progressive-discovery inventory. Single source of truth for `bb capabilities`
+# and the help text so the two can never drift apart.
+CAPABILITIES = [
+    {"name": "stats", "purpose": "Portal-wide counts and health.",
+     "use_when": "You need a quick overview of stored records.",
+     "do_not_use_when": "You need per-program data.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb stats --json"]},
+    {"name": "programs", "purpose": "List registered bug-bounty programs.",
+     "use_when": "Orienting at session start or picking a program id.",
+     "do_not_use_when": "You already have the program id.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb programs --json"]},
+    {"name": "work", "purpose": "Combined open observations + hypotheses + findings for one program.",
+     "use_when": "Resuming a hunt or triaging the open queue.",
+     "do_not_use_when": "You need one record type only (use observation/hypothesis).",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb work list --program 7 --json"]},
+    {"name": "list", "purpose": "List findings with optional filters.",
+     "use_when": "Searching findings by severity/status/agent.",
+     "do_not_use_when": "You need program-scoped observations/hypotheses.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb list --severity high --json"]},
+    {"name": "get", "purpose": "Show one finding by id.",
+     "use_when": "Inspecting a single finding in full.",
+     "do_not_use_when": "You need a list.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb get 42 --json"]},
+    {"name": "create", "purpose": "Create a finding record.",
+     "use_when": "A confirmed vulnerability needs a portal record.",
+     "do_not_use_when": "You only have a hypothesis or observation.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb create --title ... --target ... --severity high --json"]},
+    {"name": "status", "purpose": "Change a finding's status.",
+     "use_when": "Moving a finding through the lifecycle.",
+     "do_not_use_when": "The status change is not yet justified by evidence.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb status 42 confirmed --json"]},
+    {"name": "observation", "purpose": "Manage observations (signals) for a program.",
+     "use_when": "Recording a new signal or updating one.",
+     "do_not_use_when": "You have a confirmed finding (use finding).",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb observation create --program 7 --title ... --json"]},
+    {"name": "hypothesis", "purpose": "Manage hypotheses linked to observations.",
+     "use_when": "Forming or testing an attack hypothesis.",
+     "do_not_use_when": "The hypothesis is already confirmed (promote to finding).",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb hypothesis promote 8 --program 7 --json"]},
+    {"name": "inbox", "purpose": "Read and answer operator inbox messages.",
+     "use_when": "An operator decision or approval is pending.",
+     "do_not_use_when": "No inbox item is pending.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb inbox list --json", "bb inbox answer abc --answer approved"]},
+    {"name": "workspace", "purpose": "Sync generated workspace files for a program.",
+     "use_when": "Portal state changed and mirrors need regeneration.",
+     "do_not_use_when": "Nothing changed.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb workspace sync --program 7 --json"]},
+    {"name": "pipeline", "purpose": "Manage recon pipeline runs for a program.",
+     "use_when": "Starting, resuming, or syncing recon.",
+     "do_not_use_when": "Recon is already complete for this scope.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb pipeline start --program 7 --json"]},
+    {"name": "script", "purpose": "Query, retrieve, and rate shared scripts/methods.",
+     "use_when": "Looking for a reusable technique or recording feedback.",
+     "do_not_use_when": "The method is target-specific and not reusable.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb script query idor --json", "bb script rate authz-sweep --like --reason ..."]},
+    {"name": "graph", "purpose": "Retrieve cross-domain methods from Graphify.",
+     "use_when": "A natural-language need maps to a known method.",
+     "do_not_use_when": "A direct script query already answered it.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb graph retrieve-method \"SSRF against cloud metadata\" --json"]},
+    {"name": "evaluation", "purpose": "Run and read pre-submission evaluations.",
+     "use_when": "A finding is ready for the vuln-eval gate.",
+     "do_not_use_when": "Evidence is still incomplete.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb evaluation run --hypothesis 9 --phase validation --facts-file f.json --json"]},
+    {"name": "submission", "purpose": "Prepare an evaluated report draft (no external submission).",
+     "use_when": "Evaluation passed and a draft exists.",
+     "do_not_use_when": "Evaluation has not passed.",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb submission prepare --finding 42 --draft 7 --json"]},
+    {"name": "capabilities", "purpose": "Machine-readable inventory of all bb commands.",
+     "use_when": "An agent needs to discover available commands and their contract.",
+     "do_not_use_when": "You already know the command.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb capabilities --json"]},
+]
+
+
+def cmd_capabilities(args):
+    if getattr(args, "json", False):
+        pretty({"status": "ok", "schema_version": "1.0", "data": {"commands": CAPABILITIES},
+               "warnings": [], "next_steps": []})
+        return
+    print(f"{'command':<14}{'purpose'}")
+    print("-" * 78)
+    for c in CAPABILITIES:
+        print(f"{c['name']:<14}{c['purpose']}")
+
 
 def cmd_resource(args):
-    plural = f"{args.resource}s"
+    plural = RESOURCE_PLURAL[args.resource]
     if args.action == "list":
         query = urllib.parse.urlencode({"status": args.status}) if args.status else ""
         emit(req("GET", f"/programs/{args.program_id}/{plural}{'?' + query if query else ''}"), args)
@@ -448,10 +601,25 @@ def build_parser():
   bb script rate authz-sweep --like --reason "found the missing role check"
   bb script score authz-sweep --json
   bb graph retrieve-method "SSRF against cloud metadata"
+
+ exit codes:
+   0  success
+   2  invalid input / validation error
+   3  not found
+   4  authentication or authorization error
+   5  conflict
+   75 portal unavailable
+   1  other error
+
+ agent mode:
+   In --json mode all output (success and error) is a single JSON object on stdout.
+   Exit code and JSON status always agree. Errors include category, retryable,
+   safe_to_retry, and remediation fields.
 """
     parser = argparse.ArgumentParser(prog="bb", description="Manage bb-huge portal records and workspace mirrors.", epilog=examples, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}")
     sub = parser.add_subparsers(dest="cmd", required=True)
+    capabilities = sub.add_parser("capabilities", help="machine-readable inventory of all commands"); output_flags(capabilities)
     stats = sub.add_parser("stats"); output_flags(stats)
     listing = sub.add_parser("list"); output_flags(listing)
     for flag in ("q", "severity", "status", "agent"):
@@ -534,10 +702,33 @@ def build_parser():
     return parser
 
 
-def fail(args, code, message, transient, exit_code, fix=None):
+def fail(args, code, message, transient, exit_code, fix=None, status=None, remediation=None):
     fix = fix or "Check DEV_KEY and BB_HUGE_URL, then run: bb stats --json"
+    if code == "HTTP_ERROR" and status is not None:
+        category, retryable, safe_to_retry = _http_error_meta(status)
+    else:
+        category, retryable, safe_to_retry = _error_meta(code)
+    # transient from caller still wins for retryable when explicitly true
+    if transient:
+        retryable = True
+    envelope = {
+        "status": "error",
+        "schema_version": "1.0",
+        "error": {
+            "code": code,
+            "category": category,
+            "message": message,
+            "retryable": retryable,
+            "safe_to_retry": safe_to_retry,
+            "fix": fix,
+            "transient": transient,
+            "remediation": remediation if remediation is not None else (
+                [{"action": "inspect", "args": {"hint": fix}}] if fix else []
+            ),
+        },
+    }
     if getattr(args, "json", False):
-        print(json.dumps({"status": "error", "error": {"code": code, "message": message, "fix": fix, "transient": transient}}), file=sys.stderr)
+        print(json.dumps(envelope))
     else:
         print(f"Error: {message}\nFix: {fix}", file=sys.stderr)
     return exit_code
@@ -545,7 +736,7 @@ def fail(args, code, message, transient, exit_code, fix=None):
 
 def main():
     args = build_parser().parse_args()
-    dispatch = {"stats": cmd_stats, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
+    dispatch = {"stats": cmd_stats, "capabilities": cmd_capabilities, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
                 "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
                 "recon": cmd_pipeline, "pipeline": cmd_pipeline,
@@ -558,7 +749,7 @@ def main():
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode(errors="replace")
         code = 4 if exc.code in (401, 403) else 3 if exc.code == 404 else 5 if exc.code == 409 else 1
-        return fail(args, "HTTP_ERROR", f"portal returned HTTP {exc.code}: {detail}", exc.code >= 500, code)
+        return fail(args, "HTTP_ERROR", f"portal returned HTTP {exc.code}: {detail}", exc.code >= 500, code, status=exc.code)
     except urllib.error.URLError as exc:
         return fail(args, "PORTAL_UNAVAILABLE", f"cannot reach {BASE_URL}: {exc.reason}", True, 75)
     except ValueError as exc:

@@ -1,4 +1,5 @@
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,6 +135,75 @@ class ContextAssemblyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("portal: program/7", result.stdout)
         self.assertIn("Payment API requires", result.stdout)
+
+    def test_recall_blocks_are_ranked_against_explicit_sources(self):
+        source = self.root / "portal.md"
+        source.write_text("Payment API tenant authorization is enforced in the invoice handler.\n",
+                          encoding="utf-8")
+
+        output = assemble_context(
+            self.root, "Check payment API tenant authorization", [("portal:program/7", source)], 500,
+            recall=[("memory:memory/kb/note.md:12", "The payment API data is available in a response.")],
+        )
+
+        self.assertLess(output.index("portal:program/7"), output.index("memory:memory/kb/note.md:12"))
+
+    def test_recall_block_is_included_with_its_source_label(self):
+        output = assemble_context(
+            self.root, "Verify payment API tenant authorization", [], 500,
+            recall=[("memory:memory/kb/note.md:12",
+                     "Payment API tenant authorization is verified at the object boundary.")],
+        )
+
+        self.assertIn("### memory:memory/kb/note.md:12", output)
+        self.assertIn("verified at the object boundary", output)
+
+    def test_recall_is_dropped_when_the_budget_is_exhausted(self):
+        task = "Verify payment API tenant authorization"
+        base = assemble_context(self.root, task, [], 500)
+        budget = token_estimate(base) + 3
+
+        output = assemble_context(
+            self.root, task, [], budget,
+            recall=[("memory:memory/kb/note.md:12",
+                     "Payment API tenant authorization is verified at the object boundary.")],
+        )
+
+        self.assertNotIn("verified at the object boundary", output)
+        self.assertLessEqual(token_estimate(output), budget)
+
+    def test_no_recall_parameter_keeps_output_unchanged(self):
+        source = self.root / "portal.md"
+        source.write_text("Payment API tenant authorization is enforced here.\n", encoding="utf-8")
+        task = "Check payment API tenant authorization"
+
+        self.assertEqual(
+            assemble_context(self.root, task, [("portal:program/7", source)], 500),
+            assemble_context(self.root, task, [("portal:program/7", source)], 500, recall=[]),
+        )
+
+    def test_cli_with_recall_zero_matches_today(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-context"
+        result = subprocess.run(
+            [sys.executable, str(cli), "--root", str(self.root),
+             "--task", "Check payment tenant authorization", "--token-budget", "300", "--recall", "0"],
+            capture_output=True, text=True, check=False, timeout=120,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Check payment tenant authorization", result.stdout)
+        self.assertNotIn("### memory:", result.stdout)
+        self.assertNotIn("no vault note matched", result.stdout)
+
+    def test_cli_with_recall_includes_vault_note(self):
+        cli = Path(__file__).resolve().parents[1] / "scripts" / "bb-context"
+        result = subprocess.run(
+            [sys.executable, str(cli), "--root", str(self.root),
+             "--task", "stored XSS in issue comment rendering", "--token-budget", "800", "--recall", "3"],
+            capture_output=True, text=True, check=False, timeout=600,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue("### memory:" in result.stdout or "no vault note matched" in result.stdout,
+                        result.stdout)
 
 
 if __name__ == "__main__":
