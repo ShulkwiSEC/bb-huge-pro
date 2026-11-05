@@ -66,8 +66,7 @@ The spawner supplies a packet with one of these modes:
    ```
    ---
    name: <kebab-case>
-   description: >-
-     <One sentence: what it does, when to use it. 15-25 words.>
+   description: "<One sentence: what it does, when to use it. 15-25 words.>"
    tags: [<vuln-class>, <tool>, ...]
    domain: cybersecurity
    ---
