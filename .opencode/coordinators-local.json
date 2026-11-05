@@ -16,6 +16,7 @@
     "triage-assessor",
     "vulnerability-evaluator",
     "hypothesis",
-    "observations"
+    "observations",
+    "bb-skill-master"
   ]
 }

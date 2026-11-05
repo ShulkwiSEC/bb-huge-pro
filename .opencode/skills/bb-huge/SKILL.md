@@ -70,6 +70,7 @@ until the current evaluation/profile and program rules support it.
 
 | Need | Load |
 |---|---|
+| **Skill routing (load first after bb-huge)** | skill `bb-skill-recalls` — maps vuln/task class → ranked deep skills |
 | New program | `core/init.md` |
 | Portal/MCP semantics | `core/mcp-tools.md` |
 | Portal CLI usage | `../bb-cli/SKILL.md` (skill `bb-cli`) |
@@ -82,6 +83,7 @@ until the current evaluation/profile and program rules support it.
 | Technical evaluation | `references/vulnerability-evaluation.md` |
 | Mobile/binary/source | matching `*-methodology.md` |
 | Reporting | platform report reference + templates |
+| Skill gap found / library maintenance | dispatch `bb-skill-master` (SEARCH / CREATE / REVIEW / INDEX) |
 | Parallel branches | `references/bb-multiagent-orchestration.md` |
 | Reusable knowledge | `app/workspace_context/MEMORY.md` (shared, not this harness's own) |
 | Memory-first lookup | `.opencode/rules/memory.md` |
