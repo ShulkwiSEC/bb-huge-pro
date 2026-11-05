@@ -3,7 +3,7 @@
 gen-skill-recalls.py
 Reads all SKILL.md files under .opencode/skills/, clusters them by
 bb-huge vuln/task class using keyword matching, and writes
-.opencode/skills/bb-huge/references/skills-recalls.md.
+.bb-huge-skills-recalls.md at the workspace root.
 
 Run: python3 .opencode/skills/bb-huge/scripts/gen-skill-recalls.py
      (from the workspace root /data/Work/bb-huge)
@@ -13,7 +13,7 @@ import os, re, yaml, sys
 from collections import defaultdict
 
 SKILLS_DIR  = '.opencode/skills'
-OUTPUT_FILE = '.opencode/skills/bb-huge/references/skills-recalls.md'
+OUTPUT_FILE = '.bb-huge-skills-recalls.md'
 
 # ---------------------------------------------------------------------------
 # Class taxonomy: class_key → (display_label, weight-keywords in name/desc)
@@ -291,7 +291,6 @@ if __name__ == '__main__':
     print(f'  Clustered into {len(buckets)} classes, {total_entries} total entries')
 
     output = render_recalls(buckets)
-    os.makedirs(os.path.dirname(output_abs), exist_ok=True)
     with open(output_abs, 'w') as f:
         f.write(output)
     print(f'  Written: {output_abs}')

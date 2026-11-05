@@ -23,7 +23,7 @@ available knowledge for its task.
 ## CONTEXT
 
 Skill library: `.opencode/skills/` — 396+ skills.  
-Recall map: `.opencode/skills/bb-huge/references/skills-recalls.md`  
+Recall map: `.bb-huge-skills-recalls.md` (workspace root)  
 Indexer: `.opencode/skills/bb-huge/scripts/gen-skill-recalls.py`  
 
 The spawner supplies a packet with one of these modes:
@@ -42,7 +42,7 @@ The spawner supplies a packet with one of these modes:
 
 **Goal:** Find the best 3-5 skills covering the requested technique/class.
 
-1. Read `.opencode/skills/bb-huge/references/skills-recalls.md`.
+1. Read `.bb-huge-skills-recalls.md`.
 2. Identify the matching class section(s).
 3. If the technique appears in the recall map → return the top-5 skill names and load directives.
 4. If NOT in the recall map:
@@ -121,7 +121,7 @@ cd /data/Work/bb-huge && python3 .opencode/skills/bb-huge/scripts/gen-skill-reca
 ```
 
 **Incremental update** (promote/demote a skill within its class):
-1. Read `.opencode/skills/bb-huge/references/skills-recalls.md`.
+1. Read `.bb-huge-skills-recalls.md`.
 2. Find the class section.
 3. Reorder rows: move promoted skill up, demoted skill down.
 4. Write with Edit tool.
@@ -160,7 +160,7 @@ Never: test targets, run exploits, write report prose, mutate Portal finding/hyp
 submit findings, or dispatch nested agents beyond `bb-librarian` (read-only research).
 
 Your only write operations: skill files in `.opencode/skills/`, the recall map at
-`.opencode/skills/bb-huge/references/skills-recalls.md`, and the indexer script.
+`.bb-huge-skills-recalls.md`, and the indexer script.
 
 ---
 
