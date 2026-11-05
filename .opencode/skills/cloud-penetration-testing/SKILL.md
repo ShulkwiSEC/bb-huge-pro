@@ -1,9 +1,7 @@
 ---
+description: Use when pentesting cloud environments — AWS/Azure/GCP privilege escalation, IAM misconfigurations, metadata service abuse, S3 bucket exposure, or cloud lateral movement.
 name: cloud-penetration-testing
-description: This skill should be used when the user asks to "perform cloud penetration testing", "assess Azure or AWS or GCP security", "enumerate cloud resources", "exploit cloud misconfigurations", "test O365 security", "extract secrets from cloud environments", or "audit cloud infrastructure". It provides comprehensive techniques for security assessment across major cloud platforms.
-metadata:
-  author: zebbern
-  version: "1.1"
+metadata: author: zebbern version: "1.1"
 ---
 
 # Cloud Penetration Testing

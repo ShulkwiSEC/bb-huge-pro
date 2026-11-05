@@ -1,6 +1,6 @@
 ---
+description: Use when hunting cache poisoning — unkeyed header injection, cache-key normalization flaws, response splitting for cache, CDN poisoning, or web cache deception chains.
 name: web-cache
-description: Advanced web cache poisoning and cache deception testing methodology for bug bounty and application security work. Use when testing or reviewing cache key confusion, Host header poisoning, CORS header poisoning, CDN cache poisoning, web cache deception, stored XSS through cache, DoS through cache, private data cached publicly, missing Vary headers, path normalization mismatch, origin/CDN disagreement, and workflows where shared caches serve attacker-controlled or private responses to other users.
 ---
 
 # Web Cache Testing

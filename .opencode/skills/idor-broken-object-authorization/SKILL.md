@@ -1,13 +1,6 @@
 ---
+description: Use when testing IDOR/BOLA — object identifiers in requests, tenant boundary violations, missing authorization on direct object references, or mass assignment.
 name: idor-broken-object-authorization
-description: >-
-  IDOR and broken object authorization testing playbook. Use when requests expose object identifiers, tenant boundaries, writable fields, or missing object-level authorization checks.
----
-
-# SKILL: IDOR / Broken Object Level Authorization — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: IDOR is the #1 bug bounty finding. This skill covers non-obvious IDOR surfaces, all attack vectors (not just URL params), A-B testing methodology, BOLA vs BFLA distinction, chaining IDOR to higher impact, and what testers repeatedly miss.
-
 ---
 
 ## 1. IDOR vs BOLA vs BFLA

@@ -1,21 +1,6 @@
 ---
+description: Use when converting an arbitrary write primitive to RCE — overwriting GOT entries, function pointers, return addresses, or cron/config files via file write.
 name: arbitrary-write-to-rce
-description: >-
-  Arbitrary write to RCE playbook. Use when you have an arbitrary write primitive (from heap exploitation, format string, or OOB write) and need to convert it into code execution by targeting GOT, hooks, _IO_FILE vtable, exit_funcs, TLS_dtor_list, modprobe_path, .fini_array, or C++ vtables.
----
-
-# SKILL: Arbitrary Write to Code Execution — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Expert techniques for converting an arbitrary write primitive into code execution. Covers every major overwrite target organized by glibc version compatibility: GOT, __malloc_hook, __free_hook, _IO_FILE vtable, __exit_funcs, TLS_dtor_list, _dl_fini, modprobe_path, .fini_array, C++ vtable, and setcontext gadget. This is the "last mile" skill. Base models often target hooks that no longer exist (post-glibc 2.34) or miss pointer mangling requirements.
-
-## 0. RELATED ROUTING
-
-- [heap-exploitation](../heap-exploitation/SKILL.md) — obtaining the arbitrary write via heap attacks
-- [format-string-exploitation](../format-string-exploitation/SKILL.md) — obtaining the arbitrary write via %n
-- [stack-overflow-and-rop](../stack-overflow-and-rop/SKILL.md) — stack-based write primitives
-- [binary-protection-bypass](../binary-protection-bypass/SKILL.md) — which targets are available given protection configuration
-- [heap-exploitation IO_FILE_EXPLOITATION.md](../heap-exploitation/IO_FILE_EXPLOITATION.md) — deep _IO_FILE structure exploitation
-
 ---
 
 ## 1. TARGET SELECTION BY GLIBC VERSION

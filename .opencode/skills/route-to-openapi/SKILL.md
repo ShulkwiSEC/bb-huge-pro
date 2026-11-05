@@ -1,6 +1,6 @@
 ---
+description: Use when mapping API surface from source code — generating OpenAPI spec from Flask/FastAPI/Express routes, discovering undocumented endpoints, or preparing API for fuzzing.
 name: route-to-openapi
-description: "Generates RESTful API documentation (OpenAPI 3.0 / Swagger spec) by scanning route definitions in code for Flask, FastAPI, Express, Gin, and other frameworks. Trigger when users ask about API documentation, OpenAPI, Swagger, endpoint docs, generating docs from code, or extracting endpoints."
 license: MIT
 ---
 

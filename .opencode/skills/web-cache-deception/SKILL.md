@@ -1,51 +1,8 @@
 ---
+description: Use when testing cache deception — CDN serving authenticated content unauthenticated, path confusion with static extensions, or cache-key manipulation for account theft.
 name: web-cache-deception
-description: >-
-  Web cache deception and poisoning playbook. Use when CDN, reverse proxy, or application caching may serve sensitive authenticated content to other users due to path confusion or cache key manipulation.
----
-
-# SKILL: Web Cache Deception — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Web cache deception and poisoning techniques. Covers path confusion attacks, CDN cache behavior exploitation, cache key manipulation, and the distinction between cache deception (steal data) and cache poisoning (serve malicious content). Presented by Omer Gil at Black Hat 2017 and significantly expanded since.
-
-### Advanced Reference
-
-Also load [CACHE_POISONING_TECHNIQUES.md](./CACHE_POISONING_TECHNIQUES.md) when you need:
-- Web Cache Poisoning vs Web Cache Deception — clear distinction and attack flow comparison
-- Unkeyed header poisoning (X-Forwarded-Host, X-Forwarded-Scheme, X-Original-URL, multiple Host headers)
-- Unkeyed parameter poisoning (utm_content, fbclid, callback, reflected but not in cache key)
-- Fat GET cache poisoning (body parameters reflected but not keyed)
-- Parameter cloaking via semicolons and duplicate parameter parsing differentials
-- CDN-specific behavior: Cloudflare, CloudFront, Akamai, Varnish, Fastly (cache key composition, debug headers, ESI)
-- Vary header manipulation, cache partitioning attacks, and missing Vary vulnerabilities
-
-## 1. CORE CONCEPTS
-
-### Web Cache Deception (steal authenticated data)
-
-The attacker tricks a victim into requesting their authenticated page at a URL that the cache considers static:
-
-```
-Victim visits: https://target.com/account/profile/nonexistent.css
-→ Application ignores "nonexistent.css", serves /account/profile (with auth data)
-→ CDN sees .css extension → caches the response
-→ Attacker fetches: https://target.com/account/profile/nonexistent.css
-→ CDN serves cached authenticated content → attacker reads victim's data
-```
-
-### Web Cache Poisoning (serve malicious content)
-
-The attacker manipulates unkeyed request components (headers, cookies) to make the cache store a malicious response:
-
-```
-GET /page HTTP/1.1
 Host: target.com
 X-Forwarded-Host: evil.com
-→ Application generates: <script src="https://evil.com/js/app.js">
-→ Cache stores this response
-→ Normal users hit cache → load attacker's JavaScript
-```
-
 ---
 
 ## 2. CACHE DECEPTION — ATTACK METHODOLOGY

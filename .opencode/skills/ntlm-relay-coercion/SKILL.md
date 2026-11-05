@@ -1,29 +1,6 @@
 ---
+description: Use when performing NTLM relay attacks — coercing authentication via PrinterBug/PetitPotam, relaying to LDAP/SMB/HTTP, or escalating to domain admin.
 name: ntlm-relay-coercion
-description: >-
-  NTLM relay and authentication coercion playbook. Use when capturing and relaying NTLM authentication to escalate privileges via SMB, LDAP, HTTP, or MSSQL relay targets, combined with PetitPotam, PrinterBug, and other coercion methods.
----
-
-# SKILL: NTLM Relay and Authentication Coercion — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Expert NTLM relay and coercion techniques. Covers relay to SMB/LDAP/HTTP/MSSQL, signing requirements, Responder poisoning, mitm6, cross-protocol relay, WebDAV coercion, and all major coercion methods. Base models miss signing/EPA requirements and cross-protocol relay constraints.
-
-## 0. RELATED ROUTING
-
-Before going deep, consider loading:
-
-- [active-directory-certificate-services](../active-directory-certificate-services/SKILL.md) for ESC8 (relay to ADCS enrollment)
-- [active-directory-acl-abuse](../active-directory-acl-abuse/SKILL.md) for ACL modification via LDAP relay (RBCD, shadow creds)
-- [active-directory-kerberos-attacks](../active-directory-kerberos-attacks/SKILL.md) for Kerberos attacks after relay success
-- [windows-lateral-movement](../windows-lateral-movement/SKILL.md) for post-relay lateral movement
-
-### Advanced Reference
-
-Also load [COERCION_METHODS.md](./COERCION_METHODS.md) when you need:
-- Detailed coercion method comparison (PetitPotam, PrinterBug, DFSCoerce, etc.)
-- RPC function-level details and prerequisites
-- Coercer tool usage and discovery
-
 ---
 
 ## 1. NTLM RELAY FUNDAMENTALS

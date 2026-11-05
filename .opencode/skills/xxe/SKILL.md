@@ -1,6 +1,6 @@
 ---
+description: Use when testing XXE — XML parsers, SOAP endpoints, file uploads accepting XML/SVG/DOCX, blind XXE, XXE via XSLT, or entity injection for internal file read.
 name: xxe
-description: Advanced XML External Entity (XXE) testing methodology for bug bounty and application security work. Use when testing or reviewing XML parsers, SOAP/SAML/SXMP processors, Office/PDF/image metadata parsers, XMP metadata in JPEGs, SVG/XML uploads, IVR or phone-to-XML workflows, document import/export, blind XXE, out-of-band XXE, local file disclosure, SSRF through XML entities, parser configuration mistakes, and workflows where attacker-controlled XML or metadata can resolve external entities.
 ---
 
 # XXE Testing

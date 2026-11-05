@@ -1,17 +1,12 @@
 ---
+description: Use when hunting DOM-based XSS — analyzing JavaScript sinks, postMessage handlers, prototype pollution chains, or client-side template injection.
 name: dom-based-xss
-description: >
-  Exploit Document Object Model (DOM) Based Cross-Site Scripting (XSS) vulnerabilities. Unlike 
-  Reflected or Stored XSS, the attack payload is executed purely on the client-side as a result 
-  of modifying the DOM environment, often without the payload ever reaching the backend server.
 domain: cybersecurity
 subdomain: bug-hunting
 category: Web Vulnerabilities
 difficulty: intermediate
 estimated_time: "2-3 hours"
-mitre_attack:
-  tactics: [TA0001, TA0005]
-  techniques: [T1189, T1059.007]
+mitre_attack: tactics: [TA0001, TA0005] techniques: [T1189, T1059.007]
 platforms: [web]
 tags: [xss, dom, javascript, web-security, bug-hunting, client-side]
 tools: [browser-dev-tools, burp-suite, dom-invader]

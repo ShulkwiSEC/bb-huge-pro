@@ -1,6 +1,6 @@
 ---
+description: Use when hunting account takeover — credential stuffing, password reset chain abuse, session hijacking, OAuth ATO, or any path that results in full account control.
 name: account-takeover
-description: Advanced account takeover (ATO) testing methodology for bug bounty and application security work. Use when testing or reviewing login, password reset, email or phone change, OAuth/OIDC/SAML/social login, magic links, session cookies, JWTs, remember-me tokens, CSRF on identity-changing actions, linked accounts, SSO/SCIM provisioning, mobile deeplinks or intents, web cache issues, request smuggling chains, exposed admin/debug endpoints, and any workflow where a flaw may let one user obtain another user's session, reset credentials, bind an attacker-controlled identity, or assume account control.
 ---
 
 # Account Takeover Testing

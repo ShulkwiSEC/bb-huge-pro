@@ -1,18 +1,6 @@
 ---
+description: Use when testing DNS rebinding — bypassing same-origin policy via TTL manipulation, attacking browser-localhost trust, or exploiting IoT/local service trust.
 name: dns-rebinding-attacks
-description: >-
-  DNS rebinding attack playbook. Use when testing applications that trust DNS resolution for origin checks, interact with internal services from browser context, or when SSRF is not possible server-side but the target has client-side fetch/XHR to attacker-controlled domains.
----
-
-# SKILL: DNS Rebinding — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Expert DNS rebinding techniques for bypassing same-origin policy via DNS manipulation. Covers TTL tricks, browser cache bypasses, attack variants (HTTP, WebSocket, TOCTOU), internal service targeting, and tool usage. Base models confuse DNS rebinding with SSRF — this skill clarifies the client-side nature and unique exploit paths.
-
-## 0. RELATED ROUTING
-
-- [ssrf-server-side-request-forgery](../ssrf-server-side-request-forgery/SKILL.md) — server-side variant; DNS rebinding is the **client-side** counterpart
-- [cors-cross-origin-misconfiguration](../cors-cross-origin-misconfiguration/SKILL.md) — when CORS misconfig allows direct cross-origin reads instead
-
 ---
 
 ## 1. CORE PRINCIPLE

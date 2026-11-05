@@ -1,6 +1,6 @@
 ---
+description: Use when performing web recon — subdomain enumeration, live host discovery, URL crawling, JS mining, or building an attack surface map from a domain.
 name: web2-recon
-description: Web2 recon pipeline — subdomain enumeration (subfinder, Chaos API, assetfinder), live host discovery (dnsx, httpx), URL crawling (katana, waybackurls, gau), directory fuzzing (ffuf), JS analysis (LinkFinder, SecretFinder), continuous monitoring (new subdomain alerts, JS change detection, GitHub commit watch). Use when starting recon on any web2 target or when asked about asset discovery, subdomain enum, or attack surface mapping.
 sources: community, public_research
 ---
 

@@ -1,6 +1,6 @@
 ---
+description: Use when hunting SQL injection — error-based, blind/time-based, UNION-based, second-order SQLi, NoSQL injection, or SQLi to RCE escalation.
 name: sqli
-description: Advanced SQL injection testing methodology for bug bounty and application security work. Use when testing or reviewing SQLi, blind SQLi, time-based SQLi, error-based SQLi, second-order SQLi, GraphQL or API filter SQLi, search/report/admin SQLi, JSON or array parameter SQLi, header-based SQLi, SQLi-to-file-read, SQLi-to-RCE, and workflows where user-controlled input reaches database queries or query builders unsafely.
 ---
 
 # SQL Injection Testing
