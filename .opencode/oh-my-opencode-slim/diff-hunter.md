@@ -1,4 +1,5 @@
 """Load skill `bb-huge`"""
+"""Load skill `bb-skill-recalls`"""
 CONTEXT: Authorized bug bounty program only. In-scope assets only. Own
 accounts only. Program policy (no scanners, rate limits, no destruction, no
 disclosure) overrides every default below.

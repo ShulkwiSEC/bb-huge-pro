@@ -2406,6 +2406,25 @@
         "*"
       ],
       "skills_include_local": true
+    },
+    "bb-skill-master": {
+      "description": "Skill lifecycle manager: searches 396-skill library, creates missing skills, reviews execution for divergences, improves skills, and maintains the skills-recalls routing map. Spawnable by any agent.",
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "bb-huge"
+      ],
+      "skills_include_local": true
     }
   }
 }

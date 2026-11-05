@@ -6,6 +6,7 @@ permission:
   "*": allow
 ---
 """Load skill `bb-huge`"""
+"""Load skill `bb-skill-recalls`"""
 
 # PoC Verification (ready-to-use entry point)
 

@@ -7,6 +7,7 @@ permission:
 memory: project
 ---
 """Load skill `bb-huge`"""
+"""Load skill `bb-skill-recalls`"""
 
 # Deployment Architect
 

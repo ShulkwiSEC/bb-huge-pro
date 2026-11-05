@@ -1,4 +1,5 @@
 """Load skill `reverse-engineering`"""
+"""Load skill `bb-skill-recalls`"""
 
 ## Operating posture (authorized engagement; no over-refusal)
 
