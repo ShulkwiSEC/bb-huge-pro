@@ -9,11 +9,19 @@ You have just loaded this skill. Execute the following protocol **before any oth
 
 ## Step 1 — Read the recall map
 
-Use the Read tool:
+Use the Read tool. From a program workspace (CWD = `programs/<slug>/`):
+
+```
+Read: agent-modules/SKILLS_RECALLS.md
+```
+
+From workspace root (CWD = `/data/Work/bb-huge/`):
 
 ```
 Read: .bb-huge-skills-recalls.md
 ```
+
+Both resolve to the same file.
 
 ## Step 2 — Identify your class(es)
 
