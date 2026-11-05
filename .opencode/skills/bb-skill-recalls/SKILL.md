@@ -1,10 +1,6 @@
 ---
 name: bb-skill-recalls
-description: >-
-  Mandatory skill routing for bb-huge agents. Identifies the agent's current
-  vuln/task class, then emits the Load directives for the 3-5 highest-priority
-  skills covering that class. Loaded by every specialist alongside bb-huge.
-  Source of truth: bb-huge/references/skills-recalls.md (auto-maintained by bb-skill-master).
+description: Mandatory skill routing for bb-huge agents. Reads .bb-huge-skills-recalls.md, identifies the current vuln/task class, then uses Read tool to load the top 2-5 deep skills for that class.
 ---
 
 # bb-skill-recalls
