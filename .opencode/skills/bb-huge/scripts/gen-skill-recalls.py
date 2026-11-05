@@ -176,6 +176,40 @@ def score_skill(name, desc, tags, classes_kw):
     return sorted(hits, key=lambda x: -x[1])
 
 
+def _extract_technique_bullets(body):
+    """Return up to 4 condensed technique lines from a skill body."""
+    # Prefer sections that signal actionable content
+    priority_headers = re.compile(
+        r'^#{1,3}\s*(payload|technique|exploit|attack|bypass|methodology|playbook|key\s)',
+        re.IGNORECASE | re.MULTILINE,
+    )
+    # Find best section
+    sections = list(re.finditer(r'^#{1,4}\s+\S', body, re.MULTILINE))
+    best_start = None
+    for m in sections:
+        if priority_headers.match(body[m.start():m.start()+60]):
+            best_start = m.start()
+            break
+    if best_start is None and sections:
+        # fall back to second section (skip title)
+        best_start = sections[1].start() if len(sections) > 1 else sections[0].start()
+
+    chunk = body[best_start:best_start + 1200] if best_start is not None else body[:1200]
+
+    bullets = []
+    for line in chunk.splitlines():
+        line = line.strip()
+        # collect bullet points and inline code lines
+        if re.match(r'^[-*]\s+\S', line) or re.match(r'^`', line):
+            clean = re.sub(r'\s+', ' ', line)
+            clean = (clean[:117] + '…') if len(clean) > 120 else clean
+            if clean not in bullets:
+                bullets.append(clean)
+        if len(bullets) >= 4:
+            break
+    return bullets
+
+
 def parse_skills(skills_dir):
     skills = []
     for skill_name in sorted(os.listdir(skills_dir)):
@@ -184,38 +218,40 @@ def parse_skills(skills_dir):
             continue
         with open(skill_path) as f:
             content = f.read()
-        m = re.match(r'^---\s*\n(.*?)\n---', content, re.DOTALL)
+        m = re.match(r'^---\s*\n(.*?)\n---\s*\n', content, re.DOTALL)
         fm = {}
+        body = content
         if m:
             try:
                 fm = yaml.safe_load(m.group(1)) or {}
             except Exception:
                 pass
+            body = content[m.end():]
         skills.append({
             'name': skill_name,
             'description': str(fm.get('description', ''))[:200],
             'tags': fm.get('tags', []) or [],
             'domain': str(fm.get('domain', '')),
+            'bullets': _extract_technique_bullets(body),
         })
     return skills
 
 
 def build_recalls(skills):
-    # class_key → [(score, name, description), ...]
+    # class_key → [(score, name, description, bullets), ...]
     buckets = defaultdict(list)
     for s in skills:
         hits = score_skill(s['name'], s['description'], s['tags'], CLASSES)
-        for cls_key, score in hits[:3]:  # assign to top-3 matching classes
-            buckets[cls_key].append((score, s['name'], s['description']))
+        for cls_key, score in hits[:3]:
+            buckets[cls_key].append((score, s['name'], s['description'], s['bullets']))
 
-    # sort each bucket by score desc, deduplicate, cap at 10
     for cls_key in buckets:
         seen = set()
         ranked = []
-        for score, name, desc in sorted(buckets[cls_key], reverse=True):
+        for score, name, desc, bullets in sorted(buckets[cls_key], reverse=True):
             if name not in seen:
                 seen.add(name)
-                ranked.append((score, name, desc))
+                ranked.append((score, name, desc, bullets))
         buckets[cls_key] = ranked[:10]
     return buckets
 
@@ -224,15 +260,15 @@ def render_recalls(buckets):
     lines = [
         '---',
         'name: bb-huge-skills-recalls',
-        'description: Skill routing map for bb-huge. Maps every vuln/task class to ranked skills covering it. Read by bb-skill-recalls to know which deep skill SKILL.md files to load. Updated by bb-skill-master.',
+        'description: Skill routing map for bb-huge. Maps every vuln/task class to ranked skills with inline technique summaries. Reading this file gives immediate technique knowledge. Updated by bb-skill-master.',
         'version: auto',
         '---',
         '',
         '# bb-huge Skills Recalls',
         '',
-        '> **How to use:** Identify your current task class below.',
-        '> Use the Read tool on `.opencode/skills/<name>/SKILL.md` for the top 2-5 skills.',
-        '> Read all listed for broad coverage; top-2 for speed.',
+        '> **Mandatory at session start.** Find your class below.',
+        '> The inline technique notes give you immediate working knowledge.',
+        '> For full payloads and methodology: `Read: .opencode/skills/<name>/SKILL.md` on the top-3 skills.',
         '> bb-skill-master updates this file after each session.',
         '',
     ]
@@ -243,26 +279,26 @@ def render_recalls(buckets):
             continue
         lines.append(f'## {label}')
         lines.append('')
-        lines.append('| Priority | Skill | Description |')
+        lines.append('| # | Skill | Description |')
         lines.append('|---|---|---|')
-        for i, (score, name, desc) in enumerate(bucket, 1):
+        for i, (score, name, desc, _) in enumerate(bucket, 1):
             short_desc = (desc[:90] + '…') if len(desc) > 90 else desc
             short_desc = short_desc.replace('|', '/')
             lines.append(f'| {i} | `{name}` | {short_desc} |')
         lines.append('')
 
+        # Inline technique notes for top-3 skills only
+        lines.append('**Technique notes (top-3):**')
+        for i, (score, name, desc, bullets) in enumerate(bucket[:3], 1):
+            if bullets:
+                lines.append(f'`{name}`:')
+                for b in bullets[:3]:
+                    lines.append(f'  {b}')
+        lines.append('')
+
     lines.append('---')
     lines.append('')
-    lines.append('## How bb-skill-master maintains this file')
-    lines.append('')
-    lines.append('After each session, `bb-skill-master`:')
-    lines.append('1. Reviews which skills were loaded vs. actually consulted')
-    lines.append('2. Promotes effective skills (move up in priority)')
-    lines.append('3. Demotes skills that were loaded but never used')
-    lines.append('4. Adds new skills that were created mid-session')
-    lines.append('5. Re-runs the indexer when new skills are added to `.opencode/skills/`')
-    lines.append('')
-    lines.append('Re-generate from scratch: `python3 .opencode/skills/bb-huge/scripts/gen-skill-recalls.py`')
+    lines.append('Re-generate: `python3 .opencode/skills/bb-huge/scripts/gen-skill-recalls.py`')
 
     return '\n'.join(lines)
 
