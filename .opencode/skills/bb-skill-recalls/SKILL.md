@@ -13,6 +13,8 @@ You have just loaded this skill. Execute the following protocol **before any oth
 
 ## Step 1 — Read the recall map
 
+Use the Read tool:
+
 ```
 Read: .opencode/skills/bb-huge/references/skills-recalls.md
 ```
@@ -30,18 +32,20 @@ Examples:
 - chain-builder → all classes relevant to the chain's primitives
 - hypothesis / observations → **bb-huge Portal & Workflow Core**
 
-## Step 3 — Load the top skills for each class
+## Step 3 — Read the top skills for each class
 
-For each identified class, load the top-3 priority skills from the table:
+For each identified class, use the Read tool on the top-3 SKILL.md files from the table:
 
 ```
-"""Load skill `<skill-name>`"""
+Read: .opencode/skills/<skill-name>/SKILL.md
 ```
 
-**Speed mode (single class, tight budget):** load top-2 only.  
-**Deep mode (chain building, broad surface):** load all listed for each class.
+**Speed mode (single class, tight budget):** read top-2 only.  
+**Deep mode (chain building, broad surface):** read all listed for each class.
 
-Do NOT load skills that are already loaded (bb-huge, bb-cli are always pre-loaded).
+Do NOT re-read skills already loaded at init (bb-huge, bb-cli are pre-loaded).
+
+After reading, incorporate the payloads, methodology, and bypass patterns into your execution plan.
 
 ## Step 4 — Proceed
 
