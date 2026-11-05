@@ -1,9 +1,7 @@
 ---
+description: Use when fuzzing APIs — REST/GraphQL API security testing, parameter fuzzing, mass assignment, excessive data exposure, broken function-level authorization, or API IDOR.
 name: api-fuzzing-bug-bounty
-description: This skill should be used when the user asks to "test API security", "fuzz APIs", "find IDOR vulnerabilities", "test REST API", "test GraphQL", "API penetration testing", "bug bounty API testing", or needs guidance on API security assessment techniques.
-metadata:
-  author: zebbern
-  version: "1.1"
+metadata: author: zebbern version: "1.1"
 ---
 
 # API Fuzzing for Bug Bounty

@@ -1,11 +1,7 @@
 ---
 name: business-logic-vuln
-description: >-
-  Entry P1 category router for business logic testing. Use when workflow abuse,
-  race conditions, pricing flaws, or multi-step state attacks matter more than
-  parser-level input injection.
+description: Use when testing business logic — workflow sequencing flaws, pricing/discount abuse, state machine bypass, quota exhaustion, or privilege abuse via intended features.
 ---
-
 # Business Logic Router
 
 This is the routing entry point for business-logic and state-machine issues.

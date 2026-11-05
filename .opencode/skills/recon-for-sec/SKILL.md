@@ -1,12 +1,7 @@
 ---
 name: recon-for-sec
-description: >-
-  Entry P1 category router for reconnaissance and methodology. Use when mapping
-  scope, drawing an attack surface from one application, discovering assets,
-  fingerprinting technology, building endpoint inventory, and choosing the
-  first high-value security testing path.
+description: Use when starting recon on a new target — mapping scope, drawing attack surface, discovering endpoints, fingerprinting tech stack, or prioritizing test entry points.
 ---
-
 # Recon and Methodology Router
 
 This is the starting router for new targets and unknown attack surfaces.

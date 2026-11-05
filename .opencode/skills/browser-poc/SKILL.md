@@ -1,9 +1,7 @@
 ---
+description: Use when building a browser-driven PoC — demonstrating DOM XSS, CSRF, clickjacking, OAuth redirect abuse, or any multi-step UI exploit chain in a real browser.
 name: browser-poc
-description: Use whenever a report needs a browser/UI-driven exploit demonstration (DOM XSS, a multi-step UI flow, CSRF/clickjacking, an OAuth redirect) rather than a CLI/HTTP one.
-metadata:
-  provenance: self-improving-skills
-
+metadata: provenance: self-improving-skills
 ---
 # Browser PoC evidence pipeline
 

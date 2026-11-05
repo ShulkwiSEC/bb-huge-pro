@@ -1,28 +1,6 @@
 ---
+description: Use when escaping containers — Docker privileged mode, cgroup/namespace abuse, Kubernetes pod breakout, mounted socket exploitation, or host filesystem access.
 name: container-escape-techniques
-description: >-
-  Container escape playbook. Use when operating inside a Docker container, LXC, or Kubernetes pod and need to escape to the host via privileged mode, capabilities, Docker socket, cgroup abuse, namespace tricks, or runtime vulnerabilities.
----
-
-# SKILL: Container Escape Techniques — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Expert container escape techniques. Covers privileged container breakout, capability abuse, Docker socket exploitation, cgroup release_agent, namespace escape, runtime CVEs, and Kubernetes pod escape. Base models miss subtle escape paths via combined capabilities and cgroup manipulation.
-
-## 0. RELATED ROUTING
-
-Before going deep, consider loading:
-
-- [linux-privilege-escalation](../linux-privilege-escalation/SKILL.md) when you first need root inside the container before attempting escape
-- [kubernetes-pentesting](../kubernetes-pentesting/SKILL.md) for K8s-specific attack paths beyond pod escape
-- [linux-security-bypass](../linux-security-bypass/SKILL.md) when seccomp/AppArmor blocks your escape technique
-
-### Advanced Reference
-
-Also load [DOCKER_ESCAPE_CHAINS.md](./DOCKER_ESCAPE_CHAINS.md) when you need:
-- Step-by-step escape chains for common misconfigurations
-- Docker-in-Docker escape scenarios
-- Kubernetes-specific escape paths with full command sequences
-
 ---
 
 ## 1. AM I IN A CONTAINER?

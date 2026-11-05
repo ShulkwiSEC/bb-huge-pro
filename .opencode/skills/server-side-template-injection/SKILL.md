@@ -1,18 +1,12 @@
 ---
+description: Use when hunting SSTI — detecting template engines, testing expression evaluation ({{7*7}}), exploiting Jinja2/Twig/FreeMarker/Pebble/Mako for RCE.
 name: server-side-template-injection
-description: >
-  Identify and exploit Server-Side Template Injection (SSTI) vulnerabilities within web applications.
-  Use this skill when testing web applications that render dynamic content using template engines
-  like Jinja2 (Python), Twig (PHP), Freemarker (Java), or Pug (Node.js). Covers identification via
-  mathematical evaluation, context mapping, escaping sandboxes, and achieving Remote Code Execution (RCE).
 domain: cybersecurity
 subdomain: bug-hunting
 category: Web Vulnerabilities
 difficulty: advanced
 estimated_time: "3-6 hours"
-mitre_attack:
-  tactics: [TA0001, TA0002]
-  techniques: [T1190, T1059]
+mitre_attack: tactics: [TA0001, TA0002] techniques: [T1190, T1059]
 platforms: [linux, windows, macos]
 tags: [ssti, template-injection, web-vulnerabilities, rce, jinja2, twig, freemarker, bug-bounty]
 tools: [burpsuite, tplmap, python]

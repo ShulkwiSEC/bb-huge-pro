@@ -1,6 +1,6 @@
 ---
+description: Use when hunting IDOR — enumerating IDs, testing horizontal/vertical privilege escalation via object references, BOLA, BFLA, or cross-tenant data access.
 name: idor
-description: Advanced IDOR/BOLA testing methodology for bug bounty and application security work. Use when testing or reviewing insecure direct object references, broken object-level authorization, cross-tenant access, account/member takeover through object IDs, payment/order/billing data exposure, destructive object mutations, GraphQL object authorization flaws, private file or export access, support/ticket/message/event authorization issues, or HTTP/API traffic with object identifiers in URL paths, query strings, JSON/form/multipart bodies, GraphQL variables, headers, cookies, mobile APIs, internal APIs, hidden features, and second-order workflows.
 ---
 
 # IDOR/BOLA Testing

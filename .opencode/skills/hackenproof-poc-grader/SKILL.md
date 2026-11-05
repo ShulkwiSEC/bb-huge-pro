@@ -1,6 +1,6 @@
 ---
+description: Use when grading PoC evidence — assessing whether a bug bounty report has sufficient proof, evaluating request/response artifacts, or scoring reproducibility quality.
 name: hackenproof-poc-grader
-description: Grade the evidence quality of a HackenProof bug bounty report before forming a severity opinion. Returns one of five verdicts (Verified, Plausible, Weak, Invalid, Out of Scope Evidence) based on a rubric of evidence tiers and negative signals. Trigger on "grade poc", "evidence quality", "is this poc valid", "check evidence", or before any triage severity decision.
 ---
 
 # HackenProof PoC Grader

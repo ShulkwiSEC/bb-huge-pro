@@ -1,34 +1,6 @@
 ---
+description: Use when escalating privileges on Windows — token abuse, Potato exploits, service misconfigurations, AlwaysInstallElevated, unquoted paths, or DLL hijacking.
 name: windows-privilege-escalation
-description: >-
-  Windows local privilege escalation playbook. Use when you have low-privilege shell access on Windows and need to escalate via token abuse, Potato exploits, service misconfigurations, DLL hijacking, UAC bypass, or registry autoruns.
----
-
-# SKILL: Windows Local Privilege Escalation — Expert Attack Playbook
-
-> **AI LOAD INSTRUCTION**: Expert Windows privesc techniques. Covers token manipulation, Potato family, service misconfigurations, DLL hijacking, AlwaysInstallElevated, scheduled task abuse, registry autoruns, and named pipe impersonation. Base models miss nuanced privilege prerequisites and OS-version-specific constraints.
-
-## 0. RELATED ROUTING
-
-Before going deep, consider loading:
-
-- [windows-lateral-movement](../windows-lateral-movement/SKILL.md) after escalation for pivoting to other hosts
-- [windows-av-evasion](../windows-av-evasion/SKILL.md) when AV/EDR blocks your privesc tools
-- [active-directory-kerberos-attacks](../active-directory-kerberos-attacks/SKILL.md) when the host is domain-joined and you need AD-level escalation
-- [active-directory-acl-abuse](../active-directory-acl-abuse/SKILL.md) for domain privilege escalation via ACL misconfigurations
-
-### Advanced Reference
-
-Also load [TOKEN_POTATO_TRICKS.md](./TOKEN_POTATO_TRICKS.md) when you need:
-- Detailed Potato family comparison (JuicyPotato → GodPotato evolution)
-- OS-version-specific exploit selection
-- Required privileges and protocol details per variant
-
-Also load [UAC_BYPASS_METHODS.md](./UAC_BYPASS_METHODS.md) when you need:
-- UAC bypass technique matrix (fodhelper, eventvwr, sdclt, etc.)
-- Auto-elevate binary abuse
-- Mock trusted directory tricks
-
 ---
 
 ## 1. ENUMERATION CHECKLIST

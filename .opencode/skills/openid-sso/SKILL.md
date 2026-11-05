@@ -1,6 +1,6 @@
 ---
+description: Use when testing SSO/SAML/OIDC — SAML signature bypass, assertion injection, IdP-initiated flows, JWT claim manipulation, or SSO to account takeover chains.
 name: openid-sso
-description: Advanced OpenID, OIDC, SAML, and SSO security testing methodology for bug bounty and application security work. Use when testing or reviewing SSO login, SAML assertions, OpenID Connect ID tokens, SSO domain enforcement, JIT/SCIM provisioning, RelayState, signed assertions, JWT client-side generation, organization joins, enterprise identity matching, SSO token theft, SSO DoS, and workflows where federated identity grants account, tenant, or internal-service access.
 ---
 
 # OpenID and SSO Testing
