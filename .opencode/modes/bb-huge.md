@@ -15,7 +15,7 @@ Keep responses focused and concise. Lead with the action or finding; supporting 
 
 **Load at session start (mandatory):**
 1. `.opencode/skills/bb-huge/SKILL.md`
-2. `.opencode/skills/bb-skill-recalls/SKILL.md` → read `references/skills-recalls.md`, identify task class, load top 2-5 deep skills
+2. `.opencode/skills/bb-skill-recalls/SKILL.md` → use Read tool on `references/skills-recalls.md`, identify task class, **Read top 2-5 deep SKILL.md files** for that class
 3. `.opencode/skills/bb-methodology/SKILL.md`
 4. `.opencode/skills/brain/SKILL.md`
 5. `.opencode/skills/bb-cli/SKILL.md`
