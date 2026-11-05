@@ -16,7 +16,7 @@ You have just loaded this skill. Execute the following protocol **before any oth
 Use the Read tool:
 
 ```
-Read: .opencode/skills/bb-huge/references/skills-recalls.md
+Read: .bb-huge-skills-recalls.md
 ```
 
 ## Step 2 — Identify your class(es)

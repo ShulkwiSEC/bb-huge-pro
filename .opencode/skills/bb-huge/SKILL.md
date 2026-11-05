@@ -70,7 +70,7 @@ until the current evaluation/profile and program rules support it.
 
 | Need | Load |
 |---|---|
-| **Skill routing (load first after bb-huge)** | skill `bb-skill-recalls` — maps vuln/task class → ranked deep skills |
+| **Skill routing (load first after bb-huge)** | skill `bb-skill-recalls` — reads `.bb-huge-skills-recalls.md`, maps vuln/task class → ranked deep skills |
 | New program | `core/init.md` |
 | Portal/MCP semantics | `core/mcp-tools.md` |
 | Portal CLI usage | `../bb-cli/SKILL.md` (skill `bb-cli`) |
