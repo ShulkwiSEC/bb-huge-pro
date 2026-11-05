@@ -26,6 +26,7 @@ This workspace is for authorized bug-bounty/security testing of this program onl
 {{PROGRAM_POLICY}}
 
 ## Always-on execution contract
+- **Read `agent-modules/SKILLS_RECALLS.md` at session start.** Find your task class, absorb the inline technique notes, then `Read: .opencode/skills/<name>/SKILL.md` for the top-3 skills of that class. This is not optional.
 - Start/resume from `PROGRESS.md` and verify its next action against current Portal records; use `bb-context assemble` to build each delegated task packet from the state and explicitly retrieved relevant sources.
 - Keep an operator-supplied terminal objective active across turns. A missing session, CAPTCHA, tool failure, empty queue, or blocked endpoint pauses only that branch; rotate to independent in-scope work. Do not declare the hunt complete/exhausted without verified success or explicit operator approval.
 - The top-level session is the lead orchestrator. Claim work before delegation; parallelize only independent, already-scoped hypotheses. Workers return focused evidence; the lead integrates validated results.
@@ -41,7 +42,6 @@ This workspace is for authorized bug-bounty/security testing of this program onl
 ## Support modules — load only on trigger
 The provider-neutral `agent-modules/` symlink points at the canonical shared bb-huge context modules.
 
-- **Skill routing (load at session start)** → `agent-modules/SKILLS_RECALLS.md` — read it, identify your vuln/task class, then Read top 2-5 `.opencode/skills/<name>/SKILL.md` files for that class
 - Portal/MCP state, identities, evaluator routing, operator gate → `agent-modules/PORTAL.md`
 - New technology/vulnerability class or reusable memory → `agent-modules/MEMORY.md`
 - Recon needed to answer a concrete targeting question or no testable surface exists → `agent-modules/RECON.md`

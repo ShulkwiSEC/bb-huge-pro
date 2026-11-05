@@ -157,6 +157,15 @@ If draft content or evidence changes, restart from `vulnerability-evaluator` for
 
 Assemble each dispatch packet with `bb-context assemble`: task + token budget + scope + authentication labels + hypothesis/control + expected evidence + rate limits + stop conditions + artifact paths + exact deliverable. Give minimum required access via identity/secret references, not raw credentials.
 
+### Post-session skill review (mandatory)
+
+After each hunt session completes or yields, dispatch `bb-skill-master` mode=REVIEW with:
+- Skill names loaded during the session
+- Brief execution summary (what techniques were used, what was found)
+- Any `SKILL GAP` notes from agent handoffs
+
+This keeps the skill library current and the recall map ranked by real usage.
+
 ### When to stop (pause gate)
 
 Continue autonomous bounded work unless:
