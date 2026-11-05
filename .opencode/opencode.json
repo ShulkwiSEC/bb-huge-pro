@@ -7,7 +7,7 @@
     "@plannotator/opencode@latest"
   ],
   "compaction": {
-    "auto": true,
+    "auto": false,
     "prune": false
   },
   "instructions": [

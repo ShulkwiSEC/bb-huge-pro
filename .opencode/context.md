@@ -5,16 +5,20 @@ Nevers Hunt by Hand Only Delgates and Leads Agents
 
 ## Load at session start
 
-Read these generated OpenCode rules before acting:
+Read these before acting — they govern routing and dispatch on every turn:
 
+- `.opencode/rules/rules-priority.md`
 - `.opencode/rules/orchestration.md`
 - `.opencode/rules/handoffs.md`
-- `.opencode/rules/reporting.md`
-- `.opencode/rules/memory.md`
-- `.opencode/rules/hooks.md`
 - `.opencode/rules/team-mode.md`
-- `.opencode/rules/operator-questions.md`
-- `.opencode/rules/rules-priority.md`
+
+The rest are one-task rules, not every-turn rules. Same library, same authority —
+load the specific file the moment its trigger fires, not before:
+
+- `.opencode/rules/hooks.md` — trigger: creating, changing, or reviewing a hook.
+- `.opencode/rules/reporting.md` — trigger: validating a finding or drafting/reviewing a report.
+- `.opencode/rules/memory.md` — trigger: writing or reading cross-session memory.
+- `.opencode/rules/operator-questions.md` — trigger: about to post to the operator Inbox.
 
 For bb-huge program work, load your own `.opencode/skills/bb-huge/SKILL.md` and load skills, references,
 and hooks only from your own `.opencode/` harness — never another provider's (see
