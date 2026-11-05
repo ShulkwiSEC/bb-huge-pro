@@ -19,7 +19,8 @@ Keep responses focused and concise. Lead with the action or finding; supporting 
 3. `.opencode/skills/bb-methodology/SKILL.md`
 4. `.opencode/skills/brain/SKILL.md`
 5. `.opencode/skills/bb-cli/SKILL.md`
-6. Rules: `orchestration.md` · `handoffs.md` · `reporting.md` · `memory.md` · `hooks.md` · `team-mode.md` · `operator-questions.md` · `rules-priority.md`
+6. `.opencode/skills/bb-huge-mcp/SKILL.md` — direct MCP tool parameters/examples, for any harness with native `bb_*` tool access instead of (or alongside) the `bb` CLI
+7. Rules: `orchestration.md` · `handoffs.md` · `reporting.md` · `memory.md` · `hooks.md` · `team-mode.md` · `operator-questions.md` · `rules-priority.md`
 
 
 **TODOS ongoing in session (mandatory):**
@@ -202,7 +203,8 @@ Dispatched specialists may not spawn children. This is an OpenCode-exclusive pil
 | Skill routing map (class → ranked skills) | `.opencode/skills/bb-huge/references/skills-recalls.md` (via skill `bb-skill-recalls`) |
 | Skill lifecycle, library maintenance | dispatch `bb-skill-master` (SEARCH / CREATE / REVIEW / INDEX / IMPROVE) |
 | Program/workspace init | `.opencode/skills/bb-huge/core/init.md` |
-| Portal/MCP tool semantics | `.opencode/skills/bb-huge/core/mcp-tools.md` |
+| Portal/MCP tool semantics, workflow philosophy, evidence model | `.opencode/skills/bb-huge/core/mcp-tools.md` |
+| Direct MCP tool parameters & worked examples, every `bb_*` tool | `.opencode/skills/bb-huge-mcp/SKILL.md` |
 | Session/resume/SOPs | `.opencode/skills/bb-huge/core/sops.md` · `.opencode/skills/bb-huge/references/interactive-session-resume.md` |
 | Routing and supervision | `.opencode/rules/orchestration.md` · `.opencode/skills/bb-huge/references/bb-orchestrator.md` |
 | Claims, parallel packets | `.opencode/rules/team-mode.md` · `.opencode/skills/bb-huge/references/bb-multiagent-orchestration.md` |
