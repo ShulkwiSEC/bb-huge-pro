@@ -41,6 +41,7 @@ This workspace is for authorized bug-bounty/security testing of this program onl
 ## Support modules — load only on trigger
 The provider-neutral `agent-modules/` symlink points at the canonical shared bb-huge context modules.
 
+- **Skill routing (load at session start)** → `agent-modules/SKILLS_RECALLS.md` — read it, identify your vuln/task class, then Read top 2-5 `.opencode/skills/<name>/SKILL.md` files for that class
 - Portal/MCP state, identities, evaluator routing, operator gate → `agent-modules/PORTAL.md`
 - New technology/vulnerability class or reusable memory → `agent-modules/MEMORY.md`
 - Recon needed to answer a concrete targeting question or no testable surface exists → `agent-modules/RECON.md`
