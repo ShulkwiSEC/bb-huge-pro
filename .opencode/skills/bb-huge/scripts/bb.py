@@ -140,6 +140,44 @@ def cmd_programs(args):
               f"{program.get('platform',''):<14} {(program.get('scope_in') or '')[:40]!r}")
 
 
+def cmd_init(args):
+    body = {"name": args.name}
+    if args.platform:
+        body["platform"] = args.platform
+    if args.scope_in:
+        body["scope_in"] = args.scope_in
+    mutate(args, "POST", "/programs", body, f"Initialized program {args.name!r} and scaffolded its workspace.",
+           ["Run: bb programs --json to find its id.", "Re-sync later with: bb workspace sync --program <id>."])
+
+
+def cmd_doctor(args):
+    checks = []
+    try:
+        data = req("GET", "/stats")
+        checks.append({"check": "portal_connectivity", "ok": True, "detail": f"{BASE_URL} reachable"})
+        total = data.get("total") if isinstance(data, dict) else None
+        checks.append({"check": "database", "ok": True,
+                       "detail": f"findings tracker reachable ({total} findings tracked)" if total is not None else "findings tracker reachable"})
+    except urllib.error.HTTPError as exc:
+        checks.append({"check": "portal_connectivity", "ok": False, "detail": f"HTTP {exc.code} from {BASE_URL}"})
+        checks.append({"check": "database", "ok": False, "detail": "skipped: portal unreachable"})
+    except urllib.error.URLError as exc:
+        checks.append({"check": "portal_connectivity", "ok": False,
+                       "detail": f"cannot reach {BASE_URL}: {exc.reason} — start it with: python run.py"})
+        checks.append({"check": "database", "ok": False, "detail": "skipped: portal unreachable"})
+    placeholder = DEV_KEY == "bb-huge-dev-key-change-me"
+    checks.append({"check": "dev_key", "ok": not placeholder,
+                   "detail": "DEV_KEY is still the placeholder default — set it in .env" if placeholder else "DEV_KEY is set"})
+    ok = all(c["ok"] for c in checks)
+    if getattr(args, "json", False):
+        pretty({"status": "ok" if ok else "error", "schema_version": "1.0", "data": {"checks": checks}, "warnings": [], "next_steps": []})
+    else:
+        for c in checks:
+            print(f"{'OK  ' if c['ok'] else 'FAIL'} {c['check']}: {c['detail']}")
+    if not ok:
+        raise SystemExit(1)
+
+
 def cmd_work(args):
     query = urllib.parse.urlencode({"status": args.status}) if args.status else ""
     observations = req("GET", f"/programs/{args.program_id}/observations{'?' + query if query else ''}")
@@ -224,6 +262,16 @@ CAPABILITIES = [
      "do_not_use_when": "You already have the program id.",
      "effects": {"read_only": True, "destructive": False},
      "examples": ["bb programs --json"]},
+    {"name": "init", "purpose": "Create a program and scaffold its workspace in one step.",
+     "use_when": "Onboarding a new target with no program record yet.",
+     "do_not_use_when": "The program already exists (use workspace sync instead).",
+     "effects": {"read_only": False, "destructive": False},
+     "examples": ["bb init \"Acme Corp\" --platform hackerone --json"]},
+    {"name": "doctor", "purpose": "Self-diagnostic: portal connectivity and DB/findings tracker health.",
+     "use_when": "Verifying a fresh checkout or debugging why the CLI can't reach the portal.",
+     "do_not_use_when": "You already know the portal is up (use stats).",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb doctor --json"]},
     {"name": "work", "purpose": "Combined open observations + hypotheses + findings for one program.",
      "use_when": "Resuming a hunt or triaging the open queue.",
      "do_not_use_when": "You need one record type only (use observation/hypothesis).",
@@ -631,6 +679,10 @@ def build_parser():
     output_flags(create, dry_run=True)
     status = sub.add_parser("status"); status.add_argument("id", type=int); status.add_argument("new_status"); output_flags(status, dry_run=True)
     programs = sub.add_parser("programs"); programs.add_argument("action", nargs="?", default="list", choices=["list"]); output_flags(programs)
+    init = sub.add_parser("init", help="create a program and scaffold its workspace")
+    init.add_argument("name"); init.add_argument("--platform", default="private"); init.add_argument("--scope-in", dest="scope_in")
+    output_flags(init, dry_run=True)
+    doctor = sub.add_parser("doctor", help="self-diagnostic: portal connectivity and DB/findings tracker health"); output_flags(doctor)
     work = sub.add_parser("work"); work.add_argument("action", nargs="?", default="list", choices=["list"]); work.add_argument("--program", dest="program_id", type=int, required=True); work.add_argument("--status"); output_flags(work)
     inbox = sub.add_parser("inbox"); inbox.add_argument("action", nargs="?", default="list", choices=["list", "answer"]); inbox.add_argument("message_id", nargs="?"); inbox.add_argument("--answer"); inbox.add_argument("--program", dest="program_id", type=int); inbox.add_argument("--status", default="pending"); output_flags(inbox)
     resource_parser(sub, "observation"); resource_parser(sub, "hypothesis")
@@ -737,7 +789,7 @@ def fail(args, code, message, transient, exit_code, fix=None, status=None, remed
 def main():
     args = build_parser().parse_args()
     dispatch = {"stats": cmd_stats, "capabilities": cmd_capabilities, "list": cmd_list, "get": cmd_get, "create": cmd_create, "status": cmd_status,
-                "programs": cmd_programs, "work": cmd_work, "inbox": cmd_inbox,
+                "programs": cmd_programs, "init": cmd_init, "doctor": cmd_doctor, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
                 "recon": cmd_pipeline, "pipeline": cmd_pipeline,
                 "script": cmd_script, "graph": cmd_graph,
