@@ -1,149 +1,1237 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Edit' if program else 'New' }} Program{% endblock %}
+{% block title %}{{ 'Edit Program — ' ~ program.name if program else 'New Program' }}{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/easymde/2.18.0/easymde.min.css">
+<!-- FontAwesome for EasyMDE toolbar icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+<!-- EasyMDE Editor -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.css">
+
 <style>
-  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media(max-width:600px){ .form-grid-2 { grid-template-columns:1fr; } }
-  .section-divider {
-    font-size:12px; color:var(--muted); text-transform:uppercase;
-    letter-spacing:.5px; font-weight:600;
-    padding:8px 0; margin:20px 0 4px;
-    border-bottom:1px solid var(--border);
+  /* ══════════════════════════════════════════════════════════
+     PROGRAM FORM & WIZARD STYLES
+  ══════════════════════════════════════════════════════════ */
+  .program-form-container {
+    max-width: 1040px;
+    margin: 0 auto;
+    width: 100%;
+    min-width: 0;
   }
-  .EasyMDEContainer .CodeMirror { background:var(--bg3)!important; color:var(--text)!important; border-color:var(--border)!important; font-family:var(--code)!important; font-size:13px!important; }
-  .EasyMDEContainer .editor-toolbar { background:var(--bg2)!important; border-color:var(--border)!important; }
-  .EasyMDEContainer .editor-toolbar button { color:var(--muted)!important; }
-  .EasyMDEContainer .editor-toolbar button:hover { background:var(--bg3)!important; color:var(--accent2)!important; }
-  .toggle-wrap { display:flex; align-items:center; gap:10px; padding:8px 0; }
-  .toggle-label { font-size:13px; color:var(--text); }
+
+  /* Header & Navigation Bar */
+  .form-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .form-header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .back-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent2);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color .15s, transform .15s;
+  }
+  .back-nav-link:hover {
+    color: #fff;
+    transform: translateX(-2px);
+  }
+  .form-page-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+
+  /* Mode Switcher Button */
+  .view-toggle-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all .2s;
+  }
+  .view-toggle-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent2);
+    background: rgba(124, 106, 245, 0.1);
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     WIZARD STEPPER
+  ══════════════════════════════════════════════════════════ */
+  .wizard-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 22px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .step-tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: all .2s ease;
+    user-select: none;
+    min-width: 0;
+  }
+  .step-tab:hover {
+    background: var(--bg3);
+    border-color: var(--border2);
+  }
+  .step-tab.active {
+    background: rgba(124, 106, 245, 0.16);
+    border-color: rgba(124, 106, 245, 0.45);
+    box-shadow: 0 2px 12px rgba(124, 106, 245, 0.15);
+  }
+  .step-tab.completed .step-number {
+    background: rgba(6, 214, 160, 0.2);
+    color: var(--positive);
+    border-color: rgba(6, 214, 160, 0.4);
+  }
+  .step-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all .2s;
+  }
+  .step-tab.active .step-number {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent2);
+    box-shadow: 0 0 10px var(--glow);
+  }
+  .step-text-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .step-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-tab.active .step-title {
+    color: var(--accent2);
+  }
+  .step-desc {
+    font-size: 11px;
+    color: #9898b4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Wizard Panes */
+  .wizard-pane {
+    display: none;
+    animation: fadeIn .25s ease-out;
+  }
+  .wizard-pane.active-pane {
+    display: block;
+  }
+  .all-sections-mode .wizard-pane {
+    display: block !important;
+    margin-bottom: 24px;
+    border-bottom: 1px dashed var(--border2);
+    padding-bottom: 24px;
+  }
+  .all-sections-mode .wizard-pane:last-of-type {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .all-sections-mode .wizard-stepper {
+    display: none;
+  }
+
+  /* Form Main Card */
+  .form-main-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    position: relative;
+    overflow: visible;
+  }
+
+  .step-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .step-section-heading span.badge-num {
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  /* Grid layouts with overflow protection */
+  .form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .form-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .form-group {
+    margin-bottom: 18px;
+    min-width: 0;
+  }
+  .form-group label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #c4c4e0;
+    margin-bottom: 6px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+  }
+  .req-star {
+    color: var(--critical);
+    margin-left: 2px;
+  }
+  .label-hint {
+    font-size: 11px;
+    color: #8c8caa;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* Form Controls */
+  input[type=text],
+  input[type=url],
+  select,
+  textarea {
+    text-transform: none !important;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--sans);
+    font-size: 13.5px;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus,
+  input[type=url]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+    background: #10101c;
+  }
+  input[readonly] {
+    background: #0d0d16 !important;
+    border-color: var(--border) !important;
+    color: #8888a4 !important;
+    cursor: not-allowed;
+  }
+
+  /* Helper Callout */
+  .helper-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    background: rgba(124, 106, 245, 0.08);
+    border: 1px solid rgba(124, 106, 245, 0.22);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 7px;
+    font-size: 12px;
+    color: #c4c4df;
+    line-height: 1.5;
+  }
+  .helper-callout i {
+    color: var(--accent2);
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Logo Preview Widget */
+  .logo-preview-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 8px;
+  }
+  .logo-img-wrapper {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .logo-img-wrapper img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .logo-preview-text {
+    font-size: 12px;
+    color: #9898b8;
+  }
+
+  /* Status Toggle Switch Widget */
+  .toggle-switch-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-top: 14px;
+    margin-bottom: 18px;
+  }
+  .toggle-switch-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .toggle-switch-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .toggle-switch-desc {
+    font-size: 12px;
+    color: #9898b8;
+  }
+  .switch-label {
+    position: relative;
+    display: inline-block;
+    width: 48px;
+    height: 26px;
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .switch-label input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: #28283c;
+    transition: .25s;
+    border-radius: 26px;
+    border: 1px solid var(--border2);
+  }
+  .switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #fff;
+    transition: .25s;
+    border-radius: 50%;
+  }
+  .switch-label input:checked + .switch-slider {
+    background-color: var(--accent);
+    border-color: var(--accent2);
+    box-shadow: 0 0 10px var(--glow);
+  }
+  .switch-label input:checked + .switch-slider:before {
+    transform: translateX(22px);
+  }
+
+  /* Markdown Editor Overrides (EasyMDE) */
+  .editor-wrapper {
+    position: relative;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .editor-top-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+  .template-insert-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--accent2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .15s;
+  }
+  .template-insert-btn:hover {
+    background: rgba(124, 106, 245, 0.15);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .EasyMDEContainer {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .EasyMDEContainer .CodeMirror {
+    background: var(--bg3) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border2) !important;
+    border-top: none !important;
+    border-radius: 0 0 8px 8px !important;
+    font-family: var(--code) !important;
+    font-size: 13.5px !important;
+    line-height: 1.6 !important;
+    padding: 8px 12px !important;
+  }
+  .EasyMDEContainer .CodeMirror-focused {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--glow) !important;
+  }
+  .EasyMDEContainer .editor-toolbar {
+    background: #0f0f1b !important;
+    border: 1px solid var(--border2) !important;
+    border-radius: 8px 8px 0 0 !important;
+    padding: 6px 8px !important;
+    opacity: 1 !important;
+  }
+  .EasyMDEContainer .editor-toolbar button {
+    color: #a0a0c4 !important;
+    border-radius: 5px !important;
+    width: 28px !important;
+    height: 28px !important;
+    margin: 1px !important;
+    transition: all .15s !important;
+  }
+  .EasyMDEContainer .editor-toolbar button:hover,
+  .EasyMDEContainer .editor-toolbar button.active {
+    background: rgba(124, 106, 245, 0.22) !important;
+    color: #fff !important;
+    border-color: var(--accent) !important;
+  }
+  .EasyMDEContainer .editor-toolbar i.separator {
+    border-left-color: var(--border2) !important;
+    margin: 0 4px !important;
+  }
+  .EasyMDEContainer .editor-preview,
+  .EasyMDEContainer .editor-preview-side {
+    background: #0a0a12 !important;
+    color: var(--text) !important;
+    border-color: var(--border2) !important;
+    padding: 16px 20px !important;
+  }
+  .EasyMDEContainer .editor-preview h1,
+  .EasyMDEContainer .editor-preview h2,
+  .EasyMDEContainer .editor-preview h3 {
+    color: #fff !important;
+    border-bottom: 1px solid var(--border) !important;
+    padding-bottom: 4px !important;
+    margin-top: 14px !important;
+  }
+  .EasyMDEContainer .editor-preview code {
+    background: var(--bg3) !important;
+    color: var(--accent2) !important;
+    border: 1px solid var(--border) !important;
+    padding: 2px 5px !important;
+    border-radius: 4px !important;
+  }
+  .EasyMDEContainer .editor-preview pre {
+    background: var(--bg3) !important;
+    border: 1px solid var(--border2) !important;
+    padding: 12px !important;
+    border-radius: 6px !important;
+  }
+  .EasyMDEContainer .editor-preview blockquote {
+    border-left: 3px solid var(--accent) !important;
+    background: rgba(124, 106, 245, 0.08) !important;
+    color: #c4c4e0 !important;
+    padding: 6px 12px !important;
+  }
+  .EasyMDEContainer .editor-preview table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    margin: 10px 0 !important;
+  }
+  .EasyMDEContainer .editor-preview th,
+  .EasyMDEContainer .editor-preview td {
+    border: 1px solid var(--border2) !important;
+    padding: 6px 10px !important;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     STICKY ACTION CONTROLS BAR
+  ══════════════════════════════════════════════════════════ */
+  .sticky-actions-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    margin-top: 24px;
+    background: rgba(13, 13, 24, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border2);
+    border-radius: 0 0 14px 14px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .sticky-actions-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sticky-actions-center {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #b0b0cc;
+    font-weight: 600;
+  }
+  .step-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .step-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border2);
+    transition: all .2s;
+  }
+  .step-dot.active {
+    background: var(--accent);
+    width: 16px;
+    border-radius: 10px;
+  }
+  .sticky-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-wizard-nav {
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--text);
+    transition: all .18s;
+  }
+  .btn-wizard-nav:hover {
+    background: var(--bg);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-submit-main {
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, var(--accent), #9b8cff);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    box-shadow: 0 4px 16px var(--glow);
+    transition: all .18s;
+  }
+  .btn-submit-main:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 22px rgba(124, 106, 245, 0.45);
+    filter: brightness(1.1);
+  }
+  .btn-cancel-link {
+    color: #9898b8;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    transition: color .15s;
+  }
+  .btn-cancel-link:hover {
+    color: #fff;
+    background: var(--bg3);
+  }
+  .kbd-shortcut {
+    font-size: 10px;
+    background: rgba(255,255,255,0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: .5px;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     RESPONSIVE DESIGN (CLIPPING & TRUNCATION PREVENTION)
+  ══════════════════════════════════════════════════════════ */
+  @media (max-width: 900px) {
+    .form-grid-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .wizard-stepper {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .step-tab {
+      padding: 8px 10px;
+    }
+    .form-main-card {
+      padding: 16px 14px;
+      border-radius: 10px;
+    }
+    .form-grid-2,
+    .form-grid-3 {
+      grid-template-columns: 1fr;
+    }
+    .sticky-actions-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 12px 14px;
+    }
+    .sticky-actions-left,
+    .sticky-actions-right {
+      justify-content: space-between;
+      width: 100%;
+    }
+    .sticky-actions-center {
+      justify-content: center;
+      order: -1;
+    }
+    .btn-submit-main,
+    .btn-wizard-nav {
+      flex: 1;
+      justify-content: center;
+    }
+  }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
-  <div class="page-header">
-    {% if program %}
-      <a href="{{ url_for('programs.detail', pid=program.id) }}" class="text-muted" style="font-size:13px;text-decoration:none">← Back</a>
-      <div class="page-title" style="margin-top:6px">Edit — {{ program.name }}</div>
-    {% else %}
-      <a href="{{ url_for('programs.list_programs') }}" class="text-muted" style="font-size:13px;text-decoration:none">← Programs</a>
-    {% endif %}
+<div class="container program-form-container">
+
+  <!-- Top Navigation & Header -->
+  <div class="form-header-bar">
+    <div class="form-header-left">
+      {% if program %}
+        <a href="{{ url_for('programs.detail', pid=program.id) }}" class="back-nav-link">
+          <i class="fa fa-arrow-left"></i> Back to {{ program.name }}
+        </a>
+      {% else %}
+        <a href="{{ url_for('programs.list_programs') }}" class="back-nav-link">
+          <i class="fa fa-arrow-left"></i> Back to Programs
+        </a>
+      {% endif %}
+      <h1 class="form-page-title">
+        {{ 'Edit Program' if program else 'Create New Bug Bounty Program' }}
+        {% if program %}
+          <span class="badge badge-info">{{ program.platform }}</span>
+          {% if program.active %}
+            <span class="badge badge-confirmed">Active</span>
+          {% else %}
+            <span class="badge badge-na">Paused</span>
+          {% endif %}
+        {% endif %}
+      </h1>
+    </div>
+
+    <!-- Mode Switcher -->
+    <div>
+      <button type="button" class="view-toggle-btn" id="view-mode-toggle" title="Toggle between multi-step wizard and all-in-one view">
+        <i class="fa fa-sliders"></i> <span id="view-mode-text">View All Sections</span>
+      </button>
+    </div>
   </div>
 
-  <div class="card">
-    <form method="POST">
-      <div class="section-divider">Basic Info</div>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="name">Program Name *</label>
-          <input type="text" id="name" name="name" required
-                 value="{{ program.name if program else '' }}"
-                 placeholder="e.g. Acme Corp">
-        </div>
-        <div class="form-group">
-          <label for="field">Field</label>
-          <select id="field" name="field">
-            {% for f in fields %}
-            <option value="{{ f }}" {{ 'selected' if program and program.field == f }}>{{ f }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="form-group">
-        <label for="workspace_slug">Workspace Slug{% if program %} (immutable){% endif %}</label>
-        <input type="text" id="workspace_slug" name="workspace_slug"
-               value="{{ program.workspace_slug if program else '' }}"
-               placeholder="generated from the name when blank"
-               pattern="[a-z0-9]+(-[a-z0-9]+)*"
-               {{ 'readonly' if program }}>
-      </div>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="platform">Platform</label>
-          <select id="platform" name="platform">
-            {% for pl in platforms %}
-            <option value="{{ pl }}" {{ 'selected' if program and program.platform == pl }}>{{ pl }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="folder">Folder <span style="font-weight:normal;color:var(--muted)">(optional — groups programs on the list page)</span></label>
-          <input type="text" id="folder" name="folder" list="folder-list"
-                 value="{{ program.folder if program and program.folder else '' }}"
-                 placeholder="e.g. VDPs, Client work, Research">
-          <datalist id="folder-list">{% for f in folders %}<option value="{{ f }}">{% endfor %}</datalist>
-        </div>
-      </div>
-      <div class="form-group">
-        <label for="summary">Program Summary</label>
-        <textarea id="summary" name="summary" style="min-height:80px">{{ program.summary if program else '' }}</textarea>
-      </div>
-      <div class="form-group">
-        <label for="program_url">Program URL</label>
-        <input type="text" id="program_url" name="program_url"
-               value="{{ program.program_url if program else '' }}"
-               placeholder="https://hackerone.com/acme">
-      </div>
-      <div class="form-group">
-        <label for="logo_url">Logo URL</label>
-        <input type="text" id="logo_url" name="logo_url"
-               value="{{ program.logo_url if program else '' }}"
-               placeholder="https://example.com/logo.png">
-      </div>
+  <!-- Main Form Card -->
+  <div class="form-main-card">
+    <form method="POST" id="program-form" novalidate>
 
-      <div class="section-divider">Scope</div>
-      <div class="form-group">
-        <label>In Scope (Markdown)</label>
-        <textarea id="scope_in" name="scope_in">{{ program.scope_in if program else '' }}</textarea>
-      </div>
-      <div class="form-group">
-        <label>Out of Scope (Markdown)</label>
-        <textarea id="scope_out" name="scope_out">{{ program.scope_out if program else '' }}</textarea>
-      </div>
-
-      <div class="section-divider">Notes</div>
-      <div class="form-group">
-        <label>Notes (Markdown)</label>
-        <textarea id="notes" name="notes">{{ program.notes if program else '' }}</textarea>
-      </div>
-
-      <div class="section-divider">Status</div>
-      <div class="toggle-wrap">
-        <input type="checkbox" id="active" name="active"
-               {{ 'checked' if not program or program.active }}
-               style="width:auto;accent-color:var(--accent)">
-        <label for="active" class="toggle-label" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">
-          Active program
-        </label>
-      </div>
-
-      <div style="display:flex;gap:10px;margin-top:24px">
-        <button type="submit" class="btn btn-primary">
-          {{ '💾 Save Changes' if program else '+ Create Program' }}
+      <!-- WIZARD STEPPER -->
+      <nav class="wizard-stepper" id="wizard-stepper" aria-label="Program Form Steps">
+        <button type="button" class="step-tab active" data-step="1">
+          <div class="step-number">1</div>
+          <div class="step-text-wrap">
+            <span class="step-title">General Details</span>
+            <span class="step-desc">Name, slug, platform</span>
+          </div>
         </button>
-        {% if program %}
-          <a href="{{ url_for('programs.detail', pid=program.id) }}" class="btn btn-ghost">Cancel</a>
-        {% else %}
-          <a href="{{ url_for('programs.list_programs') }}" class="btn btn-ghost">Cancel</a>
-        {% endif %}
+
+        <button type="button" class="step-tab" data-step="2">
+          <div class="step-number">2</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Scope & Rules</span>
+            <span class="step-desc">In-scope & out-of-scope</span>
+          </div>
+        </button>
+
+        <button type="button" class="step-tab" data-step="3">
+          <div class="step-number">3</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Notes & Status</span>
+            <span class="step-desc">Active switch, internal notes</span>
+          </div>
+        </button>
+      </nav>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 1: GENERAL DETAILS & WORKSPACE
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane active-pane" data-pane="1">
+        <div class="step-section-heading">
+          <span class="badge-num">1</span>
+          <span>General Program Identity & Workspace</span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="name">Program Name <span class="req-star">*</span></label>
+            <input type="text" id="name" name="name" required
+                   value="{{ program.name if program else '' }}"
+                   placeholder="e.g. Acme Corporation">
+          </div>
+
+          <div class="form-group">
+            <label for="workspace_slug">
+              <span>Workspace Directory Slug</span>
+              {% if program %}<span class="label-hint">(immutable)</span>{% endif %}
+            </label>
+            <input type="text" id="workspace_slug" name="workspace_slug"
+                   value="{{ program.workspace_slug if program else '' }}"
+                   placeholder="auto-generated from name when blank"
+                   pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                   {{ 'readonly' if program }}>
+            <div class="helper-callout">
+              <i class="fa fa-terminal"></i>
+              <span>Filesystem folder slug for recon files, findings reports, and workspaces (e.g. <code>acme-corp</code>).</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="platform">Bounty Platform</label>
+            <select id="platform" name="platform">
+              {% for pl in platforms %}
+              <option value="{{ pl }}" {{ 'selected' if program and program.platform == pl }}>{{ pl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="field">Testing Field</label>
+            <select id="field" name="field">
+              {% for f in fields %}
+              <option value="{{ f }}" {{ 'selected' if program and program.field == f }}>{{ f }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="folder">Folder Group <span class="label-hint">(optional)</span></label>
+            <input type="text" id="folder" name="folder" list="folder-list"
+                   value="{{ program.folder if program and program.folder else '' }}"
+                   placeholder="e.g. VDPs, Clients, Private">
+            <datalist id="folder-list">
+              {% for f in folders %}<option value="{{ f }}">{% endfor %}
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tech_stack">Tech Stack <span class="label-hint">(comma-separated)</span></label>
+          <input type="text" id="tech_stack" name="tech_stack"
+                 value="{{ program.tech_stack|join(', ') if program and program.tech_stack else '' }}"
+                 placeholder="e.g. React, Node.js, GraphQL, AWS, Cloudflare, WordPress">
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="program_url">Program Brief / Policy URL</label>
+            <input type="url" id="program_url" name="program_url"
+                   value="{{ program.program_url if program and program.program_url else '' }}"
+                   placeholder="https://hackerone.com/acme">
+          </div>
+
+          <div class="form-group">
+            <label for="logo_url">Program Logo URL</label>
+            <input type="url" id="logo_url" name="logo_url"
+                   value="{{ program.logo_url if program and program.logo_url else '' }}"
+                   placeholder="https://example.com/logo.png">
+          </div>
+        </div>
+
+        <!-- Logo Live Preview Widget -->
+        <div class="logo-preview-box" id="logo-preview-box" style="display:none">
+          <div class="logo-img-wrapper">
+            <img id="logo-preview-img" src="" alt="Logo preview">
+          </div>
+          <div class="logo-preview-text">
+            <strong>Logo Preview:</strong> Displayed on dashboard cards and program headers.
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:16px">
+          <label for="summary">Program Summary / Overview</label>
+          <div class="editor-wrapper">
+            <textarea id="summary" name="summary">{{ program.summary if program else '' }}</textarea>
+          </div>
+        </div>
       </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 2: SCOPE & BOUNDARIES
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane" data-pane="2">
+        <div class="step-section-heading">
+          <span class="badge-num">2</span>
+          <span>Target Scope Definition & Boundaries</span>
+        </div>
+
+        <!-- In Scope -->
+        <div class="form-group">
+          <div class="editor-top-actions">
+            <button type="button" class="template-insert-btn" id="insert-scope-in-btn">
+              <i class="fa fa-plus-circle"></i> Insert Scope Template
+            </button>
+          </div>
+          <label for="scope_in">In Scope Assets (Markdown)</label>
+          <div class="editor-wrapper">
+            <textarea id="scope_in" name="scope_in">{{ program.scope_in if program else '' }}</textarea>
+          </div>
+          <div class="helper-callout">
+            <i class="fa fa-bullseye"></i>
+            <span>List eligible domains, CIDRs, mobile applications, APIs, or source repos included in bounty rewards.</span>
+          </div>
+        </div>
+
+        <!-- Out of Scope -->
+        <div class="form-group" style="margin-top:24px">
+          <div class="editor-top-actions">
+            <button type="button" class="template-insert-btn" id="insert-scope-out-btn">
+              <i class="fa fa-ban"></i> Insert Exclusions Template
+            </button>
+          </div>
+          <label for="scope_out">Out of Scope / Prohibited Rules (Markdown)</label>
+          <div class="editor-wrapper">
+            <textarea id="scope_out" name="scope_out">{{ program.scope_out if program else '' }}</textarea>
+          </div>
+          <div class="helper-callout">
+            <i class="fa fa-triangle-exclamation"></i>
+            <span>Define forbidden test types (e.g. DoS, physical testing, phishing) and excluded third-party assets.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 3: NOTES & PROGRAM STATUS
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane" data-pane="3">
+        <div class="step-section-heading">
+          <span class="badge-num">3</span>
+          <span>Operational Notes & Program Status</span>
+        </div>
+
+        <!-- Active Toggle Switch -->
+        <div class="toggle-switch-card">
+          <div class="toggle-switch-info">
+            <span class="toggle-switch-title">Active Program Monitoring</span>
+            <span class="toggle-switch-desc">
+              When active, recon cron jobs run, automated pipelines execute, and alerts are routed to your inbox.
+            </span>
+          </div>
+          <label class="switch-label" for="active">
+            <input type="checkbox" id="active" name="active"
+                   {{ 'checked' if not program or program.active }}>
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <!-- Internal Notes -->
+        <div class="form-group">
+          <label for="notes">Internal Research Notes (Markdown)</label>
+          <div class="editor-wrapper">
+            <textarea id="notes" name="notes">{{ program.notes if program else '' }}</textarea>
+          </div>
+          <div class="helper-callout">
+            <i class="fa fa-book-bookmark"></i>
+            <span>Private researcher notes, credentials, testing methodology hints, bypassed WAF rules, and observations.</span>
+          </div>
+        </div>
+
+        <!-- Pre-submission Summary Review Box -->
+        <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:16px 18px;margin-top:22px">
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+            <i class="fa fa-clipboard-check" style="color:var(--positive)"></i> Program Summary Verification
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;font-size:12.5px;color:#c0c0e0">
+            <div>Program Name: <strong id="summary-prog-name" style="color:#fff">--</strong></div>
+            <div>Platform: <strong id="summary-prog-platform" style="color:#fff">--</strong></div>
+            <div>Slug: <strong id="summary-prog-slug" style="color:#fff">--</strong></div>
+            <div>Status: <strong id="summary-prog-active" style="color:#fff">Active</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STICKY ACTION CONTROLS BAR
+      ══════════════════════════════════════════════════════ -->
+      <div class="sticky-actions-bar" id="sticky-bar">
+        <div class="sticky-actions-left">
+          {% if program %}
+            <a href="{{ url_for('programs.detail', pid=program.id) }}" class="btn-cancel-link">Cancel</a>
+          {% else %}
+            <a href="{{ url_for('programs.list_programs') }}" class="btn-cancel-link">Cancel</a>
+          {% endif %}
+          <button type="button" class="btn-wizard-nav" id="btn-prev-step" style="display:none">
+            <i class="fa fa-chevron-left"></i> Previous
+          </button>
+        </div>
+
+        <div class="sticky-actions-center">
+          <div class="step-dots" id="step-dots">
+            <span class="step-dot active"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+          </div>
+          <span id="step-indicator-text">Step 1 of 3 · General Details</span>
+        </div>
+
+        <div class="sticky-actions-right">
+          <button type="button" class="btn-wizard-nav" id="btn-next-step">
+            Next Step <i class="fa fa-chevron-right"></i>
+          </button>
+          <button type="submit" class="btn-submit-main" id="btn-submit-form">
+            <i class="fa fa-floppy-disk"></i>
+            <span>{{ 'Save Changes' if program else 'Create Program' }}</span>
+            <span class="kbd-shortcut">Ctrl+↵</span>
+          </button>
+        </div>
+      </div>
+
     </form>
   </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/easymde/2.18.0/easymde.min.js"></script>
+<!-- EasyMDE Script from reliable jsdelivr CDN -->
+<script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
 <script>
-['scope_in','scope_out','notes'].forEach(id => {
-  new EasyMDE({
-    element: document.getElementById(id),
-    spellChecker: false,
-    toolbar: ['bold','italic','heading','|','unordered-list','ordered-list','|','code','link','|','preview'],
-    minHeight: '120px',
+  // ── EasyMDE Markdown Editors Initialization ──
+  const editors = {};
+  const markdownFields = ['summary', 'scope_in', 'scope_out', 'notes'];
+
+  markdownFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    editors[id] = new EasyMDE({
+      element: el,
+      spellChecker: false,
+      autosave: { enabled: false },
+      status: ['lines', 'words', 'cursor'],
+      minHeight: '180px',
+      toolbar: [
+        'bold', 'italic', 'heading', '|',
+        'code', 'quote', 'unordered-list', 'ordered-list', 'table', '|',
+        'link', 'image', '|',
+        'preview', 'side-by-side', 'fullscreen'
+      ]
+    });
   });
-});
+
+  // Scope Template Inserters
+  const SCOPE_IN_TEMPLATE = `### Primary Targets
+- \`*.example.com\` — Main Web Application
+- \`api.example.com/v1/\` — Public & Partner REST API
+- \`admin.example.com\` — Administrative Portal
+
+### Mobile Apps
+- iOS App Store: \`com.example.app\`
+- Android Google Play: \`com.example.app\`
+`;
+
+  const SCOPE_OUT_TEMPLATE = `### Excluded Vulnerability Types
+- Denial of Service (DoS / DDoS) attacks
+- Social Engineering / Phishing against employees
+- Vulnerabilities in third-party hosted SaaS widgets (e.g. Zendesk, Intercom)
+- Missing SPF/DKIM/DMARC without demonstrable mail spoofing impact
+`;
+
+  document.getElementById('insert-scope-in-btn')?.addEventListener('click', () => {
+    if (editors.scope_in) {
+      const current = editors.scope_in.value().trim();
+      editors.scope_in.value(current ? current + '\n\n' + SCOPE_IN_TEMPLATE : SCOPE_IN_TEMPLATE);
+      editors.scope_in.codemirror.focus();
+    }
+  });
+
+  document.getElementById('insert-scope-out-btn')?.addEventListener('click', () => {
+    if (editors.scope_out) {
+      const current = editors.scope_out.value().trim();
+      editors.scope_out.value(current ? current + '\n\n' + SCOPE_OUT_TEMPLATE : SCOPE_OUT_TEMPLATE);
+      editors.scope_out.codemirror.focus();
+    }
+  });
+
+  // Auto-generate Workspace Slug from Program Name if empty and not readonly
+  const nameInput = document.getElementById('name');
+  const slugInput = document.getElementById('workspace_slug');
+  if (nameInput && slugInput && !slugInput.readOnly) {
+    nameInput.addEventListener('input', () => {
+      if (!slugInput.dataset.manuallyEdited) {
+        slugInput.value = nameInput.value
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+    });
+    slugInput.addEventListener('input', () => {
+      slugInput.dataset.manuallyEdited = slugInput.value.length > 0 ? 'true' : '';
+    });
+  }
+
+  // Live Logo Preview
+  const logoInput = document.getElementById('logo_url');
+  const logoBox = document.getElementById('logo-preview-box');
+  const logoImg = document.getElementById('logo-preview-img');
+
+  function updateLogoPreview() {
+    const url = logoInput?.value.trim();
+    if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/'))) {
+      logoImg.src = url;
+      logoImg.onload = () => { logoBox.style.display = 'flex'; };
+      logoImg.onerror = () => { logoBox.style.display = 'none'; };
+    } else {
+      logoBox.style.display = 'none';
+    }
+  }
+  logoInput?.addEventListener('input', updateLogoPreview);
+  updateLogoPreview();
+
+  // ── Multi-Step Wizard & View Mode Management ──
+  let currentStep = 1;
+  const totalSteps = 3;
+  let isAllSectionsMode = false;
+
+  const stepTabs = document.querySelectorAll('.step-tab');
+  const panes = document.querySelectorAll('.wizard-pane');
+  const prevBtn = document.getElementById('btn-prev-step');
+  const nextBtn = document.getElementById('btn-next-step');
+  const stepIndicatorText = document.getElementById('step-indicator-text');
+  const stepDots = document.querySelectorAll('.step-dot');
+  const viewModeToggle = document.getElementById('view-mode-toggle');
+  const viewModeText = document.getElementById('view-mode-text');
+
+  const stepNames = [
+    'General Details',
+    'Scope & Rules',
+    'Notes & Status'
+  ];
+
+  function updateStepUI() {
+    if (isAllSectionsMode) return;
+
+    panes.forEach(pane => {
+      const stepNum = parseInt(pane.dataset.pane, 10);
+      if (stepNum === currentStep) {
+        pane.classList.add('active-pane');
+        pane.querySelectorAll('.CodeMirror').forEach(cmEl => {
+          cmEl.CodeMirror && cmEl.CodeMirror.refresh();
+        });
+      } else {
+        pane.classList.remove('active-pane');
+      }
+    });
+
+    stepTabs.forEach(tab => {
+      const stepNum = parseInt(tab.dataset.step, 10);
+      tab.classList.toggle('active', stepNum === currentStep);
+      tab.classList.toggle('completed', stepNum < currentStep);
+    });
+
+    stepDots.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === currentStep - 1);
+    });
+
+    prevBtn.style.display = currentStep > 1 ? 'inline-flex' : 'none';
+    if (currentStep === totalSteps) {
+      nextBtn.style.display = 'none';
+    } else {
+      nextBtn.style.display = 'inline-flex';
+    }
+
+    stepIndicatorText.textContent = `Step ${currentStep} of ${totalSteps} · ${stepNames[currentStep - 1]}`;
+
+    if (currentStep === 3) {
+      updateReviewSummary();
+    }
+  }
+
+  function updateReviewSummary() {
+    const nameVal = document.getElementById('name')?.value.trim() || '(Unnamed)';
+    const platSelect = document.getElementById('platform');
+    const platVal = platSelect ? platSelect.options[platSelect.selectedIndex]?.text : 'Private';
+    const slugVal = document.getElementById('workspace_slug')?.value.trim() || '(Auto)';
+    const activeChecked = document.getElementById('active')?.checked;
+
+    document.getElementById('summary-prog-name').textContent = nameVal;
+    document.getElementById('summary-prog-platform').textContent = platVal;
+    document.getElementById('summary-prog-slug').textContent = slugVal;
+    document.getElementById('summary-prog-active').textContent = activeChecked ? 'Active' : 'Paused';
+  }
+
+  stepTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      currentStep = parseInt(tab.dataset.step, 10);
+      updateStepUI();
+    });
+  });
+
+  nextBtn.addEventListener('click', () => {
+    if (currentStep < totalSteps) {
+      currentStep++;
+      updateStepUI();
+      window.scrollTo({ top: document.querySelector('.form-main-card').offsetTop - 30, behavior: 'smooth' });
+    }
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (currentStep > 1) {
+      currentStep--;
+      updateStepUI();
+      window.scrollTo({ top: document.querySelector('.form-main-card').offsetTop - 30, behavior: 'smooth' });
+    }
+  });
+
+  // View Mode Toggle
+  viewModeToggle?.addEventListener('click', () => {
+    isAllSectionsMode = !isAllSectionsMode;
+    const card = document.querySelector('.form-main-card');
+    card.classList.toggle('all-sections-mode', isAllSectionsMode);
+    
+    if (isAllSectionsMode) {
+      viewModeText.textContent = 'Wizard View';
+      prevBtn.style.display = 'none';
+      nextBtn.style.display = 'none';
+      stepIndicatorText.textContent = 'All Sections View';
+      Object.values(editors).forEach(ed => ed.codemirror?.refresh());
+    } else {
+      viewModeText.textContent = 'View All Sections';
+      updateStepUI();
+    }
+  });
+
+  // Keyboard shortcut: Ctrl+Enter / Cmd+Enter to submit
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      const form = document.getElementById('program-form');
+      if (form) {
+        e.preventDefault();
+        Object.values(editors).forEach(ed => {
+          if (ed && ed.codemirror) {
+            ed.element.value = ed.value();
+          }
+        });
+        form.submit();
+      }
+    }
+  });
+
+  // Initial step setup
+  updateStepUI();
 </script>
 {% endblock %}
