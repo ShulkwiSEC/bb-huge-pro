@@ -1096,7 +1096,7 @@ def create_program():
     err = _require_fields(data, "name")
     if err:
         return err
-    from ..workspaces import choose_workspace_slug, ensure_program_workspace
+    from ..workspaces import choose_workspace_slug, ensure_handwritten_files, ensure_program_workspace, program_workspace
     try:
         workspace_slug = choose_workspace_slug(data["name"], data.get("workspace_slug"))
     except ValueError as exc:
@@ -1119,6 +1119,7 @@ def create_program():
     )
     _save(program)
     ensure_program_workspace(program)
+    ensure_handwritten_files(program, program_workspace(program))
     return jsonify(program.to_dict()), 201
 
 
