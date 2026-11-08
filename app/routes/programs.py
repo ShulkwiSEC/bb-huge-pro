@@ -1571,13 +1571,6 @@ _LOGO_CONTENT_TYPES = {
     "image/x-icon": ".ico",
     "image/vnd.microsoft.icon": ".ico",
 }
-_INIT_SCRIPT = (
-    Path(__file__).resolve().parents[2]
-    / ".opencode" / "skills" / "bb-huge" / "scripts" / "bb-init-workspace.py"
-)
-_init_module = None
-
-
 def _self_host_inspectiv_logo(program, image_url):
     """Give program a same-origin logo at /static/logos/<slug>.<ext>.
 
@@ -1611,60 +1604,6 @@ def _self_host_inspectiv_logo(program, image_url):
     program.logo_url = f"/static/logos/{dest.name}"
 
 
-def _handwritten_init_module():
-    """Load bb-init-workspace.py (hyphenated filename) once, for its renderers."""
-    global _init_module
-    if _init_module is None:
-        import importlib.util
-
-        spec = importlib.util.spec_from_file_location("bb_init_workspace", _INIT_SCRIPT)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        _init_module = mod
-    return _init_module
-
-
-def _ensure_inspectiv_handwritten_layer(program):
-    """Fill the bb-init-workspace.py hand-written files (README.md, Scope.txt,
-    scope.yaml, notes.md, …) into a portal-created workspace.
-
-    Same contract as running the CLI without --force: existing files are never
-    touched, so agent-curated content in a synced workspace survives re-sync.
-    """
-    import argparse
-
-    mod = _handwritten_init_module()
-    workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
-    if not (workspace / "opencode.md").is_file():
-        return  # workspace not materialized yet; nothing safe to fill
-    for sub in ("recon", "findings", "reports"):
-        (workspace / sub).mkdir(exist_ok=True)
-    payload = {
-        "id": program.id,
-        "name": program.name,
-        "workspace_slug": program.workspace_slug,
-        "platform": program.platform,
-        "program_url": program.program_url or "",
-        "scope_in": program.scope_in or "",
-        "scope_out": program.scope_out or "",
-        "notes": program.notes or "",
-        "summary": program.summary or "",
-    }
-    args = argparse.Namespace(
-        scope_file=None, out_of_scope_file=None, policy_file=None,
-        rewards_file=None, readme_file=None,
-    )
-    manifest = getattr(mod, "AGENT_CONTEXT_MANIFEST", ".agent-context-manifest.json")
-    context_v2 = (workspace / manifest).is_file()
-    for filename, (render, _override) in mod.FILES.items():
-        if context_v2 and filename == "AGENTS.md":
-            continue  # managed by ensure_program_workspace in v2 workspaces
-        dest = workspace / filename
-        if dest.exists():
-            continue
-        dest.write_text(mod.build_content(filename, payload, args), encoding="utf-8")
-
-
 @programs_bp.route("/programs/sync/inspectiv", methods=["POST"])
 @login_required
 def sync_inspectiv():
@@ -1677,7 +1616,7 @@ def sync_inspectiv():
     import time as _time
 
     from .. import inspectiv as inspectiv_api
-    from ..workspaces import ensure_program_workspace
+    from ..workspaces import ensure_handwritten_files, ensure_program_workspace
 
     try:
         summaries = list(inspectiv_api.iter_all_programs())
@@ -1740,7 +1679,7 @@ def sync_inspectiv():
             existing.active = bool(row.get("active")) and not row.get("frozen")
             _self_host_inspectiv_logo(existing, logo)
             _sync_inspectiv_assets(existing, existing.scope_in)
-            _ensure_inspectiv_handwritten_layer(existing)
+            ensure_handwritten_files(existing, Path(current_app.config["PROGRAMS_ROOT"]) / existing.workspace_slug)
             updated += 1
             continue
 
@@ -1759,8 +1698,8 @@ def sync_inspectiv():
             db.session.commit()
             _self_host_inspectiv_logo(program, logo)
             _sync_inspectiv_assets(program, scope_in)
-            ensure_program_workspace(program)
-            _ensure_inspectiv_handwritten_layer(program)
+            workspace = ensure_program_workspace(program)
+            ensure_handwritten_files(program, workspace)
             db.session.commit()
             created += 1
         except Exception:

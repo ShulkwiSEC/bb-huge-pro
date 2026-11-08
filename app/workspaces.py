@@ -435,6 +435,66 @@ def ensure_program_workspace(program) -> Path:
     return workspace
 
 
+_INIT_WORKSPACE_SCRIPT = (
+    Path(__file__).resolve().parents[1]
+    / ".opencode" / "skills" / "bb-huge" / "scripts" / "bb-init-workspace.py"
+)
+_init_workspace_module = None
+
+
+def _load_init_workspace_module():
+    """Load bb-init-workspace.py (hyphenated filename) once, for its renderers."""
+    global _init_workspace_module
+    if _init_workspace_module is None:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("bb_init_workspace", _INIT_WORKSPACE_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _init_workspace_module = mod
+    return _init_workspace_module
+
+
+def ensure_handwritten_files(program, workspace: Path) -> None:
+    """Fill the bb-init-workspace.py hand-written files (README.md, Scope.txt,
+    Out-of-Scope.txt, Policy.txt, Rewards.txt, scope.yaml, notes.md, …) into
+    any program workspace that is missing them.
+
+    Existing files are never touched, so agent-curated content survives a
+    re-sync — same contract as running the CLI without --force.
+    """
+    import argparse
+
+    if not (workspace / "opencode.md").is_file():
+        return  # workspace not materialized yet; nothing safe to fill
+    for sub in ("recon", "findings", "reports"):
+        (workspace / sub).mkdir(exist_ok=True)
+    mod = _load_init_workspace_module()
+    payload = {
+        "id": program.id,
+        "name": program.name,
+        "workspace_slug": program.workspace_slug,
+        "platform": program.platform,
+        "program_url": program.program_url or "",
+        "scope_in": program.scope_in or "",
+        "scope_out": program.scope_out or "",
+        "notes": program.notes or "",
+        "summary": program.summary or "",
+    }
+    args = argparse.Namespace(
+        scope_file=None, out_of_scope_file=None, policy_file=None,
+        rewards_file=None, readme_file=None,
+    )
+    context_v2 = (workspace / AGENT_CONTEXT_MANIFEST).is_file()
+    for filename, (render, _override) in mod.FILES.items():
+        if context_v2 and filename == "AGENTS.md":
+            continue  # managed by ensure_program_workspace in v2 workspaces
+        dest = workspace / filename
+        if dest.exists():
+            continue
+        dest.write_text(mod.build_content(filename, payload, args), encoding="utf-8")
+
+
 def program_workspace(program) -> Path:
     root = Path(current_app.config["PROGRAMS_ROOT"]).resolve()
     workspace = (root / program.workspace_slug).resolve()
@@ -712,6 +772,7 @@ def _sync_program_workspace(program) -> dict:
     )
 
     workspace = ensure_program_workspace(program)
+    ensure_handwritten_files(program, workspace)
     observations = Observation.query.filter_by(program_id=program.id).order_by(Observation.id).all()
     hypotheses = Hypothesis.query.filter_by(program_id=program.id).order_by(Hypothesis.id).all()
     findings = Finding.query.filter_by(program_id=program.id).order_by(Finding.id).all()

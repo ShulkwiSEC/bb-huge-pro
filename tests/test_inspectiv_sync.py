@@ -84,7 +84,7 @@ class InspectivSyncTest(unittest.TestCase):
                 mock.patch("app.inspectiv.get_program_detail", return_value=detail), \
                 mock.patch("app.workspaces.ensure_program_workspace") as ensure_ws, \
                 mock.patch.object(programs_mod, "_self_host_inspectiv_logo") as logo, \
-                mock.patch.object(programs_mod, "_ensure_inspectiv_handwritten_layer") as hw:
+                mock.patch("app.workspaces.ensure_handwritten_files") as hw:
             resp = self.client.post("/programs/sync/inspectiv", follow_redirects=True)
             return resp, logo, hw, ensure_ws
 
@@ -116,7 +116,7 @@ class InspectivSyncTest(unittest.TestCase):
                     mock.patch("app.inspectiv.get_program_detail", side_effect=InspectivError("boom", 500)), \
                     mock.patch("app.workspaces.ensure_program_workspace"), \
                     mock.patch.object(programs_mod, "_self_host_inspectiv_logo"), \
-                    mock.patch.object(programs_mod, "_ensure_inspectiv_handwritten_layer"):
+                    mock.patch("app.workspaces.ensure_handwritten_files"):
                 self.client.post("/programs/sync/inspectiv", follow_redirects=True)
 
             p = Program.query.filter_by(name="Acme Security").first()
@@ -168,12 +168,12 @@ class InspectivSyncTest(unittest.TestCase):
             )
             db.session.add(p)
             db.session.commit()
-            from app.workspaces import ensure_program_workspace
+            from app.workspaces import ensure_handwritten_files, ensure_program_workspace
             ensure_program_workspace(p)
             ws = Path(self.app.config["PROGRAMS_ROOT"]) / p.workspace_slug
             self.assertTrue((ws / "opencode.md").is_file())
             (ws / "notes.md").write_text("KEEP-ME\n")
-            programs_mod._ensure_inspectiv_handwritten_layer(p)
+            ensure_handwritten_files(p, ws)
             self.assertEqual((ws / "notes.md").read_text(), "KEEP-ME\n")
             self.assertTrue((ws / "Scope.txt").is_file())
             self.assertIn("acme.com", (ws / "Scope.txt").read_text())
