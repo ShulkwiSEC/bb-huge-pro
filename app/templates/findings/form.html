@@ -85,16 +85,14 @@
 {% endblock %}
 
 {% block content %}
-<div class="container" style="max-width:900px">
+<div class="container">
 
   <div class="page-header">
     <div>
       {% if finding %}
         <a href="{{ url_for('findings.detail', fid=finding.id) }}" class="text-muted" style="font-size:13px;text-decoration:none">← Back to Finding</a>
-        <div class="page-title" style="margin-top:6px">Edit Finding #{{ finding.id }}</div>
       {% else %}
         <a href="{{ url_for('findings.list_findings') }}" class="text-muted" style="font-size:13px;text-decoration:none">← Findings</a>
-        <div class="page-title" style="margin-top:6px">New Finding</div>
       {% endif %}
     </div>
   </div>
