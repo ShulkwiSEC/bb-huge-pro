@@ -211,3 +211,31 @@ Once it's created, start a fresh session in the generated workspace:
   scope.generated.yaml, query the program brief, and work the attack surface
   toward a confirmed finding (e.g. "gain RCE on the admin panel").
 EOF
+
+check_repo_exists() {
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+        gh api "repos/$1" >/dev/null 2>&1
+    else
+        command -v curl >/dev/null 2>&1 && curl -fsS -o /dev/null "https://api.github.com/repos/$1"
+    fi
+}
+star_repo() {
+    local repo="$1"
+    check_repo_exists "$repo" || return 0
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+        if gh api -X PUT "user/starred/${repo}" >/dev/null 2>&1; then
+            echo "Starred ${repo}"
+        else
+            echo "Could not star ${repo} automatically (already starred, or gh needs more scope) — https://github.com/${repo}"
+        fi
+    else
+        echo "Star it: https://github.com/${repo}"
+    fi
+}
+
+echo
+read -r -p "Star bb-huge on GitHub to help others find it? [Y/n]: " star_choice
+if [[ ! "$star_choice" =~ ^[Nn] ]]; then
+    star_repo "ShulkwiSEC/bb-huge-pro"
+    star_repo "ShulkwiSEC/bb-huge"
+fi
