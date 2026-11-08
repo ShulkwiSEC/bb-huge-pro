@@ -23,6 +23,7 @@ Always load:
 - `core/rules.md` for content and evidence requirements.
 - `core/checklist.md` before finalizing.
 - `references/creative-markdown.md` as the one adaptive Markdown authoring guide.
+- `references/example-good-report-template.md` as the canonical gold-standard template for writeup format, visual layout, and presentation.
 
 Then load only the target platform's `references/report-style-<platform>.*` file from this provider's harness. Those files are requirements insurance: submission fields, limits, taxonomies, renderer compatibility, and operator gates. They are not report templates.
 

@@ -1,204 +1,304 @@
 ---
 name: creative-markdown
-description: Rich Markdown syntax available in the report_path file, confirmed supported by bb-huge's own renderer (the Writeup tab and HTML export). Adapted from oh-my-ctf's writeup renderer reference — same underlying extension set, different publish mechanism and platform-safety scope.
+description: Comprehensive reference guide for crafting creative, highly visual, and platform-adaptive Markdown reports rendered by bb-huge's document viewer, Writeup tab, and HTML exports.
 ---
 
-# Creative Markdown — one adaptive Markdown guide
+# Creative Markdown — Authoring Guide for bb-huge
 
-This is the one adaptive Markdown authoring guide for every bb-huge report.
-Use one source file and choose syntax by the destination renderer; do not switch
-to a platform-specific prose template.
+A high-impact bug bounty report is simultaneously a **technical argument**, an **executive briefing**, and an **actionable engineering fix plan**.
 
-`app/reports.py` was ported verbatim from oh-my-ctf's writeup renderer (same
-Python-Markdown + pymdown-extensions config — see
-`documentations/system/16-report-export.md` for the exact extension list).
-Everything below genuinely renders, today, in the portal's Writeup tab and
-the standalone HTML export (`GET /findings/<id>/report.html`) — this isn't
-aspirational syntax, it's confirmed against the actual renderer config.
+In **bb-huge**, reports are rendered inside a specialized documentation engine powered by Python-Markdown and `pymdown-extensions` (`app/reports.py`). It features a sticky auto-indexing Table of Contents (`.report-toc`), code block language labels with copy and wrap controls, client-side Mermaid rendering, custom tabs, high-contrast callouts, and lightbox image zoom.
 
-## Renderer compatibility
+This guide provides the complete palette of creative Markdown syntax, visual design patterns, and practical tips to turn findings into clear, compelling, and aesthetic security reports.
 
-This syntax is confirmed safe for the `report_path` file as **bb-huge's own
-surfaces** (Writeup tab, HTML export) render it — that's real and verified.
-It is **not** confirmed safe for the literal text pasted into an external
-platform's own submission form, and `reporting.md` requires `report_path` to
-be platform copy-ready. Two different renderers, two different guarantees:
+---
 
-- **HackerOne, Bugcrowd, Bugbounty.sa, Intigriti, YesWeHack, HackenProof** — these platforms'
-  own editors are a different renderer than bb-huge's, with no confirmed
-  pymdown-extensions support. Stick to the subset that's standard GFM and
-  renders correctly almost everywhere — tables, footnotes, plain fenced code
-  (no `{linenums hl_lines}` options), basic task lists. Treat the
-  pymdown-exclusive blocks (admonitions, tabs, details, Mermaid, math) as
-  enrichment for bb-huge's own view of the file, not something to rely on
-  surviving a literal paste into that platform's form — verify the specific
-  platform's editor renders it before using it in text you intend to paste
-  as-is, and default to plain prose there if unverified.
+## 1. Dual-Renderer Philosophy & Portability
 
-In short: write the `report_path` file to be genuinely copy-ready for its
-platform first (using that platform's requirements reference); layer in the syntax below only where it adds real value
-to bb-huge's own rendering (the operator's review, the HTML export handed to
-someone who wasn't there) without weakening the copy-ready literal text.
+bb-huge's `report_path` file serves two audiences:
+1. **Internal bb-huge Surfaces:** The operator dashboard, Writeup viewer, and standalone customer HTML export (`GET /findings/<id>/report.html`).
+2. **External Bounty Platforms:** HackerOne, Bugcrowd, Bugbounty.sa, Intigriti, YesWeHack, and private client portals.
 
-## Media (images, GIFs, videos)
+### The Portability Rule
+Always craft your report so that:
+- It **looks creative and visually structured in bb-huge**, leveraging diagrams, tabs, highlights, and callouts.
+- It **degrades gracefully to clean, readable GitHub-Flavored Markdown (GFM)** when copied or submitted to external platforms that only support standard Markdown.
 
-Already covered by `.opencode/rules/report-images.md` and
-`.opencode/skills/asciinema-poc/SKILL.md`/`.opencode/skills/browser-poc/SKILL.md`
-— always publish via the `postimages` MCP's `postimages_upload` first, never
-a local/`file://` path, and paste the returned `markdown` field verbatim.
-This is the one piece of the original oh-my-ctf reference that doesn't carry
-over unchanged: that project published media with a standalone
-`scripts/publish_media.sh` shell script; bb-huge's equivalent is the
-`postimages_upload` tool call, not a script.
+| Feature | bb-huge Rendering | External GFM Degradation |
+| :--- | :--- | :--- |
+| **GitHub Alerts** (`> [!WARNING]`) | Styled colored callout box with icon | Blockquote with bold header |
+| **Comparison Tabs** (`/// tab \| Name`) | Interactive tabbed switcher | Clean sequential sections |
+| **Mermaid Diagrams** (`mermaid`) | Interactive vector graphic diagram | Monospace code fence block |
+| **Highlighted Code** (`{hl_lines="3"}`) | Line numbers + glowing highlight | Plain highlighted syntax block |
+| **Collapsible Details** (`/// details`) | Interactive dropdown disclosure | Monospace or details section |
+| **Figure Captions** (`/// caption`) | Centered italicized caption text | Italicized caption text |
 
-```markdown
-![Anonymous session-mint token execution on the production API](https://i.postimg.cc/.../poc.gif)
+---
 
-/// caption
-The minted token is accepted on an endpoint that returns 401 without it.
-///
-```
+## 2. Creative Visual Patterns & Syntax Showcase
 
-Video — no raw `<video>` tags. Convert to GIF with `agg` (terminal) or
-`ffmpeg`/the browser-capture pipeline (screen recordings) before embedding,
-or link the published MP4:
+### Pattern A: Visual Attack Flow & Architecture Diagrams (`mermaid`)
+Never make a triager guess how data flows through a complex vulnerability chain. Provide a clear Mermaid sequence diagram or flowchart right after the summary.
 
-```markdown
-[Watch the full exploit session](https://i.postimg.cc/.../poc.mp4)
-```
-
-## Highlighted code
-
-Line numbers and highlighted lines render server-side and survive the
-standalone export. (This option set is pymdown-exclusive — see Scope above
-before relying on it surviving a literal platform paste.)
-
-````markdown
-```python {linenums="1" hl_lines="3 6"}
-import requests
-
-token = requests.get(f"{BASE}/v1/authenticate/{tx_id}").json()["token"]
-r = requests.get(f"{BASE}/v1/catalog-devices/{tx_id}/MTNAPP",
-                  headers={"Authorization": f"Bearer {token}"})
-print(r.status_code, len(r.content))
-```
-````
-
-For a short inline token with language-aware highlighting:
-
-```markdown
-The vulnerable call is `#!python requests.get(url, headers=auth_header)`.
-```
-
-## Findings and warnings
-
-Supported block types: `note`, `warning`, `danger`, `success`. Titles should
-state the evidence, not just say "Note".
-
-```markdown
-/// warning | Root cause
-The session-mint endpoint is declared `security: []` in the public OpenAPI
-spec and issues a real JWT for any caller-supplied transaction ID.
-///
-
-/// success | Confirmed primitive
-The minted token is accepted on an endpoint that returns `401` without it,
-proving the authentication bypass.
-///
-```
-
-## Collapsible evidence
-
-For a long raw transcript, decompiler/debugger output, or a full request/
-response dump that supports the finding but would interrupt the main
-narrative if inlined. Keep the decisive lines in the visible text too — a
-collapsed section is supplementary, not where the proof lives.
-
-````markdown
-/// details | Full negative-control transcript
-    type: terminal
-
-```text
-$ curl -si -H "Authorization: Bearer tampered" $TARGET/v1/catalog-devices/x
-HTTP/1.1 401 Unauthorized
-{"error":"Error verifying token : invalid signature"}
-```
-///
-````
-
-## Comparison tabs
-
-Consecutive tabs form one group. Keep groups to four tabs or fewer — a
-request/response pair or a before/after state is the usual case.
-
-````markdown
-/// tab | Request
-```http
-GET /v1/catalog-devices/TEST123/MTNAPP HTTP/1.1
-Authorization: Bearer eyJ...
-```
-///
-
-/// tab | Response
-```json
-{"products": [...], "total": 62216}
-```
-///
-````
-
-## Figures and captions
-
-Caption the immediately preceding image, table, quote, or other block.
-
-```markdown
-![Live device catalog returned with the minted token](https://i.postimg.cc/.../catalog.png)
-
-/// caption
-62,216 bytes of production catalog data, no credentials used.
-///
-```
-
-## Attack diagrams
-
-Mermaid fences render to diagrams in both the Writeup tab and the HTML
-export. Useful for a multi-step chain the operator needs to follow at a
-glance — keep node labels short.
-
+#### Sequence Diagram (Multi-Party Exploitation Chain)
 ````markdown
 ```mermaid
 sequenceDiagram
-    participant A as Attacker
-    participant S as Session-mint endpoint
-    participant P as Protected API
-    A->>S: GET /authenticate/{any-id}, no credentials
-    S-->>A: 200, valid session JWT
-    A->>P: GET /catalog, Authorization: Bearer <minted>
-    P-->>A: 200, live production data
+    autonumber
+    actor Attacker
+    participant Gateway as API Gateway / WAF
+    participant Auth as Auth Service (:8081)
+    participant Core as Core Tenant Service (:8082)
+    participant DB as Production Database
+
+    Attacker->>Gateway: POST /api/v2/tokens/impersonate (IDOR: victim_uid=1092)
+    Note over Gateway: Missing scope check on internal endpoint
+    Gateway->>Auth: Forward unauthenticated request
+    Auth-->>Gateway: 200 OK + JWT (Role: super_admin)
+    Gateway-->>Attacker: Leaks privileged Session JWT
+    Attacker->>Core: GET /api/v2/tenants/export (Authorization: Bearer <minted>)
+    Core->>DB: SELECT * FROM customers WHERE org_id = *
+    DB-->>Core: 15,400 Customer PII records
+    Core-->>Attacker: 200 OK (Full database dump)
 ```
 ````
 
-## Math
+#### Flowchart (Vulnerability Decision Tree / State Machine)
+````markdown
+```mermaid
+flowchart LR
+    A["Target Input<br/><code>redirect_uri</code>"] --> B{"Domain Regex<br/>Validation"}
+    B -->|"Match Failure"| C["Reject 400 Bad Request"]
+    B -->|"Partial Match (@evil.com)"| D["OAuth Token Minted"]
+    D --> E["Token Leaked via Referer Header"]
+    E --> F["Full Account Takeover (ATO)"]
 
-`$...$` inline, `$$...$$` display — only when a real calculation is part of
-the evidence (a CVSS derivation, a timing-attack probability), not
-decoration.
+    style A fill:#1c1c2b,stroke:#7c6af5,stroke-width:2px,color:#fff
+    style D fill:#28182b,stroke:#ff8c38,stroke-width:2px,color:#fff
+    style F fill:#3a1420,stroke:#ff4060,stroke-width:2px,color:#fff
+```
+````
 
-## Task lists and footnotes
+> [!TIP]
+> **Mermaid Best Practices for bb-huge:**
+> - Keep node labels short and concise. Wrap strings containing special characters or punctuation in double quotes (`["Label (Code)"]`).
+> - Use `autonumber` on sequence diagrams so triage conversations can reference specific steps (e.g., *"Notice in step 3 that the gateway skips validation"*).
 
-Task lists work well as a compact verification checklist. Footnotes are for
-citations (a CVE, an RFC, prior disclosed-report precedent).
+---
+
+### Pattern B: Interactive Comparison Tabs (`/// tab | Title`)
+Avoid stacking massive blocks of HTTP requests and responses vertically. Use tab groups to display side-by-side states:
+- **Request vs. Response**
+- **Exploitation Payload vs. Negative Control (Baseline)**
+- **cURL vs. Python PoC vs. Burp Suite**
+- **Pre-Patch Vulnerable State vs. Post-Patch Mitigation**
+
+````markdown
+/// tab | Exploit Request (PoC)
+```http {linenums="1" hl_lines="1 5"}
+POST /api/v1/billing/invoices/export HTTP/1.1
+Host: api.target.com
+Authorization: Bearer eyJhbGciOi... (Standard User)
+Content-Type: application/json
+
+{"invoice_id": 99482, "format": "pdf"}
+```
+///
+
+/// tab | Server Response (Data Leak)
+```http {linenums="1" hl_lines="1 9"}
+HTTP/1.1 200 OK
+Content-Type: application/pdf
+Content-Disposition: attachment; filename="invoice_victim_99482.pdf"
+X-Tenant-ID: org_enterprise_9901
+
+%PDF-1.4
+%... [CONFIDENTIAL VICTIM INVOICE DATA EXFILTRATED]
+```
+///
+
+/// tab | Negative Control (Tampered Token)
+```http
+HTTP/1.1 401 Unauthorized
+Content-Type: application/json
+
+{"error": "invalid_signature", "message": "JWT signature verification failed"}
+```
+///
+````
+
+---
+
+### Pattern C: High-Impact Visual Callouts (Admonitions)
+Use callouts to highlight decisive security conclusions, root cause mechanics, and risk ratings. 
+
+bb-huge supports both GitHub alert syntax (`> [!TYPE]`) and pymdown blocks (`/// type | Title`). **GitHub alerts are strongly recommended** because they render as rich colored cards in bb-huge AND render natively on GitHub, HackerOne, and modern Markdown viewports.
+
+#### Supported Callout Types
 
 ```markdown
-- [x] Reproduced against production
-- [x] Negative control confirms the gate is real
-- [x] Scope-checked against the program's in-scope asset list
+> [!NOTE]
+> **Feature Purpose & Architecture:** The endpoint is intended for cross-tenant billing synchronization but lacks perimeter authentication.
 
-CWE-306: Missing Authentication for Critical Function.[^cwe]
+> [!TIP]
+> **Actionable Remediation:** Enforce row-level tenant authorization in `@PreAuthorize("hasPermission(#tenantId, 'WRITE')")` before executing the query.
 
-[^cwe]: MITRE, "CWE-306," https://cwe.mitre.org/data/definitions/306.html
+> [!IMPORTANT]
+> **Prerequisites & Testing Conditions:** This vulnerability requires an active low-privilege account and does not require administrative consent.
+
+> [!WARNING]
+> **Root Cause Analysis:** The JSON deserializer accepts arbitrary class types via polymorphic type handling (`@JsonTypeInfo(use = Id.CLASS)`), enabling unauthenticated Remote Code Execution.
+
+> [!CAUTION]
+> **Confirmed Impact Boundary:** Exploitation was strictly terminated after retrieving `uid=1001(app)` to prevent production disruption or data leakage.
 ```
 
-Before handing off: confirm there are no placeholder values, malformed
-fences, empty tabs, or a diagram unrelated to the actual finding — and
-re-check the Scope section above for whatever ended up in text meant for a
-literal platform paste.
+---
+
+### Pattern D: Code Fences with Line Numbers & Focal Highlighting
+Don't dump 80 lines of code and expect the reader to find the single vulnerable parameter. Use `{linenums="1" hl_lines="..."}` to highlight the exact issue:
+
+````markdown
+```python {linenums="1" hl_lines="4 7"}
+import requests
+
+# 1. Fetch vulnerable session token
+session = requests.post("https://api.target.com/v1/auth/guest").json()["session_token"]
+
+# 2. Exploit BOLA by replacing tenant UUID without authorization
+vuln_url = "https://api.target.com/v1/tenants/00000000-0000-0000-0000-000000000001/credentials"
+response = requests.get(vuln_url, headers={"X-Session-Token": session})
+
+print(f"Status: {response.status_code}")
+print(response.json())
+```
+````
+
+#### Always Tag the Language
+bb-huge automatically renders a language badge, copy button, and wrap switch at the top of every tagged code block:
+- `http` — Raw HTTP requests and responses
+- `json` — API payloads and JSON responses
+- `python` — Exploit PoC scripts
+- `bash` / `shell` — cURL commands and terminal sessions
+- `sql` — SQL injection payloads and queries
+- `graphql` — GraphQL queries and mutations
+- `javascript` / `typescript` — Node.js / Browser payloads
+- `xml` / `yaml` — Configuration and markup exploits
+
+---
+
+### Pattern E: Collapsible Evidence Transcripts (`/// details`)
+Keep the main report concise while preserving complete forensic proof. Collapsible sections are ideal for lengthy HTTP header lists, JWT token breakdowns, or terminal command transcripts:
+
+````markdown
+/// details | View Full Raw HTTP Response Headers & Body
+    type: terminal
+
+```http
+HTTP/1.1 200 OK
+Date: Wed, 08 Nov 2026 16:30:00 GMT
+Server: nginx/1.24.0
+Content-Type: application/json; charset=utf-8
+Content-Length: 1420
+Connection: keep-alive
+X-Frame-Options: SAMEORIGIN
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+{
+  "status": "success",
+  "data": {
+    "organization": "Target Enterprise Corp",
+    "stripe_customer_id": "cus_994827101",
+    "api_keys": [
+      {
+        "id": "key_live_001928491823",
+        "secret_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "created_at": 1700000000
+      }
+    ]
+  }
+}
+```
+///
+````
+
+---
+
+### Pattern F: Figures, Media Proof & Captions (`/// caption`)
+Real visual proof is mandatory for high-tier triage acceptance. Always caption the evidence:
+
+```markdown
+![Privileged data exfiltration via authenticated session hijack](https://yourimageshare.com/ib/example-poc.gif)
+
+/// caption
+Figure 1: Live execution of the exploit script demonstrating automated exfiltration of victim account tokens in under 1.2 seconds.
+///
+```
+
+---
+
+### Pattern G: Impact Matrices & Verification Checklists
+Tables and task lists provide quick executive summaries that triagers and engineering managers can parse immediately.
+
+#### Attack Impact Matrix
+```markdown
+| Dimension | Evaluated State | Concrete Demonstrable Result |
+| :--- | :--- | :--- |
+| **Confidentiality** | **High** | Full exfiltration of 15,000+ customer records and private API tokens |
+| **Integrity** | **High** | Ability to modify account passwords and billing configurations |
+| **Availability** | **None** | Attack vector does not crash or exhaust system resources |
+| **Authentication** | **None** | Accessible from unauthenticated public internet |
+| **User Interaction**| **None** | Completely zero-click; no victim cooperation required |
+```
+
+#### Deterministic Verification Checklist
+```markdown
+### Verification Checklist
+- [x] Verified reproducibility from a clean browser session (Incognito/cURL)
+- [x] Validated negative control (tampered signature returns expected `401 Unauthorized`)
+- [x] Confirmed asset `api.target.com` is in-scope per program policy
+- [x] Confirmed no sensitive PII was retained or modified during proof capture
+```
+
+---
+
+### Pattern H: Mathematical & Derivation Proofs
+Use `$inline$` or `$$display$$` math syntax when calculating entropy, race condition timing windows, or CVSS metric derivations:
+
+```markdown
+The likelihood of successful race condition exploitation within a $20\text{ms}$ database write window with $N=50$ concurrent worker threads is given by:
+
+$$P(\text{collision}) = 1 - \left(1 - \frac{\Delta t}{T}\right)^N \approx 98.4\%$$
+```
+
+---
+
+## 3. Creative Report Architecture: The 11-Section Master Blueprint
+
+When drafting the final report file, synthesize the creative elements into a structured 11-section document. Each section should have visual variety:
+
+```text
+Section 1: Summary                       --> High-level takeaway + High-impact Callout
+Section 2: Vulnerability Name            --> Descriptive Title & Classification
+Section 3: Affected Asset/Host           --> Scope Badge Table + Endpoint URI
+Section 4: Vulnerable Component          --> Architectural context & affected parameter
+Section 5: Vulnerability Description     --> Mermaid Attack Flow Diagram + Technical Deep Dive
+Section 6: Severity & Risk Rating        --> Impact Matrix Table + CVSS Vector breakdown
+Section 7: CVE, CWE & Vulnerability Class--> Formal classification chips
+Section 8: Impact of Vulnerability       --> Concrete business & technical consequences
+Section 9: Steps to Reproduce            --> Numbered steps with highlighted code fences
+Section 10: Proof of Concept (PoC)       --> Comparison Tabs (Req/Res) + Captioned GIF/Video
+Section 11: Remediation & Mitigation     --> Code diff / Tip Callout + Actionable Patch
+```
+
+---
+
+## 4. Tips & Tricks for the Report Writer
+
+1. **Start with the Mermaid Diagram:** Triagers review dozens of reports daily. A clear sequence diagram or flowchart immediately communicates the attack path in 10 seconds.
+2. **Never Show Un-highlighted Walls of Text:** Always tag code fences with the language (`http`, `json`, `bash`, `python`) and highlight decisive lines with `hl_lines`.
+3. **Turn Request/Response Pairs into Tabs:** Do not force the reader to scroll past 60 lines of HTTP requests to reach the response. Group them into tabs.
+4. **Use Details for Heavy Payloads:** Wrap 50-line JSON dumps, JWT structures, or terminal logs in `/// details` blocks. Keep the visible text punchy.
+5. **Always Caption PoC Media:** An embedded GIF without context is confusing. Use `/// caption` to explain the exact timestamp and impact shown in the recording.
+6. **Harmonize Callouts:** Use `> [!WARNING]` for critical root cause flaws, `> [!NOTE]` for prerequisites, and `> [!TIP]` for developer remediation.
+7. **Ensure Complete Sanitization:** Never leave internal ticket IDs, debugging logs, agent scratchpads, or temporary file paths in the final report.

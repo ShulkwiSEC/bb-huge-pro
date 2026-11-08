@@ -1,278 +1,1236 @@
 {% extends "base.html" %}
-{% block title %}{{ 'Edit' if finding else 'Add' }} Finding{% endblock %}
+{% block title %}{{ 'Edit Finding' if finding else 'New Finding' }}{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/easymde/2.18.0/easymde.min.css">
+<!-- FontAwesome for EasyMDE toolbar icons -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
+<!-- EasyMDE Editor -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.css">
+
 <style>
-  .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-  @media(max-width:600px) {
-    .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  /* ══════════════════════════════════════════════════════════
+     FORM & WIZARD STYLES
+  ══════════════════════════════════════════════════════════ */
+  .finding-form-container {
+    max-width: 1040px;
+    margin: 0 auto;
+    width: 100%;
+    min-width: 0;
   }
-  .section-divider {
-    font-size: 12px; color: var(--muted); text-transform: uppercase;
-    letter-spacing: .5px; font-weight: 600;
-    padding: 8px 0; margin: 20px 0 4px;
+
+  /* Page Header & Navigation Bar */
+  .form-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .form-header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .back-nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent2);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color .15s, transform .15s;
+  }
+  .back-nav-link:hover {
+    color: #fff;
+    transform: translateX(-2px);
+  }
+  .form-page-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+  }
+
+  /* Mode Switcher Button */
+  .view-toggle-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    transition: all .2s;
+  }
+  .view-toggle-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent2);
+    background: rgba(124, 106, 245, 0.1);
+  }
+
+  /* Program Context Banner */
+  .program-context-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(90deg, rgba(124, 106, 245, 0.14), rgba(20, 20, 31, 0.8));
+    border: 1px solid rgba(124, 106, 245, 0.35);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  }
+  .program-context-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--text);
+  }
+  .program-context-info strong {
+    color: #fff;
+    font-weight: 700;
+  }
+  .program-badge-pill {
+    background: rgba(124, 106, 245, 0.25);
+    color: var(--accent2);
+    border: 1px solid rgba(124, 106, 245, 0.4);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     WIZARD STEPPER
+  ══════════════════════════════════════════════════════════ */
+  .wizard-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 22px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+  }
+  .step-tab {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: all .2s ease;
+    user-select: none;
+    min-width: 0;
+  }
+  .step-tab:hover {
+    background: var(--bg3);
+    border-color: var(--border2);
+  }
+  .step-tab.active {
+    background: rgba(124, 106, 245, 0.16);
+    border-color: rgba(124, 106, 245, 0.45);
+    box-shadow: 0 2px 12px rgba(124, 106, 245, 0.15);
+  }
+  .step-tab.completed .step-number {
+    background: rgba(6, 214, 160, 0.2);
+    color: var(--positive);
+    border-color: rgba(6, 214, 160, 0.4);
+  }
+  .step-number {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all .2s;
+  }
+  .step-tab.active .step-number {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent2);
+    box-shadow: 0 0 10px var(--glow);
+  }
+  .step-text-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .step-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .step-tab.active .step-title {
+    color: var(--accent2);
+  }
+  .step-desc {
+    font-size: 11px;
+    color: #9898b4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Wizard Panes */
+  .wizard-pane {
+    display: none;
+    animation: fadeIn .25s ease-out;
+  }
+  .wizard-pane.active-pane {
+    display: block;
+  }
+  /* All-in-one mode: show all panes */
+  .all-sections-mode .wizard-pane {
+    display: block !important;
+    margin-bottom: 24px;
+    border-bottom: 1px dashed var(--border2);
+    padding-bottom: 24px;
+  }
+  .all-sections-mode .wizard-pane:last-of-type {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .all-sections-mode .wizard-stepper {
+    display: none;
+  }
+
+  /* Form Card & Fields */
+  .form-main-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px 28px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    position: relative;
+    overflow: visible;
+  }
+
+  .step-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 18px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
+  }
+  .step-section-heading span.badge-num {
+    background: var(--accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  /* Grid layouts with overflow protection */
+  .form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .form-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .form-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .form-group {
+    margin-bottom: 18px;
+    min-width: 0;
+  }
+  .form-group label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #c4c4e0;
+    margin-bottom: 6px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+  }
+  .req-star {
+    color: var(--critical);
+    margin-left: 2px;
+  }
+  .label-hint {
+    font-size: 11px;
+    color: #8c8caa;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* Form Controls */
+  input[type=text],
+  input[type=number],
+  select,
+  textarea {
+    text-transform: none !important;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: var(--sans);
+    font-size: 13.5px;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus,
+  input[type=number]:focus,
+  select:focus,
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
+    background: #10101c;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     HIGH CONTRAST HELPER CALLOUTS & TAG PILLS
+  ══════════════════════════════════════════════════════════ */
+  .helper-callout {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    background: rgba(124, 106, 245, 0.08);
+    border: 1px solid rgba(124, 106, 245, 0.22);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-top: 7px;
+    font-size: 12px;
+    color: #c4c4df;
+    line-height: 1.5;
+  }
+  .helper-callout i {
+    color: var(--accent2);
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Tag quick-add chips */
+  .tag-pills-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .tag-pill-prompt {
+    font-size: 11px;
+    color: #9a9ab8;
+    margin-right: 4px;
+    font-weight: 600;
+  }
+  .quick-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: #c4c4e0;
+    font-size: 11.5px;
+    font-family: var(--code);
+    padding: 2px 8px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .quick-tag-chip:hover {
+    background: rgba(124, 106, 245, 0.18);
+    border-color: var(--accent);
+    color: #fff;
+    transform: translateY(-1px);
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     DUPLICATE CHECK CARD (HIGH CONTRAST & INTERACTIVE)
+  ══════════════════════════════════════════════════════════ */
+  .duplicate-check-container {
+    background: linear-gradient(145deg, rgba(20, 20, 31, 0.95), rgba(13, 13, 24, 0.95));
+    border: 1px solid rgba(124, 106, 245, 0.35);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-top: 18px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  }
+  .dup-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .dup-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: .2px;
+  }
+  .dup-desc {
+    font-size: 12px;
+    color: #b0b0cf;
+    line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .dup-actions-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn-check-dup {
+    background: rgba(124, 106, 245, 0.18);
+    border: 1px solid var(--accent);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all .2s;
+  }
+  .btn-check-dup:hover {
+    background: var(--accent);
+    box-shadow: 0 0 14px var(--glow);
+  }
+  #duplicate-check-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #c4c4e0;
+  }
+  .duplicate-results {
+    display: grid;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .duplicate-card {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--high);
+    border-radius: 8px;
+    padding: 12px 14px;
+    transition: border-color .15s;
+  }
+  .duplicate-card:hover {
+    border-color: var(--accent);
+  }
+  .dup-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .dup-card-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .dup-score-pill {
+    background: rgba(255, 140, 56, 0.18);
+    color: var(--high);
+    border: 1px solid rgba(255, 140, 56, 0.35);
+    border-radius: 12px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .dup-card-meta {
+    font-size: 11.5px;
+    color: #9898b8;
+    margin-top: 4px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     MARKDOWN EDITOR CUSTOM STYLES (EASYMDE)
+  ══════════════════════════════════════════════════════════ */
+  .editor-wrapper {
+    position: relative;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .editor-top-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 6px;
+    gap: 8px;
+  }
+  .template-insert-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    color: var(--accent2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .15s;
+  }
+  .template-insert-btn:hover {
+    background: rgba(124, 106, 245, 0.15);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .EasyMDEContainer {
+    width: 100% !important;
+    max-width: 100% !important;
   }
   .EasyMDEContainer .CodeMirror {
     background: var(--bg3) !important;
     color: var(--text) !important;
-    border-color: var(--border) !important;
+    border: 1px solid var(--border2) !important;
+    border-top: none !important;
+    border-radius: 0 0 8px 8px !important;
     font-family: var(--code) !important;
-    font-size: 13px !important;
+    font-size: 13.5px !important;
+    line-height: 1.6 !important;
+    padding: 8px 12px !important;
+  }
+  .EasyMDEContainer .CodeMirror-focused {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px var(--glow) !important;
   }
   .EasyMDEContainer .editor-toolbar {
-    background: var(--bg2) !important;
-    border-color: var(--border) !important;
+    background: #0f0f1b !important;
+    border: 1px solid var(--border2) !important;
+    border-radius: 8px 8px 0 0 !important;
+    padding: 6px 8px !important;
+    opacity: 1 !important;
   }
   .EasyMDEContainer .editor-toolbar button {
-    color: var(--muted) !important;
+    color: #a0a0c4 !important;
+    border-radius: 5px !important;
+    width: 28px !important;
+    height: 28px !important;
+    margin: 1px !important;
+    transition: all .15s !important;
   }
   .EasyMDEContainer .editor-toolbar button:hover,
   .EasyMDEContainer .editor-toolbar button.active {
+    background: rgba(124, 106, 245, 0.22) !important;
+    color: #fff !important;
+    border-color: var(--accent) !important;
+  }
+  .EasyMDEContainer .editor-toolbar i.separator {
+    border-left-color: var(--border2) !important;
+    margin: 0 4px !important;
+  }
+  .EasyMDEContainer .editor-preview,
+  .EasyMDEContainer .editor-preview-side {
+    background: #0a0a12 !important;
+    color: var(--text) !important;
+    border-color: var(--border2) !important;
+    padding: 16px 20px !important;
+  }
+  .EasyMDEContainer .editor-preview h1,
+  .EasyMDEContainer .editor-preview h2,
+  .EasyMDEContainer .editor-preview h3 {
+    color: #fff !important;
+    border-bottom: 1px solid var(--border) !important;
+    padding-bottom: 4px !important;
+    margin-top: 14px !important;
+  }
+  .EasyMDEContainer .editor-preview code {
     background: var(--bg3) !important;
     color: var(--accent2) !important;
+    border: 1px solid var(--border) !important;
+    padding: 2px 5px !important;
+    border-radius: 4px !important;
   }
-  .EasyMDEContainer .editor-preview {
-    background: var(--bg2) !important;
-    color: var(--text) !important;
+  .EasyMDEContainer .editor-preview pre {
+    background: var(--bg3) !important;
+    border: 1px solid var(--border2) !important;
+    padding: 12px !important;
+    border-radius: 6px !important;
   }
-  .EasyMDEContainer .CodeMirror-scroll { min-height: 200px; }
-  .upload-zone {
-    border: 1px dashed var(--border2);
-    border-radius: 8px;
-    padding: 20px;
+  .EasyMDEContainer .editor-preview blockquote {
+    border-left: 3px solid var(--accent) !important;
+    background: rgba(124, 106, 245, 0.08) !important;
+    color: #c4c4e0 !important;
+    padding: 6px 12px !important;
+  }
+  .EasyMDEContainer .editor-preview table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    margin: 10px 0 !important;
+  }
+  .EasyMDEContainer .editor-preview th,
+  .EasyMDEContainer .editor-preview td {
+    border: 1px solid var(--border2) !important;
+    padding: 6px 10px !important;
+  }
+  .EasyMDEContainer .editor-statusbar {
+    color: #8c8caa !important;
+    font-size: 11px !important;
+    padding: 6px 8px !important;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     FILE UPLOAD ZONE
+  ══════════════════════════════════════════════════════════ */
+  .upload-zone-enhanced {
+    border: 2px dashed var(--border2);
+    border-radius: 12px;
+    padding: 28px 20px;
     text-align: center;
-    color: var(--muted);
-    font-size: 13px;
+    background: var(--bg3);
     cursor: pointer;
-    transition: border-color .15s;
+    transition: all .2s ease;
   }
-  .upload-zone:hover { border-color: var(--accent); color: var(--text); }
-  .form-actions { display: flex; gap: 10px; margin-top: 28px; }
-  .program-indicator {
+  .upload-zone-enhanced:hover,
+  .upload-zone-enhanced.drag-over {
+    border-color: var(--accent);
+    background: rgba(124, 106, 245, 0.08);
+  }
+  .upload-icon {
+    font-size: 32px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  .upload-primary-text {
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .upload-sub-text {
+    font-size: 12px;
+    color: #9898b8;
+  }
+  .file-preview-list {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .file-badge-pill {
+    background: rgba(124, 106, 245, 0.15);
+    border: 1px solid rgba(124, 106, 245, 0.35);
+    color: #fff;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: rgba(138,122,255,0.1);
-    border: 1px solid rgba(138,122,255,0.25);
-    border-radius: 6px;
-    padding: 6px 12px;
-    font-size: 13px;
-    color: var(--accent2);
-    margin-bottom: 16px;
   }
-  .duplicate-check {
-    background: var(--bg3);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 16px;
-    margin-top: 14px;
+
+  /* ══════════════════════════════════════════════════════════
+     STICKY BOTTOM ACTION BAR (SLEEK & SOLID)
+  ══════════════════════════════════════════════════════════ */
+  .sticky-actions-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    margin-top: 24px;
+    background: rgba(13, 13, 24, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border2);
+    border-radius: 0 0 14px 14px;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.4);
   }
-  .duplicate-results {
-    display: grid;
+  .sticky-actions-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sticky-actions-center {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    margin-top: 12px;
+    font-size: 12.5px;
+    color: #b0b0cc;
+    font-weight: 600;
   }
-  .duplicate-card {
-    background: rgba(255,255,255,0.02);
-    border: 1px solid var(--border);
+  .step-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .step-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border2);
+    transition: all .2s;
+  }
+  .step-dot.active {
+    background: var(--accent);
+    width: 16px;
+    border-radius: 10px;
+  }
+  .sticky-actions-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-wizard-nav {
+    min-height: 40px;
+    padding: 0 16px;
     border-radius: 8px;
-    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--text);
+    transition: all .18s;
+  }
+  .btn-wizard-nav:hover {
+    background: var(--bg);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-submit-main {
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: linear-gradient(135deg, var(--accent), #9b8cff);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    box-shadow: 0 4px 16px var(--glow);
+    transition: all .18s;
+  }
+  .btn-submit-main:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 22px rgba(124, 106, 245, 0.45);
+    filter: brightness(1.1);
+  }
+  .btn-cancel-link {
+    color: #9898b8;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 6px;
+    transition: color .15s;
+  }
+  .btn-cancel-link:hover {
+    color: #fff;
+    background: var(--bg3);
+  }
+  .kbd-shortcut {
+    font-size: 10px;
+    background: rgba(255,255,255,0.15);
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: .5px;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     RESPONSIVE DESIGN (PREVENTS ALL CLIPPING & OVERFLOWS)
+  ══════════════════════════════════════════════════════════ */
+  @media (max-width: 900px) {
+    .wizard-stepper {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    .form-grid-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 680px) {
+    .wizard-stepper {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+    .step-tab {
+      padding: 8px 10px;
+    }
+    .form-main-card {
+      padding: 16px 14px;
+      border-radius: 10px;
+    }
+    .form-grid-2,
+    .form-grid-3,
+    .form-grid-4 {
+      grid-template-columns: 1fr;
+    }
+    .sticky-actions-bar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 12px 14px;
+    }
+    .sticky-actions-left,
+    .sticky-actions-right {
+      justify-content: space-between;
+      width: 100%;
+    }
+    .sticky-actions-center {
+      justify-content: center;
+      order: -1;
+    }
+    .btn-submit-main,
+    .btn-wizard-nav {
+      flex: 1;
+      justify-content: center;
+    }
   }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="container finding-form-container">
 
-  <div class="page-header">
-    <div>
+  <!-- Top Navigation & Header -->
+  <div class="form-header-bar">
+    <div class="form-header-left">
       {% if finding %}
-        <a href="{{ url_for('findings.detail', fid=finding.id) }}" class="text-muted" style="font-size:13px;text-decoration:none">← Back to Finding</a>
+        <a href="{{ url_for('findings.detail', fid=finding.id) }}" class="back-nav-link">
+          <i class="fa fa-arrow-left"></i> Back to Finding #{{ finding.id }}
+        </a>
+      {% elif program %}
+        <a href="{{ url_for('programs.detail', pid=program.id) }}" class="back-nav-link">
+          <i class="fa fa-arrow-left"></i> Back to {{ program.name }}
+        </a>
       {% else %}
-        <a href="{{ url_for('findings.list_findings') }}" class="text-muted" style="font-size:13px;text-decoration:none">← Findings</a>
+        <a href="{{ url_for('findings.list_findings') }}" class="back-nav-link">
+          <i class="fa fa-arrow-left"></i> Back to Findings
+        </a>
       {% endif %}
+      <h1 class="form-page-title">
+        {{ 'Edit Finding' if finding else 'New Vulnerability Finding' }}
+        {% if finding %}
+          <span class="badge badge-{{ finding.severity }}">{{ finding.severity }}</span>
+          <span class="badge badge-{{ finding.status }}">{{ finding.status }}</span>
+        {% endif %}
+      </h1>
+    </div>
+
+    <!-- Wizard Mode Toggle -->
+    <div>
+      <button type="button" class="view-toggle-btn" id="view-mode-toggle" title="Toggle between multi-step wizard and all-in-one view">
+        <i class="fa fa-sliders"></i> <span id="view-mode-text">View All Sections</span>
+      </button>
     </div>
   </div>
 
-  <div class="card">
-    <form method="POST" enctype="multipart/form-data">
+  <!-- Program context if linked -->
+  {% if program %}
+  <div class="program-context-banner">
+    <div class="program-context-info">
+      <span>🛡️</span>
+      <div>Linked to Program: <strong>{{ program.name }}</strong></div>
+      <span class="program-badge-pill">{{ program.platform }}</span>
+      <span class="program-badge-pill">{{ program.field }}</span>
+    </div>
+    {% if not finding %}
+      <a href="{{ url_for('findings.add_finding') }}" style="font-size:12px;color:var(--accent2);text-decoration:none">Create unlinked finding instead →</a>
+    {% endif %}
+  </div>
+  {% endif %}
 
-      {% if program %}
-      <div class="program-indicator">
-        📋 Linked to program: <strong>{{ program.name }}</strong>
-      </div>
-      {% if not finding %}
+  <!-- Main Form Card -->
+  <div class="form-main-card">
+    <form method="POST" enctype="multipart/form-data" id="finding-form" novalidate>
+
+      {% if program and not finding %}
       <input type="hidden" name="program_id" value="{{ program.id }}">
       {% endif %}
-      {% endif %}
 
-      <!-- Basic info -->
-      <div class="section-divider">Basic Info</div>
-      <div class="form-group">
-        <label for="title">Title *</label>
-        <input type="text" id="title" name="title" required
-               value="{{ finding.title if finding else '' }}"
-               placeholder="e.g. Reflected XSS in search parameter">
-      </div>
-
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="target">Target *</label>
-          <input type="text" id="target" name="target" required
-                 value="{{ finding.target if finding else '' }}"
-                 placeholder="e.g. example.com">
-        </div>
-        <div class="form-group">
-          <label for="platform">Platform</label>
-          <input type="text" id="platform" name="platform"
-                 value="{{ finding.platform if finding else '' }}"
-                 placeholder="e.g. HackerOne, Bugcrowd, private">
-        </div>
-      </div>
-
-      <!-- Classification -->
-      <div class="section-divider">Classification</div>
-      <div class="form-grid-3">
-        <div class="form-group">
-          <label for="severity">Severity *</label>
-          <select id="severity" name="severity" required>
-            {% for s in severities %}
-            <option value="{{ s }}" {{ 'selected' if (finding and finding.severity == s) or (not finding and s == 'medium') }}>{{ s }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="status">Status</label>
-          <select id="status" name="status">
-            {% for s in statuses %}
-            <option value="{{ s }}" {{ 'selected' if (finding and finding.status == s) or (not finding and s == 'discovered') }}>{{ s }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="agent">Agent</label>
-          <select id="agent" name="agent">
-            {% for a in agents %}
-            <option value="{{ a }}" {{ 'selected' if finding and finding.agent == a }}>{{ a }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="field">Field *</label>
-          <select id="field" name="field" required>
-            {% for f in fields %}
-            <option value="{{ f }}" {{ 'selected' if (finding and finding.field == f) or (not finding and f == 'web') }}>{{ f }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="tags">Tags</label>
-        <input type="text" id="tags" name="tags"
-               value="{{ finding.tags|join(', ') if finding else '' }}"
-               placeholder="comma-separated, e.g. confirmed-valid, platform-duplicate">
-        <div class="tiny" style="margin-top:4px;color:var(--muted)">
-          Independent of status — use to track facts that outlive a single status, e.g. status=duplicate but tags=confirmed-valid when the platform closed it as a dup of a bug you'd already confirmed.
-        </div>
-      </div>
-
-      <div class="form-grid-2">
-        <div class="form-group">
-          <label for="cwe">CWE</label>
-          <input type="text" id="cwe" name="cwe"
-                 value="{{ finding.cwe if finding else '' }}"
-                 placeholder="e.g. CWE-79">
-        </div>
-        <div class="form-group">
-          <label for="cvss">CVSS Score</label>
-          <input type="number" id="cvss" name="cvss" min="0" max="10" step="0.1"
-                 value="{{ finding.cvss if finding else '' }}"
-                 placeholder="e.g. 8.5">
-        </div>
-      </div>
-
-      {% if not finding %}
-      <div class="duplicate-check">
-        <div style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px">Duplicate Check</div>
-        <div class="tiny">Check existing findings, hypotheses, and observations before creating a new finding.</div>
-        <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <button type="button" class="btn btn-ghost btn-sm" id="duplicate-check-btn">Check Existing Work</button>
-          <span id="duplicate-check-status" class="tiny"></span>
-        </div>
-        <div id="duplicate-results" class="duplicate-results"></div>
-      </div>
-      {% endif %}
-
-      {% if program %}
-      <!-- Report (workspace file) -->
-      <div class="section-divider">Report</div>
-      <div class="form-group">
-        <label for="report_markdown">Report (Markdown) *</label>
-        <textarea id="report_markdown" name="report_markdown" required>{{ report_markdown_value or '' }}</textarea>
-        <div class="tiny" style="margin-top:4px;color:var(--muted)">
-          Saved as this finding's report file in the program workspace (<code>findings/{{ finding.report_path.split('/')[-1] if finding and finding.report_path else '...' }}</code>) — the same file agents read and write. Choose the report structure that best explains the finding; the lifecycle checks evidence coverage, not section names or order.
-        </div>
-        {% if report_path_error %}
-        <div class="tiny" style="margin-top:4px;color:var(--danger,#e5484d)">{{ report_path_error }}</div>
-        {% endif %}
-      </div>
-      {% else %}
-      <!-- Description -->
-      <div class="section-divider">Description</div>
-      <div class="form-group">
-        <label>Description (Markdown)</label>
-        <textarea id="description" name="description">{{ finding.description if finding else '' }}</textarea>
-      </div>
-
-      <!-- PoC -->
-      <div class="section-divider">Proof of Concept</div>
-      <div class="form-group">
-        <label>PoC / Steps to Reproduce (Markdown)</label>
-        <textarea id="poc" name="poc">{{ finding.poc if finding else '' }}</textarea>
-      </div>
-      {% endif %}
-
-      <div class="form-group">
-        <label>Victory message</label>
-        <textarea name="victory_message" rows="3" placeholder="Short technical account of how the finding was proven">{{ finding.victory_message if finding else '' }}</textarea>
-      </div>
-
-      <!-- Artifacts -->
-      <div class="section-divider">Artifacts</div>
-      <div class="form-group">
-        <label>Upload Files (exploits, HTTP requests, Markdown, output, screenshots, or anything else)</label>
-        <div class="upload-zone" onclick="document.getElementById('artifacts').click()">
-          <div>📎 Click to select files</div>
-          <div style="font-size:11px;margin-top:4px">Any file type — 16 MB request limit</div>
-          <input type="file" id="artifacts" name="artifacts" multiple style="display:none">
-        </div>
-        <div id="file-list" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
-      </div>
-
-      {% if finding and finding.artifacts %}
-      <div style="margin-top:-8px;margin-bottom:16px">
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Existing artifacts:</div>
-        {% for artifact in finding.artifacts %}
-        <span style="font-size:12px;background:var(--bg3);padding:2px 8px;border-radius:4px;margin-right:6px;margin-bottom:4px;display:inline-block">{{ artifact.original_name }}</span>
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      <!-- Actions -->
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">
-          {{ '💾 Save Changes' if finding else '+ Add Finding' }}
+      <!-- WIZARD STEPPER -->
+      <nav class="wizard-stepper" id="wizard-stepper" aria-label="Form Steps">
+        <button type="button" class="step-tab active" data-step="1">
+          <div class="step-number">1</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Target & Context</span>
+            <span class="step-desc">Title, target, platform</span>
+          </div>
         </button>
-        {% if finding %}
-          <a href="{{ url_for('findings.detail', fid=finding.id) }}" class="btn btn-ghost">Cancel</a>
-        {% else %}
-          <a href="{{ url_for('findings.list_findings') }}" class="btn btn-ghost">Cancel</a>
+
+        <button type="button" class="step-tab" data-step="2">
+          <div class="step-number">2</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Classification</span>
+            <span class="step-desc">Severity, status, CWE</span>
+          </div>
+        </button>
+
+        <button type="button" class="step-tab" data-step="3">
+          <div class="step-number">3</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Report & Details</span>
+            <span class="step-desc">PoC, evidence markdown</span>
+          </div>
+        </button>
+
+        <button type="button" class="step-tab" data-step="4">
+          <div class="step-number">4</div>
+          <div class="step-text-wrap">
+            <span class="step-title">Artifacts & Review</span>
+            <span class="step-desc">Files & submission</span>
+          </div>
+        </button>
+      </nav>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 1: TARGET & CONTEXT
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane active-pane" data-pane="1">
+        <div class="step-section-heading">
+          <span class="badge-num">1</span>
+          <span>Target & Basic Information</span>
+        </div>
+
+        <div class="form-group">
+          <label for="title">Finding Title <span class="req-star">*</span></label>
+          <input type="text" id="title" name="title" required
+                 value="{{ finding.title if finding else '' }}"
+                 placeholder="e.g. Reflected XSS in search parameter on api endpoint">
+          <div class="helper-callout">
+            <i class="fa fa-info-circle"></i>
+            <span>Provide a descriptive title indicating the vulnerability type and affected endpoint or component.</span>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="target">Target Host / Asset <span class="req-star">*</span></label>
+            <input type="text" id="target" name="target" required
+                   value="{{ finding.target if finding else '' }}"
+                   placeholder="e.g. app.target.com or api.target.com/v1/auth">
+          </div>
+
+          <div class="form-group">
+            <label for="platform">Platform</label>
+            <input type="text" id="platform" name="platform"
+                   value="{{ finding.platform if finding else (program.platform if program else 'private') }}"
+                   placeholder="e.g. HackerOne, Bugcrowd, Intigriti, private">
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="field">Testing Field <span class="req-star">*</span></label>
+            <select id="field" name="field" required>
+              {% for f in fields %}
+              <option value="{{ f }}" {{ 'selected' if (finding and finding.field == f) or (not finding and program and program.field == f) or (not finding and not program and f == 'web') }}>{{ f }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="agent">Discovery Agent / Source</label>
+            <select id="agent" name="agent">
+              {% for a in agents %}
+              <option value="{{ a }}" {{ 'selected' if (finding and finding.agent == a) or (not finding and a == 'manual') }}>{{ a }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 2: CLASSIFICATION & SEVERITY
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane" data-pane="2">
+        <div class="step-section-heading">
+          <span class="badge-num">2</span>
+          <span>Vulnerability Classification & Triaging</span>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="severity">Severity Rating <span class="req-star">*</span></label>
+            <select id="severity" name="severity" required>
+              {% for s in severities %}
+              <option value="{{ s }}" {{ 'selected' if (finding and finding.severity == s) or (not finding and s == 'medium') }}>{{ s|upper }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="status">Current Status</label>
+            <select id="status" name="status">
+              {% for s in statuses %}
+              <option value="{{ s }}" {{ 'selected' if (finding and finding.status == s) or (not finding and s == 'discovered') }}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="cwe">CWE Identifier</label>
+            <input type="text" id="cwe" name="cwe"
+                   value="{{ finding.cwe if finding else '' }}"
+                   placeholder="e.g. CWE-79, CWE-89, CWE-287">
+          </div>
+
+          <div class="form-group">
+            <label for="cvss">CVSS 3.1 Base Score <span class="label-hint">(0.0 – 10.0)</span></label>
+            <input type="number" id="cvss" name="cvss" min="0" max="10" step="0.1"
+                   value="{{ finding.cvss if finding else '' }}"
+                   placeholder="e.g. 7.5">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tags">Tags <span class="label-hint">(comma-separated)</span></label>
+          <input type="text" id="tags" name="tags"
+                 value="{{ finding.tags|join(', ') if finding and finding.tags else '' }}"
+                 placeholder="e.g. confirmed-valid, rce, auth-bypass, p1">
+          
+          <div class="helper-callout">
+            <i class="fa fa-tag"></i>
+            <div>
+              <strong>Persistent fact tracking:</strong> Tags remain intact across status changes (e.g. keep <code>confirmed-valid</code> even if platform marks as duplicate).
+            </div>
+          </div>
+
+          <!-- Quick-add Tag Pills -->
+          <div class="tag-pills-row">
+            <span class="tag-pill-prompt">Quick Add:</span>
+            <button type="button" class="quick-tag-chip" data-tag="confirmed-valid">+ confirmed-valid</button>
+            <button type="button" class="quick-tag-chip" data-tag="platform-duplicate">+ platform-duplicate</button>
+            <button type="button" class="quick-tag-chip" data-tag="needs-retest">+ needs-retest</button>
+            <button type="button" class="quick-tag-chip" data-tag="rce">+ rce</button>
+            <button type="button" class="quick-tag-chip" data-tag="idor">+ idor</button>
+            <button type="button" class="quick-tag-chip" data-tag="sqli">+ sqli</button>
+            <button type="button" class="quick-tag-chip" data-tag="xss">+ xss</button>
+          </div>
+        </div>
+
+        <!-- High-Contrast Interactive Duplicate Check Box -->
+        {% if not finding %}
+        <div class="duplicate-check-container">
+          <div class="dup-header">
+            <div class="dup-title">
+              <i class="fa fa-shield-halved" style="color:var(--accent2)"></i>
+              <span>Duplicate & Collision Detection</span>
+            </div>
+            <button type="button" class="btn-check-dup" id="duplicate-check-btn">
+              <i class="fa fa-magnifying-glass"></i> Scan Existing Work
+            </button>
+          </div>
+          <div class="dup-desc">
+            Instantly checks existing findings, hypotheses, and observations across your workspace to avoid duplicate submissions or collisions with known findings.
+          </div>
+          <div id="duplicate-check-status"></div>
+          <div id="duplicate-results" class="duplicate-results"></div>
+        </div>
         {% endif %}
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 3: REPORT & DOCUMENTATION
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane" data-pane="3">
+        <div class="step-section-heading">
+          <span class="badge-num">3</span>
+          <span>Technical Report & Reproduction</span>
+        </div>
+
+        {% if program %}
+        <!-- Program Workspace Report -->
+        <div class="form-group">
+          <div class="editor-top-actions">
+            <button type="button" class="template-insert-btn" id="insert-vuln-template-btn">
+              <i class="fa fa-file-code"></i> Insert Vulnerability Template
+            </button>
+          </div>
+          <label for="report_markdown">Program Report (Markdown) <span class="req-star">*</span></label>
+          <div class="editor-wrapper">
+            <textarea id="report_markdown" name="report_markdown">{{ report_markdown_value or '' }}</textarea>
+          </div>
+          
+          <div class="helper-callout">
+            <i class="fa fa-folder-open"></i>
+            <div>
+              Saved in the program workspace report repository (<code>findings/{{ finding.report_path.split('/')[-1] if finding and finding.report_path else 'finding.md' }}</code>). Formatted with full Markdown support, live side-by-side preview, and evidence tracking.
+            </div>
+          </div>
+          {% if report_path_error %}
+          <div style="margin-top:6px;color:var(--critical);font-size:12px;font-weight:600">
+            ⚠️ {{ report_path_error }}
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <!-- Standalone Description & PoC -->
+        <div class="form-group">
+          <div class="editor-top-actions">
+            <button type="button" class="template-insert-btn" id="insert-vuln-template-desc-btn">
+              <i class="fa fa-file-code"></i> Insert Template
+            </button>
+          </div>
+          <label for="description">Vulnerability Description (Markdown)</label>
+          <div class="editor-wrapper">
+            <textarea id="description" name="description">{{ finding.description if finding else '' }}</textarea>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="poc">Proof of Concept / Steps to Reproduce (Markdown)</label>
+          <div class="editor-wrapper">
+            <textarea id="poc" name="poc">{{ finding.poc if finding else '' }}</textarea>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label for="victory_message">Victory / Proof Summary <span class="label-hint">(short technical account)</span></label>
+          <textarea id="victory_message" name="victory_message" rows="3"
+                    placeholder="Short technical account of how the finding was proven (e.g. 'Executed alert(document.domain) via unescaped q param on search.php')">{{ finding.victory_message if finding else '' }}</textarea>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STEP 4: EVIDENCE, ARTIFACTS & SUBMISSION
+      ══════════════════════════════════════════════════════ -->
+      <div class="wizard-pane" data-pane="4">
+        <div class="step-section-heading">
+          <span class="badge-num">4</span>
+          <span>Evidence Files & Submission Review</span>
+        </div>
+
+        <!-- File Upload Zone -->
+        <div class="form-group">
+          <label>Attach Artifacts & Evidence Files</label>
+          <div class="upload-zone-enhanced" id="drop-zone" onclick="document.getElementById('artifacts').click()">
+            <div class="upload-icon">
+              <i class="fa fa-cloud-arrow-up"></i>
+            </div>
+            <div class="upload-primary-text">Click to browse or drag & drop files here</div>
+            <div class="upload-sub-text">Screenshots, HTTP requests, scripts, logs, or PoC exploits (up to 16 MB)</div>
+            <input type="file" id="artifacts" name="artifacts" multiple style="display:none">
+          </div>
+          <div id="file-list" class="file-preview-list"></div>
+        </div>
+
+        {% if finding and finding.artifacts %}
+        <div class="form-group" style="margin-top:20px">
+          <label>Existing Artifacts Attached to this Finding</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">
+            {% for artifact in finding.artifacts %}
+            <span class="file-badge-pill">
+              <i class="fa fa-file"></i> {{ artifact.original_name }}
+            </span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Pre-submission Summary Review Box -->
+        <div style="background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:16px 18px;margin-top:22px">
+          <div style="font-size:13px;font-weight:700;color:#fff;margin-bottom:8px;display:flex;align-items:center;gap:6px">
+            <i class="fa fa-clipboard-check" style="color:var(--positive)"></i> Pre-flight Verification Summary
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;font-size:12.5px;color:#c0c0e0">
+            <div>Title: <strong id="summary-title" style="color:#fff">--</strong></div>
+            <div>Target: <strong id="summary-target" style="color:#fff">--</strong></div>
+            <div>Severity: <strong id="summary-sev" style="color:#fff">--</strong></div>
+            <div>Status: <strong id="summary-status" style="color:#fff">--</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════════════════════════════════
+           STICKY ACTION CONTROLS BAR
+      ══════════════════════════════════════════════════════ -->
+      <div class="sticky-actions-bar" id="sticky-bar">
+        <div class="sticky-actions-left">
+          {% if finding %}
+            <a href="{{ url_for('findings.detail', fid=finding.id) }}" class="btn-cancel-link">Cancel</a>
+          {% else %}
+            <a href="{{ url_for('findings.list_findings') }}" class="btn-cancel-link">Cancel</a>
+          {% endif %}
+          <button type="button" class="btn-wizard-nav" id="btn-prev-step" style="display:none">
+            <i class="fa fa-chevron-left"></i> Previous
+          </button>
+        </div>
+
+        <div class="sticky-actions-center">
+          <div class="step-dots" id="step-dots">
+            <span class="step-dot active"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+            <span class="step-dot"></span>
+          </div>
+          <span id="step-indicator-text">Step 1 of 4 · Target & Context</span>
+        </div>
+
+        <div class="sticky-actions-right">
+          <button type="button" class="btn-wizard-nav" id="btn-next-step">
+            Next Step <i class="fa fa-chevron-right"></i>
+          </button>
+          <button type="submit" class="btn-submit-main" id="btn-submit-form">
+            <i class="fa fa-floppy-disk"></i>
+            <span>{{ 'Save Changes' if finding else 'Create Finding' }}</span>
+            <span class="kbd-shortcut">Ctrl+↵</span>
+          </button>
+        </div>
       </div>
 
     </form>
@@ -281,39 +1239,277 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/easymde/2.18.0/easymde.min.js"></script>
+<!-- EasyMDE Script from reliable jsdelivr CDN -->
+<script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
 <script>
+  // ── EasyMDE Markdown Editors Initialization ──
   const editors = {};
-  ['description','poc','report_markdown'].forEach(id => {
-    const element = document.getElementById(id);
-    if (!element) return;
+  const markdownFields = ['report_markdown', 'description', 'poc'];
+
+  markdownFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
     editors[id] = new EasyMDE({
-      element,
+      element: el,
       spellChecker: false,
       autosave: { enabled: false },
-      toolbar: ['bold','italic','heading','|','code','quote','unordered-list','ordered-list','|','link','image','|','preview','side-by-side','fullscreen'],
-      minHeight: '200px',
+      status: ['lines', 'words', 'cursor'],
+      minHeight: '220px',
+      toolbar: [
+        'bold', 'italic', 'strikethrough', 'heading', '|',
+        'code', 'quote', 'unordered-list', 'ordered-list', 'table', '|',
+        'link', 'image', '|',
+        'preview', 'side-by-side', 'fullscreen', '|',
+        'guide'
+      ]
     });
   });
 
-  document.getElementById('artifacts').addEventListener('change', function() {
-    const names = Array.from(this.files).map(f => f.name).join(', ');
-    document.getElementById('file-list').textContent = names || '';
+  // Vulnerability Template Inserter
+  const VULN_TEMPLATE = `### Summary
+Briefly describe the vulnerability, the affected asset, and the root cause.
+
+### Steps to Reproduce
+1. Navigate to target URL / parameter.
+2. Intercept or submit the following payload:
+   \`\`\`http
+   POST /api/v1/resource HTTP/1.1
+   Host: target.com
+   Content-Type: application/json
+   \`\`\`
+3. Observe successful execution / leak / bypass.
+
+### Impact
+Explain the confidentiality, integrity, or availability impact and potential attack scenarios.
+
+### Remediation
+Recommended fix or defense in depth mitigation.
+`;
+
+  document.getElementById('insert-vuln-template-btn')?.addEventListener('click', () => {
+    if (editors.report_markdown) {
+      const current = editors.report_markdown.value().trim();
+      editors.report_markdown.value(current ? current + '\n\n' + VULN_TEMPLATE : VULN_TEMPLATE);
+      editors.report_markdown.codemirror.focus();
+    }
   });
 
+  document.getElementById('insert-vuln-template-desc-btn')?.addEventListener('click', () => {
+    if (editors.description) {
+      const current = editors.description.value().trim();
+      editors.description.value(current ? current + '\n\n' + VULN_TEMPLATE : VULN_TEMPLATE);
+      editors.description.codemirror.focus();
+    }
+  });
+
+  // ── Multi-Step Wizard & View Mode Management ──
+  let currentStep = 1;
+  const totalSteps = 4;
+  let isAllSectionsMode = false;
+
+  const stepTabs = document.querySelectorAll('.step-tab');
+  const panes = document.querySelectorAll('.wizard-pane');
+  const prevBtn = document.getElementById('btn-prev-step');
+  const nextBtn = document.getElementById('btn-next-step');
+  const stepIndicatorText = document.getElementById('step-indicator-text');
+  const stepDots = document.querySelectorAll('.step-dot');
+  const viewModeToggle = document.getElementById('view-mode-toggle');
+  const viewModeText = document.getElementById('view-mode-text');
+
+  const stepNames = [
+    'Target & Context',
+    'Classification & Severity',
+    'Report & Details',
+    'Artifacts & Review'
+  ];
+
+  function updateStepUI() {
+    if (isAllSectionsMode) return;
+
+    // Refresh EasyMDE CodeMirror instances when switching steps to prevent render artifacts
+    panes.forEach(pane => {
+      const stepNum = parseInt(pane.dataset.pane, 10);
+      if (stepNum === currentStep) {
+        pane.classList.add('active-pane');
+        // Trigger codemirror refresh if inside this pane
+        pane.querySelectorAll('.CodeMirror').forEach(cmEl => {
+          cmEl.CodeMirror && cmEl.CodeMirror.refresh();
+        });
+      } else {
+        pane.classList.remove('active-pane');
+      }
+    });
+
+    stepTabs.forEach(tab => {
+      const stepNum = parseInt(tab.dataset.step, 10);
+      tab.classList.toggle('active', stepNum === currentStep);
+      tab.classList.toggle('completed', stepNum < currentStep);
+    });
+
+    stepDots.forEach((dot, idx) => {
+      dot.classList.toggle('active', idx === currentStep - 1);
+    });
+
+    prevBtn.style.display = currentStep > 1 ? 'inline-flex' : 'none';
+    if (currentStep === totalSteps) {
+      nextBtn.style.display = 'none';
+    } else {
+      nextBtn.style.display = 'inline-flex';
+    }
+
+    stepIndicatorText.textContent = `Step ${currentStep} of ${totalSteps} · ${stepNames[currentStep - 1]}`;
+
+    // Update review summary
+    if (currentStep === 4) {
+      updateReviewSummary();
+    }
+  }
+
+  function updateReviewSummary() {
+    const titleVal = document.getElementById('title')?.value.trim() || '(Untitled)';
+    const targetVal = document.getElementById('target')?.value.trim() || '(No target specified)';
+    const sevSelect = document.getElementById('severity');
+    const sevVal = sevSelect ? sevSelect.options[sevSelect.selectedIndex]?.text : 'Medium';
+    const statusSelect = document.getElementById('status');
+    const statusVal = statusSelect ? statusSelect.options[statusSelect.selectedIndex]?.text : 'Discovered';
+
+    document.getElementById('summary-title').textContent = titleVal;
+    document.getElementById('summary-target').textContent = targetVal;
+    document.getElementById('summary-sev').textContent = sevVal;
+    document.getElementById('summary-status').textContent = statusVal;
+  }
+
+  // Click on step tab
+  stepTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      currentStep = parseInt(tab.dataset.step, 10);
+      updateStepUI();
+    });
+  });
+
+  // Next / Prev step buttons
+  nextBtn.addEventListener('click', () => {
+    if (currentStep < totalSteps) {
+      currentStep++;
+      updateStepUI();
+      window.scrollTo({ top: document.querySelector('.form-main-card').offsetTop - 30, behavior: 'smooth' });
+    }
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (currentStep > 1) {
+      currentStep--;
+      updateStepUI();
+      window.scrollTo({ top: document.querySelector('.form-main-card').offsetTop - 30, behavior: 'smooth' });
+    }
+  });
+
+  // View Mode Toggle (Wizard vs All Sections)
+  viewModeToggle?.addEventListener('click', () => {
+    isAllSectionsMode = !isAllSectionsMode;
+    const card = document.querySelector('.form-main-card');
+    card.classList.toggle('all-sections-mode', isAllSectionsMode);
+    
+    if (isAllSectionsMode) {
+      viewModeText.textContent = 'Wizard View';
+      prevBtn.style.display = 'none';
+      nextBtn.style.display = 'none';
+      stepIndicatorText.textContent = 'All Sections View';
+      // Refresh all editors
+      Object.values(editors).forEach(ed => ed.codemirror?.refresh());
+    } else {
+      viewModeText.textContent = 'View All Sections';
+      updateStepUI();
+    }
+  });
+
+  // Quick-Add Tags
+  document.querySelectorAll('.quick-tag-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const tag = chip.dataset.tag;
+      const tagsInput = document.getElementById('tags');
+      const currentTags = tagsInput.value.split(',').map(t => t.trim()).filter(Boolean);
+      if (!currentTags.includes(tag)) {
+        currentTags.push(tag);
+        tagsInput.value = currentTags.join(', ');
+      }
+      tagsInput.focus();
+    });
+  });
+
+  // Keyboard shortcut: Ctrl+Enter / Cmd+Enter to submit
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      const form = document.getElementById('finding-form');
+      if (form) {
+        e.preventDefault();
+        // Sync easyMDE editors before submitting
+        Object.values(editors).forEach(ed => {
+          if (ed && ed.codemirror) {
+            ed.element.value = ed.value();
+          }
+        });
+        form.submit();
+      }
+    }
+  });
+
+  // File Upload Drag & Drop & Change
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('artifacts');
+  const fileList = document.getElementById('file-list');
+
+  if (dropZone && fileInput) {
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      if (e.dataTransfer.files && e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        renderFileList(fileInput.files);
+      }
+    });
+    fileInput.addEventListener('change', () => {
+      renderFileList(fileInput.files);
+    });
+  }
+
+  function renderFileList(files) {
+    if (!fileList) return;
+    fileList.innerHTML = '';
+    Array.from(files).forEach(f => {
+      const badge = document.createElement('span');
+      badge.className = 'file-badge-pill';
+      badge.innerHTML = `<i class="fa fa-file-lines"></i> ${escapeHtml(f.name)} (${(f.size / 1024).toFixed(1)} KB)`;
+      fileList.appendChild(badge);
+    });
+  }
+
+  // ── Duplicate Detection Scanner ──
   const duplicateBtn = document.getElementById('duplicate-check-btn');
   if (duplicateBtn) {
     duplicateBtn.addEventListener('click', async () => {
       const statusEl = document.getElementById('duplicate-check-status');
       const resultsEl = document.getElementById('duplicate-results');
-      statusEl.textContent = 'Checking…';
+      statusEl.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Checking workspace for collisions…';
       resultsEl.innerHTML = '';
+
+      const descValue = (editors.report_markdown?.value() || editors.description?.value() || '').trim();
 
       const params = new URLSearchParams({
         title: document.getElementById('title').value.trim(),
         target: document.getElementById('target').value.trim(),
         cwe: document.getElementById('cwe').value.trim(),
-        description: editors.description?.value().trim() || '',
+        description: descValue,
         program_id: '{{ program.id if program else "" }}'
       });
 
@@ -321,37 +1517,47 @@
         const res = await fetch(`{{ url_for('findings.check_existing') }}?${params.toString()}`);
         const data = await res.json();
         if (!res.ok) {
-          statusEl.textContent = data.error || 'Check failed.';
+          statusEl.innerHTML = `<span style="color:var(--critical)">${escapeHtml(data.error || 'Check failed.')}</span>`;
           return;
         }
         const matches = data.matches || [];
-        statusEl.textContent = matches.length ? `${matches.length} possible matches found.` : 'No obvious matches found.';
         if (!matches.length) {
+          statusEl.innerHTML = '<span style="color:var(--positive)"><i class="fa fa-circle-check"></i> No duplicates or collisions found in workspace.</span>';
           return;
         }
+        statusEl.innerHTML = `<span style="color:var(--high)"><i class="fa fa-triangle-exclamation"></i> Found ${matches.length} potential collision(s):</span>`;
         resultsEl.innerHTML = matches.map(match => `
           <div class="duplicate-card">
-            <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <strong>${escapeHtml(match.title)}</strong>
-              <span class="tiny">score ${match.score}</span>
+            <div class="dup-card-top">
+              <span class="dup-card-title">${escapeHtml(match.title)}</span>
+              <span class="dup-score-pill">Match Score: ${match.score}%</span>
             </div>
-            <div class="tiny" style="margin-top:6px">${escapeHtml(match.kind)} · ${escapeHtml(match.status)} · ${escapeHtml(match.target || '')}</div>
-            <div class="tiny" style="margin-top:6px">${(match.reasons || []).map(escapeHtml).join(', ')}</div>
+            <div class="dup-card-meta">
+              <span class="badge badge-info">${escapeHtml(match.kind)}</span>
+              <span class="badge badge-${escapeHtml(match.status || 'discovered')}">${escapeHtml(match.status || '')}</span>
+              <span><strong>Target:</strong> ${escapeHtml(match.target || 'N/A')}</span>
+            </div>
+            <div style="font-size:11.5px;color:#c0c0e0;margin-top:6px">
+              <strong>Collision Reasons:</strong> ${(match.reasons || []).map(escapeHtml).join(' · ')}
+            </div>
           </div>
         `).join('');
       } catch (err) {
-        statusEl.textContent = 'Check failed.';
+        statusEl.innerHTML = '<span style="color:var(--critical)">Error contacting collision API.</span>';
       }
     });
   }
 
   function escapeHtml(value) {
-    return String(value)
+    return String(value || '')
       .replaceAll('&', '&amp;')
       .replaceAll('<', '&lt;')
       .replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
   }
+
+  // Initial step setup
+  updateStepUI();
 </script>
 {% endblock %}
