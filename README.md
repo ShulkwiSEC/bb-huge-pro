@@ -9,5 +9,12 @@ https://github.com/user-attachments/assets/5df00389-dd43-4966-a333-179cd6c8a90c
 
 |Description|Tutorial|
 | :--- | :--- |
-|Setup & installation `setup.sh` from a clean checkout: prerequisite checks, Python/Node deps, oh-my-opencode-slim install, CLI PATH linking, `.env`/DEV_KEY wizard, platform token prompts, and the self-diagnostic `doctor` check.|assets/videos/setup-and-installation.mp4|
-|Add a program with OpenCode, the recommended is to use opencode inside `programs/`.|assets/videos/add-program-with-opencode.mp4|
+|Setup & installation `setup.sh` from a clean checkout: prerequisite checks, Python/Node deps, oh-my-opencode-slim install, CLI PATH linking, `.env`/DEV_KEY wizard, platform token prompts, and the self-diagnostic `doctor` check.|https://github.com/user-attachments/assets/b12b576f-8bdc-4f8f-91f5-009eb2bd1743|
+|Add a program with OpenCode; the recommended is to use opencode inside `programs/`. also you could dirctly use the portal `ADD PROGRAM`, best practice is to mention the exact program URL and the mcp skill for example| https://github.com/user-attachments/assets/4e2ede57-f93d-4175-b569-31fbfdb6280b|
+
+
+
+
+
+
+
