@@ -1,0 +1,12 @@
+---
+source: sec-88
+source_url: https://github.com/h0tak88r/Sec-88
+source_path: network-sec/buffer-overflow-bof/README.md
+license: unknown (see source repo)
+ingested_at: 2026-11-10
+vuln_class: network-sec
+node_type: kb
+---
+
+# Buffer Overflow (BOF)
+

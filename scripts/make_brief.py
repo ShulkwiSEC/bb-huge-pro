@@ -34,6 +34,10 @@ try:
     import knowledge_recall
 except ImportError:  # the section reports the gap instead of failing the brief
     knowledge_recall = None
+try:
+    import skill_route
+except ImportError:  # skills line is optional; the lane still runs
+    skill_route = None
 
 HEADINGS = [
     "## ROLE",
@@ -214,6 +218,26 @@ def role_line(agent, registry_path):
     return "owns this lane per the contract file (no registry description on disk)"
 
 
+def skill_lines(task):
+    """Skills that cover this lane, chosen mechanically from the task text.
+
+    Prose tells an agent to 'load the right skill' and it skips that; naming the
+    three paths in the brief is the part that actually gets them loaded.
+    """
+    if skill_route is None:
+        return ["- Skills: router unavailable (`scripts/skill_route.py` missing)"]
+    try:
+        hits = skill_route.route(ROOT, task, limit=3)
+    except Exception as exc:  # noqa: BLE001 — routing must never break a dispatch
+        return [f"- Skills: router failed ({exc}) — pick one by hand"]
+    if not hits:
+        return ["- Skills: no skill covers this lane — record a SKILL GAP for bb-skill-master"]
+    first, *rest = hits
+    return [f"- Skill to load first: `{first['path']}` ({first['name']})"] + [
+        f"- Also relevant: `{h['path']}` ({h['name']})" for h in rest
+    ] + ["- Load the skill before the first probe; do not rediscover a documented technique."]
+
+
 def recall_section(args):
     """The RECALLED KNOWLEDGE body. Fail-open, never silently empty."""
     head = ["Retrieved from the vault by `scripts/knowledge_recall.py`; "
@@ -250,7 +274,7 @@ def build_brief(args, ws):
         f"- Agent: `{args.agent}`",
         f"- Read the contract first: `{contract}`{contract_note}",
         f"- Role owns: {role_line(args.agent, '.opencode/oh-my-opencode-slim.json')}",
-    ]
+    ] + skill_lines(args.task)
 
     # 2 MISSION
     mission = [args.task.strip(), ""]
