@@ -1,6 +1,6 @@
 ---
 name: code-documenter
-description: Use when adding docstrings, creating API documentation, or building documentation sites. Invoke for OpenAPI/Swagger specs, JSDoc, doc portals, tutorials, user guides.
+description: "Code Documenter: Use when adding docstrings, creating API documentation, or building documentation sites. Invoke for OpenAPI/Swagger specs, JSDoc, doc portals, tutorials, user guides."
 license: MIT
 metadata:
   author: https://github.com/Jeffallan

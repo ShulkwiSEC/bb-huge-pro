@@ -1,6 +1,6 @@
 ---
 name: access-control
-description: "Complete PortSwigger deep-dive with exact payloads for every lab variant including zero-day techniques"
+description: "Access Control — Complete Deep Dive: Complete PortSwigger deep-dive with exact payloads for every lab variant including zero-day techniques"
 domain: cybersecurity
 subdomain: bug-hunting
 version: "1.0.0"
