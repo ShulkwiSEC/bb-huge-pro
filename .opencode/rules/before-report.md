@@ -1,0 +1,9 @@
+
+Before reporting anything, ask and answer these. If the answer to all of them is no, do not report it but never delete it; keep it in your notes as evidence for later.
+1. Can a real person be harmed? Stealing their account, their session, their private data, doing things as them, or deleting what is theirs. Only counts if you actually did it and captured the proof "an attacker could" is not proof.
+2. Can the platform itself be harmed or misused? Reading data that was never meant to be public, reaching systems or files that should be internal, executing actions that should require permission, or making it crash or stop serving.
+3. If it is a leaked credential: was this credential meant to be shipped to every visitor, or is it a private one that opens doors the public is not allowed through? A credential is only reportable when it unlocks data or actions that a normal visitor cannot touch and you must show what it unlocked, not just that it exists.
+4. If the only thing you can say is "this helps me learn about the target, or helps another attack later" - that is a note, not a report. It stays in your notes forever; you do not lose it, you just do not submit it alone.
+5. If a weakness only matters when combined with something else, report it only after you complete that combination. Until then it is half a finding keep the half, finish the chain, then report the whole.
+6. When in doubt, do not drop it downgrade it. If the impact is real but small, report it at the honest small level. The rule removes noise, not honest small findings.
+7. Rejection here never means the surface is finished. A thing that fails the gate today is often the opening move of the thing that passes tomorrow. Keep hunting the same surface from the new angle.
