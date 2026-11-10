@@ -88,6 +88,7 @@ until the current evaluation/profile and program rules support it.
 | Reusable knowledge | `app/workspace_context/MEMORY.md` (shared, not this harness's own) |
 | Memory-first lookup | `.opencode/rules/memory.md` |
 | Harness improvement feedback | `.opencode/rules/harness-feedback.md` |
+| Before Report or save finding ask and answer these set of questions | `.opencode/rules/before-report.md` |
 
 ### Memory-first lookup
 
