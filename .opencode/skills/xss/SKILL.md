@@ -1,6 +1,6 @@
 ---
 name: xss
-description: "Complete PortSwigger deep-dive with exact payloads for every lab variant including zero-day techniques"
+description: "Cross-Site Scripting (XSS) — Complete Deep Dive: Complete PortSwigger deep-dive with exact payloads for every lab variant including zero-day techniques"
 domain: cybersecurity
 subdomain: bug-hunting
 version: "1.0.0"

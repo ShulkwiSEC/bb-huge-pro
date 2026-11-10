@@ -1,6 +1,6 @@
 ---
 name: asciinema-converter
-description: Convert .cast recordings to .txt for analysis. TRIGGERS - convert cast, cast to txt, strip ANSI, batch convert.
+description: "asciinema-converter: Convert .cast recordings to .txt for analysis. TRIGGERS - convert cast, cast to txt, strip ANSI, batch convert."
 ---
 
 > Source: public skill `terrylica/cc-skills` (`asciinema-converter`), imported locally. Project rules override it: recordings stay local (never `asciinema upload`), and commands for case media go through `.shared/scripts/sudasec-media`. Skip the interactive question steps below: choose sensible defaults and keep replies short.
