@@ -26,6 +26,11 @@ CLASSES = {
          'subdomain', 'asset', 'enumerat', 'scan', 'footprint', 'program-intel',
          'scope', 'attack-surface', 'web2-recon', 'param-fuzz', 'entry-point'],
     ),
+    'checklists': (
+        'Checklists & Coverage Matrices',
+        ['sec-88', 'feature abuse', 'industry checklist', 'bug class coverage',
+         'test matrix', 'coverage matrix', 'pre-hunt plan', 'bug-bounty-checklist'],
+    ),
     'auth': (
         'Authentication & Session',
         ['auth', 'session', 'jwt', 'mfa', 'otp', 'login', 'password', 'token',

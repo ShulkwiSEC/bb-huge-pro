@@ -68,6 +68,31 @@ graphify query "<question>" --graph graphify-out/graph.json
 
 # Technologies Index
 
+## android-static
+
+- [[technologies/android-static/apk-analysis-everand|Android static-analysis notes (Everand pass, reusable)]]
+
+## builder-io
+
+- [[technologies/builder-io/fingerprints|Builder.io CMS integration — security patterns (public key + drafts)]]
+
+## cognito
+
+- [[technologies/cognito/dead-ends|Cognito — Dead Ends]]
+- [[technologies/cognito/effective-techniques|Cognito — Effective Techniques]]
+
+## fastly-varnish
+
+- [[technologies/fastly-varnish/defensive-behaviors|Fastly + Varnish + Envoy defensive behaviors (observed on Everand/www.everand.com, 2026-11-01)]]
+
+## fusionauth
+
+- [[technologies/fusionauth/dead-ends|Dead Ends]]
+
+## unbounce
+
+- [[technologies/unbounce/fingerprints|Unbounce dangling-subdomain takeover — fingerprint + claim wall]]
+
 ## zimbra
 
 - [[technologies/zimbra/dead-ends|Zimbra Dead Ends]]
@@ -166,5 +191,6 @@ graphify query "<question>" --graph graphify-out/graph.json
 - [[kb/allaboutbugbounty/INDEX|allaboutbugbounty (knowledge base)]] — 52 notes; https://github.com/daffainfo/AllAboutBugBounty @ 0a16c9d981a2 (license: unknown (see source repo); ingested 2026-09-15)
 - [[kb/howtohunt/INDEX|howtohunt (knowledge base)]] — 92 notes; https://github.com/KathanP19/HowToHunt @ 4c8c23fce6c7 (license: GNU GENERAL PUBLIC LICENSE; ingested 2026-09-15)
 - [[kb/payloadsallthethings/INDEX|payloadsallthethings (knowledge base)]] — 207 notes; https://github.com/swisskyrepo/PayloadsAllTheThings @ 3ac27901c711 (license: MIT License; ingested 2026-09-15)
+- [[kb/sec-88/INDEX|sec-88 (knowledge base)]] — 305 notes; https://github.com/h0tak88r/Sec-88 @ 62517e99c6e0 (license: unknown (see source repo); ingested 2026-11-10)
 
 ---

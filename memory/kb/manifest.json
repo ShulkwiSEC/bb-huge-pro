@@ -25,5 +25,14 @@
     "name": "payloadsallthethings",
     "ref": "",
     "url": "https://github.com/swisskyrepo/PayloadsAllTheThings"
+  },
+  "sec-88": {
+    "commit": "62517e99c6e01fe343ddae36ee1b7e09eb04e888",
+    "file_count": 305,
+    "ingested_at": "2026-11-10",
+    "license": "unknown (see source repo)",
+    "name": "sec-88",
+    "ref": "",
+    "url": "https://github.com/h0tak88r/Sec-88"
   }
 }
