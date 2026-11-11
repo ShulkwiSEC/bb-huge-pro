@@ -6,13 +6,15 @@ subdomain: bug-hunting
 category: Web Vulnerabilities
 difficulty: intermediate
 estimated_time: "2-3 hours"
-mitre_attack: tactics: [TA0001, TA0005] techniques: [T1189, T1059.007]
-platforms: [web]
-tags: [xss, dom, javascript, web-security, bug-hunting, client-side]
-tools: [browser-dev-tools, burp-suite, dom-invader]
-version: "1.0"
-author: CyberSkills-Elite
-license: Apache-2.0
+mitre_attack:
+  tactics: [TA0001, TA0005]
+  techniques: [T1189, T1059.007]
+  platforms: [web]
+  tags: [xss, dom, javascript, web-security, bug-hunting, client-side]
+  tools: [browser-dev-tools, burp-suite, dom-invader]
+  version: "1.0"
+  author: CyberSkills-Elite
+  license: Apache-2.0
 ---
 
 # DOM-Based XSS

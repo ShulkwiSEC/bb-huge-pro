@@ -1,7 +1,9 @@
 ---
 description: Use when fuzzing APIs — REST/GraphQL API security testing, parameter fuzzing, mass assignment, excessive data exposure, broken function-level authorization, or API IDOR.
 name: api-fuzzing-bug-bounty
-metadata: author: zebbern version: "1.1"
+metadata:
+  author: zebbern
+  version: "1.1"
 ---
 
 # API Fuzzing for Bug Bounty

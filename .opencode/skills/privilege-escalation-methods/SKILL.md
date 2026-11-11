@@ -1,7 +1,9 @@
 ---
 description: Use when escalating privileges on Linux/Windows — sudo misconfigs, SUID/SGID abuse, PATH hijacking, writable cron jobs, service configs, or kernel exploits.
 name: privilege-escalation-methods
-metadata: author: zebbern version: "1.1"
+metadata:
+  author: zebbern
+  version: "1.1"
 ---
 
 # Privilege Escalation Methods

@@ -1,7 +1,9 @@
 ---
 description: Use when pentesting cloud environments — AWS/Azure/GCP privilege escalation, IAM misconfigurations, metadata service abuse, S3 bucket exposure, or cloud lateral movement.
 name: cloud-penetration-testing
-metadata: author: zebbern version: "1.1"
+metadata:
+  author: zebbern
+  version: "1.1"
 ---
 
 # Cloud Penetration Testing

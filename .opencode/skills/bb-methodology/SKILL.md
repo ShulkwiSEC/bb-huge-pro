@@ -1,7 +1,7 @@
 ---
 name: bb-methodology
 description: >
-  Use at the START of any bug bounty hunting session, when switching targets,
+  Bug bounty methodology — use at the START of any bug bounty hunting session, when switching targets,
   or when feeling lost about what to do next. Master orchestrator that combines
   the 5-phase non-linear hunting workflow with the critical thinking framework.
   Routes to all other skills based on current hunting phase. Also use when asking

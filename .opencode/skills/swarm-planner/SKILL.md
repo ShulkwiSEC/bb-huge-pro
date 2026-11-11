@@ -1,7 +1,7 @@
 ---
 name: swarm-planner
 description: >
-  [EXPLICIT INVOCATION ONLY] Creates dependency-aware implementation plans optimized for parallel
+  Swarm planner — [EXPLICIT INVOCATION ONLY] creates dependency-aware implementation plans optimized for parallel
   multi-agent execution.
 metadata:
   invocation: explicit-only
