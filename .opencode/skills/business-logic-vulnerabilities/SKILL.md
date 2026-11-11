@@ -61,6 +61,34 @@ Real "half-price recharge" bug: input `¥0.019` to top-up. The pay gateway charg
 3. Withdraw using currency A at new rate → profit from rate difference
 ```
 
+### Re-Pricing vs Echo — the discriminating test
+Do this **first** on any priced flow. Everything else in this section is guessing
+until you know whether the server re-solves the money or stores what you sent.
+
+```
+Baseline:  POST /checkout {qty:1, price:100}  -> total 100   (honest control)
+Tampered:  POST /checkout {qty:1, price:1}    -> total ?     (one field only)
+```
+
+| Tampered response | Meaning | Verdict |
+|---|---|---|
+| total stays 100, line corrected/recomputed | server re-prices from its own source | **dead** — not a price-trust bug, stop |
+| total becomes 1, and the 201/GET body persists 1 | server echoes client value | **live** — price trust, escalate |
+| total stays 100, tampered field silently dropped | field not in the state model | no signal — wrong field, find the real one |
+| honest control total *also* moves | you are measuring an authoritative-by-design field | **no signal** — fix the control, not the payload |
+
+Three rules that make or break this test:
+
+- **The flat honest control is the signal.** If your unmodified request already
+  re-prices, you have proved nothing about tampering — you have proved the field
+  is used *as input to a formula*.
+- **Test at the last write before payment, not the first.** Re-pricing at
+  session/quote creation says nothing about the booking-commit endpoint; many
+  stacks re-price the quote and then trust the stored quote at commit.
+- **Read it back.** The tampered total must survive into a persisted record you
+  can GET (booking, order, invoice) — a tampered number that only lives in the
+  response body is a render bug, not a money bug.
+
 ### Free Upgrade via Promo Stacking
 Test combining discount codes, referral credits, welcome bonuses:
 ```

@@ -47,6 +47,26 @@ Treat information disclosure as an audience mismatch: data intended for one user
 
 Strong evidence shows sensitive data exposed to an unintended audience. Rule out intentionally public data, self-owned objects, harmless IDs with no chaining value, and data already visible through the same role.
 
+### Token-in-URL leaks: prove what the *consumer* saw, not what you requested
+
+A sensitive value in a URL is only a leak if it reaches a party that records it.
+The redirect chain is where this gets decided, and it usually decides against you:
+
+- **Trace the redirects before concluding.** An edge `307`/`302` frequently strips
+  the sensitive query param into a `Set-Cookie` and then loads the clean URL. Every
+  downstream beacon, `Referer`, and third-party script on that page then carries the
+  *clean* URL. The credential was never in the referrer — the edge removed it.
+- **Capture the beacon, do not infer it.** Read the actual outbound analytics/ad
+  requests (`GA4 collect` `dl=`, ad-network `url=`/`p=` params, pixel payloads) in a
+  proxy or devtools network log. "The URL contained a token" and "the beacon
+  contained a token" are different claims with different severities.
+- **Run the counterfactual.** Replay the param yourself against the API it protects
+  and show what it returns (email, phone, itinerary). This converts a theoretical
+  referrer leak into a proved one-or-zero, and it is the artifact a triager needs.
+- If the beacon is clean **and** the counterfactual proves the token is live but
+  never exposed, the finding is **negative** — record the counterfactual anyway,
+  because it is the evidence that kills the next researcher's duplicate.
+
 ## References
 
 Read `references/advanced-methodology.md` only when the task needs deeper field classification, debug leak review, cache/deeplink review, API overexposure checks, confirmation, impact ranking, or remediation guidance.
