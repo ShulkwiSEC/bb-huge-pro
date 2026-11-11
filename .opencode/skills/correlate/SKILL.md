@@ -1,6 +1,6 @@
 ---
 name: correlate
-description: "Run the finding correlation engine to discover attack chains from individual findings."
+description: "Correlate findings — run the correlation engine to discover attack chains from individual findings."
 disable-model-invocation: false
 ---
 Find attack chains by correlating all known findings.

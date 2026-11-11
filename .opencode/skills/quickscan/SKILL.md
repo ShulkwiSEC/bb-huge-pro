@@ -1,6 +1,6 @@
 ---
 name: quickscan
-description: "Run a quick security scan on a target. Consults the Brain first, validates scope, runs passive recon + vuln scan in parallel."
+description: "Quickscan — run a quick security scan on a target. Consults the Brain first, validates scope, runs passive recon + vuln scan in parallel."
 disable-model-invocation: false
 ---
 

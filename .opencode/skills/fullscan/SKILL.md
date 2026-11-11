@@ -1,6 +1,6 @@
 ---
 name: fullscan
-description: "Full security assessment with brain coordination. Multi-phase, skips known-exhausted areas, builds on prior knowledge."
+description: "Fullscan — full security assessment with brain coordination. Multi-phase, skips known-exhausted areas, builds on prior knowledge."
 disable-model-invocation: false
 ---
 

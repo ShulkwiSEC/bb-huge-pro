@@ -3,7 +3,12 @@ description: Use when testing path traversal — ../ bypass variants, URL-encode
 name: path-traversal
 license: MIT
 compatibility: Designed for opencode Code. Requires Burp Suite, DotDotPwn, or WFuzz.
-metadata: category: web version: "0.1" source: https://owasp.org/www-project-web-security-testing-guide/stable/ source_types: framework wstg: WSTG-ATHZ-01
+metadata:
+  category: web
+  version: "0.1"
+  source: https://owasp.org/www-project-web-security-testing-guide/stable/
+  source_types: framework
+  wstg: WSTG-ATHZ-01
 ---
 
 # Path Traversal and File Inclusion
