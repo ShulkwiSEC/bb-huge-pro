@@ -293,6 +293,28 @@ fetch("https://target.example/vulnerable", {
 
 ---
 
+### 8a. RESPONSE ATTRIBUTION — did the edge or the origin reject me?
+
+Every negative in this skill is only valid if you know *which hop* answered. An
+edge-generated `400` means the origin never parsed your payload — that is a
+"not tested", not a "not vulnerable".
+
+| Signal | Reads as |
+|---|---|
+| no `Via:` / no `X-Cache` / no `Age:` on an error you expect the origin to emit | edge-generated |
+| single `X-Served-By` (origin normally adds its own; two = both hops touched it) | edge terminated; origin not reached |
+| error body in the CDN's house style (`unknown domain`, `<html>` from the CDN, `requested URL was rejected`) | edge-generated |
+| `Age:` present, or `X-Cache: MISS` + a `Via:` chain | traversed the cache layer |
+| status identical across 4+ distinct connections with one status line each, no unsolicited bytes | request was rejected before body consumption |
+
+The decisive follow-up is a **body-reading POST**: if a malformed-framing request
+against a route that genuinely parses its body returns instantaneously with a
+"body required / invalid JSON" style error, the parser used the *other* framing
+header than the one you set. That single test settles CL-vs-TE preference and
+proves the two hops agree or disagree — cheaper and more conclusive than timing.
+
+---
+
 ### Advanced Reference
 
 Also load [H2_SMUGGLING_VARIANTS.md](./H2_SMUGGLING_VARIANTS.md) when you need:

@@ -136,6 +136,13 @@ Apply to every field representing a quantity, amount, price, score, count, rate,
 - Inject a `rate` or `exchange_rate` field via mass assignment (cross-reference `/param-fuzz` Phase 5)
 - Send `from_currency == to_currency`: zero-fee conversion?
 
+**1g — Re-price or echo (run this before 1a–1f)**
+Send one tampered value with an honest control alongside it. If the returned/persisted
+total is re-solved by the server, every manipulation below is dead — say so and move on
+rather than iterating payloads. If the total follows your input, the field is trusted and
+1a–1f become worth running. Full discrimination table:
+[`business-logic-vulnerabilities`](../business-logic-vulnerabilities/SKILL.md) §1 "Re-Pricing vs Echo".
+
 **Finding criteria**:
 - Operation succeeds with negative value and modifies a counter/balance/score → **Critical**
 - Stated limit not enforced server-side → **High**

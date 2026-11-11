@@ -10,7 +10,9 @@ description: |
   IDs, or mass assignment are confirmed.
 argument-hint: <target-url> [endpoints=<comma-list>] [depth=quick|standard|thorough]
 user-invocable: true
----## Reasoning Protocol (mandatory)
+---
+
+## Reasoning Protocol (mandatory)
 
 Before applying this methodology: (1) State what you believe about the target and
 why — list 2-3 assumptions. (2) Consider 2-3 approaches and pick one with rationale.
@@ -96,6 +98,26 @@ If depth is not specified, ask:
 1. `report(action="dashboard", data={"port": 7777})`
 2. Load endpoint inventory from coverage matrix (`session(action="status")`), or spider if none exists
 3. `report(action="note", ...)` with: total endpoints, which require auth, which params are numeric/boolean/array, which endpoints mutate state (POST/PUT/PATCH/DELETE)
+
+---
+
+## Interception sanity check (run before you believe any tampered response)
+
+A rewritten body that fails to parse identically **is not a finding** — most of the
+time it is your interception layer, not the target, that corrupted the request.
+
+- **Identical error byte offset across different bodies** = tool artifact. If two
+  different payloads both produce `Unexpected token } in JSON at position 421`,
+  the server never saw either body; something re-serialised it locally.
+- **`route.continue({postData})` / CDP `continueRequest` cannot rewrite a body the
+  page generated from a Service Worker** (or an SW-mediated `fetch`). The override
+  is silently dropped and the original body goes out. Confirm by capturing the
+  bytes on the wire (proxy, not devtools) before concluding the app rejected you.
+- **Verify the shape you sent matches the shape that arrived**: length, content
+  type, and one canary field that would change a response if it were parsed.
+- When a tamper lane is inconclusive, re-run the identical payload through a plain
+  `curl` with the same headers before recording a negative. A lane that dies on
+  tooling artifacts should be recorded as **not tested**, never as **falsified**.
 
 ---
 
