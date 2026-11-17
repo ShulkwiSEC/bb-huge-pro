@@ -84,6 +84,22 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
                     app.logger.warning("Pipeline portal sync deferred after SQLite contention job=%s", job_id)
             if event == "materialize" and stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
                 write_agent_mirror(program, path, stage)
+            if event == "materialize" and stage in {"liveness", "cve_match", "cve_verify", "port_scan"}:
+                try:
+                    refresh_dossier()
+                except Exception:  # the dossier is a derived view; never fail a run over it
+                    app.logger.exception("dossier refresh failed job=%s", job_id)
+
+        def refresh_dossier():
+            from app.utils import notify_event_async
+            from app.workspaces import ensure_program_workspace
+
+            from .recon import dossier
+
+            changes = dossier.write(ensure_program_workspace(program))
+            summary = "; ".join(f"{key}: {len(value)}" for key, value in changes.items() if value)
+            if summary:
+                notify_event_async("recon.changes", {"title": f"Recon changes · {program.name}", "message": summary, "program": program.name})
 
         try:
             selected_tool = load_state(path).get("selected_tool")

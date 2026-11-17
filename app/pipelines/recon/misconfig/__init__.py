@@ -18,7 +18,7 @@ TOOLS = ("nuclei",)
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
     live_path = run_dir / OUTPUT_FILES["liveness"]
     live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if live_path.exists() else []
-    rows = [row for row in live if isinstance(row, dict) and snapshot_guard.allows(row.get("identifier", ""))]
+    rows = [row for row in live if isinstance(row, dict) and row.get("live", True) and snapshot_guard.allows(row.get("identifier", ""))]
     if not rows:
         rows = [{"identifier": state["target"]}]
     relative = "inputs/misconfig_scan.jsonl"

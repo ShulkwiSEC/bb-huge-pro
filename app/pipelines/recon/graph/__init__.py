@@ -22,8 +22,13 @@ STAGE_LABELS = {
 }
 
 
-def _counts(state: dict) -> dict:
-    return {label: state["stages"][stage]["count"] for stage, label in STAGE_LABELS.items()}
+def _counts(state: dict, run_dir: Path | None = None) -> dict:
+    counts = {label: state["stages"][stage]["count"] for stage, label in STAGE_LABELS.items() if stage in state["stages"]}
+    path = run_dir / "liveness.jsonl" if run_dir else None
+    if path and path.is_file():  # liveness.jsonl also holds the dead/unresolved rows
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        counts["live_hosts"] = sum(1 for row in rows if row.get("live", True))
+    return counts
 
 
 def _technologies(run_dir: Path) -> list[str]:
@@ -48,7 +53,7 @@ def write_run_summary(vault_root: str | Path, program_slug: str, state_path: str
     notes_dir.mkdir(parents=True, exist_ok=True)
     note_path = notes_dir / f"{state['run_id']}-summary.md"
 
-    counts = _counts(state)
+    counts = _counts(state, run_dir)
     technologies = _technologies(run_dir)
     stages_completed = [name for name, detail in state["stages"].items() if detail["status"] == "completed"]
 
@@ -72,8 +77,8 @@ def write_run_summary(vault_root: str | Path, program_slug: str, state_path: str
     lines.append("")
     lines.append(
         f"{counts['subdomains']} subdomains, {counts['live_hosts']} live hosts, {counts['urls']} URLs, "
-        f"{counts['js_secret_candidates']} unverified JS secret candidates, "
-        f"{counts['nuclei_findings']} nuclei leads (single pass, none yet manually verified)."
+        f"{counts['js_secret_candidates']} unverified JS secret candidates"
+        + (f", {counts['nuclei_findings']} nuclei leads (single pass, none yet manually verified)." if "nuclei_findings" in counts else ".")
     )
     if technologies:
         lines.append("")
@@ -81,7 +86,7 @@ def write_run_summary(vault_root: str | Path, program_slug: str, state_path: str
     lines.append("")
     lines.append(
         f"Raw artifacts: `programs/{program_slug}/{run_dir.parent.name}/{state['run_id']}/` "
-        "(discovery.jsonl, liveness.jsonl, urls.jsonl, js-findings.jsonl, misconfig.jsonl)."
+        "(discovery.jsonl, liveness.jsonl, ports.jsonl, urls.jsonl, js-findings.jsonl, misconfig.jsonl when run)."
     )
     note_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return note_path

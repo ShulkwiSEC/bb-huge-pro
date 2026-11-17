@@ -160,7 +160,7 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
     from ..pipelines.checkpoint import STAGE_TOOLS, stage_display_status
     from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
     phase_labels = {
-        "discovery": "Passive Recon", "liveness": "Active Discovery",
+        "discovery": "Passive Recon", "liveness": "Active Discovery", "cve_match": "CVE Match", "cve_verify": "CVE Verify", "port_scan": "Port Scan",
         "historical_urls": "URL Collection", "js_secret_mining": "JS Analysis",
         "misconfig_scan": "Misconfiguration",
     }
@@ -187,7 +187,8 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
     tool_rows = []
     for stage_name, tools in RUNNABLE_TOOLS.items():
         for tool in tools:
-            runs = list(tool_runs.get(tool, {}).values())
+            # two stages can share a tool (nuclei): keep only the runs that were of THIS stage
+            runs = [(job, state) for job, state in tool_runs.get(tool, {}).values() if stage_name in state["stages"]]
             statuses = ["failed" if job.status == "failed" else "skipped" if state["stages"][stage_name]["status"] == "skipped" else state["status"] for job, state in runs]
             if any(status in {"pending", "running"} for status in statuses):
                 status = "running"
@@ -239,7 +240,8 @@ def detail(pid):
         for row in recon:
             grouped.setdefault(row.category, []).append(row)
         return fragment_response("programs/tabs/_program_data_tabs.html", program=program, assets=assets,
-            endpoints=[endpoint for asset in assets for endpoint in asset.endpoints], recon_grouped=grouped)
+            endpoints=[endpoint for asset in assets for endpoint in asset.endpoints], recon_grouped=grouped,
+            cves_by_host=_cves_by_host(program))
     if fragment == "program-knowledge":
         # Same context as the full-page render: the lesson form refreshes this
         # panel in place after it saves.
@@ -357,6 +359,7 @@ def detail(pid):
         program=program,
         findings=findings,
         assets=assets,
+        cves_by_host=_cves_by_host(program),
         observations=observations,
         hypotheses=hypotheses,
         artifacts=artifacts,
@@ -692,7 +695,7 @@ def start_pipeline(pid):
             raise ValueError("invalid workflow type")
         workflow = None
         if definitions:
-            from ..pipelines.checkpoint import STAGES
+            from ..pipelines.checkpoint import DEFAULT_STAGES as STAGES
             checkpoints = []
             for definition in definitions.split(","):
                 phase, separator, name = definition.strip().partition(":")
@@ -1324,6 +1327,32 @@ def delete_artifact(artifact_id):
     db.session.commit()
     flash("Artifact deleted.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#artifacts")
+
+
+def _cves_by_host(program):
+    """{host: [cve, ...]} from the generated dossier (candidates; `verified` set once nuclei confirmed)."""
+    from ..workspaces import ensure_program_workspace
+    path = ensure_program_workspace(program) / "recon" / "dossier.json"
+    try:
+        return {entry["host"]: entry.get("cves", []) for entry in json.loads(path.read_text(encoding="utf-8")) if entry.get("cves")}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+# ── Assets: screenshots ─────────────────────────────────────────────────────
+
+@programs_bp.get("/programs/<int:pid>/screenshots/<path:rel>")
+@login_required
+def asset_screenshot(pid, rel):
+    """Serve a pipeline screenshot; only PNGs under pipelines/<run>/httpx/screenshot/ of this program."""
+    from flask import send_from_directory
+    from ..workspaces import ensure_program_workspace
+
+    program = Program.query.get_or_404(pid)
+    parts = Path(rel).parts
+    if len(parts) < 5 or parts[0] != "pipelines" or parts[2:4] != ("httpx", "screenshot") or not rel.endswith(".png"):
+        abort(404)
+    return send_from_directory(ensure_program_workspace(program), rel, max_age=3600)
 
 
 # ── Assets: Add ─────────────────────────────────────────────────────────────

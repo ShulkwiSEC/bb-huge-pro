@@ -17,7 +17,7 @@ def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, 
     target = state["target"]
     live_path = run_dir / OUTPUT_FILES["liveness"]
     live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if live_path.exists() else []
-    rows = [row for row in live if isinstance(row, dict) and snapshot_guard.allows(row.get("identifier", ""))]
+    rows = [row for row in live if isinstance(row, dict) and row.get("live", True) and snapshot_guard.allows(row.get("identifier", ""))]
     if state.get("selected_tool") == "katana" and not rows:
         rows = [{"identifier": target}]
     relative = "inputs/historical_urls.jsonl"

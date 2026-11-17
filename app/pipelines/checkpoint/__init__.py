@@ -3,6 +3,8 @@
 from .state import (
     ACTIVE_RUN_STATES,
     DEFAULT_CHUNKS,
+    DEFAULT_STAGES,
+    LEGACY_STAGES,
     MAX_ATTEMPTS,
     OUTPUT_FILES,
     SCHEMA_VERSION,
@@ -34,6 +36,8 @@ from .executor import STAGE_EXECUTE, STAGE_TOOLS, SystemExecutor, execute_run
 __all__ = [
     "ACTIVE_RUN_STATES",
     "DEFAULT_CHUNKS",
+    "DEFAULT_STAGES",
+    "LEGACY_STAGES",
     "MAX_ATTEMPTS",
     "OUTPUT_FILES",
     "SCHEMA_VERSION",

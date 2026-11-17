@@ -10,6 +10,37 @@
 </tr>
 {%- endmacro %}
 
+{% macro _subdomain_row(a) -%}
+{% set pr = a.probe %}
+{% set shot = pr.get('screenshot') %}
+<tr>
+  <td class="shot-cell">
+    {% if shot %}
+      <a class="shot" href="{{ url_for('programs.asset_screenshot', pid=a.program_id, rel=shot) }}" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <img loading="lazy" decoding="async" alt="Screenshot of {{ a.identifier }}" src="{{ url_for('programs.asset_screenshot', pid=a.program_id, rel=shot) }}">
+      </a>
+    {% else %}
+      <span class="shot shot-empty">{% if a.live is sameas false %}offline{% else %}no preview{% endif %}</span>
+    {% endif %}
+  </td>
+  <td class="truncate-value" title="{{ a.identifier }}">
+    {{ a.identifier }}
+    {% if pr.get('title') %}<div class="mono-tiny truncate-value" title="{{ pr.title }}">{{ pr.title }}</div>{% endif %}
+  </td>
+  <td>
+    {% if a.live and a.last_status_code %}<span class="probe-badge probe-live">live · {{ a.last_status_code }}</span>
+    {% elif a.live %}<span class="probe-badge probe-live">live</span>
+    {% elif a.live is sameas false %}<span class="probe-badge probe-down">{{ 'no DNS' if pr.get('resolved') is sameas false else 'no HTTP' }}</span>
+    {% else %}<span class="probe-badge">unknown</span>{% endif %}
+  </td>
+  <td>
+    {% if pr.get('server') %}<div class="mono-tiny">{{ pr.server }}</div>{% endif %}
+    {% for t in a.technologies[:3] %}<span class="probe-chip">{{ t }}</span>{% endfor %}
+  </td>
+  <td>{% set host_cves = (cves_by_host or {}).get(a.identifier, []) %}{% for c in host_cves[:3] %}<a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener" title="{{ c.product }} {{ c.version }} · CVSS {{ c.score }}{{ ' · confirmed by nuclei' if c.verified else (' · not confirmed' if c.verified is sameas false else ' · version match, unverified') }}">{{ c.cve }}{{ ' ✓' if c.verified }}</a>{% endfor %}{% for f in pr.get('flags', []) %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% else %}{% if not host_cves %}<span class="mono-tiny">—</span>{% endif %}{% endfor %}</td>
+</tr>
+{%- endmacro %}
+
 {% macro _endpoint_row(e) -%}
 <tr>
   <td>{{ e.method }}</td>
@@ -45,7 +76,11 @@
     {% for kind, rows in asset_groups %}
       <div class="surface-group">
         <h3>{{ kind.replace('_',' ')|title }}</h3>
-        {{ category_table(['Identifier','Environment','Status'], rows, _asset_row, 'No ' ~ kind ~ ' assets recorded.') }}
+        {% if kind == 'subdomain' %}
+          {{ category_table(['Preview','Host','Status','Server / Tech','Flags'], rows, _subdomain_row, 'No subdomain assets recorded.') }}
+        {% else %}
+          {{ category_table(['Identifier','Environment','Status'], rows, _asset_row, 'No ' ~ kind ~ ' assets recorded.') }}
+        {% endif %}
       </div>
     {% else %}
       <div class="muted-box">No assets recorded yet.</div>

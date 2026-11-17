@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
-from ..recon import discovery, historical, js_miner, liveness, misconfig
+from ..recon import cve_match, cve_verify, discovery, historical, js_miner, liveness, misconfig, ports
+from .policy import stage_verdict
 from .state import (
     OUTPUT_FILES,
     STAGES,
@@ -45,6 +46,9 @@ from .state import (
 STAGE_BUILDERS = {
     "discovery": discovery.build_input,
     "liveness": liveness.build_input,
+    "cve_match": cve_match.build_input,
+    "cve_verify": cve_verify.build_input,
+    "port_scan": ports.build_input,
     "historical_urls": historical.build_input,
     "js_secret_mining": js_miner.build_input,
     "misconfig_scan": misconfig.build_input,
@@ -52,6 +56,9 @@ STAGE_BUILDERS = {
 STAGE_EXECUTE = {
     "discovery": discovery.execute,
     "liveness": liveness.execute,
+    "cve_match": cve_match.execute,
+    "cve_verify": cve_verify.execute,
+    "port_scan": ports.execute,
     "historical_urls": historical.execute,
     "js_secret_mining": js_miner.execute,
     "misconfig_scan": misconfig.execute,
@@ -59,6 +66,9 @@ STAGE_EXECUTE = {
 STAGE_TOOLS = {
     "discovery": discovery.TOOLS,
     "liveness": liveness.TOOLS,
+    "cve_match": cve_match.TOOLS,
+    "cve_verify": cve_verify.TOOLS,
+    "port_scan": ports.TOOLS,
     "historical_urls": historical.TOOLS,
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
@@ -118,6 +128,12 @@ def _natural_key(stage: str, row: dict | str):
         return row.get("category"), row.get("value")
     if stage == "liveness":
         return row.get("identifier")
+    if stage == "port_scan":
+        return row.get("identifier"), row.get("port")
+    if stage == "cve_match":
+        return row.get("identifier"), row.get("product"), row.get("cve")
+    if stage == "cve_verify":
+        return row.get("identifier"), row.get("cve")
     if stage == "historical_urls":
         return row.get("identifier"), row.get("path"), row.get("protocol")
     if stage == "js_secret_mining":
@@ -200,6 +216,29 @@ def _stage_input(state_path: Path, stage: str, snapshot_guard: ScopeGuard) -> tu
     relative, rows, units = STAGE_BUILDERS[stage](state, run_dir, snapshot_guard)
     _write_snapshot(run_dir / relative, rows)
     return relative, rows, units
+
+
+def _apply_policy(state_path: Path, stage: str) -> bool:
+    """Gate active stages on the program rules. Returns False when the stage was skipped."""
+    verdict = stage_verdict(state_path, stage)
+    if verdict is None:
+        return True
+    denied = verdict["verdict"] == "DENY"
+    if denied:
+        run_dir = _run_dir(state_path)
+        _write_snapshot(run_dir / OUTPUT_FILES[stage], [])
+
+    def update(current):
+        if denied:
+            detail = current["stages"][stage]
+            detail["status"] = "skipped"
+            detail["errors"] = [{"warning": f"Skipped by program policy: {verdict['reason']}", "quote": verdict.get("deciding_quote")}]
+            _event(current, stage, "skipped", f"Program policy DENY for {verdict['tool']}")
+        else:
+            current.setdefault("policy", {})[stage] = {"rate": verdict.get("rate_ceiling"), "quote": verdict.get("deciding_quote")}
+
+    mutate_state(state_path, update)
+    return not denied
 
 
 def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, executor) -> dict:
@@ -443,6 +482,8 @@ def execute_run(
                 raise PipelineError(f"no executor registered for stage {stage}")
             if stage_state["status"] == "blocked_drift" and not drift_override:
                 return _aggregate(state_path)
+            if stage_state["status"] == "pending" and isinstance(executor, SystemExecutor) and not _apply_policy(state_path, stage):
+                continue
             if stage_state["status"] == "pending":
                 _initialize_stage(state_path, stage, snapshot_guard, executor)
             elif not _check_drift(state_path, stage, executor, override=drift_override):

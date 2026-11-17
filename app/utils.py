@@ -467,6 +467,7 @@ def _event_color(event: str) -> int:
         "finding.status_changed":0xff9a3c,
         "finding.updated":       0x58a6ff,
         "recon.added":           0x6bbcff,
+        "recon.changes":         0x2ecc71,
         "inbox.created":         0xffc942,
         "test":                  0x888888,
     }

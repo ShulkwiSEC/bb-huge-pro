@@ -1882,6 +1882,15 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_get_recon_dossier",
+        "description": "Compact per-host recon dossier (live/status/server/tech/IP/CDN/open ports/flags/screenshot). Read this before probing hosts yourself.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}, "live": {"type": "boolean"}, "flag": {"type": "string", "description": "flag prefix, e.g. takeover-candidate"}},
+        },
+    },
+    {
         "name": "bb_resume_pipeline",
         "description": "Resume an interrupted pipeline from its last committed work unit.",
         "inputSchema": {
@@ -2616,6 +2625,13 @@ def dispatch(name: str, args: dict) -> Any:
     elif name == "bb_start_pipeline":
         pid = args.pop("program_id")
         return api_post(f"/programs/{pid}/pipelines/start", args)
+
+    elif name == "bb_get_recon_dossier":
+        params = {"live": "1"} if args.get("live") else {}
+        if args.get("flag"):
+            params["flag"] = args["flag"]
+        from urllib.parse import urlencode
+        return api_get(f"/programs/{args['program_id']}/recon/dossier" + (f"?{urlencode(params)}" if params else ""))
 
     elif name == "bb_resume_pipeline":
         pid = args.pop("program_id")
