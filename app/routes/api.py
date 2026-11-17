@@ -1890,6 +1890,22 @@ def _start_pipeline_thread(job, state_path):
     threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
 
 
+@api_bp.get("/programs/<int:pid>/recon/dossier")
+@api_key_required
+def recon_dossier(pid):
+    """Compact per-host recon record (live, server, tech, IP/CDN, ports, flags, screenshot)."""
+    from ..pipelines.recon import dossier
+    from ..workspaces import ensure_program_workspace
+
+    program = Program.query.get_or_404(pid)
+    rows = dossier.build(ensure_program_workspace(program))
+    if request.args.get("live") in {"1", "true"}:
+        rows = [row for row in rows if row["live"]]
+    if flag := request.args.get("flag"):
+        rows = [row for row in rows if any(item.startswith(flag) for item in row["flags"])]
+    return jsonify({"count": len(rows), "hosts": rows})
+
+
 @api_bp.post("/programs/<int:pid>/recon/pipeline/start")
 @api_bp.post("/programs/<int:pid>/pipelines/start")
 @api_key_required
@@ -3058,6 +3074,14 @@ def _import_assets(program_id, assets_data):
                 if asset.technologies_json != serialized:
                     asset.technologies_json = serialized
                     changed = True
+            if asset_data.get("probe"):
+                probe = json.dumps(asset_data["probe"], sort_keys=True, separators=(",", ":"))
+                if asset.probe_json != probe:
+                    asset.probe_json = probe
+                    changed = True
+            if asset_data.get("live") and asset.first_live_at is None:
+                asset.first_live_at = _parse_datetime(asset_data.get("last_seen_at") or asset_data.get("checked_at")) or datetime.utcnow()
+                changed = True
             if changed:
                 _touch(asset)
                 updated += 1
@@ -3077,6 +3101,8 @@ def _import_assets(program_id, assets_data):
             last_title=asset_data.get("title"),
             technologies_json=json.dumps(sorted(set(asset_data.get("technologies") or asset_data.get("tech") or []))),
             last_seen_at=_parse_datetime(asset_data.get("last_seen_at") or asset_data.get("checked_at")),
+            probe_json=json.dumps(asset_data.get("probe") or {}, sort_keys=True, separators=(",", ":")),
+            first_live_at=(_parse_datetime(asset_data.get("last_seen_at") or asset_data.get("checked_at")) or datetime.utcnow()) if asset_data.get("live") else None,
         )
         db.session.add(asset)
         created.append(asset)

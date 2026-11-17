@@ -7,6 +7,8 @@ from collections import Counter
 from pathlib import Path
 
 from app.pipelines.checkpoint import (
+    DEFAULT_STAGES,
+    LEGACY_STAGES,
     STAGES,
     SimulatedInterruption,
     UnitFailure,
@@ -53,9 +55,17 @@ class FakeExecutor:
         if stage == "liveness":
             return UnitResult([
                 {"identifier": str(item), "url": f"https://{item}", "status_code": 200,
-                 "title": "Local", "tech": ["nginx"], "kind": "subdomain", "checked_at": now}
+                 "title": "Local", "tech": ["nginx"], "server": "nginx/1.18.0", "kind": "subdomain", "checked_at": now,
+                 "live": True, "resolved": True, "ips": ["192.0.2.1"], "flags": []}
                 for item in items
             ])
+        if stage == "cve_match":
+            return UnitResult([{"identifier": item["identifier"], "url": item["url"], "product": "nginx", "version": "1.18.0", "cve": "CVE-2021-23017", "score": 7.7,
+                                "severity": "HIGH", "template": "/fake/CVE-2021-23017.yaml", "checked_at": now} for item in items])
+        if stage == "cve_verify":
+            return UnitResult([{"identifier": item["identifier"], "cve": "CVE-2021-23017", "verified": False, "tested": True, "checked_at": now} for item in items])
+        if stage == "port_scan":
+            return UnitResult([{"identifier": item["identifier"], "ip": "192.0.2.1", "port": 8443, "protocol": "tcp", "web": None, "checked_at": now} for item in items])
         if stage == "historical_urls":
             rows = []
             if unit["source"] == "katana":
@@ -88,7 +98,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
     def new_run(self):
         state_path, _, created = create_run(
             self.workspace, 7, "example.test", self.scope,
-            chunks={"liveness": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1},
+            chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1},
         )
         self.assertTrue(created)
         return state_path
@@ -105,7 +115,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
     def test_every_stage_resumes_without_reinvoking_committed_units(self):
         state_path = self.new_run()
         executor = FakeExecutor()
-        for stage in STAGES:
+        for stage in DEFAULT_STAGES:
             executor.arm(stage)
             with self.assertRaises(SimulatedInterruption):
                 execute_run(state_path, self.scope, executor=executor)
@@ -116,8 +126,8 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         executor.crash_stage = None
         state = execute_run(state_path, self.scope, executor=executor)
         self.assertEqual(state["status"], "completed")
-        self.assertTrue(all(state["stages"][stage]["status"] == "completed" for stage in STAGES))
-        self.assertTrue(all(executor.calls[(stage, 1)] == 1 for stage in STAGES))
+        self.assertTrue(all(state["stages"][stage]["status"] == "completed" for stage in DEFAULT_STAGES))
+        self.assertTrue(all(executor.calls[(stage, 1)] == 1 for stage in DEFAULT_STAGES))
         self.assertEqual(state["ai_assist"]["js_triage"]["status"], "not_started")
 
         run_dir = _run_dir(state_path, state)
@@ -128,7 +138,26 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.assertEqual(len({(row["identifier"], row["path"], row["protocol"]) for row in urls}), len(urls))
         self.assertTrue(any(row["discovered_by"] == "js-mining" for row in urls))
         self.assertGreater((run_dir / "js-findings.jsonl").stat().st_size, 0)
-        self.assertGreater((run_dir / "misconfig.jsonl").stat().st_size, 0)
+        self.assertGreater((run_dir / "ports.jsonl").stat().st_size, 0)
+        self.assertNotIn("misconfig_scan", state["stage_order"])
+        self.assertFalse((run_dir / "misconfig.jsonl").exists())
+
+    def test_misconfig_scan_is_opt_in_but_still_runs_when_requested(self):
+        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]
+        state_path, state, _ = create_run(self.workspace, 7, "example.test", self.scope, workflow=workflow,
+                                          chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1})
+        self.assertEqual(state["stage_order"], list(STAGES))
+        state = execute_run(state_path, self.scope, executor=FakeExecutor())
+        self.assertEqual(state["status"], "completed")
+        self.assertGreater((_run_dir(state_path, state) / "misconfig.jsonl").stat().st_size, 0)
+
+    def test_legacy_five_stage_run_still_loads_and_default_start_attaches_to_it(self):
+        legacy = [{"name": name, "phase": "recon", "kind": "recon"} for name in LEGACY_STAGES]
+        legacy_path, legacy_state, _ = create_run(self.workspace, 7, "example.test", self.scope, workflow=legacy)
+        self.assertEqual(load_state(legacy_path)["stage_order"], [item["name"] for item in legacy])
+        attached_path, _, created = create_run(self.workspace, 7, "example.test", self.scope)
+        self.assertFalse(created)
+        self.assertEqual(attached_path, legacy_path)
 
     def test_retry_after_orphan_reconciliation_and_executor_lease(self):
         state_path = self.new_run()
@@ -216,7 +245,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         state_path = self.new_run()
         events = []
         execute_run(state_path, self.scope, executor=FakeExecutor(), on_progress=lambda stage, event: events.append((stage, event)))
-        for stage in STAGES:
+        for stage in DEFAULT_STAGES:
             self.assertIn((stage, "commit"), events)
             self.assertEqual(events.count((stage, "materialize")), 1)
 
@@ -227,7 +256,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.addCleanup(os.environ.update, saved)
         state = execute_run(state_path, self.scope, executor=FakeExecutor())
         self.assertIn(state["status"], {"completed", "completed_with_errors"})
-        self.assertTrue(all(state["stages"][name]["status"] in {"completed", "completed_with_errors", "failed"} for name in STAGES))
+        self.assertTrue(all(state["stages"][name]["status"] in {"completed", "completed_with_errors", "failed"} for name in DEFAULT_STAGES))
         self.assertEqual(state["ai_assist"]["js_triage"], {"status": "not_started", "triaged_count": 0, "candidate_count": 0})
 
 

@@ -35,20 +35,31 @@ SCHEMA_VERSION = 2
 STAGES = (
     "discovery",
     "liveness",
+    "cve_match",
+    "cve_verify",
+    "port_scan",
     "historical_urls",
     "js_secret_mining",
     "misconfig_scan",
 )
+# The five stages every run had before 2026-11-17; legacy runs keep exactly these.
+LEGACY_STAGES = ("discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan")
+# What "Start pipeline" runs by default. misconfig_scan (nuclei) is registered
+# but opt-in: it costs far more time/CPU than the other stages combined.
+DEFAULT_STAGES = tuple(stage for stage in STAGES if stage != "misconfig_scan")
 OUTPUT_FILES = {
     "discovery": "discovery.jsonl",
     "liveness": "liveness.jsonl",
+    "cve_match": "cves.jsonl",
+    "cve_verify": "cve-verified.jsonl",
+    "port_scan": "ports.jsonl",
     "historical_urls": "urls.jsonl",
     "js_secret_mining": "js-findings.jsonl",
     "misconfig_scan": "misconfig.jsonl",
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
 ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
-DEFAULT_CHUNKS = {"liveness": 5000, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
+DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
 MAX_ATTEMPTS = 3
 
 
@@ -403,8 +414,9 @@ def create_run(
     guard = ScopeGuard(scope_entries)
     if not guard.allows(target):
         raise ScopeBlocked(f"target is not explicitly in scope: {target}")
+    default_workflow = workflow is None
     if workflow is None:
-        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]
+        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in DEFAULT_STAGES]
     if not isinstance(workflow, list):
         raise ValueError("workflow must be a list of stages")
     names = [item.get("name") for item in workflow if isinstance(item, dict)]
@@ -427,8 +439,8 @@ def create_run(
         from .executor import RUNNABLE_TOOLS
         if len(names) != 1 or selected_tool not in RUNNABLE_TOOLS.get(names[0], ()):
             raise ValueError("tool must belong to its single registered stage")
-    elif recon_names and recon_names != list(STAGES):
-        raise ValueError("recon stages must appear together in their registered order")
+    elif recon_names and recon_names != [name for name in STAGES if name in recon_names]:
+        raise ValueError("recon stages must appear in their registered order")
     pipeline_dir = workspace / "pipelines" / ".state"
     pipeline_dir.mkdir(parents=True, exist_ok=True)
     start_lock = pipeline_dir / f".start-{program_id}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.lock"
@@ -440,7 +452,8 @@ def create_run(
                     if existing.get("selected_tool") == selected_tool:
                         return candidate, existing, False
                     continue
-                if existing.get("workflow", [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]) == workflow:
+                legacy = [{"name": name, "phase": "recon", "kind": "recon"} for name in LEGACY_STAGES]
+                if default_workflow or existing.get("workflow", legacy) == workflow:
                     return candidate, existing, False
                 raise PipelineError(f"active pipeline for {target} uses a different workflow")
 

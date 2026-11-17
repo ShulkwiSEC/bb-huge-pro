@@ -158,4 +158,6 @@ def create_app(config_object="config.Config"):
         if app.config.get("WORKSPACE_SYNC_ASYNC", not app.testing):
             # Recover mirrors after a restart, including writes committed before a crash.
             app.extensions["workspace_sync_queue"].enqueue([program.id for program in programs])
+    from .pipelines import scheduler
+    scheduler.start(app)
     return app

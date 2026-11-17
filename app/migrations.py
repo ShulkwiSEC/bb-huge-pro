@@ -43,6 +43,16 @@ MIGRATION_REPORT_PATH = "20261011_report_path"
 MIGRATION_REPORT_RATINGS = "20261012_report_ratings"
 MIGRATION_SESSION_AUTH_UPGRADE = "20261101_session_auth_upgrade"
 MIGRATION_PROGRAM_FOLDER = "20261102_program_folder"
+MIGRATION_ASSET_PROBE = "20261117_asset_probe"
+
+
+def _migration_asset_probe(conn):
+    """Rich liveness fingerprint + first-live timestamp on assets."""
+    inspector = inspect(conn)
+    if "assets" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("assets")}
+        _add_column_if_missing(conn, cols, "probe_json", "ALTER TABLE assets ADD COLUMN probe_json TEXT NOT NULL DEFAULT '{}'")
+        _add_column_if_missing(conn, cols, "first_live_at", "ALTER TABLE assets ADD COLUMN first_live_at DATETIME")
 
 
 def _migration_program_folder(conn):
@@ -172,6 +182,7 @@ def _migrations():
         (MIGRATION_REPORT_RATINGS, _migration_report_ratings),
         (MIGRATION_SESSION_AUTH_UPGRADE, _migration_session_auth_upgrade),
         (MIGRATION_PROGRAM_FOLDER, _migration_program_folder),
+        (MIGRATION_ASSET_PROBE, _migration_asset_probe),
     ]
 
 

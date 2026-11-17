@@ -72,6 +72,7 @@ WEBHOOK_EVENTS = [
     "finding.denied",
     "finding.status_changed",
     "recon.added",
+    "recon.changes",
     "inbox.created",
 ]
 
@@ -888,11 +889,22 @@ class Asset(db.Model):
     last_title = db.Column(db.String(500), nullable=True)
     technologies_json = db.Column(db.Text, nullable=False, default="[]")
     last_seen_at = db.Column(db.DateTime, nullable=True)
+    first_live_at = db.Column(db.DateTime, nullable=True)
+    probe_json = db.Column(db.Text, nullable=False, default="{}")  # latest fingerprint: server/ips/cdn/tls/screenshot/flags
     deprecated_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
     program = db.relationship("Program", backref=db.backref("assets", lazy=True, cascade="all, delete-orphan"))
+
+    @property
+    def probe(self):
+        return _load_json(self.probe_json, {})
+
+    @property
+    def technologies(self):
+        return _load_json(self.technologies_json, [])
+
     endpoints = db.relationship(
         "Endpoint", backref="asset", lazy=True, cascade="all, delete-orphan"
     )
@@ -911,6 +923,8 @@ class Asset(db.Model):
             "last_status_code": self.last_status_code,
             "last_title": self.last_title,
             "technologies": _load_json(self.technologies_json, []),
+            "probe": _load_json(self.probe_json, {}),
+            "first_live_at": self.first_live_at.isoformat() if self.first_live_at else None,
             "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
             "deprecated_at": self.deprecated_at.isoformat() if self.deprecated_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,

@@ -103,7 +103,12 @@ def _map_rows(kind: str, rows: list[dict], run_id: str) -> list[dict]:
                 "kind": row.get("kind", "subdomain"),
                 "identifier": row["identifier"],
                 "environment": "unknown",
-                "live": True,
+                "live": row.get("live", True),
+                "probe": {
+                    **{k: v for k, v in row.items() if k not in {"identifier", "kind", "checked_at"}},
+                    # stored workspace-relative so the portal can serve it without knowing the run dir
+                    "screenshot": f"pipelines/{run_id}/{row['screenshot']}" if row.get("screenshot") else None,
+                },
                 "status_code": row.get("status_code"),
                 "title": row.get("title"),
                 "technologies": row.get("tech", []),
@@ -213,7 +218,11 @@ def write_agent_mirror(program: Program, state_path: Path, stage: str) -> None:
                     existing = json.loads(line)
                     seen[key_fn(existing)] = existing
         for row in matched:
-            seen.setdefault(key_fn(row), row)
+            # liveness is a status, not a fact: the newest probe replaces the old one
+            if stage == "liveness":
+                seen[key_fn(row)] = row
+            else:
+                seen.setdefault(key_fn(row), row)
         _write_jsonl(path, [seen[key] for key in sorted(seen, key=str)])
     _write_recon_index_md(recon_dir)
     _write_next_actions_md(recon_dir, program)

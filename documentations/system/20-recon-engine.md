@@ -375,3 +375,55 @@ Tests: `tests/test_recon_tips.py` (pure detector + policy-gate unit tests) and
 - Secrets are redacted before being committed to any JSONL; raw candidate values
   are never sent to AI, matching `.opencode/rules/reporting.md`'s evidence-hygiene
   discipline.
+
+
+## 2026-11-17 update: richer probes, port stage, dossier, autopilot
+
+- **Default stages** are `DEFAULT_STAGES` = discovery, liveness, **cve_match**, **cve_verify**,
+  **port_scan**, historical_urls, js_secret_mining. `misconfig_scan` (nuclei) stays registered in `STAGES` but is **opt-in**
+  (pass an explicit workflow containing it): it costs more time/CPU than everything else combined.
+  Runs created before this change keep their own `stage_order` and still resume; a default
+  `start` attaches to an active legacy run instead of erroring.
+- **Liveness** now emits one row per candidate host, live or not: `live`, `resolved`, `server`,
+  `ips`, `cname`, `cdn`, `tls`, `content_length`, `response_ms`, `favicon`, `body_md5`,
+  `screenshot` (httpx `-ss` via system Chrome, under `<run>/httpx/screenshot/`, disable with
+  `BB_RECON_SCREENSHOTS=0`) and `flags` (`takeover-candidate:<svc>`, `default-page`,
+  `interesting-name`, `auth-required`, `forbidden`, `expired-cert`). Downstream stages only use
+  `live` rows. The row is mirrored to `Asset.probe_json` / `first_live_at` (migration
+  `20261117_asset_probe`); the agent mirror `liveness/live_hosts.jsonl` is latest-wins.
+- **port_scan** (naabu, top-100, connect scan, `-exclude-cdn`; httpx on non-80/443 hits) is an
+  *active* stage gated by `scripts/tool_policy.py` (`checkpoint/policy.py`): without explicit
+  scanning permission in the program rules it is **skipped** with the quoted reason; with
+  permission it runs at the policy rate (`state["policy"]["port_scan"]["rate"]`, default cap 25 rps).
+  `BB_PORTS_TOP` overrides the port count.
+- **Dossier**: `recon/dossier.json` + `recon/DOSSIER.md` (newest probe per host across runs, ports
+  attached, live first), rebuilt after liveness/port_scan; the diff against the previous dossier
+  fires the `recon.changes` webhook event (new live hosts, hosts that went down, new ports, new
+  flags; never on the first build). API: `GET /api/v1/programs/<pid>/recon/dossier?live=1&flag=`,
+  MCP: `bb_get_recon_dossier`.
+- **Autopilot** (`app/pipelines/scheduler.py`, off by default): `BB_AUTORECON=1` resumes runs left
+  running by a restart and re-runs recon for programs that already ran once every
+  `BB_AUTORECON_INTERVAL_HOURS` (24); `BB_AUTORECON_NEW=1` also starts never-run programs. It uses
+  the same entry points as the UI, so the policy gate and scope freezing apply.
+- Tests: `tests/test_recon_enrichment.py` (flags, row parsing, policy gate, dossier diff, scheduler).
+
+### CVE candidates and targeted verification (2026-11-17)
+
+Deliberately slow and narrow, never a template sweep.
+
+- **`cve_match`** (passive, not gated, never touches the target): `app/services/cve_match.py` turns
+  `httpx` tech (`Nginx:1.18.0`) and the `Server` header into (vendor, product, version) via a small
+  exact `CPE_MAP`, pulls that product's HIGH/CRITICAL CVEs from NVD once (`virtualMatchString`,
+  cached 24 h in `instance/cve_cache/`, ~6.5 s between calls, 0.7 s with `NVD_API_KEY`) and matches
+  the version **locally** against NVD's `versionStart/End` ranges and pinned versions. Precision
+  rules: no version, non-numeric version (`7.4p1`), unmapped product or unparsable bound = no
+  match. NVD errors/throttling raise a retryable unit failure and are never cached as "clean".
+  Output `cves.jsonl`: one row per (host, product, CVE) plus the installed nuclei template path.
+  Check: nginx 1.18.0 -> CVE-2021-23017 and 4 more; nginx 1.27.4 -> none.
+- **`cve_verify`** (active, **policy-gated**, skipped unless the program explicitly permits scanning):
+  runs only the nuclei templates of CVEs that `cve_match` tied to that host's exact version, `-c 1`,
+  at most 5 req/s (`MAX_RATE`), one host at a time. A host with no template-backed candidate is never
+  contacted. Output `cve-verified.jsonl`: `verified` true (nuclei matched) or false (tested, no match).
+- The **dossier** carries `cves` per host (confirmed first, then by CVSS; `verified` is `null` for
+  unverified candidates) and the diff adds `new_cves` / `newly_verified`; the Assets subdomain table
+  shows them as chips (red + tick = confirmed, amber = version match only).
