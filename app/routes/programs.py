@@ -713,7 +713,14 @@ def start_pipeline(pid):
     except (ValueError, RuntimeError) as exc:
         flash(str(exc), "error")
         return redirect(url_for("programs.detail", pid=pid) + "#pipeline")
-    for job, state_path, _, _ in prepared:
+    from ..pipelines.checkpoint import load_state
+    from ..pipelines.checkpoint.state import control_run
+    for job, state_path, state, _ in prepared:
+        if load_state(state_path)["status"] in {"paused", "waiting_rate_limit", "waiting_input", "blocked_scope", "blocked_drift"}:
+            try:  # "Run all" on a paused/parked run means continue it, not silently re-pause it
+                control_run(state_path, "resume")
+            except ValueError:
+                pass
         _ui_start_pipeline_thread(job, state_path)
     created = sum(item[3] for item in prepared)
     flash(f"Pipeline started for {len(prepared)} scope target{'s' if len(prepared) != 1 else ''}." if created else "Attached to all active scope runs.", "info")

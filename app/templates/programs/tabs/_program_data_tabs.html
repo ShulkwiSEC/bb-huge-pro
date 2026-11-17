@@ -20,7 +20,7 @@
         <img loading="lazy" decoding="async" alt="Screenshot of {{ a.identifier }}" src="{{ url_for('programs.asset_screenshot', pid=a.program_id, rel=shot) }}">
       </a>
     {% else %}
-      <span class="shot shot-empty">{% if a.live is sameas false %}offline{% else %}no preview{% endif %}</span>
+      <span class="shot shot-empty">{% if a.live is sameas false %}offline{% elif a.live is none %}not probed{% else %}no preview{% endif %}</span>
     {% endif %}
   </td>
   <td class="truncate-value" title="{{ a.identifier }}">
@@ -31,7 +31,7 @@
     {% if a.live and a.last_status_code %}<span class="probe-badge probe-live">live · {{ a.last_status_code }}</span>
     {% elif a.live %}<span class="probe-badge probe-live">live</span>
     {% elif a.live is sameas false %}<span class="probe-badge probe-down">{{ 'no DNS' if pr.get('resolved') is sameas false else 'no HTTP' }}</span>
-    {% else %}<span class="probe-badge">unknown</span>{% endif %}
+    {% else %}<span class="probe-badge">not probed</span>{% endif %}
   </td>
   <td>
     {% if pr.get('server') %}<div class="mono-tiny">{{ pr.server }}</div>{% endif %}
@@ -39,6 +39,28 @@
   </td>
   <td>{% set host_cves = (cves_by_host or {}).get(a.identifier, []) %}{% for c in host_cves[:3] %}<a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener" title="{{ c.product }} {{ c.version }} · CVSS {{ c.score }}{{ ' · confirmed by nuclei' if c.verified else (' · not confirmed' if c.verified is sameas false else ' · version match, unverified') }}">{{ c.cve }}{{ ' ✓' if c.verified }}</a>{% endfor %}{% for f in pr.get('flags', []) %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% else %}{% if not host_cves %}<span class="mono-tiny">—</span>{% endif %}{% endfor %}</td>
 </tr>
+{%- endmacro %}
+
+{% macro _other_row(a) -%}
+<tr>
+  <td class="truncate-value" title="{{ a.identifier }}">{{ a.identifier }}</td>
+  <td>{{ a.environment }}</td>
+  <td class="truncate-value" title="{{ a.notes }}">{{ a.notes or '—' }}</td>
+</tr>
+{%- endmacro %}
+
+{% macro _asset_section(kind, rows) -%}
+  {% set web = kind in ['domain', 'subdomain', 'api_host'] %}
+  <div class="surface-group{{ " surface-web" if web }}">
+    <h3>{{ kind.replace('_',' ')|title }}
+      <span class="surface-count">{{ rows|length }}{% if web %} · {{ rows|selectattr('live')|list|length }} live · {{ rows|selectattr('probe.screenshot')|list|length }} with screenshot{% endif %}</span>
+    </h3>
+    {% if web %}
+      {{ category_table(['Preview','Host','Status','Server / Tech','Flags'], rows, _subdomain_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
+    {% else %}
+      {{ category_table(['Identifier','Environment','Notes'], rows, _other_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
+    {% endif %}
+  </div>
 {%- endmacro %}
 
 {% macro _endpoint_row(e) -%}
@@ -73,18 +95,17 @@
 
 <div id="program-surface" data-bb-fragment="program-surface" data-bb-poll="20000" data-bb-visible data-cve-lookup-url="{{ url_for('programs.recon_cve_lookup', pid=program.id) }}">
   <div id="tab-assets" class="tab-panel">
-    {% for kind, rows in asset_groups %}
-      <div class="surface-group">
-        <h3>{{ kind.replace('_',' ')|title }}</h3>
-        {% if kind == 'subdomain' %}
-          {{ category_table(['Preview','Host','Status','Server / Tech','Flags'], rows, _subdomain_row, 'No subdomain assets recorded.') }}
-        {% else %}
-          {{ category_table(['Identifier','Environment','Status'], rows, _asset_row, 'No ' ~ kind ~ ' assets recorded.') }}
-        {% endif %}
-      </div>
-    {% else %}
-      <div class="muted-box">No assets recorded yet.</div>
+    {% set groups = dict(asset_groups) %}
+    {% set order = ['subdomain', 'domain', 'api_host', 'mobile_app', 'binary', 'source_repo', 'repo', 'other'] %}
+    {% for kind in order if groups.get(kind) %}
+      {{ _asset_section(kind, groups[kind]) }}
     {% endfor %}
+    {% for kind, rows in asset_groups if kind not in order %}
+      {{ _asset_section(kind, rows) }}
+    {% endfor %}
+    {% if not asset_groups %}
+      <div class="muted-box">No assets recorded yet.</div>
+    {% endif %}
   </div>
   <div id="tab-endpoints" class="tab-panel">
     {{ category_table(['Method','Asset','Path','Discovered By'], endpoints, _endpoint_row, 'No endpoints recorded yet.') }}

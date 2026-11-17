@@ -264,5 +264,123 @@ class SchedulerTest(unittest.TestCase):
             self.assertEqual(scheduler.tick(self.app, 24, resume=True), 1)
 
 
+class RecoveryTest(SchedulerTest):
+    def _running_job(self, name):
+        self.client.post("/api/v1/programs", json={"name": name, "scope_in": "example.test"}, headers=self.headers)
+        with self.app.app_context(), patch.dict(os.environ, {"BB_AUTORECON_NEW": "1"}), patch("app.pipelines.scheduler._launch"):
+            scheduler.tick(self.app, 24)
+            job = PipelineJob.query.order_by(PipelineJob.id.desc()).first()
+            from app.workspaces import ensure_program_workspace
+            path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
+            job.status = "running"
+            db.session.commit()
+            return job.id, path
+
+    def test_restart_marks_orphaned_runs_paused_and_is_idempotent(self):
+        import socket
+        job_id, path = self._running_job("Orphan")
+        mutate_state(path, lambda s: s.update(status="running", lease_owner={"host": socket.gethostname(), "pid": 999999, "generation": 1}))
+        self.assertEqual(scheduler.recover_interrupted(self.app), 1)
+        with self.app.app_context():
+            job = db.session.get(PipelineJob, job_id)
+            self.assertEqual((job.status, job.error), ("paused", scheduler.RECOVERED))
+        recovered = load_state(path)
+        self.assertEqual((recovered["status"], recovered["lease_owner"]), ("paused", None))
+        self.assertEqual(scheduler.recover_interrupted(self.app), 0)
+
+    def test_a_run_whose_lease_belongs_to_another_live_process_is_not_touched(self):
+        import socket
+        job_id, path = self._running_job("Live")
+        mutate_state(path, lambda s: s.update(status="running", lease_owner={"host": socket.gethostname(), "pid": os.getppid(), "generation": 1}))
+        self.assertEqual(scheduler.recover_interrupted(self.app), 0)
+        self.assertEqual(load_state(path)["status"], "running")
+
+    def test_autopilot_resumes_only_restart_recovered_runs_never_ones_a_human_paused(self):
+        job_id, path = self._running_job("Resume")
+        mutate_state(path, lambda s: s.update(status="running", lease_owner=None))
+        scheduler.recover_interrupted(self.app)
+        with self.app.app_context(), patch("app.pipelines.scheduler._launch") as launch:
+            self.assertEqual(scheduler.tick(self.app, 24, resume=True), 1)
+            job = db.session.get(PipelineJob, job_id)
+            job.error = "paused by the operator"
+            db.session.commit()
+            launch.reset_mock()
+            self.assertEqual(scheduler.tick(self.app, 24, resume=True), 0)
+
+
+class WebSurfaceTest(SchedulerTest):
+    """Pipeline tab button, assets tab sections and screenshot serving."""
+
+    def _login(self):
+        with self.client.session_transaction() as session:
+            session["authenticated"] = True
+
+    def _program(self, name, scope="example.test"):
+        return self.client.post("/api/v1/programs", json={"name": name, "scope_in": scope}, headers=self.headers).get_json()
+
+    def test_one_button_runs_every_stage_and_continues_paused_runs(self):
+        from app.workspaces import ensure_program_workspace
+        program = self._program("RunAll", "*.example.test")
+        self._login()
+        base = f"/programs/{program['id']}"
+        self.assertIn("Run all pipelines", self.client.get(base).get_data(as_text=True))
+        job_ids = []
+        with patch("app.routes.programs._ui_start_pipeline_thread", side_effect=lambda job, state_path: job_ids.append(job.id)) as launch:
+            self.assertEqual(self.client.post(f"{base}/pipelines/start").status_code, 302)
+            self.assertEqual(launch.call_count, 1)
+            job_id = job_ids[0]
+            with self.app.app_context():
+                path = ensure_program_workspace(db.session.get(Program, program["id"])) / "pipelines" / ".state" / f"{db.session.get(PipelineJob, job_id).run_id}.json"
+            self.assertEqual(load_state(path)["stage_order"], list(DEFAULT_STAGES))  # whole chain, nothing hand-picked
+            mutate_state(path, lambda s: s.update(status="paused", pause_requested=True))
+            self.client.post(f"{base}/pipelines/start")
+            resumed = load_state(path)
+            self.assertEqual((resumed["status"], resumed["pause_requested"]), ("pending", False))  # continued, not silently re-paused
+
+    def test_every_web_kind_gets_the_same_screenshot_table_and_other_kinds_get_notes(self):
+        from app.models import Asset
+        program = self._program("Kinds")
+        with self.app.app_context():
+            for kind, name, live in (("subdomain", "a.example.test", True), ("domain", "example.test", None), ("api_host", "api.example.test", False), ("mobile_app", "com.example.app", None)):
+                db.session.add(Asset(program_id=program["id"], kind=kind, identifier=name, live=live, notes="Android app" if kind == "mobile_app" else ""))
+            db.session.commit()
+        self._login()
+        html = self.client.get(f"/programs/{program['id']}?fragment=program-surface").get_data(as_text=True)
+        self.assertEqual(html.count("Sort by Preview"), 3)  # subdomain, domain, api host share one table design
+        self.assertEqual(html.count("Sort by Notes"), 1)    # the mobile app
+        for placeholder in ("not probed", "offline"):
+            self.assertIn(placeholder, html)
+        self.assertIn("with screenshot", html)
+        self.assertLess(html.index("Subdomain"), html.index("Api Host"))  # fixed, meaningful order
+
+    def test_table_renders_preview_status_flags_cves_and_the_route_serves_only_pipeline_pngs(self):
+        from app.models import Asset
+        program = self._program("Shots")
+        rel = "pipelines/run1/httpx/screenshot/a.example.test/x.png"
+        from app.workspaces import ensure_program_workspace
+        with self.app.app_context():
+            png = ensure_program_workspace(db.session.get(Program, program["id"])) / rel
+            png.parent.mkdir(parents=True)
+            png.write_bytes(b"\x89PNG\r\n\x1a\n")
+            (png.parents[5] / "recon").mkdir(exist_ok=True)
+            (png.parents[5] / "recon" / "dossier.json").write_text(json.dumps([{"host": "a.example.test", "cves": [
+                {"cve": "CVE-2021-23017", "score": 7.7, "product": "nginx", "version": "1.18.0", "verified": True, "nvd_url": "https://nvd.nist.gov/vuln/detail/CVE-2021-23017"}]}]))
+            db.session.add(Asset(program_id=program["id"], kind="subdomain", identifier="a.example.test", live=True, last_status_code=200, technologies_json='["nginx"]',
+                                 probe_json=json.dumps({"screenshot": rel, "server": "nginx", "flags": ["takeover-candidate:heroku"]})))
+            db.session.add(Asset(program_id=program["id"], kind="subdomain", identifier="dead.example.test", live=False, probe_json=json.dumps({"resolved": False})))
+            db.session.commit()
+        self._login()
+        base = f"/programs/{program['id']}"
+        html = self.client.get(f"{base}?fragment=program-surface").get_data(as_text=True)
+        for needle in (f"{base}/screenshots/{rel}", "live · 200", "takeover-candidate:heroku", "no DNS", "shot-empty", "CVE-2021-23017 ✓"):
+            self.assertIn(needle, html)
+        self.assertEqual(self.client.get(f"{base}/screenshots/{rel}").status_code, 200)
+        for bad in ("pipelines/run1/other/x.png", "pipelines/run1/httpx/screenshot/a/x.txt", "../../etc/passwd.png", "pipelines/run1/httpx/screenshot/../../../x.png"):
+            self.assertEqual(self.client.get(f"{base}/screenshots/{bad}").status_code, 404, bad)
+        with self.client.session_transaction() as session:
+            session.clear()
+        self.assertEqual(self.client.get(f"{base}/screenshots/{rel}").status_code, 302)  # login required
+
+
 if __name__ == "__main__":
     unittest.main()

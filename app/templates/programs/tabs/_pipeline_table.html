@@ -1,4 +1,10 @@
 <section class="tool-pipelines" aria-label="Pipelines by tool">
+  <form data-bb-action="pipeline" data-bb-target="pipeline-panel" class="pipeline-runall" method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
+    <button type="submit" class="btn btn-primary" {{ '' if scoped_targets else 'disabled' }} title="Runs every stage in order for each in-scope target, and resumes paused runs">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="m7 4 13 8-13 8z"/></svg> Run all pipelines
+    </button>
+    <span class="pipeline-runall-note">Discovery → live probe + screenshots → CVE match → ports → URLs → JS. Stages the program rules forbid are skipped automatically.</span>
+  </form>
   <form data-bb-action="pipeline" data-bb-target="pipeline-panel" id="bulk-tool-control" data-scope-enabled="{{ 'true' if scoped_targets else 'false' }}" class="tool-bulk" method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
     <span id="tool-selected-count" aria-live="polite">0 selected</span>
     <div class="tool-bulk-actions" role="group" aria-label="Actions for selected pipelines">
