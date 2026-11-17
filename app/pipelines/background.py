@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app import db
 from app.models import Program, PipelineJob
 
-from .checkpoint import _sha256_file, create_scope_runs, execute_run, load_state, scope_entries
+from .checkpoint import _sha256_file, create_scope_runs, execute_run, load_state, scope_entries, scope_excludes
 
 
 def _sqlite_busy(exc: OperationalError) -> bool:
@@ -35,8 +35,10 @@ def prepare_pipeline_jobs(program: Program, triggered_by: str, workflow: list[di
 
     ensure_agent_mirrors(program)
     prepared = []
+    workspace = ensure_program_workspace(program)
     for state_path, state, created in create_scope_runs(
-        ensure_program_workspace(program), program.id, program.scope_in, workflow, force_new=force_new, selected_tool=selected_tool
+        workspace, program.id, program.scope_in, workflow, force_new=force_new, selected_tool=selected_tool,
+        exclude=scope_excludes(program.scope_out, workspace),
     ):
         job = PipelineJob.query.filter_by(program_id=program.id, run_id=state["run_id"]).first()
         if job is None:
@@ -103,7 +105,8 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
 
         try:
             selected_tool = load_state(path).get("selected_tool")
-            state = execute_run(path, scope_entries(program.scope_in, path.parents[2]), on_progress=on_progress)
+            state = execute_run(path, scope_entries(program.scope_in, path.parents[2]),
+                                current_excludes=scope_excludes(program.scope_out, path.parents[2]), on_progress=on_progress)
             if sync_deferred:
                 try:
                     _retry_busy(lambda: push_pipeline(program, path))

@@ -433,6 +433,7 @@ def execute_run(
     state_path: str | Path,
     current_scope_entries: Iterable[str],
     *,
+    current_excludes: Iterable[str] = (),
     executor=None,
     drift_override: bool = False,
     on_progress: Callable[[str, str], None] | None = None,
@@ -440,7 +441,7 @@ def execute_run(
     """Run or resume all deterministic stages. It never invokes an AI provider."""
     state_path = Path(state_path)
     executor = executor or SystemExecutor()
-    current_guard = ScopeGuard(current_scope_entries)
+    current_guard = ScopeGuard(current_scope_entries, current_excludes)
     state_loaded = False
     try:
         lease = _lock(_exec_lock_path(state_path), blocking=False)
@@ -457,7 +458,8 @@ def execute_run(
         scope_path = run_dir / "inputs" / "scope.snapshot.json"
         if _sha256_file(scope_path) != state["scope_snapshot_sha256"]:
             raise PipelineError("scope snapshot hash changed")
-        snapshot_guard = ScopeGuard(json.loads(scope_path.read_text(encoding="utf-8"))["entries"])
+        snapshot = json.loads(scope_path.read_text(encoding="utf-8"))
+        snapshot_guard = ScopeGuard(snapshot["entries"], snapshot.get("exclude", ()))
         if not snapshot_guard.allows(state["target"]) or not current_guard.allows(state["target"]):
             mutate_state(state_path, lambda current: current["stages"][current.get("target_stage") or next(name for name in current.get("stage_order", STAGES) if current["stages"][name]["status"] not in TERMINAL_STAGE_STATES)].update(status="blocked_scope"))
             return _aggregate(state_path)

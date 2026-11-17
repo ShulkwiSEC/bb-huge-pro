@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import fnmatch
 import hashlib
 import ipaddress
 import json
@@ -122,14 +123,57 @@ def _normalize_host(value: str) -> str:
     return (parsed.hostname or value.split("/")[0]).strip(". ").lower()
 
 
+# Hosts that only appear in scope text as a link to the program's *app listing*, never as a target.
+STORE_HOSTS = {"play.google.com", "itunes.apple.com", "apps.apple.com", "testflight.apple.com"}
+_APP_ID = re.compile(r"^(?:com|org|net|io|me|app)\.[a-z0-9_-]+\.[a-z0-9_.-]+$")  # reverse-DNS app ids, e.g. com.skypicker.main
+
+
+def _not_a_target(value: str) -> bool:
+    host = _normalize_host(value.lstrip("*."))
+    return host in STORE_HOSTS or bool(_APP_ID.match(host))
+
+
 def parse_scope_entries(scope_text: str) -> list[str]:
     """Extract only explicit URL/host/wildcard tokens from the program scope text."""
     entries = []
     pattern = re.compile(r"(?:https?://[^\s,;]+|\*\.[A-Za-z0-9.-]+|(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}|(?:\d{1,3}\.){3}\d{1,3}(?:/\d{1,2})?)")
     for match in pattern.finditer(scope_text or ""):
-        value = match.group(0).rstrip(".)]}")
-        entries.append(value)
+        value = match.group(0).rstrip(".)]}*\"'")  # trailing markdown bold (`host**`) and quotes are not part of the host
+        if value and not _not_a_target(value):
+            entries.append(value)
     return sorted(set(entries))
+
+
+def scope_excludes(scope_out_text: str, workspace: str | Path) -> list[str]:
+    """Out-of-scope host patterns (fnmatch style, `*` allowed anywhere).
+
+    Sources: scope.yaml `out_of_scope` (authoritative) and bullets of the portal's scope_out text that
+    start with a URL or a `*` pattern. Plain-word bullets are never read as hosts, so a prose rule can
+    not accidentally exclude (or include) a domain.
+    """
+    patterns: set[str] = set()
+
+    def add(raw: str) -> None:
+        token = raw.strip().strip("`'\"").replace("\\", "")
+        token = re.sub(r"^[a-z]+://", "", token, flags=re.I).split("/")[0].strip(". ").lower()
+        if token and "." in token and re.fullmatch(r"[a-z0-9*_.-]+", token):
+            patterns.add(token)
+
+    for line in (scope_out_text or "").splitlines():
+        match = re.match(r"^\s*[-*+]\s+(\S+)", line)
+        if match and re.match(r"^(?:https?://|\\?\*)", match.group(1), re.I):
+            add(match.group(1))
+    for name in ("scope.yaml", "scope.generated.yaml"):
+        path = Path(workspace) / name
+        if path.is_file():
+            try:
+                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            except yaml.YAMLError:
+                continue
+            for item in data.get("out_of_scope") or data.get("scope_out") or []:
+                if isinstance(item, str):
+                    add(item.split("#")[0])
+    return sorted(patterns)
 
 
 def scope_entries(scope_text: str, workspace: str | Path) -> list[str]:
@@ -155,16 +199,23 @@ def scope_entries(scope_text: str, workspace: str | Path) -> list[str]:
 
 
 def scope_targets(entries: Iterable[str]) -> list[str]:
-    """Turn in-scope wildcard/domain/URL entries into unique pipeline seed hosts."""
-    targets = []
+    """Turn in-scope wildcard/domain/URL entries into unique pipeline seed hosts.
+
+    A host already covered by a wildcard root in the same scope (`*.kiwi.com` covers `www.kiwi.com`)
+    is dropped: the root run discovers and probes it, so a second run would only double the requests.
+    """
+    targets, roots = [], set()
     for entry in entries:
-        host = _normalize_host(str(entry).strip().removeprefix("*."))
+        text = str(entry).strip()
+        host = _normalize_host(text.removeprefix("*."))
         try:
             ipaddress.ip_address(host)
         except ValueError:
             if "." in host:
                 targets.append(host)
-    return sorted(set(targets))
+                if text.startswith("*."):
+                    roots.add(host)
+    return sorted({host for host in targets if not any(host.endswith(f".{root}") for root in roots)})
 
 
 def create_scope_runs(
@@ -174,23 +225,35 @@ def create_scope_runs(
     workflow: list[dict] | None = None,
     force_new: bool = False,
     selected_tool: str | None = None,
+    exclude: Iterable[str] = (),
 ) -> list[tuple[Path, dict, bool]]:
     """Create or attach runs for every domain and URL already authorized by scope."""
     entries = scope_entries(scope_text, workspace)
-    targets = scope_targets(entries)
+    guard = ScopeGuard(entries, exclude)
+    targets = [target for target in scope_targets(entries) if guard.allows(target)]
     if not targets:
         raise ScopeBlocked("No in-scope wildcard domains or URLs are available for this pipeline.")
-    return [create_run(workspace, program_id, target, entries, workflow=workflow, force_new=force_new, selected_tool=selected_tool) for target in targets]
+    return [create_run(workspace, program_id, target, entries, workflow=workflow, force_new=force_new, selected_tool=selected_tool, exclude=exclude)
+            for target in targets]
 
 
 class ScopeGuard:
-    """Small, explicit hostname guard; plain hosts are exact, wildcards include descendants."""
+    """Small, explicit hostname guard; plain hosts are exact, wildcards include descendants.
 
-    def __init__(self, entries: Iterable[str]):
+    `exclude` holds out-of-scope patterns (fnmatch, `*` anywhere) and always wins over `entries`.
+    """
+
+    def __init__(self, entries: Iterable[str], exclude: Iterable[str] = ()):
         self.entries = tuple(sorted({str(entry).strip() for entry in entries if str(entry).strip()}))
+        self.exclude = tuple(sorted({str(item).strip().lower() for item in exclude if str(item).strip()}))
+
+    def _excluded(self, host: str) -> bool:
+        return any(fnmatch.fnmatchcase(host, pattern) or (pattern.startswith("*.") and host == pattern[2:]) for pattern in self.exclude)
 
     def allows(self, value: str) -> bool:
         host = _normalize_host(value)
+        if self._excluded(host):
+            return False
         for entry in self.entries:
             candidate = entry.strip().lstrip("- ")
             if not candidate or candidate.startswith("#"):
@@ -203,7 +266,7 @@ class ScopeGuard:
         return False
 
     def snapshot(self) -> dict:
-        return {"entries": list(self.entries)}
+        return {"entries": list(self.entries), **({"exclude": list(self.exclude)} if self.exclude else {})}
 
     @property
     def digest(self) -> str:
@@ -407,11 +470,12 @@ def create_run(
     workflow: list[dict] | None = None,
     force_new: bool = False,
     selected_tool: str | None = None,
+    exclude: Iterable[str] = (),
 ) -> tuple[Path, dict, bool]:
     """Create a scoped run, attaching to an active one unless a fresh run is requested."""
     workspace = Path(workspace).resolve()
     target = _normalize_host(target)
-    guard = ScopeGuard(scope_entries)
+    guard = ScopeGuard(scope_entries, exclude)
     if not guard.allows(target):
         raise ScopeBlocked(f"target is not explicitly in scope: {target}")
     default_workflow = workflow is None

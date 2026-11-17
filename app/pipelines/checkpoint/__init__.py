@@ -28,6 +28,7 @@ from .state import (
     mutate_state,
     parse_scope_entries,
     scope_entries,
+    scope_excludes,
     scope_targets,
     stage_display_status,
 )
@@ -65,6 +66,7 @@ __all__ = [
     "mutate_state",
     "parse_scope_entries",
     "scope_entries",
+    "scope_excludes",
     "scope_targets",
     "stage_display_status",
 ]
