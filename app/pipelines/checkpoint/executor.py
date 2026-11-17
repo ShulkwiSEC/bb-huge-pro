@@ -12,6 +12,7 @@ import json
 import os
 import signal
 import socket
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Iterable
@@ -83,6 +84,19 @@ RUNNABLE_TOOLS = {
 def _event(state: dict, stage: str, status: str, message: str) -> None:
     state.setdefault("activity", []).append({"at": _utcnow(), "stage": stage, "status": status, "message": message})
     state["activity"] = state["activity"][-100:]
+
+
+MAX_AUTO_WAIT = 900  # seconds a background run will sleep for a retry window before handing the run back
+
+
+def _wait_for_retry(state_path: Path, retry_at: datetime) -> dict | None:
+    """Sleep until `retry_at`, staying responsive to pause/kill. Returns the paused/killed state, else None."""
+    while (remaining := (retry_at - datetime.now(timezone.utc)).total_seconds()) > 0:
+        stopped = _pause_if_requested(state_path)
+        if stopped:
+            return stopped
+        time.sleep(min(remaining, 2))
+    return None
 
 
 def _pause_if_requested(state_path: Path) -> dict | None:
@@ -271,7 +285,7 @@ def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, 
             "toolchain_hash": toolchain_hash,
             "units": units,
             "last_committed_seq": 0,
-            "errors": [{"warning": "No in-scope JavaScript URLs available; add a JS endpoint or run URL Collection"}] if stage == "js_secret_mining" and not units else [],
+            "errors": [{"warning": "No in-scope JavaScript URLs available; add a JS endpoint or run URL Collection", "info": True}] if stage == "js_secret_mining" and not units else [],
         })
         current["status"] = "running"
         _event(current, stage, "running", f"Started {stage.replace('_', ' ')}")
@@ -436,6 +450,7 @@ def execute_run(
     current_excludes: Iterable[str] = (),
     executor=None,
     drift_override: bool = False,
+    auto_wait: bool = False,
     on_progress: Callable[[str, str], None] | None = None,
 ) -> dict:
     """Run or resume all deterministic stages. It never invokes an AI provider."""
@@ -508,7 +523,12 @@ def execute_run(
                 if unit.get("next_retry_at"):
                     retry_at = datetime.fromisoformat(unit["next_retry_at"].replace("Z", "+00:00"))
                     if retry_at > datetime.now(timezone.utc):
-                        return _aggregate(state_path)
+                        # a background run waits out a short back-off itself instead of parking the whole run
+                        if not auto_wait or (retry_at - datetime.now(timezone.utc)).total_seconds() > MAX_AUTO_WAIT:
+                            return _aggregate(state_path)
+                        stopped = _wait_for_retry(state_path, retry_at)
+                        if stopped:
+                            return stopped
                 items = _unit_items(state_path, stage, unit)
                 allowed = _allowed_items(items, snapshot_guard, current_guard)
                 if not allowed:
@@ -527,7 +547,7 @@ def execute_run(
                 try:
                     result = executor.execute(state_path, stage, unit, allowed)
                 except UnitFailure as failure:
-                    if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit":
+                    if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit" and not auto_wait:
                         return _aggregate(state_path)
                     continue
                 _commit_unit(state_path, stage, unit, result)
@@ -537,7 +557,7 @@ def execute_run(
             _materialize(state_path, stage)
             state = load_state(state_path)
             has_errors = any(unit["status"] == "failed" for unit in state["stages"][stage]["units"]) or any(
-                error.get("warning") for error in state["stages"][stage].get("errors", [])
+                error.get("warning") and not error.get("info") for error in state["stages"][stage].get("errors", [])
             )
             def finish_stage(current):
                 status = "completed_with_errors" if has_errors else "completed"

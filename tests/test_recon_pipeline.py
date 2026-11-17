@@ -95,6 +95,10 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.workspace = Path(self.temp.name)
         self.scope = ["example.test", "*.example.test"]
 
+    def new_run_for(self, target):
+        return create_run(self.workspace, 7, target, self.scope,
+                          chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1})[0]
+
     def new_run(self):
         state_path, _, created = create_run(
             self.workspace, 7, "example.test", self.scope,
@@ -240,6 +244,31 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         resumed = execute_run(state_path, self.scope, executor=executor, drift_override=True)
         self.assertEqual(resumed["status"], "completed")
         self.assertEqual(len(resumed["drift_overrides"]), 1)
+
+    def test_background_runs_wait_out_a_short_backoff_instead_of_parking_the_run(self):
+        class Flaky(FakeExecutor):
+            def execute(self, state_path, stage, unit, items):
+                if stage == "discovery" and unit["seq"] == 1 and self.calls[(stage, 1)] == 0:
+                    self.calls[(stage, 1)] += 1
+                    raise UnitFailure("429 slow down", retryable=True, retry_after=1)
+                return super().execute(state_path, stage, unit, items)
+
+        parked = execute_run(self.new_run(), self.scope, executor=Flaky())
+        self.assertEqual(parked["status"], "waiting_rate_limit")  # default: hand the run back, nothing is lost
+        state_path = self.new_run_for("other.example.test")
+        done = execute_run(state_path, self.scope, executor=Flaky(), auto_wait=True)
+        self.assertEqual(done["status"], "completed")  # auto_wait: slept ~1 s and carried on
+
+    def test_a_stage_with_nothing_to_do_is_completed_not_completed_with_errors(self):
+        class NoUrls(FakeExecutor):
+            def execute(self, state_path, stage, unit, items):
+                return UnitResult([]) if stage == "historical_urls" else super().execute(state_path, stage, unit, items)
+
+        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in ("historical_urls", "js_secret_mining")]
+        state_path, _, _ = create_run(self.workspace, 7, "example.test", self.scope, workflow=workflow)
+        state = execute_run(state_path, self.scope, executor=NoUrls())
+        self.assertEqual(state["stages"]["js_secret_mining"]["status"], "completed")
+        self.assertTrue(state["stages"]["js_secret_mining"]["errors"][0]["info"])  # still shown as a note
 
     def test_on_progress_fires_per_commit_and_per_stage_materialize(self):
         state_path = self.new_run()

@@ -106,7 +106,7 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
         try:
             selected_tool = load_state(path).get("selected_tool")
             state = execute_run(path, scope_entries(program.scope_in, path.parents[2]),
-                                current_excludes=scope_excludes(program.scope_out, path.parents[2]), on_progress=on_progress)
+                                current_excludes=scope_excludes(program.scope_out, path.parents[2]), auto_wait=True, on_progress=on_progress)
             if sync_deferred:
                 try:
                     _retry_busy(lambda: push_pipeline(program, path))
