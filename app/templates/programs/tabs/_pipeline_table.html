@@ -1,11 +1,17 @@
 <section class="tool-pipelines" aria-label="Pipelines by tool">
-  <form data-bb-action="pipeline" data-bb-target="pipeline-panel" class="pipeline-runall" method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
-    <button type="submit" class="btn btn-primary" {{ '' if scoped_targets else 'disabled' }} title="Runs every stage in order for each in-scope target, and resumes paused runs">
-      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="m7 4 13 8-13 8z"/></svg> Run all pipelines
-    </button>
-    <span class="pipeline-runall-note">Discovery → live probe + screenshots → CVE match → ports → URLs → JS. Stages the program rules forbid are skipped automatically.</span>
-  </form>
-  <form data-bb-action="pipeline" data-bb-target="pipeline-panel" id="bulk-tool-control" data-scope-enabled="{{ 'true' if scoped_targets else 'false' }}" class="tool-bulk" method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
+  {% set n_running = tool_rows|selectattr('status', 'equalto', 'running')|list|length %}
+  {% set n_done = tool_rows|selectattr('status', 'equalto', 'completed')|list|length %}
+  {% set n_problem = tool_rows|selectattr('status', 'in', ['failed', 'killed'])|list|length %}
+  <div class="pipe-toolbar">
+    <div class="pipe-summary">
+      <span class="pipe-title">Pipelines</span>
+      <span class="pipe-chip">{{ tool_rows|length }} tools</span>
+      {% if n_running %}<span class="pipe-chip pipe-chip-run">{{ n_running }} running</span>{% endif %}
+      {% if n_done %}<span class="pipe-chip pipe-chip-ok">{{ n_done }} done</span>{% endif %}
+      {% if n_problem %}<span class="pipe-chip pipe-chip-bad">{{ n_problem }} need attention</span>{% endif %}
+    </div>
+    <div class="pipe-controls">
+    <form data-bb-action="pipeline" data-bb-target="pipeline-panel" id="bulk-tool-control" data-scope-enabled="{{ 'true' if scoped_targets else 'false' }}" class="tool-bulk pipe-bulk" hidden method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
     <span id="tool-selected-count" aria-live="polite">0 selected</span>
     <div class="tool-bulk-actions" role="group" aria-label="Actions for selected pipelines">
       <button type="submit" class="btn btn-primary pipeline-icon" data-bulk-action="run" title="Run selected pipelines" aria-label="Run selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button>
@@ -15,6 +21,14 @@
       <button type="submit" class="btn btn-ghost pipeline-icon" data-bulk-action="resume" formaction="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='resume') }}" title="Resume selected pipelines" aria-label="Resume selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></svg></button>
     </div>
   </form>
+      <form data-bb-action="pipeline" data-bb-target="pipeline-panel" class="pipeline-runall" method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
+        <button type="submit" class="btn btn-primary btn-sm" {{ '' if scoped_targets else 'disabled' }}
+                title="Runs every stage in order for each in-scope target: discovery, live probe + screenshots, CVE match, ports, URLs, JS. Continues paused runs. Stages the program rules forbid are skipped automatically.">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="m7 4 13 8-13 8z"/></svg>Run all
+        </button>
+      </form>
+    </div>
+  </div>
   <div class="tool-table-wrap">
     <table class="tool-table">
       <thead><tr><th scope="col" class="tool-select-cell"><input id="tool-select-all" type="checkbox" aria-label="Select all pipelines"></th><th scope="col">Phase</th><th scope="col">Pipeline</th><th scope="col">Status</th><th scope="col">Targets</th><th scope="col">Results</th><th scope="col">Last run</th><th scope="col" class="tool-actions-heading">Actions</th></tr></thead>

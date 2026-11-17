@@ -323,7 +323,7 @@ class WebSurfaceTest(SchedulerTest):
         program = self._program("RunAll", "*.example.test")
         self._login()
         base = f"/programs/{program['id']}"
-        self.assertIn("Run all pipelines", self.client.get(base).get_data(as_text=True))
+        self.assertRegex(self.client.get(base).get_data(as_text=True), r"</svg>Run all\s*</button>")
         job_ids = []
         with patch("app.routes.programs._ui_start_pipeline_thread", side_effect=lambda job, state_path: job_ids.append(job.id)) as launch:
             self.assertEqual(self.client.post(f"{base}/pipelines/start").status_code, 302)
