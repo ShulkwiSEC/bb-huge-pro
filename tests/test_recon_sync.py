@@ -178,7 +178,7 @@ class ReconPipelineSyncTest(unittest.TestCase):
             if len(attempts) == 1:
                 raise busy
 
-        def complete(path, scope, on_progress):
+        def complete(path, scope, on_progress, current_excludes=()):
             on_progress("discovery", "commit")
             state = json.loads(path.read_text())
             state["status"] = "completed"

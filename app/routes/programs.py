@@ -155,7 +155,9 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
         except Exception:
             pipeline_states[job.run_id] = None
     from ..pipelines import scope_entries, scope_targets
-    scoped_targets = scope_targets(scope_entries(program.scope_in, workspace))
+    from ..pipelines.checkpoint import ScopeGuard, scope_excludes
+    _guard = ScopeGuard(scope_entries(program.scope_in, workspace), scope_excludes(program.scope_out, workspace))
+    scoped_targets = [target for target in scope_targets(scope_entries(program.scope_in, workspace)) if _guard.allows(target)]
     active_state = next((pipeline_states.get(job.run_id) for job in pipeline_jobs if pipeline_states.get(job.run_id)), None)
     from ..pipelines.checkpoint import STAGE_TOOLS, stage_display_status
     from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
