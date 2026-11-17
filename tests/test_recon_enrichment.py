@@ -14,7 +14,7 @@ from unittest.mock import patch
 from app import create_app, db
 from app.models import PipelineJob, Program
 from app.pipelines import scheduler
-from app.pipelines.checkpoint import DEFAULT_STAGES, STAGES, create_run, load_state
+from app.pipelines.checkpoint import DEFAULT_STAGES, STAGES, create_run, load_state, mutate_state
 from app.pipelines.checkpoint.executor import _apply_policy
 from app.pipelines.recon import dossier
 from app.pipelines.recon.liveness import _dns_rows, _http_row, flags_for
@@ -87,6 +87,64 @@ class PortStagePolicyGateTest(unittest.TestCase):
 
     def test_unreadable_policy_fails_closed_for_the_real_tool_policy(self):
         self.assertFalse(_apply_policy(self.state_path, "port_scan"))  # no programs/<slug> policy files => DENY
+
+
+def _import_tool_policy():
+    import sys
+    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import tool_policy  # noqa: F401  (patched by name in the tests below, exactly as policy.py imports it)
+
+
+class ExplicitRateCeilingTest(PortStagePolicyGateTest):
+    """A program that states a request ceiling is obeyed by passive stages too; no stated ceiling changes nothing."""
+
+    def setUp(self):
+        super().setUp()
+        _import_tool_policy()
+
+    def _verdict(self, reason, rate=2):
+        return {"verdict": "ALLOW", "tool": "httpx", "reason": reason, "rate_ceiling": rate}
+
+    def test_stated_ceiling_is_recorded_for_passive_stages_and_never_skips_them(self):
+        with patch("tool_policy.evaluate", return_value=[self._verdict("passive class — explicit rate ceiling 2 rps from program rules (Policy.txt)")]):
+            for stage in ("liveness", "historical_urls", "js_secret_mining"):
+                self.assertTrue(_apply_policy(self.state_path, stage))
+        policy = load_state(self.state_path)["policy"]
+        self.assertEqual({stage: policy[stage]["rate"] for stage in policy}, {"liveness": 2.0, "historical_urls": 2.0, "js_secret_mining": 2.0})
+
+    def test_default_conservative_rate_is_not_treated_as_a_program_rule(self):
+        with patch("tool_policy.evaluate", return_value=[self._verdict("passive class — no explicit rate in program rules — conservative default", 1)]):
+            self.assertTrue(_apply_policy(self.state_path, "liveness"))
+        self.assertNotIn("liveness", load_state(self.state_path).get("policy", {}))
+
+    def test_unreadable_policy_does_not_block_passive_stages(self):
+        deny = {"verdict": "DENY", "tool": "httpx", "reason": "program policy unreadable", "rate_ceiling": None}
+        with patch("tool_policy.evaluate", return_value=[deny]):
+            self.assertTrue(_apply_policy(self.state_path, "liveness"))
+
+    def test_liveness_and_katana_commands_carry_the_ceiling(self):
+        from app.pipelines.recon import historical, liveness
+        mutate = __import__("app.pipelines.checkpoint", fromlist=["mutate_state"]).mutate_state
+        mutate(self.state_path, lambda s: s.setdefault("policy", {}).update(liveness={"rate": 2.0}, historical_urls={"rate": 2.0}))
+        seen = []
+
+        def fake_run(state_path, stage, unit, args, **kw):
+            seen.append((stage, args, kw))
+            return []
+        with patch("app.pipelines.recon.liveness._run_command", fake_run), patch("app.pipelines.recon.liveness._binary", side_effect=lambda n: f"/bin/{n}"), \
+             patch("app.pipelines.recon.liveness._dns_rows", return_value={"a.example.test": {"ips": ["192.0.2.1"], "cname": []}}), \
+             patch("app.pipelines.recon.liveness._run_dir", return_value=Path(self.temp.name)):
+            liveness.execute(self.state_path, {"seq": 1}, ["a.example.test"])
+        httpx = next(args for _, args, _ in seen if args[0].endswith("httpx"))
+        self.assertEqual(httpx[httpx.index("-threads") + 1], "1")
+        self.assertEqual(httpx[httpx.index("-rl") + 1], "2")
+        seen.clear()
+        with patch("app.pipelines.recon.historical._run_command", fake_run), patch("app.pipelines.recon.historical._binary", side_effect=lambda n: f"/bin/{n}"):
+            historical.execute(self.state_path, {"seq": 1, "source": "katana"}, [{"identifier": "a.example.test"}])
+        katana = seen[0][1]
+        self.assertEqual([katana[katana.index(f) + 1] for f in ("-rl", "-c", "-p")], ["2", "1", "1"])
 
 
 class DossierTest(unittest.TestCase):

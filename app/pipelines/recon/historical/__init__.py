@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from app.pipelines.recon.automatic_scripts import _parse_url
 
-from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _http_text, _read_snapshot, _run_command, _utcnow
+from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _http_text, _read_snapshot, _run_command, _utcnow, load_state
 
 TOOLS = ("katana", "gau", "waybackurls")
 
@@ -37,11 +37,12 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     source = unit["source"]
     if source == "katana":
         lines = []
+        rate = (load_state(state_path).get("policy", {}).get("historical_urls") or {}).get("rate")
         for item in items:
-            lines.extend(_run_command(
-                state_path, "historical_urls", unit,
-                [_binary("katana"), "-u", item.get("url") or f"https://{item['identifier']}", "-d", "3", "-jc", "-kf", "all", "-silent"],
-            ))
+            command = [_binary("katana"), "-u", item.get("url") or f"https://{item['identifier']}", "-d", "3", "-jc", "-kf", "all", "-silent"]
+            if rate:  # explicit program ceiling: single worker, rate-limited, bounded crawl time per host
+                command += ["-rl", str(max(int(rate), 1)), "-c", "1", "-p", "1", "-ct", "180s"]
+            lines.extend(_run_command(state_path, "historical_urls", unit, command))
         cursor = None
     elif source in {"gau", "waybackurls"}:
         target = str(items[0])

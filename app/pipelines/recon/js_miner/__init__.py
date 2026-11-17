@@ -11,6 +11,7 @@ import json
 import os
 import re
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -79,7 +80,10 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     state = load_state(state_path)
     run_dir = _run_dir(state_path, state)
     trufflehog_only = state.get("selected_tool") == "trufflehog3"
-    for item in items:
+    rate = (state.get("policy", {}).get("js_secret_mining") or {}).get("rate")
+    for index, item in enumerate(items):
+        if rate and index:  # explicit program ceiling: never fetch bundles faster than it allows
+            time.sleep(1 / rate)
         bundle_url = _row_url(item)
         body = _http_text(bundle_url)
         content_hash = _sha256_bytes(body.encode())

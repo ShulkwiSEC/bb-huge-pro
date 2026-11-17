@@ -14,7 +14,7 @@ import re
 import shutil
 from pathlib import Path
 
-from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _normalize_host, _read_snapshot, _run_command, _run_dir, _utcnow
+from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _normalize_host, _read_snapshot, _run_command, _run_dir, _utcnow, load_state
 
 TOOLS = ("dnsx", "httpx")
 HTTPX_TIMEOUT = 1800  # screenshots make a 500-host chunk far slower than plain probing
@@ -151,11 +151,15 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     if resolved:
         run_dir = _run_dir(state_path)
         probe_dir = run_dir / "httpx"
+        rate = (load_state(state_path).get("policy", {}).get("liveness") or {}).get("rate")
         command = [_binary("httpx"), "-silent", "-json", "-sc", "-title", "-td", "-server", "-ip", "-cname", "-cdn", "-cl", "-rt",
-                   "-location", "-favicon", "-hash", "md5", "-tls-grab", "-threads", "50", "-timeout", "10"]
+                   "-location", "-favicon", "-hash", "md5", "-tls-grab", "-threads", "1" if rate else "50", "-timeout", "10"]
+        if rate:  # program states a request ceiling: one host at a time, globally limited
+            command += ["-rl", str(max(int(rate), 1))]
         if os.getenv("BB_RECON_SCREENSHOTS", "1") != "0":
             command += ["-ss", "-system-chrome", "-srd", str(probe_dir)]
-        for line in _run_command(state_path, "liveness", unit, command, input_text="\n".join(resolved) + "\n", timeout=HTTPX_TIMEOUT):
+        for line in _run_command(state_path, "liveness", unit, command, input_text="\n".join(resolved) + "\n",
+                                  timeout=max(HTTPX_TIMEOUT, 12 * len(resolved)) if rate else HTTPX_TIMEOUT):
             try:
                 data = json.loads(line)
             except json.JSONDecodeError:
