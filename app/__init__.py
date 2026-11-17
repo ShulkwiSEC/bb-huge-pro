@@ -159,5 +159,10 @@ def create_app(config_object="config.Config"):
             # Recover mirrors after a restart, including writes committed before a crash.
             app.extensions["workspace_sync_queue"].enqueue([program.id for program in programs])
     from .pipelines import scheduler
+    if not app.testing:
+        try:
+            scheduler.recover_interrupted(app)
+        except Exception:
+            app.logger.exception("could not recover interrupted pipelines")
     scheduler.start(app)
     return app

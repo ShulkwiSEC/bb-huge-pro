@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -85,7 +86,13 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         if rate and index:  # explicit program ceiling: never fetch bundles faster than it allows
             time.sleep(1 / rate)
         bundle_url = _row_url(item)
-        body = _http_text(bundle_url)
+        try:
+            body = _http_text(bundle_url)
+        except UnitFailure as failure:
+            if failure.retryable:  # 429/503/network: let the executor back off and retry the unit
+                raise
+            warnings.append(f"skipped {bundle_url}: {str(failure)[:120]}")  # 404/403/...: one dead bundle must not kill the chunk
+            continue
         content_hash = _sha256_bytes(body.encode())
         for match in (() if trufflehog_only else ENDPOINT_RE.finditer(body)):
             value = match.group("value")
@@ -110,33 +117,34 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         if trufflehog_only and not tool:
             raise UnitFailure("trufflehog3 is not installed")
         if tool:
+            # trufflehog3 treats a file argument as its *config file* and crashes on JS, so give it a
+            # private directory holding the bundle; its `--format json` output is one pretty-printed array.
             raw_dir = run_dir / ".parts" / "js_secret_mining" / ".raw"
-            raw_dir.mkdir(mode=0o700, exist_ok=True)
-            fd, name = tempfile.mkstemp(dir=raw_dir, suffix=".js")
-            raw = Path(name)
+            raw_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            scan_dir = Path(tempfile.mkdtemp(dir=raw_dir))
             try:
-                os.fchmod(fd, 0o600)
-                with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                    handle.write(body)
+                os.chmod(scan_dir, 0o700)
+                (scan_dir / "bundle.js").write_text(body, encoding="utf-8")
                 try:
-                    lines = _run_command(state_path, "js_secret_mining", unit, [tool, "--format", "json", str(raw)])
+                    lines = _run_command(state_path, "js_secret_mining", unit, [tool, "--format", "json", str(scan_dir)])
                 except UnitFailure as failure:
                     warnings.append(f"trufflehog3 failed on {bundle_url}: {str(failure)[:300]}")
                     continue
-                for line in lines:
-                    try:
-                        finding = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    detector_name = finding.get("detector") or finding.get("rule_id") or "trufflehog3"
+                try:
+                    findings = json.loads("\n".join(lines)) if lines else []
+                except json.JSONDecodeError:
+                    warnings.append(f"trufflehog3 returned unreadable output for {bundle_url}")
+                    continue
+                for finding in findings if isinstance(findings, list) else []:
+                    rule = finding.get("rule") or {}
                     rows.append({
                         "kind": "secret_candidate", "bundle_url": bundle_url,
-                        "bundle_sha256": content_hash, "pattern": detector_name,
-                        "excerpt_redacted": "[redacted by trufflehog3]",
+                        "bundle_sha256": content_hash, "pattern": rule.get("id") or "trufflehog3",
+                        "excerpt_redacted": _redact(str(finding.get("secret") or "")) or "[redacted by trufflehog3]",
                         "validation_status": "unverified", "ai_triage": None,
                     })
             finally:
-                raw.unlink(missing_ok=True)
+                shutil.rmtree(scan_dir, ignore_errors=True)
         else:
             warnings.append("trufflehog3 is not installed; curated detectors completed")
     return UnitResult(rows, warnings=sorted(set(warnings)))

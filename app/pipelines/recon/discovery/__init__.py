@@ -39,8 +39,9 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     target = str(items[0])
     source = unit["source"]
     commands = {
-        "subfinder": [_binary("subfinder"), "-d", target, "-all", "-silent"],
-        "amass": [_binary("amass"), "enum", "-passive", "-d", target],
+        # both tools stop on their own after 8 min and print what they have, instead of hitting our 10 min kill
+        "subfinder": [_binary("subfinder"), "-d", target, "-all", "-silent", "-max-time", "8"],
+        "amass": [_binary("amass"), "enum", "-passive", "-d", target, "-timeout", "8"],
         "assetfinder": [_binary("assetfinder"), "--subs-only", target],
     }
     if source == "chaos":
@@ -51,7 +52,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         data = json.loads(text)
         values = [f"{sub}.{target}" for sub in data.get("subdomains", [])]
     else:
-        values = _run_command(state_path, "discovery", unit, commands[source])
+        values = _run_command(state_path, "discovery", unit, commands[source], timeout=900)
     now = _utcnow()
     return UnitResult([
         {"category": "subdomain", "value": _normalize_host(value), "source": source, "discovered_at": now}
