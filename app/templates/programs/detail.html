@@ -408,13 +408,22 @@
   .tool-table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:8px; background:var(--bg2); }
   .tool-table { width:100%; min-width:730px; border-collapse:collapse; font-size:12px; }
   .tool-table thead { background:var(--bg3); }
-  .tool-table th,.tool-table td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .tool-table th,.tool-table td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
   .tool-table thead th { color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
   .tool-table tbody tr:last-child th,.tool-table tbody tr:last-child td { border-bottom:0; }
-  .pipeline-runall { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .pipe-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
+  .pipe-summary { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .pipe-title { font-size:13px; font-weight:600; margin-right:4px; }
+  .pipe-chip { padding:1px 8px; border-radius:999px; font-size:11px; color:var(--muted); background:var(--bg3); border:1px solid var(--border); white-space:nowrap; }
+  .pipe-chip-run { color:#6bbcff; border-color:rgba(107,188,255,.35); }
+  .pipe-chip-ok { color:#06d6a0; border-color:rgba(6,214,160,.35); }
+  .pipe-chip-bad { color:#ff8ba0; border-color:rgba(255,139,160,.4); }
+  .pipe-controls { display:flex; align-items:center; gap:8px; }
+  .pipeline-runall { margin:0; }
   .pipeline-runall .btn { display:inline-flex; align-items:center; gap:6px; }
-  .pipeline-runall-note { color:var(--muted); font-size:12px; }
-  .tool-bulk { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; color:var(--muted); font-size:12px; }
+  .pipeline-runall .btn svg { width:11px; height:11px; }
+  .tool-bulk { display:flex; align-items:center; gap:8px; margin:0; color:var(--muted); font-size:12px; }
+  .tool-bulk[hidden] { display:none; }
   .tool-bulk-actions { display:flex; gap:6px; }
   .tool-select-cell { width:36px; padding-right:0!important; }
   .tool-select-cell input { width:15px; height:15px; margin:0; accent-color:var(--accent2); cursor:pointer; vertical-align:middle; }
@@ -424,8 +433,8 @@
   .tool-row th code { color:var(--text); font-size:12px; }
   .tool-phase { color:var(--muted); white-space:nowrap; }
   .tool-note { display:block; max-width:330px; margin-top:4px; color:#ffd166; font-size:10px; line-height:1.4; font-weight:400; }
-  .tool-status { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; color:var(--muted); text-transform:capitalize; }
-  .tool-status-dot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .tool-status { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted); text-transform:capitalize; padding:1px 9px 1px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg3); font-size:11px; }
+  .tool-status-dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
   .tool-status.status-running { color:#6bbcff; }
   .tool-status.status-paused,.tool-status.status-skipped { color:#ffd166; }
   .tool-status.status-completed { color:#06d6a0; }
@@ -434,8 +443,12 @@
   .tool-actions-heading { text-align:right!important; }
   .tool-actions { white-space:nowrap; text-align:right!important; }
   .tool-actions form { display:inline-block; margin-left:5px; vertical-align:middle; }
-  .pipeline-icon { width:30px; height:30px; display:inline-grid; place-items:center; padding:0; }
-  .pipeline-icon svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pipeline-icon { width:26px; height:26px; min-height:26px; border-radius:6px; display:inline-grid; place-items:center; padding:0; }
+  .pipeline-icon svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .tool-actions .btn-ghost.pipeline-icon { background:transparent; border:1px solid var(--border); color:var(--muted); }
+  .tool-actions .btn-ghost.pipeline-icon:hover { border-color:var(--border2); color:var(--text); }
+  .tool-actions .btn-primary.pipeline-icon { background:var(--bg3); border:1px solid var(--border2); color:var(--accent2); box-shadow:none; }
+  .tool-actions .btn-primary.pipeline-icon:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
   .pipeline-icon:disabled { opacity:.35; cursor:not-allowed; }
   .pipeline-icon:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .tool-empty { margin:12px 0 0; color:var(--muted); font-size:12px; }
@@ -1210,6 +1223,7 @@
     const selected = checks.filter(input => input.checked).length;
     const all = document.getElementById('tool-select-all');
     document.getElementById('tool-selected-count').textContent = `${selected} selected`;
+    form.hidden = selected === 0;
     all.checked = selected === checks.length && selected > 0;
     all.indeterminate = selected > 0 && selected < checks.length;
     form.querySelectorAll('[data-bulk-action]').forEach(button => {
