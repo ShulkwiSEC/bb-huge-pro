@@ -26,3 +26,23 @@ def stage_verdict(state_path: str | Path, stage: str) -> dict | None:
 
     # state lives at programs/<slug>/pipelines/.state/<run>.json
     return tool_policy.evaluate(Path(state_path).parents[2].name, tool=tool, rate=GATE_RATE[stage])[0]
+
+
+# Passive stages are never skipped, but a program that states an explicit rate limit
+# ("2 requests/second") must be obeyed by the tools that talk to its hosts.
+RATE_ONLY = {"liveness": "httpx", "historical_urls": "katana", "js_secret_mining": "httpx"}
+
+
+def stage_rate(state_path: str | Path, stage: str) -> float | None:
+    """Explicit program rate ceiling (rps) for a passive stage, else None (no stated limit)."""
+    tool = RATE_ONLY.get(stage)
+    if tool is None:
+        return None
+    if str(_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(_SCRIPTS))
+    import tool_policy
+
+    verdict = tool_policy.evaluate(Path(state_path).parents[2].name, tool=tool)[0]
+    if verdict["verdict"] == "ALLOW" and "explicit rate ceiling" in verdict["reason"]:
+        return float(verdict["rate_ceiling"])
+    return None

@@ -18,7 +18,7 @@ from typing import Callable, Iterable
 from urllib.parse import urlparse
 
 from ..recon import cve_match, cve_verify, discovery, historical, js_miner, liveness, misconfig, ports
-from .policy import stage_verdict
+from .policy import stage_rate, stage_verdict
 from .state import (
     OUTPUT_FILES,
     STAGES,
@@ -222,6 +222,9 @@ def _apply_policy(state_path: Path, stage: str) -> bool:
     """Gate active stages on the program rules. Returns False when the stage was skipped."""
     verdict = stage_verdict(state_path, stage)
     if verdict is None:
+        rate = stage_rate(state_path, stage)
+        if rate:
+            mutate_state(state_path, lambda current: current.setdefault("policy", {}).__setitem__(stage, {"rate": rate, "quote": None}))
         return True
     denied = verdict["verdict"] == "DENY"
     if denied:
