@@ -34,7 +34,9 @@
       recent: (a, b) => Number(a.dataset.activity) - Number(b.dataset.activity),
       name: (a, b) => a.dataset.name.localeCompare(b.dataset.name),
       signals: (a, b) => Number(b.dataset.signals) - Number(a.dataset.signals),
-      findings: (a, b) => Number(b.dataset.findings) - Number(a.dataset.findings)
+      findings: (a, b) => Number(b.dataset.findings) - Number(a.dataset.findings),
+      scan: (a, b) => Number(a.dataset.scan) - Number(b.dataset.scan) || Number(a.dataset.activity) - Number(b.dataset.activity),
+      hosts: (a, b) => Number(b.dataset.hosts) - Number(a.dataset.hosts)
     }[sort.value];
     sections.forEach(section => {
       const grid = section.querySelector('.programs-list');
