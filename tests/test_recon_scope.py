@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.pipelines.checkpoint import ScopeBlocked, ScopeGuard, create_run, create_scope_runs, parse_scope_entries, scope_excludes, scope_targets
+from app.pipelines.checkpoint import STAGES, ScopeBlocked, ScopeGuard, create_run, create_scope_runs, parse_scope_entries, scope_excludes, scope_targets
 
 SCOPE_IN = """
 1. **https://www.kiwi.com** main site
@@ -66,7 +66,7 @@ class ScopeHygieneTest(unittest.TestCase):
 
 
 class ExcludedHostsNeverReachLaterStagesTest(unittest.TestCase):
-    def test_a_discovered_out_of_scope_host_is_not_probed_even_after_a_resume_with_new_exclusions(self):
+    def test_an_out_of_scope_host_a_tool_returns_is_dropped_before_it_is_stored_or_probed(self):
         import json
         from app.pipelines.checkpoint import _run_dir, execute_run
         from tests.test_recon_pipeline import FakeExecutor
@@ -74,13 +74,13 @@ class ExcludedHostsNeverReachLaterStagesTest(unittest.TestCase):
         scope = ["example.test", "*.example.test"]
         with tempfile.TemporaryDirectory() as temp:
             path, _, _ = create_run(temp, 1, "example.test", scope, exclude=["static.example.test"],
-                                    chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1})
+                                    chunks={name: 1 for name in STAGES})
             state = execute_run(path, scope, executor=FakeExecutor(), current_excludes=["static.example.test"])
             run_dir = _run_dir(path, state)
             discovered = {json.loads(line)["value"] for line in (run_dir / "discovery.jsonl").read_text().splitlines()}
             probed = {json.loads(line)["identifier"] for line in (run_dir / "liveness.jsonl").read_text().splitlines()}
-            self.assertIn("static.example.test", discovered)      # the tool did find it...
-            self.assertNotIn("static.example.test", probed)       # ...but nothing ever touched it
+            self.assertNotIn("static.example.test", discovered)   # the tool found it, but the row is dropped before it is stored...
+            self.assertNotIn("static.example.test", probed)       # ...so nothing downstream can ever touch it
             self.assertIn("api.example.test", probed)
 
 

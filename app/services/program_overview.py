@@ -18,18 +18,23 @@ from ..models import SEVERITIES, Asset, Endpoint, Finding, PipelineJob
 
 HOST_KINDS = ("domain", "subdomain", "api_host")
 NOT_A_REAL_FINDING = ("denied", "duplicate", "n/a")
-ACTIVE = {"running", "pending", "waiting_rate_limit"}
+ACTIVE = {"running", "pending", "waiting_rate_limit", "queued"}
 STALE_AFTER = timedelta(days=14)  # a "paused" run nobody touched for two weeks is history, not a scan in flight
 MAX_STATES_PER_PROGRAM = 12
 
 STAGE_LABELS = {
     "discovery": "Subdomain discovery",
-    "liveness": "Live probe",
-    "cve_match": "CVE match",
-    "cve_verify": "CVE verify",
+    "liveness": "DNS and HTTP probe",
     "port_scan": "Port scan",
-    "historical_urls": "URL history",
+    "tech_fingerprint": "Tech fingerprint",
+    "cve_match": "CVE match",
+    "historical_urls": "URL discovery",
+    "dir_bruteforce": "Directory brute force",
+    "js_discovery": "JS discovery",
     "js_secret_mining": "JS analysis",
+    "param_mining": "Parameter mining",
+    "cve_verify": "CVE verify",
+    "misconfig_scan": "Vulnerability scan",
 }
 _DONE = {"completed", "completed_with_errors"}
 
@@ -131,16 +136,21 @@ def _scans(slugs: dict[int, str], stages: tuple[str, ...]) -> dict[int, dict]:
     now = datetime.now(timezone.utc)
     by_program: dict[int, list] = defaultdict(list)
     for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True)).with_entities(
-        PipelineJob.program_id, PipelineJob.run_id, PipelineJob.status, PipelineJob.started_at, PipelineJob.finished_at
+        PipelineJob.id, PipelineJob.program_id, PipelineJob.run_id, PipelineJob.status, PipelineJob.started_at, PipelineJob.finished_at
     ).all():
         by_program[job.program_id].append(job)
+    queued_ids = sorted(job.id for jobs in by_program.values() for job in jobs if job.status == "queued")
     scans = {}
     for pid, slug in slugs.items():
         jobs = by_program.get(pid, [])
         recent = [j for j in jobs if j.status in ACTIVE | {"paused"} and (_utc(j.started_at) or now) > now - STALE_AFTER]
         if recent:
             recent.sort(key=lambda j: _utc(j.started_at) or now, reverse=True)
-            scans[pid] = _live_scan(slug, recent, paused=not any(j.status in ACTIVE for j in recent), stages=stages)
+            scan = _live_scan(slug, recent, paused=not any(j.status in ACTIVE for j in recent), stages=stages)
+            if scan["kind"] == "running" and all(j.status == "queued" for j in recent if j.status in ACTIVE):
+                first = min(j.id for j in recent if j.status == "queued")
+                scan.update(kind="queued", label=f"Queued, {queued_ids.index(first) + 1} of {len(queued_ids)} in line")
+            scans[pid] = scan
         else:
             scans[pid] = _finished_scan(jobs, stages, now) if jobs else _no_scan(stages)
     return scans

@@ -11,9 +11,12 @@ import sys
 from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-GATED = {"port_scan": "naabu", "cve_verify": "nuclei", "misconfig_scan": "nuclei"}
+GATED = {"port_scan": "naabu", "dir_bruteforce": "dirb", "cve_verify": "nuclei", "misconfig_scan": "nuclei"}
 # requests/sec offered to tool_policy when the program explicitly permits scanning
-GATE_RATE = {"port_scan": 25.0, "cve_verify": 5.0, "misconfig_scan": 25.0}
+GATE_RATE = {"port_scan": 25.0, "dir_bruteforce": 5.0, "cve_verify": 5.0, "misconfig_scan": 10.0}
+# A stage that mixes passive and active units: it always runs, but the active tool only when the policy allows it.
+ACTIVE_UNIT_TOOL = {"param_mining": "arjun"}
+ACTIVE_UNIT_RATE = 2.0
 
 
 def stage_verdict(state_path: str | Path, stage: str) -> dict | None:
@@ -30,7 +33,8 @@ def stage_verdict(state_path: str | Path, stage: str) -> dict | None:
 
 # Passive stages are never skipped, but a program that states an explicit rate limit
 # ("2 requests/second") must be obeyed by the tools that talk to its hosts.
-RATE_ONLY = {"liveness": "httpx", "historical_urls": "katana", "js_secret_mining": "httpx"}
+RATE_ONLY = {"liveness": "httpx", "tech_fingerprint": "whatweb", "historical_urls": "katana", "js_discovery": "subjs",
+             "js_secret_mining": "httpx", "param_mining": "paramspider"}
 
 
 def stage_rate(state_path: str | Path, stage: str) -> float | None:
@@ -46,3 +50,15 @@ def stage_rate(state_path: str | Path, stage: str) -> float | None:
     if verdict["verdict"] == "ALLOW" and "explicit rate ceiling" in verdict["reason"]:
         return float(verdict["rate_ceiling"])
     return None
+
+
+def unit_verdict(state_path: str | Path, stage: str) -> dict | None:
+    """Verdict for the active tool of a mixed stage (Arjun in param_mining), else None."""
+    tool = ACTIVE_UNIT_TOOL.get(stage)
+    if tool is None:
+        return None
+    if str(_SCRIPTS) not in sys.path:
+        sys.path.insert(0, str(_SCRIPTS))
+    import tool_policy
+
+    return tool_policy.evaluate(Path(state_path).parents[2].name, tool=tool, rate=ACTIVE_UNIT_RATE)[0]

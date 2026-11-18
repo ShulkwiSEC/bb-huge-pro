@@ -50,7 +50,7 @@ class ProgramsPageTests(unittest.TestCase):
         for text in [b"Atlas &lt;Cloud&gt;", b"python graphql", b"1 confirmed \xc2\xb7 ready to report", b"Research paused", b"Scope not set", b"3 of 3 programs", b'href="/programs/1"', b'data-confirmed="1"', b'class="program-row heat-needs"', b'data-state="paused"', b'class="program-row heat-progress"', b'id="prog-platform"', b'id="prog-sort"', b'data-platform-section="hackerone"', b'data-platform-section="private"', b">hackerone</span>"]:
             self.assertIn(text, page.data)
         self.assertNotIn(b"Atlas <Cloud>", page.data)
-        self.assertEqual(page.data.count(b'<a class="program-row'), 3)
+        self.assertEqual(page.data.count(b'<article class="program-row'), 3)
         self.assertEqual(page.data.count(b'<section class="programs-platform"'), 2)
         css = (Path(__file__).parents[1] / "app/static/css/programs.css").read_text()
         self.assertIn("padding-bottom: max(88px, env(safe-area-inset-bottom))", css)

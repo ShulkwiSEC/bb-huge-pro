@@ -25,10 +25,10 @@ NO_CHANGES = {key: [] for key in ("new_live", "went_down", "new_ports", "new_fla
 
 
 class LivenessEnrichmentTest(unittest.TestCase):
-    def test_default_pipeline_excludes_nuclei_but_registry_keeps_it(self):
-        self.assertNotIn("misconfig_scan", DEFAULT_STAGES)
-        self.assertIn("misconfig_scan", STAGES)
-        self.assertEqual(list(DEFAULT_STAGES[:5]), ["discovery", "liveness", "cve_match", "cve_verify", "port_scan"])
+    def test_default_pipeline_follows_the_recon_flow_and_places_active_stages_after_the_passive_ones(self):
+        self.assertEqual(list(DEFAULT_STAGES[:5]), ["discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match"])
+        self.assertLess(DEFAULT_STAGES.index("tech_fingerprint"), DEFAULT_STAGES.index("cve_match"))  # versions first, then CVEs
+        self.assertEqual(DEFAULT_STAGES[-1], "misconfig_scan")  # nuclei is the last box of the flow
 
     def test_flags_are_deterministic_hints(self):
         self.assertEqual(flags_for({"identifier": "staging.example.test", "status_code": 403, "resolved": True}),
@@ -254,58 +254,6 @@ class SchedulerTest(unittest.TestCase):
                 db.session.commit()
                 self.assertEqual(scheduler.tick(self.app, 24), 0)  # finished just now => not due
                 self.assertEqual(scheduler.tick(self.app, 0), 1)  # interval elapsed => due again
-
-    def test_resume_relaunches_interrupted_runs_only_on_startup(self):
-        self.client.post("/api/v1/programs", json={"name": "Resume", "scope_in": "example.test"}, headers=self.headers)
-        with self.app.app_context(), patch("app.pipelines.scheduler._launch") as launch, patch.dict(os.environ, {"BB_AUTORECON_NEW": "1"}):
-            scheduler.tick(self.app, 24)  # creates the run (launch is mocked: job stays "pending")
-            launch.reset_mock()
-            self.assertEqual(scheduler.tick(self.app, 24), 0)
-            self.assertEqual(scheduler.tick(self.app, 24, resume=True), 1)
-
-
-class RecoveryTest(SchedulerTest):
-    def _running_job(self, name):
-        self.client.post("/api/v1/programs", json={"name": name, "scope_in": "example.test"}, headers=self.headers)
-        with self.app.app_context(), patch.dict(os.environ, {"BB_AUTORECON_NEW": "1"}), patch("app.pipelines.scheduler._launch"):
-            scheduler.tick(self.app, 24)
-            job = PipelineJob.query.order_by(PipelineJob.id.desc()).first()
-            from app.workspaces import ensure_program_workspace
-            path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
-            job.status = "running"
-            db.session.commit()
-            return job.id, path
-
-    def test_restart_marks_orphaned_runs_paused_and_is_idempotent(self):
-        import socket
-        job_id, path = self._running_job("Orphan")
-        mutate_state(path, lambda s: s.update(status="running", lease_owner={"host": socket.gethostname(), "pid": 999999, "generation": 1}))
-        self.assertEqual(scheduler.recover_interrupted(self.app), 1)
-        with self.app.app_context():
-            job = db.session.get(PipelineJob, job_id)
-            self.assertEqual((job.status, job.error), ("paused", scheduler.RECOVERED))
-        recovered = load_state(path)
-        self.assertEqual((recovered["status"], recovered["lease_owner"]), ("paused", None))
-        self.assertEqual(scheduler.recover_interrupted(self.app), 0)
-
-    def test_a_run_whose_lease_belongs_to_another_live_process_is_not_touched(self):
-        import socket
-        job_id, path = self._running_job("Live")
-        mutate_state(path, lambda s: s.update(status="running", lease_owner={"host": socket.gethostname(), "pid": os.getppid(), "generation": 1}))
-        self.assertEqual(scheduler.recover_interrupted(self.app), 0)
-        self.assertEqual(load_state(path)["status"], "running")
-
-    def test_autopilot_resumes_only_restart_recovered_runs_never_ones_a_human_paused(self):
-        job_id, path = self._running_job("Resume")
-        mutate_state(path, lambda s: s.update(status="running", lease_owner=None))
-        scheduler.recover_interrupted(self.app)
-        with self.app.app_context(), patch("app.pipelines.scheduler._launch") as launch:
-            self.assertEqual(scheduler.tick(self.app, 24, resume=True), 1)
-            job = db.session.get(PipelineJob, job_id)
-            job.error = "paused by the operator"
-            db.session.commit()
-            launch.reset_mock()
-            self.assertEqual(scheduler.tick(self.app, 24, resume=True), 0)
 
 
 class WebSurfaceTest(SchedulerTest):

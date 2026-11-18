@@ -95,9 +95,10 @@ class ProgramOverviewTest(unittest.TestCase):
             self._scan(programs["fail"], "failed")
             scans = {name: overview([p])[p.id]["scan"] for name, p in programs.items()}
             run = scans["run"]
-            self.assertEqual((run["kind"], run["finished"], run["total"]), ("running", 2, len(DEFAULT_STAGES)))
+            at = DEFAULT_STAGES.index("cve_match")
+            self.assertEqual((run["kind"], run["finished"], run["total"]), ("running", at, len(DEFAULT_STAGES)))
             self.assertEqual(run["label"], "Now: CVE match")
-            self.assertEqual([s["state"] for s in run["segments"]][:4], ["done", "done", "running", "pending"])
+            self.assertEqual([s["state"] for s in run["segments"]][at - 1:at + 2], ["done", "running", "pending"])
             self.assertEqual((scans["pause"]["kind"], scans["pause"]["label"]), ("paused", "Paused at port scan"))
             self.assertIn("paused", [s["state"] for s in scans["pause"]["segments"]])
             self.assertEqual((scans["done"]["kind"], scans["done"]["finished"]), ("done", len(DEFAULT_STAGES)))
@@ -134,7 +135,7 @@ class ProgramOverviewTest(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["authenticated"] = True
         html = self.client.get("/programs").get_data(as_text=True)
-        for needle in ("scan-strip", "seg-running", "Now: Live probe", "1 of 7", "1 scanning now", "1 critical or high", "pr-surface", "sev-critical"):
+        for needle in ("scan-strip", "seg-running", "Now: DNS and HTTP probe", f"1 of {len(DEFAULT_STAGES)}", "1 scanning now", "1 critical or high", "pr-surface", "sev-critical"):
             self.assertIn(needle, html)
 
         def count_queries():
@@ -151,6 +152,39 @@ class ProgramOverviewTest(unittest.TestCase):
                 db.session.add(Finding(program_id=q.id, title="x", target="x", severity="low", status="discovered"))
             db.session.commit()
         self.assertLessEqual(count_queries(), before + 2)  # more programs, (almost) no more queries
+
+
+    def test_the_card_scan_button_matches_the_state_and_posts_to_the_full_pipeline_start(self):
+        with self.app.app_context():
+            programs = {name: self._program(name) for name in ("Idle", "Running", "Queued", "Paused", "Done", "NoScope")}
+            programs["NoScope"].scope_in = ""
+            self._scan(programs["Running"], "running", "liveness")
+            self._scan(programs["Paused"], "paused", "liveness")
+            self._scan(programs["Done"], "done")
+            self._scan(programs["Queued"], "running", "discovery")
+            PipelineJob.query.filter_by(program_id=programs["Queued"].id).one().status = "queued"
+            db.session.commit()
+            ids = {name: p.id for name, p in programs.items()}
+        with self.client.session_transaction() as session:
+            session["authenticated"] = True
+        html = self.client.get("/programs").get_data(as_text=True)
+
+        def card(name):
+            start = html.index(f'data-live-key="program-{ids[name]}"')
+            return html[start:html.index("</article>", start)]
+
+        self.assertIn(">Scan</button>", card("Idle"))
+        self.assertIn("Scanning</button>", card("Running"))
+        self.assertIn("disabled>Scanning", card("Running"))
+        self.assertIn("Queued</button>", card("Queued"))
+        self.assertIn("Queued, 1 of 1 in line", card("Queued"))
+        self.assertIn(">Resume</button>", card("Paused"))
+        self.assertIn(">Rescan</button>", card("Done"))
+        self.assertIn("No scope</button>", card("NoScope"))
+        self.assertIn(f'action="/programs/{ids["Idle"]}/pipelines/start"', card("Idle"))
+        self.assertIn('data-bb-action="programs-list"', card("Idle"))  # submits in place and refreshes the list, no page change
+        self.assertNotIn("<form", card("Running").replace('<form class="pr-scan-form"', "", 1).split("</form>")[-1])  # one button per card
+        self.assertIn("1 queued", html)
 
 
 if __name__ == "__main__":

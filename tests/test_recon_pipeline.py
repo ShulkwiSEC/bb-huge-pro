@@ -26,6 +26,9 @@ from app.pipelines.checkpoint import (
 from app.pipelines.checkpoint.state import _binary, _TOOL_DIRS
 
 
+ALL_CHUNKS = {name: 1 for name in STAGES}
+
+
 class FakeExecutor:
     """Deterministic local target: no network, scanner binaries, or AI providers."""
 
@@ -66,6 +69,16 @@ class FakeExecutor:
             return UnitResult([{"identifier": item["identifier"], "cve": "CVE-2021-23017", "verified": False, "tested": True, "checked_at": now} for item in items])
         if stage == "port_scan":
             return UnitResult([{"identifier": item["identifier"], "ip": "192.0.2.1", "port": 8443, "protocol": "tcp", "web": None, "checked_at": now} for item in items])
+        if stage == "tech_fingerprint":
+            return UnitResult([{"identifier": item["identifier"], "url": item["url"], "status": 200, "tech": ["Nginx:1.18.0"], "server": "nginx/1.18.0", "checked_at": now} for item in items])
+        if stage == "dir_bruteforce":
+            return UnitResult([{"identifier": item["identifier"], "url": item["url"] + "admin", "path": "/admin", "protocol": "https", "status": 200, "size": 10,
+                                "directory": False, "discovered_by": "dirb", "found_at": now} for item in items])
+        if stage == "js_discovery":
+            return UnitResult([{"identifier": item["identifier"], "url": f"https://{item['identifier']}/static/app.js", "found_on": item["url"], "path": "/static/app.js",
+                                "protocol": "https", "found_at": now} for item in items])
+        if stage == "param_mining":
+            return UnitResult([{"identifier": "api.example.test", "url": "https://api.example.test/?id=FUZZ", "params": ["id"], "source": unit["source"], "found_at": now}])
         if stage == "historical_urls":
             rows = []
             if unit["source"] == "katana":
@@ -95,17 +108,19 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.workspace = Path(self.temp.name)
         self.scope = ["example.test", "*.example.test"]
 
+    @staticmethod
+    def _allow_arjun(state_path):
+        # what _apply_policy records for a program that explicitly permits scanning (Arjun's units exist only then)
+        mutate_state(state_path, lambda s: s.setdefault("policy", {}).update(param_mining={"active": True}))
+        return state_path
+
     def new_run_for(self, target):
-        return create_run(self.workspace, 7, target, self.scope,
-                          chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1})[0]
+        return self._allow_arjun(create_run(self.workspace, 7, target, self.scope, chunks=ALL_CHUNKS)[0])
 
     def new_run(self):
-        state_path, _, created = create_run(
-            self.workspace, 7, "example.test", self.scope,
-            chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1},
-        )
+        state_path, _, created = create_run(self.workspace, 7, "example.test", self.scope, chunks=ALL_CHUNKS)
         self.assertTrue(created)
-        return state_path
+        return self._allow_arjun(state_path)
 
     def test_scope_ingestion_creates_every_domain_without_manual_targets(self):
         (self.workspace / "scope.yaml").write_text(
@@ -142,18 +157,15 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         self.assertEqual(len({(row["identifier"], row["path"], row["protocol"]) for row in urls}), len(urls))
         self.assertTrue(any(row["discovered_by"] == "js-mining" for row in urls))
         self.assertGreater((run_dir / "js-findings.jsonl").stat().st_size, 0)
-        self.assertGreater((run_dir / "ports.jsonl").stat().st_size, 0)
-        self.assertNotIn("misconfig_scan", state["stage_order"])
-        self.assertFalse((run_dir / "misconfig.jsonl").exists())
+        self.assertEqual(state["stage_order"], list(DEFAULT_STAGES))
+        for name in ("ports", "tech", "dirs", "js-urls", "params", "misconfig", "cves", "cve-verified"):
+            self.assertGreater((run_dir / f"{name}.jsonl").stat().st_size, 0, name)
 
-    def test_misconfig_scan_is_opt_in_but_still_runs_when_requested(self):
-        workflow = [{"name": name, "phase": "recon", "kind": "recon"} for name in STAGES]
-        state_path, state, _ = create_run(self.workspace, 7, "example.test", self.scope, workflow=workflow,
-                                          chunks={"liveness": 1, "cve_match": 1, "cve_verify": 1, "port_scan": 1, "historical_urls": 1, "js_secret_mining": 1, "misconfig_scan": 1})
-        self.assertEqual(state["stage_order"], list(STAGES))
-        state = execute_run(state_path, self.scope, executor=FakeExecutor())
-        self.assertEqual(state["status"], "completed")
-        self.assertGreater((_run_dir(state_path, state) / "misconfig.jsonl").stat().st_size, 0)
+    def test_default_flow_is_the_documented_one(self):
+        self.assertEqual(list(DEFAULT_STAGES), [
+            "discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match", "historical_urls", "dir_bruteforce",
+            "js_discovery", "js_secret_mining", "param_mining", "cve_verify", "misconfig_scan"])
+        self.assertEqual(set(DEFAULT_STAGES), set(STAGES))
 
     def test_legacy_five_stage_run_still_loads_and_default_start_attaches_to_it(self):
         legacy = [{"name": name, "phase": "recon", "kind": "recon"} for name in LEGACY_STAGES]

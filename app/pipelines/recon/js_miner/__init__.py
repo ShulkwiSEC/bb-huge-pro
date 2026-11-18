@@ -70,6 +70,13 @@ def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, 
         if (parsed.path.lower().endswith(".js") and snapshot_guard.allows(host)
                 and (host == target or host.endswith("." + target))):
             rows.append(row)
+    # script files subjs found on the live pages (stage js_discovery); same scope rules as the archive URLs
+    discovered_path = run_dir / OUTPUT_FILES["js_discovery"]
+    known = {_row_url(row) for row in rows}
+    for row in _read_snapshot(run_dir, OUTPUT_FILES["js_discovery"]) if discovered_path.exists() else []:
+        if isinstance(row, dict) and row.get("url") not in known and snapshot_guard.allows(row.get("identifier", "")):
+            known.add(row["url"])
+            rows.append(row)
     relative = "inputs/js_secret_mining.jsonl"
     units = _chunk_units(rows, state["chunk_sizes"]["js_secret_mining"])
     return relative, rows, units

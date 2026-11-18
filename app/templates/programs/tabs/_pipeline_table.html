@@ -23,7 +23,7 @@
   </form>
       <form data-bb-action="pipeline" data-bb-target="pipeline-panel" class="pipeline-runall" method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
         <button type="submit" class="btn btn-primary btn-sm" {{ '' if scoped_targets else 'disabled' }}
-                title="Runs every stage in order for each in-scope target: discovery, live probe + screenshots, CVE match, ports, URLs, JS. Continues paused runs. Stages the program rules forbid are skipped automatically.">
+                title="Runs the whole flow in order for each in-scope target: subdomains, DNS and HTTP probe with screenshots, ports, technologies, CVE match, URLs, directory brute force, JS, parameters, nuclei. Continues paused runs. Anything the program rules forbid is skipped automatically.">
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="m7 4 13 8-13 8z"/></svg>Run all
         </button>
       </form>

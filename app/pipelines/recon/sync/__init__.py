@@ -128,6 +128,30 @@ def _map_rows(kind: str, rows: list[dict], run_id: str) -> list[dict]:
     ]
 
 
+def merge_tech(program: Program, state_path: Path) -> int:
+    """Add WhatWeb's technologies to the portal assets (union with what httpx already stored)."""
+    import json as _json
+
+    from app import db
+    from app.models import Asset
+
+    state = load_state(state_path)
+    path = _run_dir(state_path, state) / OUTPUT_FILES["tech_fingerprint"]
+    if not path.is_file():
+        return 0
+    found = {}
+    for row in _rows(path):
+        found.setdefault(row["identifier"], set()).update(row.get("tech") or [])
+    changed = 0
+    for asset in Asset.query.filter(Asset.program_id == program.id, Asset.identifier.in_(list(found))).all():
+        merged = sorted({*_json.loads(asset.technologies_json or "[]"), *found[asset.identifier]})
+        if _json.dumps(merged) != asset.technologies_json:
+            asset.technologies_json = _json.dumps(merged)
+            changed += 1
+    db.session.commit()
+    return changed
+
+
 def push_pipeline(program: Program, state_path: Path) -> dict:
     from app.routes.api import _import_assets, _import_endpoints, _import_recon_entries
 
