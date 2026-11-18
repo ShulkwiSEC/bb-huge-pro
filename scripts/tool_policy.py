@@ -67,6 +67,12 @@ TOOL_CLASSES = {
     "nmap": "port_scan",
     "masscan": "port_scan",
     "nikto": "audit",
+    # added with the 2026-11 recon flow (ReconX-shaped pipeline)
+    "dirb": "content_discovery",         # wordlist brute force of paths
+    "arjun": "content_discovery",        # wordlist brute force of parameters
+    "paramspider": "passive_discovery",  # web-archive only, never contacts the target
+    "theharvester": "passive_discovery",  # OSINT sources only
+    "subjs": "fingerprint",              # one GET per page to list its <script src>
 }
 PASSIVE_CLASSES = {"passive_discovery", "fingerprint"}
 

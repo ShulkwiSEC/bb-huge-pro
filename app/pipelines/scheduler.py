@@ -1,4 +1,4 @@
-"""Opt-in autopilot (BB_AUTORECON=1): resume interrupted pipelines and re-run recon on a schedule.
+"""Opt-in autopilot (BB_AUTORECON=1): re-run recon for programs on a schedule (it only queues; the worker runs).
 
 Off by default. Safe by construction: it only calls the same entry points as the
 UI button, so scope freezing, resumability and the program-policy gate on active
@@ -9,51 +9,12 @@ programs never run before are only started when BB_AUTORECON_NEW=1.
 from __future__ import annotations
 
 import os
-import socket
 import threading
 import time
 from datetime import datetime, timedelta, timezone
 
 POLL_SECONDS = 300
-LIVE_STATES = {"running", "pending", "waiting_rate_limit"}
-RECOVERED = "Interrupted by a restart; press Resume to continue"
-
-
-def _pid_alive(pid) -> bool:
-    try:
-        os.kill(int(pid), 0)
-    except (OSError, TypeError, ValueError):
-        return False
-    return True
-
-
-def recover_interrupted(app) -> int:
-    """After a restart no pipeline thread of ours survives. Runs still marked running/pending/waiting would
-    sit in the UI forever looking stuck, so mark them paused (resumable, nothing is re-run on its own)."""
-    from app.models import PipelineJob
-    from app.workspaces import ensure_program_workspace
-
-    from .checkpoint import load_state, mutate_state
-
-    fixed = 0
-    with app.app_context():
-        from app import db
-
-        for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True), PipelineJob.status.in_(LIVE_STATES)).all():
-            path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
-            try:
-                state = load_state(path)
-            except Exception:  # missing/corrupt manifest: leave it for a human, don't guess
-                continue
-            lease = state.get("lease_owner") or {}
-            if lease and lease.get("host") == socket.gethostname() and _pid_alive(lease.get("pid")) and lease.get("pid") != os.getpid():
-                continue  # another live process owns this run
-            if state["status"] in LIVE_STATES:
-                mutate_state(path, lambda s: s.update(status="paused", lease_owner=None, pause_requested=False))
-            job.status, job.error = "paused", RECOVERED
-            fixed += 1
-        db.session.commit()
-    return fixed
+LIVE_STATES = {"running", "pending", "waiting_rate_limit", "queued"}
 
 
 def start(app) -> threading.Thread | None:
@@ -67,39 +28,28 @@ def start(app) -> threading.Thread | None:
 
 def _loop(app, hours: float) -> None:
     time.sleep(20)  # let startup migrations finish
-    resume = True
     while True:
         try:
             with app.app_context():
-                tick(app, hours, resume=resume)
+                tick(app, hours)
         except Exception:
             app.logger.exception("autorecon tick failed")
-        resume = False
         time.sleep(POLL_SECONDS)
 
 
 def _launch(app, job, state_path) -> None:
-    from .background import run_pipeline_job
+    from .queue import enqueue_job
 
-    threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
+    enqueue_job(job)
 
 
-def tick(app, hours: float, *, resume: bool = False) -> int:
-    """One scheduling pass; returns how many pipeline threads it launched."""
+def tick(app, hours: float) -> int:
+    """One scheduling pass; returns how many pipelines it queued. (Interrupted runs are requeued by pipelines.queue.)"""
     from app.models import PipelineJob, Program
-    from app.workspaces import ensure_program_workspace
 
     from .background import prepare_pipeline_jobs
 
     launched = 0
-    if resume:  # a crash/restart left these mid-flight; the executor lease stops double-runs
-        for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True), PipelineJob.status.in_(LIVE_STATES | {"paused"})).all():
-            if job.status == "paused" and job.error != RECOVERED:
-                continue  # paused by a human: never auto-resume
-            path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
-            if path.is_file():
-                _launch(app, job, path)
-                launched += 1
     cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=hours)
     for program in Program.query.filter_by(active=True).all():
         if not (program.scope_in or "").strip():

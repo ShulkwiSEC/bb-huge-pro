@@ -1885,9 +1885,9 @@ def _pipeline_state_path(program, run_id):
 
 
 def _start_pipeline_thread(job, state_path):
-    from ..pipelines.background import run_pipeline_job
-    app = current_app._get_current_object()
-    threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
+    """Queue the run; the scan worker (separate process, low priority) executes it. Never runs a pipeline in the web process."""
+    from ..pipelines.queue import enqueue_job
+    enqueue_job(job)
 
 
 @api_bp.get("/programs/<int:pid>/recon/dossier")

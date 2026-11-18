@@ -20,6 +20,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,33 +35,40 @@ from app.workspaces import _atomic_write
 
 SCHEMA_VERSION = 2
 STAGES = (
-    "discovery",
-    "liveness",
-    "cve_match",
-    "cve_verify",
-    "port_scan",
-    "historical_urls",
-    "js_secret_mining",
-    "misconfig_scan",
+    "discovery",          # subfinder, assetfinder, amass
+    "liveness",           # dnsx (DNS) + httpx (HTTP probe, screenshots)
+    "port_scan",          # naabu                      (policy-gated)
+    "tech_fingerprint",   # whatweb (+ httpx tech from liveness)
+    "cve_match",          # NVD, version-exact
+    "historical_urls",    # katana, gau, waybackurls, cdx, theHarvester
+    "dir_bruteforce",     # dirb + common.txt          (policy-gated)
+    "js_discovery",       # subjs
+    "js_secret_mining",   # JS fetch + patterns + trufflehog3
+    "param_mining",       # ParamSpider; Arjun only when the policy allows
+    "cve_verify",         # nuclei, exact CVE templates (policy-gated)
+    "misconfig_scan",     # nuclei                     (policy-gated)
 )
+# Every registered stage runs by default; the policy-gated ones skip themselves when the program forbids scanning.
+DEFAULT_STAGES = tuple(STAGES)
 # The five stages every run had before 2026-11-17; legacy runs keep exactly these.
 LEGACY_STAGES = ("discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan")
-# What "Start pipeline" runs by default. misconfig_scan (nuclei) is registered
-# but opt-in: it costs far more time/CPU than the other stages combined.
-DEFAULT_STAGES = tuple(stage for stage in STAGES if stage != "misconfig_scan")
 OUTPUT_FILES = {
     "discovery": "discovery.jsonl",
     "liveness": "liveness.jsonl",
     "cve_match": "cves.jsonl",
     "cve_verify": "cve-verified.jsonl",
     "port_scan": "ports.jsonl",
+    "tech_fingerprint": "tech.jsonl",
     "historical_urls": "urls.jsonl",
+    "dir_bruteforce": "dirs.jsonl",
+    "js_discovery": "js-urls.jsonl",
     "js_secret_mining": "js-findings.jsonl",
+    "param_mining": "params.jsonl",
     "misconfig_scan": "misconfig.jsonl",
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
 ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
-DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 500}
+DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20}
 MAX_ATTEMPTS = 3
 
 
@@ -658,7 +666,7 @@ def _record_process(state_path: Path, stage: str, seq: int, process: subprocess.
     mutate_state(state_path, update)
 
 
-def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], *, input_text: str | None = None, timeout: int = 600) -> list[str]:
+def _run_command_inner(state_path: Path, stage: str, unit: dict, args: list[str], *, input_text: str | None = None, timeout: int = 600, cwd: Path | None = None) -> list[str]:
     if not args[0]:
         raise UnitFailure(f"{Path(args[0] or 'tool').name} is not installed")
     try:
@@ -669,6 +677,7 @@ def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], *, i
             stderr=subprocess.PIPE,
             text=True,
             start_new_session=True,
+            cwd=cwd,
         )
     except OSError as exc:
         raise UnitFailure(f"cannot start {args[0]}: {exc}") from exc
@@ -684,6 +693,53 @@ def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], *, i
         retryable = process.returncode in {28, 75} or "429" in message or "rate limit" in message.lower()
         raise UnitFailure(message, retryable=retryable, retry_after=60 if retryable else 0)
     return [line.strip() for line in stdout.splitlines() if line.strip()]
+
+
+# Tools that eat CPU/RAM/disk (Chromium for screenshots, big crawls, brute force, template engines). Only a couple may
+# run at once across ALL pipelines and programs, so starting ten programs never means ten Chromiums.
+_HEAVY_TOOLS = {"amass", "nuclei", "katana", "naabu", "dirb", "arjun", "theharvester"}
+
+
+def _is_heavy(args: list[str]) -> bool:
+    name = Path(args[0] or "").name.lower()
+    return name in _HEAVY_TOOLS or (name == "httpx" and "-ss" in args)
+
+
+@contextlib.contextmanager
+def _heavy_slot(args: list[str]):
+    """Cross-process semaphore (flock on N files). Waits for machine headroom first, then for a free slot."""
+    from ..resources import INSTANCE, heavy_slots, wait_for_headroom
+
+    slots = heavy_slots()
+    if not slots or not _is_heavy(args):
+        yield
+        return
+    wait_for_headroom()
+    directory = Path(os.environ.get("BB_SLOTS_DIR", INSTANCE / "slots"))
+    directory.mkdir(parents=True, exist_ok=True)
+    handle = None
+    while handle is None:
+        for index in range(slots):
+            candidate = (directory / f"heavy.{index}.lock").open("a+")
+            try:
+                fcntl.flock(candidate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                candidate.close()
+                continue
+            handle = candidate
+            break
+        else:
+            time.sleep(2)
+    try:
+        yield
+    finally:
+        fcntl.flock(handle, fcntl.LOCK_UN)
+        handle.close()
+
+
+def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], **kwargs) -> list[str]:
+    with _heavy_slot(args):
+        return _run_command_inner(state_path, stage, unit, args, **kwargs)
 
 
 def _http_text(url: str, *, headers: dict | None = None, timeout: int = 30) -> str:

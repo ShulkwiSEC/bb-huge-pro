@@ -19,9 +19,13 @@ TOOLS: tuple[str, ...] = ()  # no binary: NVD over HTTPS
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
     path = run_dir / OUTPUT_FILES["liveness"]
     liveness = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if path.exists() else []
+    # WhatWeb (stage tech_fingerprint) often names versions httpx did not; judge each host on both
+    whatweb_path = run_dir / OUTPUT_FILES["tech_fingerprint"]
+    extra = {r["identifier"]: r for r in (_read_snapshot(run_dir, OUTPUT_FILES["tech_fingerprint"]) if whatweb_path.exists() else []) if isinstance(r, dict)}
     rows = []
     for row in sorted((r for r in liveness if isinstance(r, dict) and r.get("live", True)), key=lambda r: r.get("identifier", "")):
-        products = cve_match.parse_products(row.get("tech"), row.get("server"))
+        more = extra.get(row.get("identifier"), {})
+        products = cve_match.parse_products([*(row.get("tech") or []), *(more.get("tech") or [])], row.get("server") or more.get("server"))
         if products and snapshot_guard.allows(row["identifier"]):
             rows.append({"identifier": row["identifier"], "url": row.get("url"), "products": products})
     return "inputs/cve_match.jsonl", rows, _chunk_units(rows, state["chunk_sizes"]["cve_match"], source="nvd")

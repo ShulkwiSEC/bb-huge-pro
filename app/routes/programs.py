@@ -102,7 +102,7 @@ def list_programs():
                    inbox=inbox.get(p.id, 0), recon=recon_counts.get(p.id, 0), age=age,
                    surface=extra[p.id]["surface"], sev=extra[p.id]["severity"], scan=extra[p.id]["scan"])
         row["sev_total"] = sum(row["sev"].values())
-        scanning = row["scan"]["kind"] == "running"
+        scanning = row["scan"]["kind"] in {"running", "queued"}
         confirmed = s["by_status"]["confirmed"]
         if not p.active:
             row["heat"] = "paused"
@@ -121,7 +121,7 @@ def list_programs():
         elif not p.scope_in.strip():
             row["next"] = "Scope not set"
         elif scanning:
-            row["next"] = "Recon scan in progress"
+            row["next"] = "Scan queued" if row["scan"]["kind"] == "queued" else "Recon scan in progress"
         elif row["hyp_open"]:
             row["next"] = f"{plural(row['hyp_open'], 'hypothesis', 'hypotheses')} to validate"
         elif row["obs_open"]:
@@ -132,7 +132,7 @@ def list_programs():
             row["next"] = "Surface mapped · keep exploring"
         rows[p.id] = row
     totals = dict(
-        scanning=sum(r["scan"]["kind"] == "running" for r in rows.values()),
+        scanning=sum(r["scan"]["kind"] == "running" for r in rows.values()), queued=sum(r["scan"]["kind"] == "queued" for r in rows.values()),
         hosts=sum(r["surface"]["hosts"] for r in rows.values()), live=sum(r["surface"]["live"] for r in rows.values()),
         endpoints=sum(r["surface"]["endpoints"] for r in rows.values()), findings=sum(r["sev_total"] for r in rows.values()),
         urgent=sum(r["sev"].get("critical", 0) + r["sev"].get("high", 0) for r in rows.values()),
@@ -175,9 +175,9 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
     from ..pipelines.checkpoint import STAGE_TOOLS, stage_display_status
     from ..pipelines.checkpoint.executor import RUNNABLE_TOOLS
     phase_labels = {
-        "discovery": "Passive Recon", "liveness": "Active Discovery", "cve_match": "CVE Match", "cve_verify": "CVE Verify", "port_scan": "Port Scan",
-        "historical_urls": "URL Collection", "js_secret_mining": "JS Analysis",
-        "misconfig_scan": "Misconfiguration",
+        "discovery": "Subdomain discovery", "liveness": "DNS and HTTP probe", "port_scan": "Port scan", "tech_fingerprint": "Tech fingerprint",
+        "cve_match": "CVE match", "historical_urls": "URL discovery", "dir_bruteforce": "Directory brute force", "js_discovery": "JS discovery",
+        "js_secret_mining": "JS analysis", "param_mining": "Parameter mining", "cve_verify": "CVE verify", "misconfig_scan": "Vulnerability scan",
     }
     phases = []
     for stage_name in active_state.get("stage_order", STAGE_TOOLS) if active_state else STAGE_TOOLS:
@@ -229,7 +229,7 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
         pipeline_phases=phases, pipeline_metrics=pipeline_metrics,
         next_pipeline_stage=next((name for name in active_state.get("stage_order", ()) if active_state["stages"][name]["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}), None) if active_state else next(iter(STAGE_TOOLS), None),
         pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": round(completed_phases * 100 / len(phases)) if active_state and phases else 0},
-        pipeline_running=any(job.status in {"pending", "running"} for job in jobs))
+        pipeline_running=any(job.status in {"pending", "running", "queued"} for job in jobs))
 
 
 # ── Detail ────────────────────────────────────────────────────────────────────
@@ -692,9 +692,9 @@ def _ui_pipeline_path(program, run_id):
 
 
 def _ui_start_pipeline_thread(job, state_path):
-    from ..pipelines.background import run_pipeline_job
-    app = current_app._get_current_object()
-    threading.Thread(target=run_pipeline_job, args=(app, job.id, str(state_path)), daemon=True).start()
+    """Queue the run; the scan worker (separate process, low priority) executes it. Never runs a pipeline in the web process."""
+    from ..pipelines.queue import enqueue_job
+    enqueue_job(job)
 
 
 @programs_bp.post("/programs/<int:pid>/recon/pipeline/start")

@@ -31,6 +31,7 @@ def build(workspace: Path) -> list[dict]:
     hosts: dict[str, dict] = {}
     ports: dict[str, dict[int, dict]] = {}
     cves: dict[str, dict[str, dict]] = {}
+    whatweb: dict[str, set[str]] = {}
     tested: dict[tuple[str, str], bool] = {}
     for run_dir in sorted(p for p in (workspace / "pipelines").glob("*") if p.is_dir() and not p.name.startswith(".")):
         for row in _read_jsonl(run_dir / "liveness.jsonl"):
@@ -40,6 +41,8 @@ def build(workspace: Path) -> list[dict]:
                 hosts[host] = {**row, "screenshot": str((run_dir / shot).relative_to(workspace)) if shot else None}
         for row in _read_jsonl(run_dir / "ports.jsonl"):
             ports.setdefault(row["identifier"], {})[row["port"]] = row
+        for row in _read_jsonl(run_dir / "tech.jsonl"):
+            whatweb.setdefault(row["identifier"], set()).update(row.get("tech") or [])
         for row in _read_jsonl(run_dir / "cves.jsonl"):
             cves.setdefault(row["identifier"], {})[row["cve"]] = row
         for row in _read_jsonl(run_dir / "cve-verified.jsonl"):
@@ -50,7 +53,7 @@ def build(workspace: Path) -> list[dict]:
         dossier.append({
             "host": host, "live": bool(row.get("live", True)), "resolved": row.get("resolved", True),
             "url": row.get("url"), "status": row.get("status_code"), "title": row.get("title"), "server": row.get("server"),
-            "tech": row.get("tech", []), "ips": row.get("ips", []), "cdn": row.get("cdn"), "cname": row.get("cname", []),
+            "tech": sorted({*row.get("tech", []), *whatweb.get(host, ())}), "ips": row.get("ips", []), "cdn": row.get("cdn"), "cname": row.get("cname", []),
             "ports": open_ports, "cves": _cves(host, row, cves, tested), "flags": row.get("flags", []), "screenshot": row.get("screenshot"),
             "tls": row.get("tls") or {}, "checked_at": row.get("checked_at"),
         })

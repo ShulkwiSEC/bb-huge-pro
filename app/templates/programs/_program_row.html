@@ -6,7 +6,7 @@
 {%- else %}{{ (seconds // 2592000)|int }}mo ago{% endif %}
 {%- endmacro %}
 
-{# 1,284 -> 1.3k so six numbers fit in a row; the exact value stays in the tooltip #}
+{# 1,284 -> 1.3k so the numbers fit a card; the exact value stays in the tooltip #}
 {% macro n(value) -%}
 {%- if value >= 100000 %}{{ (value / 1000)|round|int }}k
 {%- elif value >= 1000 %}{{ '%.1f'|format(value / 1000)|replace('.0', '') }}k
@@ -18,21 +18,26 @@
 {% set scan = r.scan %}
 {% set sf = r.surface %}
 {% set severities = [('critical', 'critical'), ('high', 'high'), ('medium', 'medium'), ('low', 'low'), ('informational', 'info')] %}
-<a class="program-row heat-{{ r.heat }}" data-live-key="program-{{ p.id }}" href="{{ url_for('programs.detail', pid=p.id) }}" aria-label="Open {{ p.name }} workspace. {{ heat_label }}. {{ r.next }}" data-heat="{{ r.heat }}" data-state="{{ 'active' if p.active else 'paused' }}"
+{% set detail = url_for('programs.detail', pid=p.id) %}
+<article class="program-row heat-{{ r.heat }}" data-live-key="program-{{ p.id }}" data-heat="{{ r.heat }}" data-state="{{ 'active' if p.active else 'paused' }}"
   data-search="{{ (p.name ~ ' ' ~ p.platform ~ ' ' ~ p.field ~ ' ' ~ p.summary ~ ' ' ~ p.scope_in ~ ' ' ~ p.tech_stack|join(' '))|lower }}"
   data-platform="{{ p.platform }}" data-name="{{ p.name|lower }}" data-activity="{{ r.age|int if r.age is not none else 999999999 }}"
   data-signals="{{ r.obs_open + r.hyp_open }}" data-findings="{{ r.sev_total }}" data-confirmed="{{ s.by_status.confirmed }}"
-  data-hosts="{{ sf.hosts }}" data-scan="{{ {'running': 0, 'paused': 1}.get(scan.kind, 2) }}">
-  <div class="pr-id">
+  data-hosts="{{ sf.hosts }}" data-scan="{{ {'running': 0, 'queued': 0, 'paused': 1}.get(scan.kind, 2) }}">
+  <div class="pr-top">
     <div class="pr-logo" aria-hidden="true"><span>{{ p.name[:1]|upper }}</span>{% if p.logo_url %}<img src="{{ p.logo_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}</div>
-    <div class="pr-copy">
-      <h2 title="{{ p.name }}">{{ p.name }}</h2>
-      <p class="pr-meta"><span>{{ p.platform }}</span><span>{{ p.field|replace('_', ' ') }}</span></p>
-      <p class="pr-next">{{ r.next }}</p>
+    <span class="pr-state"><i></i>{{ heat_label }}</span>
+    <svg class="pr-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
+  </div>
+  <div class="pr-copy">
+    <div class="pr-heading">
+      <h2 title="{{ p.name }}"><a class="pr-link" href="{{ detail }}" aria-label="Open {{ p.name }} workspace. {{ heat_label }}. {{ r.next }}">{{ p.name }}</a></h2>
     </div>
+    <p class="pr-meta"><span>{{ p.platform }}</span><span>{{ p.field|replace('_', ' ') }}</span></p>
+    <p class="pr-next">{{ r.next }}</p>
   </div>
 
-  <div class="pr-scan scan-{{ scan.kind }}">
+  <div class="pr-scanbar scan-{{ scan.kind }}">
     <div class="scan-strip" role="img" aria-label="Scan: {{ scan.finished }} of {{ scan.total }} stages finished">
       {% for seg in scan.segments %}<i class="seg seg-{{ seg.state }}" title="{{ seg.stage }}: {{ seg.state }}"></i>{% endfor %}
     </div>
@@ -50,14 +55,27 @@
       <div class="sev-bar" role="img" aria-label="{% for key, label in severities if r.sev[key] %}{{ r.sev[key] }} {{ label }}{{ ', ' if not loop.last }}{% endfor %}">
         {% for key, label in severities if r.sev[key] %}<i class="sev sev-{{ key }}" style="flex:{{ r.sev[key] }}" title="{{ r.sev[key] }} {{ label }}"></i>{% endfor %}
       </div>
-      <p class="sev-text"><b>{{ r.sev_total }}</b> finding{{ '' if r.sev_total == 1 else 's' }}{% set urgent = r.sev.critical + r.sev.high %}{% if urgent %}<span class="sev-urgent">{{ urgent }} critical or high</span>{% endif %}</p>
+      {% set urgent = r.sev.critical + r.sev.high %}{% if urgent %}<p class="sev-text"><span class="sev-urgent">{{ urgent }} critical or high</span></p>{% endif %}
     {% else %}
       <div class="sev-bar sev-empty" aria-hidden="true"></div>
-      <p class="sev-text sev-none">No findings yet</p>
     {% endif %}
   </div>
 
-  <div class="pr-activity"><span>{{ ago(r.age) }}</span><small>{{ r.obs_open + r.hyp_open }} open signal{{ '' if (r.obs_open + r.hyp_open) == 1 else 's' }}</small></div>
-  <svg class="pr-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg>
-</a>
+  <div class="pr-foot">
+    <dl class="pr-stats">
+      <div><dt>Signals</dt><dd>{{ r.obs_open + r.hyp_open }}</dd></div>
+      <div><dt>Findings</dt><dd>{{ r.sev_total }}</dd></div>
+      <div><dt>Activity</dt><dd>{{ ago(r.age) }}</dd></div>
+    </dl>
+    {% if p.active %}
+    <form class="pr-scan-form" method="POST" action="{{ url_for('programs.start_pipeline', pid=p.id) }}" data-bb-action="programs-list" data-bb-target="programs-page">
+      {% if scan.kind == 'running' %}<button type="button" class="pr-scan-btn is-busy" disabled>Scanning</button>
+      {% elif scan.kind == 'queued' %}<button type="button" class="pr-scan-btn is-busy" disabled title="{{ scan.label }}">Queued</button>
+      {% elif not p.scope_in.strip() %}<button type="button" class="pr-scan-btn" disabled title="Add an in-scope domain first">No scope</button>
+      {% elif scan.kind == 'paused' %}<button type="submit" class="pr-scan-btn" title="Continue the paused scan">Resume</button>
+      {% else %}<button type="submit" class="pr-scan-btn" title="Run the full recon flow for this program{{ ' again' if scan.kind in ('done', 'failed') }}">{{ 'Rescan' if scan.kind in ('done', 'failed') else 'Scan' }}</button>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+</article>
 {% endmacro %}

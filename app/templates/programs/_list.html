@@ -6,9 +6,11 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">Programs</h1>
+      <p class="programs-intro">Choose a program and continue where you left off.</p>
       <p class="programs-totals" aria-label="Across all programs">
         <span>{{ programs|length }} programs</span>
         <span class="{{ 'tot-scan' if totals.scanning }}">{% if totals.scanning %}<i class="scan-dot" aria-hidden="true"></i>{% endif %}{{ totals.scanning }} scanning now</span>
+        {% if totals.queued %}<span class="tot-queued">{{ totals.queued }} queued</span>{% endif %}
         <span>{{ '{:,}'.format(totals.hosts) }} hosts, {{ '{:,}'.format(totals.live) }} live</span>
         <span>{{ '{:,}'.format(totals.endpoints) }} endpoints</span>
         <span>{{ '{:,}'.format(totals.findings) }} findings{% if totals.urgent %}<em class="tot-urgent">{{ totals.urgent }} critical or high</em>{% endif %}</span>
@@ -35,7 +37,6 @@
     </div>
     <p id="programs-count" role="status" aria-live="polite">{{ programs|length }} of {{ programs|length }} programs</p>
   </div>
-  <div class="programs-head" aria-hidden="true"><span>Program</span><span>Recon scan</span><span>Attack surface</span><span>Findings</span><span>Activity</span></div>
   <div class="programs-sections" id="programs-sections">
     {% for group, group_programs in programs|groupby('effective_folder') %}
     <section class="programs-platform" data-platform-section="{{ group }}" aria-labelledby="platform-{{ loop.index }}">

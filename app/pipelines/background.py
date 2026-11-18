@@ -66,18 +66,22 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
             return
         program = db.session.get(Program, job.program_id)
         path = Path(state_path)
-        from .recon.sync import push_pipeline, write_agent_mirror
+        from .recon.sync import merge_tech, push_pipeline, write_agent_mirror
         selected_tool = None
         sync_deferred = False
+        last_push = 0.0
 
         def on_progress(stage, event):
-            nonlocal sync_deferred
+            nonlocal sync_deferred, last_push
             # push_pipeline is cursor-based and idempotent, so firing it on
             # every commit (not just materialize) is what makes the portal
             # DB update in real time without a manual `bb recon sync`.
-            if stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
+            if event == "commit" and time.monotonic() - last_push < 5:
+                sync_deferred = True  # at most one DB sync per 5 s per run; the next materialize/finish catches up
+            elif stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
                 try:
                     _retry_busy(lambda: push_pipeline(program, path))
+                    last_push = time.monotonic()
                     sync_deferred = False
                 except OperationalError as exc:
                     if not _sqlite_busy(exc):
@@ -86,7 +90,17 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
                     app.logger.warning("Pipeline portal sync deferred after SQLite contention job=%s", job_id)
             if event == "materialize" and stage in {"discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan"} and selected_tool != "dnsx":
                 write_agent_mirror(program, path, stage)
-            if event == "materialize" and stage in {"liveness", "cve_match", "cve_verify", "port_scan"}:
+            if event == "materialize":
+                try:  # TXT outputs under recon/<folder>/ and the report; derived views, never fail a run over them
+                    from app.workspaces import ensure_program_workspace
+
+                    from .recon import txt_outputs
+                    txt_outputs.write(ensure_program_workspace(program), stage)
+                    if stage == "tech_fingerprint":
+                        _retry_busy(lambda: merge_tech(program, path))
+                except Exception:
+                    app.logger.exception("txt outputs failed job=%s stage=%s", job_id, stage)
+            if event == "materialize" and stage in {"liveness", "tech_fingerprint", "cve_match", "cve_verify", "port_scan"}:
                 try:
                     refresh_dossier()
                 except Exception:  # the dossier is a derived view; never fail a run over it

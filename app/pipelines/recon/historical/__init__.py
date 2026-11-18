@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -23,7 +25,7 @@ def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, 
     relative = "inputs/historical_urls.jsonl"
     units = _chunk_units(rows, state["chunk_sizes"]["historical_urls"], source="katana")
     next_seq = len(units) + 1
-    for source in ("gau", "waybackurls", "cdx"):
+    for source in ("gau", "waybackurls", "cdx", "theHarvester"):
         unit = _chunk_units([target], 1, source=source)[0]
         unit.update(seq=next_seq, id=f"{source}:{target}", literal_items=[target])
         if source == "cdx":
@@ -31,6 +33,23 @@ def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, 
         units.append(unit)
         next_seq += 1
     return relative, rows, units
+
+
+HARVESTER_SOURCES = os.environ.get("BB_HARVESTER_SOURCES", "crtsh,rapiddns,hackertarget,otx,urlscan,duckduckgo")
+
+
+def _theharvester_urls(state_path: Path, unit: dict, target: str) -> list[str]:
+    """theHarvester (OSINT sources only) -> https://<host>/ for every host it names under the target."""
+    with tempfile.TemporaryDirectory(prefix="bbh-") as temp:  # outside .parts: theHarvester writes nothing inside dot-directories
+        base = Path(temp) / "harvest"
+        _run_command(state_path, "historical_urls", unit,
+                     [_binary("theHarvester"), "-d", target, "-b", HARVESTER_SOURCES, "-l", "300", "-f", str(base)], timeout=900, cwd=Path(temp))
+        try:
+            data = json.loads(Path(f"{base}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+    hosts = {str(entry).split(":")[0].strip().lower() for entry in data.get("hosts", [])}
+    return [f"https://{host}/" for host in sorted(hosts) if host and not host.startswith("*") and host.endswith(target)]
 
 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
@@ -51,6 +70,9 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
             state_path, "historical_urls", unit, command,
             input_text=f"{target}\n" if source == "waybackurls" else None,
         )
+        cursor = None
+    elif source == "theHarvester":
+        lines = _theharvester_urls(state_path, unit, str(items[0]))
         cursor = None
     else:
         target = str(items[0])

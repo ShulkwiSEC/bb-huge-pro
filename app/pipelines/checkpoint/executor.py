@@ -18,8 +18,9 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
-from ..recon import cve_match, cve_verify, discovery, historical, js_miner, liveness, misconfig, ports
-from .policy import stage_rate, stage_verdict
+from ..recon import (cve_match, cve_verify, dir_bruteforce, discovery, historical, js_discovery, js_miner, liveness, misconfig,
+                     param_mining, ports, tech_fingerprint)
+from .policy import stage_rate, stage_verdict, unit_verdict
 from .state import (
     OUTPUT_FILES,
     STAGES,
@@ -50,6 +51,10 @@ STAGE_BUILDERS = {
     "cve_match": cve_match.build_input,
     "cve_verify": cve_verify.build_input,
     "port_scan": ports.build_input,
+    "tech_fingerprint": tech_fingerprint.build_input,
+    "dir_bruteforce": dir_bruteforce.build_input,
+    "js_discovery": js_discovery.build_input,
+    "param_mining": param_mining.build_input,
     "historical_urls": historical.build_input,
     "js_secret_mining": js_miner.build_input,
     "misconfig_scan": misconfig.build_input,
@@ -60,6 +65,10 @@ STAGE_EXECUTE = {
     "cve_match": cve_match.execute,
     "cve_verify": cve_verify.execute,
     "port_scan": ports.execute,
+    "tech_fingerprint": tech_fingerprint.execute,
+    "dir_bruteforce": dir_bruteforce.execute,
+    "js_discovery": js_discovery.execute,
+    "param_mining": param_mining.execute,
     "historical_urls": historical.execute,
     "js_secret_mining": js_miner.execute,
     "misconfig_scan": misconfig.execute,
@@ -70,6 +79,10 @@ STAGE_TOOLS = {
     "cve_match": cve_match.TOOLS,
     "cve_verify": cve_verify.TOOLS,
     "port_scan": ports.TOOLS,
+    "tech_fingerprint": tech_fingerprint.TOOLS,
+    "dir_bruteforce": dir_bruteforce.TOOLS,
+    "js_discovery": js_discovery.TOOLS,
+    "param_mining": param_mining.TOOLS,
     "historical_urls": historical.TOOLS,
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
@@ -77,7 +90,7 @@ STAGE_TOOLS = {
 RUNNABLE_TOOLS = {
     **STAGE_TOOLS,
     "discovery": (*discovery.TOOLS, *(("chaos",) if os.getenv("CHAOS_API_KEY") else ())),
-    "historical_urls": (*historical.TOOLS, "cdx"),
+    "historical_urls": (*historical.TOOLS, "cdx", "theHarvester"),
 }
 
 
@@ -148,6 +161,14 @@ def _natural_key(stage: str, row: dict | str):
         return row.get("identifier"), row.get("product"), row.get("cve")
     if stage == "cve_verify":
         return row.get("identifier"), row.get("cve")
+    if stage == "tech_fingerprint":
+        return row.get("identifier"), row.get("url")
+    if stage == "dir_bruteforce":
+        return row.get("identifier"), row.get("url")
+    if stage == "js_discovery":
+        return row.get("url")
+    if stage == "param_mining":
+        return row.get("identifier"), row.get("url"), tuple(row.get("params") or ())
     if stage == "historical_urls":
         return row.get("identifier"), row.get("path"), row.get("protocol")
     if stage == "js_secret_mining":
@@ -236,9 +257,17 @@ def _apply_policy(state_path: Path, stage: str) -> bool:
     """Gate active stages on the program rules. Returns False when the stage was skipped."""
     verdict = stage_verdict(state_path, stage)
     if verdict is None:
+        policy: dict = {}
         rate = stage_rate(state_path, stage)
         if rate:
-            mutate_state(state_path, lambda current: current.setdefault("policy", {}).__setitem__(stage, {"rate": rate, "quote": None}))
+            policy["rate"] = rate
+        extra = unit_verdict(state_path, stage)  # e.g. Arjun inside param_mining
+        if extra is not None:
+            policy["active"] = extra["verdict"] != "DENY"
+            policy["active_rate"] = extra.get("rate_ceiling")
+            policy["active_reason"] = extra["reason"]
+        if policy:
+            mutate_state(state_path, lambda current: current.setdefault("policy", {}).__setitem__(stage, {**policy, "quote": None}))
         return True
     denied = verdict["verdict"] == "DENY"
     if denied:
@@ -258,11 +287,24 @@ def _apply_policy(state_path: Path, stage: str) -> bool:
     return not denied
 
 
+def _in_scope_rows(rows: list, snapshot_guard: ScopeGuard, current_guard: ScopeGuard) -> list:
+    """Drop rows about hosts outside the run's scope. Tools such as gau, waybackurls and ParamSpider return every
+    host they know under the domain, including the program's out-of-scope third parties."""
+    kept = []
+    for row in rows:
+        if isinstance(row, dict):
+            host = row.get("identifier") or row.get("value") or urlparse(row.get("bundle_url") or row.get("url") or "").hostname
+            if host and not (snapshot_guard.allows(host) and current_guard.allows(host)):
+                continue
+        kept.append(row)
+    return kept
+
+
 def _initialize_stage(state_path: Path, stage: str, snapshot_guard: ScopeGuard, executor) -> dict:
     relative, _, units = _stage_input(state_path, stage, snapshot_guard)
     state = load_state(state_path)
     selected_tool = state.get("selected_tool")
-    if selected_tool and stage in {"discovery", "historical_urls"}:
+    if selected_tool and stage in {"discovery", "historical_urls", "param_mining"}:
         units = [unit for unit in units if unit.get("source") == selected_tool]
     run_dir = _run_dir(state_path, state)
     tools, toolchain_hash = _toolchain(stage, executor, selected_tool)
@@ -550,6 +592,7 @@ def execute_run(
                     if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit" and not auto_wait:
                         return _aggregate(state_path)
                     continue
+                result.rows = _in_scope_rows(result.rows, snapshot_guard, current_guard)
                 _commit_unit(state_path, stage, unit, result)
                 if on_progress:
                     on_progress(stage, "commit")

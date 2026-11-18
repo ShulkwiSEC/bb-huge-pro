@@ -152,17 +152,20 @@ def create_app(config_object="config.Config"):
         run_migrations()
         from .models import Program
         from .workspaces import ensure_program_workspace
-        programs = Program.query.all()
-        for program in programs:
-            ensure_program_workspace(program)
-        if app.config.get("WORKSPACE_SYNC_ASYNC", not app.testing):
-            # Recover mirrors after a restart, including writes committed before a crash.
-            app.extensions["workspace_sync_queue"].enqueue([program.id for program in programs])
-    from .pipelines import scheduler
-    if not app.testing:
-        try:
-            scheduler.recover_interrupted(app)
-        except Exception:
-            app.logger.exception("could not recover interrupted pipelines")
-    scheduler.start(app)
+        # A scan worker process (BB_WORKER_CHILD) needs only the DB: skip the portal-only start-up work.
+        if os.environ.get("BB_WORKER_CHILD") != "1":
+            programs = Program.query.all()
+            for program in programs:
+                ensure_program_workspace(program)
+            if app.config.get("WORKSPACE_SYNC_ASYNC", not app.testing):
+                # Recover mirrors after a restart, including writes committed before a crash.
+                app.extensions["workspace_sync_queue"].enqueue([program.id for program in programs])
+    if os.environ.get("BB_WORKER_CHILD") != "1":
+        from .pipelines import queue as scan_queue, scheduler
+        if not app.testing:
+            try:
+                scan_queue.recover_and_kick(app)
+            except Exception:
+                app.logger.exception("could not recover interrupted pipelines")
+        scheduler.start(app)
     return app
