@@ -88,6 +88,8 @@ def list_programs():
     def plural(n, one, many=None):
         return f"{n} {one if n == 1 else many or one + 's'}"
 
+    from ..services.program_overview import overview
+    extra = overview(programs)
     now = datetime.now(timezone.utc)
     rows = {}
     for p in programs:
@@ -97,13 +99,16 @@ def list_programs():
             when = when.replace(tzinfo=timezone.utc)
         age = (now - when).total_seconds() if when else None
         row = dict(obs_open=obs_open.get(p.id, 0), hyp_open=hyp_open.get(p.id, 0),
-                   inbox=inbox.get(p.id, 0), recon=recon_counts.get(p.id, 0), age=age)
+                   inbox=inbox.get(p.id, 0), recon=recon_counts.get(p.id, 0), age=age,
+                   surface=extra[p.id]["surface"], sev=extra[p.id]["severity"], scan=extra[p.id]["scan"])
+        row["sev_total"] = sum(row["sev"].values())
+        scanning = row["scan"]["kind"] == "running"
         confirmed = s["by_status"]["confirmed"]
         if not p.active:
             row["heat"] = "paused"
         elif confirmed or row["inbox"]:
             row["heat"] = "needs"
-        elif age is not None and age < 7 * 86400:
+        elif scanning or (age is not None and age < 7 * 86400):
             row["heat"] = "progress"
         else:
             row["heat"] = "idle"
@@ -115,19 +120,27 @@ def list_programs():
             row["next"] = f"{confirmed} confirmed · ready to report"
         elif not p.scope_in.strip():
             row["next"] = "Scope not set"
+        elif scanning:
+            row["next"] = "Recon scan in progress"
         elif row["hyp_open"]:
             row["next"] = f"{plural(row['hyp_open'], 'hypothesis', 'hypotheses')} to validate"
         elif row["obs_open"]:
             row["next"] = f"{plural(row['obs_open'], 'observation')} to triage"
-        elif not row["recon"]:
+        elif not row["recon"] and not row["surface"]["hosts"]:
             row["next"] = "No recon yet"
         else:
             row["next"] = "Surface mapped · keep exploring"
         rows[p.id] = row
+    totals = dict(
+        scanning=sum(r["scan"]["kind"] == "running" for r in rows.values()),
+        hosts=sum(r["surface"]["hosts"] for r in rows.values()), live=sum(r["surface"]["live"] for r in rows.values()),
+        endpoints=sum(r["surface"]["endpoints"] for r in rows.values()), findings=sum(r["sev_total"] for r in rows.values()),
+        urgent=sum(r["sev"].get("critical", 0) + r["sev"].get("high", 0) for r in rows.values()),
+    )
     if fragment:
-        return fragment_response("programs/_list.html", programs=programs, program_stats=stats, rows=rows)
+        return fragment_response("programs/_list.html", programs=programs, program_stats=stats, rows=rows, totals=totals)
     return render_template("programs/list.html", programs=programs,
-                           program_stats=stats, rows=rows)
+                           program_stats=stats, rows=rows, totals=totals)
 
 
 @programs_bp.route("/programs/<int:pid>/active/toggle", methods=["POST"])
