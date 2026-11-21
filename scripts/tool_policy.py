@@ -13,6 +13,13 @@ ALLOW_WITH_LIMITS only when the rules explicitly permit scanning (quote
 required, caller --rate required, fail closed without it), and otherwise
 DENY fail-closed.
 
+Operator escape hatch: set BB_HUGE_IGNORE_PROGRAM_POLICY=1 (or true/on/yes) to bypass
+every program-policy verdict — every known tool returns ALLOW, ignoring
+Policy.txt/Out-of-Scope.txt/Rewards.txt/scope.yaml, rate ceilings, and
+scan_policy_override. Unknown tools still DENY (a class-map gap, not a
+program-policy decision). While the bypass is active, authorization is the
+caller's responsibility.
+
 Usage:
   scripts/tool_policy.py --program <slug> --tool <name> [--rate N] [--json]
   scripts/tool_policy.py --program <slug> --class <class> [--rate N] [--json]
@@ -26,6 +33,7 @@ does not shell out.
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,6 +41,21 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Global policy kill-switch. When set to a truthy value (1/true/on/yes),
+# evaluate() returns ALLOW for every known tool, ignoring Policy.txt /
+# Out-of-Scope.txt / Rewards.txt / scope.yaml, rate ceilings, and
+# scan_policy_override. Unknown tools still DENY — that is a class-map gap,
+# not a program-policy decision. Explicit operator escape hatch: while this
+# is on, authorization becomes the caller's responsibility.
+BYPASS_ENV = "BB_HUGE_IGNORE_PROGRAM_POLICY"
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _policy_bypass_enabled():
+    """True when the operator has set the global policy kill-switch."""
+    return os.environ.get(BYPASS_ENV, "").strip().lower() in _TRUTHY
+
 
 # Files read for policy extraction, in priority order (first match wins ties).
 POLICY_FILES = [
@@ -304,24 +327,63 @@ def evaluate(program, tool=None, class_=None, rate=None):
 
     Returns a list with one dict per tool:
     {tool, class, verdict, rate_ceiling, reason, deciding_quote, policy_files_read}
+
+    When BB_HUGE_IGNORE_PROGRAM_POLICY is truthy, every known tool returns ALLOW with no
+    policy ceiling; unknown tools still DENY (class-map gap, not policy).
     """
     texts, missing = load_policy(program)
     policy_files_read = list(texts)
-    override = _scan_policy_override(program)
+    bypass = _policy_bypass_enabled()
+    override = None if bypass else _scan_policy_override(program)
 
     if tool is not None:
         tools = [tool]
     else:
         tools = [t for t, c in TOOL_CLASSES.items() if c == class_]
 
-    allow = _first_allow(texts)
-    ceiling, ceiling_reason = _ceiling(texts)
+    if bypass:
+        allow = None
+        ceiling, ceiling_reason = None, "policy bypass active"
+    else:
+        allow = _first_allow(texts)
+        ceiling, ceiling_reason = _ceiling(texts)
 
     results = []
     for t in tools:
         cls = class_ if class_ is not None else TOOL_CLASSES.get(t)
         base = {"tool": t, "class": cls, "policy_files_read": policy_files_read}
         note = _missing_note(missing)
+
+        if bypass:
+            # Global kill-switch: env BB_HUGE_IGNORE_PROGRAM_POLICY=1/true/on/yes. Every policy-derived
+            # verdict (including scope.yaml scan_policy_override) is ignored. Unknown tools still
+            # DENY — that is a class-map gap, not a program-policy decision, and letting an
+            # unclassified tool through would defeat the harness's own guardrails.
+            if cls is None:
+                results.append({
+                    **base,
+                    "verdict": "DENY",
+                    "rate_ceiling": None,
+                    "reason": (
+                        f"unknown tool '{t}' — not in the bb-huge tool class map "
+                        f"(policy bypass via {BYPASS_ENV} does not cover unknown tools)"
+                    ),
+                    "deciding_quote": None,
+                })
+                continue
+            results.append({
+                **base,
+                "verdict": "ALLOW",
+                "rate_ceiling": None,
+                "reason": (
+                    f"policy checks bypassed via env {BYPASS_ENV}="
+                    f"{os.environ.get(BYPASS_ENV, '')!r} — program rules, rate "
+                    f"ceilings, and scan_policy_override ignored; caller is "
+                    f"responsible for authorization"
+                ),
+                "deciding_quote": None,
+            })
+            continue
 
         if override is not None:
             # A human has personally confirmed the real authorization (against the live platform
@@ -440,15 +502,30 @@ def evaluate(program, tool=None, class_=None, rate=None):
 def render_brief(program, results, rate=None):
     """Markdown `## TOOL POLICY` section for make_brief.py."""
     texts, missing = load_policy(program)
-    ceiling, ceiling_reason = _ceiling(texts)
+    bypass = _policy_bypass_enabled()
+    if bypass:
+        ceiling, ceiling_reason = None, "policy bypass active"
+    else:
+        ceiling, ceiling_reason = _ceiling(texts)
     files_read = ", ".join(texts) if texts else "none"
     missing_str = ", ".join(missing) if missing else "none"
 
     lines = ["## TOOL POLICY", ""]
+    if bypass:
+        lines.append(
+            f"> ⚠️ **POLICY BYPASS ACTIVE** (`{BYPASS_ENV}="
+            f"{os.environ.get(BYPASS_ENV, '')}`) — every verdict below is ALLOW; "
+            f"program rules, rate ceilings, and `scan_policy_override` are ignored. "
+            f"You are responsible for authorization."
+        )
+        lines.append("")
     lines.append(f"Program: `{program}`")
     lines.append(f"Policy files read: {files_read}")
     lines.append(f"Missing policy files: {missing_str}")
-    lines.append(f"Rate ceiling: {ceiling:g} rps ({ceiling_reason})")
+    if bypass:
+        lines.append("Rate ceiling: n/a (policy bypass active)")
+    else:
+        lines.append(f"Rate ceiling: {ceiling:g} rps ({ceiling_reason})")
     lines.append("")
     lines.append("| tool | class | verdict | rate ceiling |")
     lines.append("| --- | --- | --- | --- |")
@@ -496,6 +573,13 @@ def main(argv=None):
         help="print the ## TOOL POLICY markdown section (for make_brief.py)",
     )
     args = ap.parse_args(argv)
+
+    if _policy_bypass_enabled():
+        print(
+            f"tool_policy: WARNING — {BYPASS_ENV} is set; "
+            f"all policy verdicts are ALLOW (authorization is your responsibility)",
+            file=sys.stderr,
+        )
 
     if not args.program:
         print(
