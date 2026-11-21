@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
-from ..recon import (cve_match, cve_verify, dir_bruteforce, discovery, historical, js_discovery, js_miner, liveness, misconfig,
+from ..recon import (cve_match, cve_verify, dir_bruteforce, discovery, fuzz_bypass, historical, js_discovery, js_miner, liveness, misconfig,
                      param_mining, ports, tech_fingerprint)
 from .policy import stage_rate, stage_verdict, unit_verdict
 from .state import (
@@ -58,6 +58,7 @@ STAGE_BUILDERS = {
     "historical_urls": historical.build_input,
     "js_secret_mining": js_miner.build_input,
     "misconfig_scan": misconfig.build_input,
+    "fuzz_bypass": fuzz_bypass.build_input,
 }
 STAGE_EXECUTE = {
     "discovery": discovery.execute,
@@ -72,6 +73,7 @@ STAGE_EXECUTE = {
     "historical_urls": historical.execute,
     "js_secret_mining": js_miner.execute,
     "misconfig_scan": misconfig.execute,
+    "fuzz_bypass": fuzz_bypass.execute,
 }
 STAGE_TOOLS = {
     "discovery": discovery.TOOLS,
@@ -86,6 +88,7 @@ STAGE_TOOLS = {
     "historical_urls": historical.TOOLS,
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
+    "fuzz_bypass": fuzz_bypass.TOOLS,
 }
 RUNNABLE_TOOLS = {
     **STAGE_TOOLS,
@@ -589,6 +592,11 @@ def execute_run(
                 try:
                     result = executor.execute(state_path, stage, unit, allowed)
                 except UnitFailure as failure:
+                    if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit" and not auto_wait:
+                        return _aggregate(state_path)
+                    continue
+                except Exception as exc:  # one unit's transport/IO error must not abort the whole run
+                    failure = UnitFailure(f"{type(exc).__name__}: {exc}", retryable=True, retry_after=30)
                     if _fail_unit(state_path, stage, unit["seq"], failure) == "waiting_rate_limit" and not auto_wait:
                         return _aggregate(state_path)
                     continue

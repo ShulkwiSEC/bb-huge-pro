@@ -73,6 +73,7 @@ TOOL_CLASSES = {
     "paramspider": "passive_discovery",  # web-archive only, never contacts the target
     "theharvester": "passive_discovery",  # OSINT sources only
     "subjs": "fingerprint",              # one GET per page to list its <script src>
+    "fuzzhttpbypass": "injection",       # active 403/401 access-control bypass attempts (carlospolop/fuzzhttpbypass)
 }
 PASSIVE_CLASSES = {"passive_discovery", "fingerprint"}
 

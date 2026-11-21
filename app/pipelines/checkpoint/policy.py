@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
-GATED = {"port_scan": "naabu", "dir_bruteforce": "dirb", "cve_verify": "nuclei", "misconfig_scan": "nuclei"}
+GATED = {"port_scan": "naabu", "dir_bruteforce": "dirb", "cve_verify": "nuclei", "misconfig_scan": "nuclei", "fuzz_bypass": "fuzzhttpbypass"}
 # requests/sec offered to tool_policy when the program explicitly permits scanning
-GATE_RATE = {"port_scan": 25.0, "dir_bruteforce": 5.0, "cve_verify": 5.0, "misconfig_scan": 10.0}
+GATE_RATE = {"port_scan": 25.0, "dir_bruteforce": 5.0, "cve_verify": 5.0, "misconfig_scan": 10.0, "fuzz_bypass": 3.0}
 # A stage that mixes passive and active units: it always runs, but the active tool only when the policy allows it.
 ACTIVE_UNIT_TOOL = {"param_mining": "arjun"}
 ACTIVE_UNIT_RATE = 2.0

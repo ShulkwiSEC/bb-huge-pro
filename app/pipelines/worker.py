@@ -1,7 +1,8 @@
 """Scan worker: `python -m app.pipelines.worker`. One supervisor, many low-priority one-pipeline processes.
 
-Loop (every 3 s): reap finished children, then start queued jobs while (a) fewer than BB_SCAN_MAX_RUNS are running and
-(b) the machine has headroom (load and free RAM, see resources.py). Jobs are taken fairly across programs. The worker holds
+Loop (every 3 s): reap finished children, then start queued jobs — every queued job starts on the next pass, no run cap, a
+scan runs as soon as the operator asks; heavy tools still wait for a free heavy slot and machine headroom inside the run
+itself, and children are niced/ioniced. Jobs are taken fairly across programs. The worker holds
 an flock, so a second copy exits at once; it also exits after BB_WORKER_IDLE_EXIT seconds with nothing to do (the portal
 restarts it on demand; set 0 under systemd to keep it up). Children are detached, so restarting the worker never kills a scan.
 """
@@ -19,11 +20,13 @@ from collections import Counter
 from pathlib import Path
 
 from . import queue
-from .resources import headroom_ok, max_runs
 
 POLL = 3
 SPAWN_GRACE = 90  # seconds a freshly spawned child may take to take its lease before we call it lost
 IDLE_EXIT = float(os.environ.get("BB_WORKER_IDLE_EXIT", "600"))
+# Child processes are memory-safe concurrency, not a portal queue: every queued job still starts on the
+# next pass unless this many scans are already in flight. 400 simultaneous interpreters OOM the box.
+MAX_CHILDREN = max(2, int(os.environ.get("BB_SCAN_PARALLEL", "0")) or min(8, (os.cpu_count() or 2) // 2))
 
 
 class Worker:
@@ -97,15 +100,19 @@ class Worker:
         self.children[job.id] = (process, time.monotonic())
 
     def start_more(self) -> bool:
-        """Start queued jobs while there is a free run slot and the machine has room. Returns whether any work exists."""
+        """Start queued jobs until the child cap or memory floor stops us. Returns whether any work exists."""
         from app.models import PipelineJob
+
+        from .resources import mem_available_gb
 
         running = self._running()
         for job in list(PipelineJob.query.filter_by(status="running").all()):  # a just-spawned child has no lease yet
             started = self.children.get(job.id)
             if started and job not in running and time.monotonic() - started[1] < SPAWN_GRACE:
                 running.append(job)
-        while len(running) < max_runs() and headroom_ok():
+        while len(running) < MAX_CHILDREN:
+            if self.children and mem_available_gb() < 1.5:
+                break  # a box already swapping gains nothing from another interpreter
             job = self.next_job(running)
             if job is None:
                 break
@@ -116,14 +123,31 @@ class Worker:
     def run(self) -> None:
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "stop", True))
         idle_since = None
-        queue.requeue_orphans(self.app)
+        try:
+            queue.requeue_orphans(self.app)
+        except Exception:  # a locked/odd state file must not keep the supervisor from starting
+            self.app.logger.exception("orphan recovery failed; starting the loop anyway")
         while not self.stop:
-            with self.app.app_context():
-                self.reap()
-                busy = self.start_more()
-                from app import db
+            try:
+                with self.app.app_context():
+                    self.reap()
+                    busy = self.start_more()
+                    from app import db
 
-                db.session.remove()  # never hold a SQLite snapshot between polls
+                    db.session.remove()  # never hold a SQLite snapshot between polls
+            except Exception:  # a transient "database is locked" must never kill the supervisor
+                self.app.logger.exception("scan worker pass failed; retrying")
+                try:
+                    with self.app.app_context():
+                        from app import db
+
+                        db.session.rollback()
+                        db.session.remove()
+                except Exception:
+                    pass
+                busy, idle_since = True, None
+                time.sleep(POLL)
+                continue
             idle_since = None if busy or self.children else (idle_since or time.monotonic())
             if IDLE_EXIT and idle_since and time.monotonic() - idle_since > IDLE_EXIT:
                 break

@@ -1,4 +1,4 @@
-"""The scan queue: the portal only queues; a separate low-priority worker runs pipelines within machine limits.
+"""The scan queue: the portal only queues; a separate low-priority worker starts queued runs immediately (no run cap).
 
 Everything here is mocked or local: no real tool, no real child process (the one real worker run was done by hand).
 """
@@ -116,37 +116,69 @@ class OrphanRecoveryTest(QueueFixture):
         self.assertEqual(queue.requeue_orphans(self.app), 0)
         self.assertEqual(load_state(path)["status"], "running")
 
+    def test_a_run_whose_state_file_is_gone_is_parked_for_a_human_not_left_running(self):
+        job_id, path = self.make_job("Lost", "running")
+        os.remove(path)
+        self.assertEqual(queue.requeue_orphans(self.app), 1)
+        with self.app.app_context():
+            job = db.session.get(PipelineJob, job_id)
+            self.assertEqual(job.status, "paused")
+            self.assertIn("press Run", job.error)
+
 
 class WorkerTest(QueueFixture):
     def _worker(self):
         return worker_module.Worker(self.app)
 
-    def test_it_starts_only_as_many_runs_as_the_limit_allows_and_fills_slots_fairly_across_programs(self):
-        big = [self.make_job("Big", "queued")[0]]
+    def test_it_starts_queued_jobs_up_to_the_child_cap(self):
+        self.make_job("Big", "queued")
         with self.app.app_context():
-            program_id = db.session.get(PipelineJob, big[0]).program_id
-            for _ in range(3):  # three more runs of the same program, queued earlier than the others' jobs
-                extra = PipelineJob(program_id=program_id, status="queued", run_id=f"extra-{_}", resumable=True)
-                db.session.add(extra)
+            program_id = PipelineJob.query.one().program_id
+            for i in range(worker_module.MAX_CHILDREN + 2):  # more queued runs than the child cap
+                db.session.add(PipelineJob(program_id=program_id, status="queued", run_id=f"extra-{i}", resumable=True))
             db.session.commit()
-        small = [self.make_job("Small", "queued")[0], self.make_job("Tiny", "queued")[0]]
         spawned = []
         w = self._worker()
-        with self.app.app_context(), patch.dict(os.environ, {"BB_SCAN_MAX_RUNS": "3"}), patch.object(worker_module, "headroom_ok", return_value=True), \
-                patch.object(worker_module.Worker, "spawn", side_effect=lambda job: (setattr(job, "status", "running"), spawned.append(job.program_id))), \
+
+        def fake_spawn(job):
+            job.status = "running"
+            db.session.commit()
+            spawned.append(job.id)
+
+        with self.app.app_context(), patch.object(worker_module.Worker, "spawn", side_effect=fake_spawn), \
                 patch.object(worker_module.Worker, "_running", return_value=[]):
             w.start_more()
-            programs = {db.session.get(PipelineJob, i).program_id for i in small}
-        self.assertEqual(len(spawned), 3)
-        self.assertEqual(len(set(spawned)), 3)  # three different programs, not three runs of the big one
+        self.assertEqual(len(spawned), worker_module.MAX_CHILDREN)
 
-    def test_it_starts_nothing_while_the_machine_is_busy(self):
-        self.make_job("Busy", "queued")
+    def test_one_bad_pass_does_not_kill_the_supervisor(self):
         w = self._worker()
-        with self.app.app_context(), patch.object(worker_module, "headroom_ok", return_value=False), patch.object(worker_module.Worker, "spawn") as spawn, \
-                patch.object(worker_module.Worker, "_running", return_value=[]):
-            self.assertTrue(w.start_more())  # work exists...
-            spawn.assert_not_called()          # ...but it waits
+        calls = []
+
+        def reap():
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("database is locked")
+            w.stop = True
+
+        with patch.object(worker_module.Worker, "reap", side_effect=reap), \
+                patch.object(worker_module.Worker, "start_more", return_value=False), \
+                patch.object(worker_module, "time") as clock:
+            clock.sleep.return_value = None
+            clock.monotonic.return_value = 0.0
+            w.run()
+        self.assertEqual(len(calls), 2)  # it retried after the failure instead of exiting
+
+    def test_a_busy_machine_no_longer_delays_a_start(self):
+        job_id, _ = self.make_job("Busy", "queued")
+        w = self._worker()
+
+        def fake_spawn(job):
+            job.status = "running"
+            db.session.commit()
+
+        with self.app.app_context(), patch.object(worker_module.Worker, "spawn", side_effect=fake_spawn):
+            w.start_more()
+            self.assertEqual(db.session.get(PipelineJob, job_id).status, "running")
 
     def test_a_spawned_child_is_detached_niced_and_logged(self):
         job_id, _ = self.make_job("Spawn", "queued")
@@ -256,6 +288,37 @@ class ChildStartupTest(QueueFixture):
             with app.app_context():
                 db.session.remove()
                 db.engine.dispose()
+
+
+class PipelinePanelTest(QueueFixture):
+    """The detail page's tool table must tell the truth about a full-flow run, whatever the worker's state."""
+
+    def _rows(self, worker_up, lease=None):
+        from app.routes.programs import _pipeline_context
+
+        job_id, path = self.make_job("Panel", "queued")
+        if lease is not None:
+            mutate_state(path, lambda s: s.update(status="running", lease_owner=lease))
+        with self.app.app_context(), patch("app.pipelines.queue.worker_running", return_value=worker_up):
+            job = db.session.get(PipelineJob, job_id)
+            return _pipeline_context(job.program, [job])
+
+    def test_a_queued_full_flow_run_shows_on_every_tool_row(self):
+        ctx = self._rows(worker_up=True)
+        self.assertTrue(ctx["tool_rows"])
+        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"queued"})
+        self.assertTrue(all(row["runs"] for row in ctx["tool_rows"]))
+        self.assertFalse(ctx["pipeline_worker_down"])
+
+    def test_a_run_with_no_worker_is_parked_not_running(self):
+        ctx = self._rows(worker_up=False)
+        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"paused"})
+        self.assertTrue(ctx["pipeline_worker_down"])
+        self.assertTrue(all("restart" in (row["note"] or "") for row in ctx["tool_rows"]))
+
+    def test_a_live_lease_shows_running(self):
+        ctx = self._rows(worker_up=False, lease={"host": socket.gethostname(), "pid": os.getpid()})
+        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"running"})
 
 
 if __name__ == "__main__":

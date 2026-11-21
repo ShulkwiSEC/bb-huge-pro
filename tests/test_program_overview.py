@@ -1,9 +1,11 @@
 """Numbers behind the programs list: surface, findings by severity, scan progress. Fixtures only."""
 
 import os
+import socket
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from app import create_app, db
 from app.models import Asset, Endpoint, Finding, PipelineJob, Program
@@ -57,6 +59,8 @@ class ProgramOverviewTest(unittest.TestCase):
                 for name in DEFAULT_STAGES:
                     reached = reached or name == stage
                     s["stages"][name]["status"] = "running" if name == stage else "pending" if reached else "completed"
+                if kind == "running":  # a run in flight holds a lease; without one it only counts if a worker can pick it up
+                    s["lease_owner"] = {"host": socket.gethostname(), "pid": os.getpid(), "generation": 1}
             mutate_state(path, freeze)
             job.status = kind
         db.session.commit()
@@ -114,6 +118,17 @@ class ProgramOverviewTest(unittest.TestCase):
             job.started_at = datetime.now(timezone.utc) - timedelta(days=30)
             db.session.commit()
             self.assertEqual(overview([p])[p.id]["scan"]["kind"], "none")  # no finished job either
+
+    def test_a_dead_run_is_not_shown_as_scanning(self):
+        with self.app.app_context():
+            p = self._program("Dead")
+            self._scan(p, "running", "liveness")
+            job = PipelineJob.query.filter_by(program_id=p.id).one()
+            state_path = Path(self.app.config["PROGRAMS_ROOT"]) / p.workspace_slug / "pipelines" / ".state" / f"{job.run_id}.json"
+            mutate_state(state_path, lambda s: s.update(lease_owner={"host": socket.gethostname(), "pid": 999999, "generation": 1}))
+            self.assertNotEqual(overview([p])[p.id]["scan"]["kind"], "running")  # dead lease: nothing runs
+            state_path.unlink()  # manifest wiped by the crash: still must not claim a scan
+            self.assertEqual(overview([p])[p.id]["scan"]["kind"], "none")
 
     def test_stage_state_across_several_targets(self):
         from app.services.program_overview import _stage_state
@@ -189,3 +204,32 @@ class ProgramOverviewTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AssetTabAndPromiseOrderTest(ProgramOverviewTest):
+    def _login(self):
+        with self.client.session_transaction() as session:
+            session["authenticated"] = True
+
+    def test_asset_fragment_shows_only_that_hosts_rows_and_caveat(self):
+        import json
+        with self.app.app_context():
+            p = self._program("AssetTab")
+            self._scan(p, "completed", "completed")
+            run_id = PipelineJob.query.filter_by(program_id=p.id).first().run_id
+            pid = p.id
+            run_dir = Path(self.app.config["PROGRAMS_ROOT"]) / p.workspace_slug / "pipelines" / run_id
+            run_dir.mkdir(parents=True, exist_ok=True)
+            (run_dir / "liveness.jsonl").write_text("\n".join(json.dumps({"identifier": h, "status": 200}) for h in ("a.example.test", "b.example.test")))
+        self._login()
+        html = self.client.get(f"/programs/{pid}?asset=a.example.test", headers={"X-BB-Fragment": "asset"}).get_data(as_text=True)
+        self.assertIn("a.example.test", html)
+        self.assertNotIn("b.example.test", html)
+        self.assertIn("is not proof the host is clean", html)
+
+    def test_promise_first_order_live_then_cves_then_name(self):
+        from app.services.asset_detail import sort_by_promise
+        mk = lambda ident, live: Asset(identifier=ident, live=live, probe_json='{"status": 200}')
+        dead, live_a, live_cve = mk("a.x", False), mk("b.x", True), mk("c.x", True)
+        ordered = sort_by_promise([dead, live_a, live_cve], {"c.x": ["CVE-1"]})
+        self.assertEqual([a.identifier for a in ordered], ["c.x", "b.x", "a.x"])

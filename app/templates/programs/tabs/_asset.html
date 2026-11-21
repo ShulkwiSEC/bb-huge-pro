@@ -1,0 +1,123 @@
+{# One host's own screen: Overview (identity/stat cards) + Activity — a ZAP-style Sites tree of every
+   captured path (recon rows + portal endpoints, unified), a Request/Response detail pane, and a
+   sortable/filterable history table underneath. Two ways to reach the same detail: tree or table. #}
+{% set d = detail.dossier or {} %}
+<div class="surface-group">
+  <div class="asset-hero">
+    <span class="asset-hero-host">{{ detail.host or 'No asset selected' }}</span>
+    {% if d.live is sameas true %}
+      <span class="asset-hero-pill is-live"><span class="dot"></span>Live{% if d.status %} · {{ d.status }}{% endif %}</span>
+    {% elif d.live is sameas false %}
+      <span class="asset-hero-pill is-down"><span class="dot"></span>{{ 'No DNS' if d.resolved is sameas false else 'No HTTP' }}</span>
+    {% else %}
+      <span class="asset-hero-pill is-unknown"><span class="dot"></span>Not probed</span>
+    {% endif %}
+    {% if d.ports %}<span class="probe-chip">{{ d.ports|length }} ports</span>{% endif %}
+    {% if d.cves %}<span class="probe-chip probe-chip-danger">{{ d.cves|length }} CVEs</span>{% endif %}
+    {% if detail.rows %}<span class="probe-chip">{{ detail.rows|length }} captured</span>{% endif %}
+  </div>
+  <div class="asset-caveat">Dir brute force caps 10 hosts and parameter mining 15 per run: a missing entry here is not proof the host is clean.</div>
+
+  <div class="asset-tabs" role="tablist" aria-label="Asset detail">
+    <button type="button" class="asset-tab is-active" data-asset-tab="overview">Overview</button>
+    <button type="button" class="asset-tab" data-asset-tab="activity">Activity <b>{{ detail.rows|length }}</b></button>
+  </div>
+
+  <div class="asset-panel" data-asset-panel="overview">
+    <div class="asset-fields">
+      {% if d.title %}<div class="asset-field"><label>Title</label><div class="truncate-value" title="{{ d.title }}">{{ d.title }}</div></div>{% endif %}
+      {% if d.server %}<div class="asset-field"><label>Server</label><div>{{ d.server }}</div></div>{% endif %}
+      {% if d.tech %}<div class="asset-field"><label>Technologies</label><div>{% for t in d.tech %}<span class="probe-chip">{{ t }}</span>{% endfor %}</div></div>{% endif %}
+      {% if d.ips %}<div class="asset-field"><label>IP</label><div class="mono-tiny">{{ d.ips|join(', ') }}</div></div>{% endif %}
+      {% if d.cdn %}<div class="asset-field"><label>CDN</label><div>{{ d.cdn }}</div></div>{% endif %}
+      {% if d.ports %}<div class="asset-field accent-warn"><label>Open ports</label><div>{% for p in d.ports %}<span class="probe-chip">{{ p.port }}{% if p.web %} · web{% endif %}</span>{% endfor %}</div></div>{% endif %}
+      {% if d.cves %}<div class="asset-field accent-danger"><label>CVEs</label><div>{% for c in d.cves %}<a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener" title="{{ c.product }} {{ c.version }} · CVSS {{ c.score }}">{{ c.cve }}{{ ' ✓' if c.verified }}</a>{% endfor %}</div></div>{% endif %}
+      {% if d.flags %}<div class="asset-field accent-warn"><label>Flags</label><div>{% for f in d.flags %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% endfor %}</div></div>{% endif %}
+      {% if d.checked_at %}<div class="asset-field accent-live"><label>Last checked</label><div class="mono-tiny">{{ d.checked_at }}</div></div>{% endif %}
+      {% if asset %}<div class="asset-field"><label>Asset</label><div class="mono-tiny">#{{ asset.id }} · {{ asset.kind }}</div></div>{% endif %}
+    </div>
+    {% if d.screenshot %}
+      <a class="shot" style="width:220px" href="{{ url_for('programs.asset_screenshot', pid=program.id, rel=d.screenshot) }}" target="_blank" rel="noopener">
+        <img loading="lazy" decoding="async" alt="Screenshot of {{ detail.host }}" src="{{ url_for('programs.asset_screenshot', pid=program.id, rel=d.screenshot) }}">
+      </a>
+    {% endif %}
+  </div>
+
+  <div class="asset-panel" data-asset-panel="activity" hidden>
+    {% if detail.rows %}
+      <div class="asset-mdr">
+        {# ── Left: ZAP Sites-tree-style folder/leaf navigator, built from every captured URL path ── #}
+        {% macro zap_tree(node) %}
+          {% for name, sub in (node['folders'] if node['folders'] else {})|dictsort %}
+            <details class="zap-folder" open>
+              <summary><span class="zap-icon zap-icon-folder"></span>{{ name }}</summary>
+              {{ zap_tree(sub) }}
+            </details>
+          {% endfor %}
+          {% for name, ids in (node['items'] if node['items'] else {})|dictsort %}
+            {% for rid in ids %}
+              <button type="button" class="zap-leaf" data-row-target="asset-row-{{ rid }}">
+                <span class="zap-icon zap-icon-{{ 'post' if name.startswith('POST') else ('other' if not name.startswith('GET') else 'get') }}"></span>{{ name }}
+              </button>
+            {% endfor %}
+          {% endfor %}
+        {% endmacro %}
+        <div class="asset-tree zap-sites" id="asset-tree">{{ zap_tree(detail.tree) }}</div>
+
+        {# ── Right: Request/Response-style detail viewer, filled by clicking a tree leaf or a history row ── #}
+        <div class="asset-detail-pane" id="asset-detail-pane">
+          <div class="asset-detail-empty">Click a path on the left or a row below to see its request/response detail.</div>
+        </div>
+      </div>
+
+      {# ── Bottom: flat, sortable/filterable history table — every captured row, recon or portal ── #}
+      <h4 style="margin:18px 0 8px">History<span class="surface-count">{{ detail.rows|length }} request{{ '' if detail.rows|length == 1 else 's' }} captured for this host</span></h4>
+      <div class="data-table" data-table>
+        <div class="data-table-controls">
+          <input type="search" class="data-table-search" placeholder="Filter…" aria-label="Filter rows">
+          <span class="data-table-count" aria-live="polite"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="recon-table zap-history">
+            <thead><tr>
+              <th data-sort="0" tabindex="0" role="button">#</th>
+              <th data-sort="1" tabindex="0" role="button">Method</th>
+              <th data-sort="2" tabindex="0" role="button">URL / path</th>
+              <th data-sort="3" tabindex="0" role="button">Code</th>
+              <th data-sort="4" tabindex="0" role="button">Size</th>
+              <th data-sort="5" tabindex="0" role="button">Source</th>
+              <th data-sort="6" tabindex="0" role="button">Tags</th>
+              <th data-sort="7" tabindex="0" role="button">Found At</th>
+            </tr></thead>
+            <tbody>
+              {% for r in detail.rows %}
+              <tr data-row-target="asset-row-{{ r.id }}">
+                <td class="mono-tiny">{{ loop.index }}</td>
+                <td><span class="zap-method zap-method-{{ 'post' if r.method == 'POST' else ('other' if r.method != 'GET' else 'get') }}">{{ r.method }}</span></td>
+                <td class="truncate-value mono-tiny" title="{{ r.headline }}">{{ r.headline }}</td>
+                <td>{% if r.status %}<span class="probe-badge {{ 'probe-live' if r.status in (200,201,204,301,302) else ('probe-down' if r.status in (401,403,500) else '') }}">{{ r.status }}</span>{% else %}<span class="mono-tiny">—</span>{% endif %}</td>
+                <td class="mono-tiny">{{ r.size if r.size is not none else '—' }}</td>
+                <td class="mono-tiny">{{ r.file }}</td>
+                <td>{% for f in r.flags %}<span class="probe-chip probe-chip-warn">{{ f }}</span>{% else %}<span class="mono-tiny">—</span>{% endfor %}</td>
+                <td class="mono-tiny">{{ r.timestamp or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="data-table-pager">
+          <button type="button" class="btn btn-ghost btn-sm data-table-prev" aria-label="Previous page">‹ Prev</button>
+          <span class="data-table-pageinfo"></span>
+          <button type="button" class="btn btn-ghost btn-sm data-table-next" aria-label="Next page">Next ›</button>
+        </div>
+      </div>
+
+      {# One JSON blob per row — read by the click handler to build the request/response panes. #}
+      {% for r in detail.rows %}
+        <script type="application/json" id="asset-row-{{ r.id }}">{{ {"headline": r.headline, "run_id": r.run_id, "file": r.file, "method": r.method, "status": r.status, "size": r.size, "flags": r.flags, "timestamp": r.timestamp, "path": r.path, "raw": r.raw}|tojson }}</script>
+      {% endfor %}
+    {% else %}
+      <div class="muted-box">No committed stage rows or tracked endpoints mention this host in the newest runs. Re-run its stages or check the run logs.</div>
+    {% endif %}
+  </div>
+</div>

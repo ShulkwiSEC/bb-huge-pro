@@ -44,6 +44,17 @@ MIGRATION_REPORT_RATINGS = "20261012_report_ratings"
 MIGRATION_SESSION_AUTH_UPGRADE = "20261101_session_auth_upgrade"
 MIGRATION_PROGRAM_FOLDER = "20261102_program_folder"
 MIGRATION_ASSET_PROBE = "20261117_asset_probe"
+MIGRATION_ENDPOINT_PROBE = "20261121_endpoint_probe"
+
+
+def _migration_endpoint_probe(conn):
+    """Status code / liveness / checked-at on endpoints, so a hunter sees probe results, not just a path."""
+    inspector = inspect(conn)
+    if "endpoints" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("endpoints")}
+        _add_column_if_missing(conn, cols, "status_code", "ALTER TABLE endpoints ADD COLUMN status_code INTEGER")
+        _add_column_if_missing(conn, cols, "live", "ALTER TABLE endpoints ADD COLUMN live BOOLEAN")
+        _add_column_if_missing(conn, cols, "checked_at", "ALTER TABLE endpoints ADD COLUMN checked_at DATETIME")
 
 
 def _migration_asset_probe(conn):
@@ -183,6 +194,7 @@ def _migrations():
         (MIGRATION_SESSION_AUTH_UPGRADE, _migration_session_auth_upgrade),
         (MIGRATION_PROGRAM_FOLDER, _migration_program_folder),
         (MIGRATION_ASSET_PROBE, _migration_asset_probe),
+        (MIGRATION_ENDPOINT_PROBE, _migration_endpoint_probe),
     ]
 
 

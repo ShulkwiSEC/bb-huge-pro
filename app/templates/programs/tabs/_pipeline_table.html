@@ -30,6 +30,9 @@
     </div>
   </div>
   <div class="tool-table-wrap">
+    {% if pipeline_worker_down %}
+      <p class="tool-empty" role="status">Scan worker is not running — {{ pipeline_queued }} queued run{{ '' if pipeline_queued == 1 else 's' }} will start automatically when it returns.</p>
+    {% endif %}
     <table class="tool-table">
       <thead><tr><th scope="col" class="tool-select-cell"><input id="tool-select-all" type="checkbox" aria-label="Select all pipelines"></th><th scope="col">Phase</th><th scope="col">Pipeline</th><th scope="col">Status</th><th scope="col">Targets</th><th scope="col">Results</th><th scope="col">Last run</th><th scope="col" class="tool-actions-heading">Actions</th></tr></thead>
       <tbody>

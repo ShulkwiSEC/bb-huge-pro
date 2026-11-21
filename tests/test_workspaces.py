@@ -358,6 +358,47 @@ class WorkspaceTests(unittest.TestCase):
         self.assertIn("Check the saved claim.", text)
         self.assertFalse((workspace / ".bb-hunt-progress").exists())
 
+    def test_concurrent_scan_children_can_prepare_the_same_workspace(self):
+        """Several children of one program start together; workspace preparation must not race on shared .tmp files."""
+        import threading
+
+        from app.models import Program
+        from app.workspaces import ensure_program_workspace
+
+        with self.app.app_context():
+            program = Program(name="Concurrent", workspace_slug="concurrent", scope_in="https://concurrent.test")
+            db.session.add(program)
+            db.session.commit()
+            program_id = program.id
+
+        errors, barrier = [], threading.Barrier(8)
+
+        def prepare():
+            from app import db as thread_db
+
+            with self.app.app_context():
+                target = thread_db.session.get(Program, program_id)
+                try:
+                    barrier.wait(timeout=10)
+                    for _ in range(3):
+                        ensure_program_workspace(target)
+                except Exception as exc:  # the regression: FileNotFoundError on a replaced .tmp
+                    errors.append(exc)
+                finally:
+                    thread_db.session.remove()
+
+        threads = [threading.Thread(target=prepare) for _ in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+
+        self.assertEqual(errors, [])
+        workspace = self.root / "programs" / "concurrent"
+        self.assertIn("https://concurrent.test", (workspace / "CONTEXT.md").read_text())
+        self.assertIn("CONTEXT.md", json.loads((workspace / ".agent-context-manifest.json").read_text())["files"])
+        self.assertEqual(list(workspace.glob(".*.tmp")), [])
+
     def test_coordinator_registry_resolves_installed_agents(self):
         project = Path(__file__).resolve().parents[1]
         registry = json.loads((project / ".opencode/coordinators.json").read_text())

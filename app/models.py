@@ -944,6 +944,9 @@ class Endpoint(db.Model):
     auth_required = db.Column(db.Boolean, nullable=True)
     discovered_by = db.Column(db.String(100), nullable=True)
     notes = db.Column(db.Text, nullable=False, default="")
+    status_code = db.Column(db.Integer, nullable=True)
+    live = db.Column(db.Boolean, nullable=True)
+    checked_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=_now)
     updated_at = db.Column(db.DateTime, default=_now, onupdate=_now)
 
@@ -958,6 +961,9 @@ class Endpoint(db.Model):
             "auth_required": self.auth_required,
             "discovered_by": self.discovered_by,
             "notes": self.notes,
+            "status_code": self.status_code,
+            "live": self.live,
+            "checked_at": self.checked_at.isoformat() if self.checked_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

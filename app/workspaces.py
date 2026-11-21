@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -60,13 +61,26 @@ def choose_workspace_slug(name: str, requested: str | None = None) -> str:
 
 
 def _ensure_symlink(link: Path, target: Path, *, directory: bool = False) -> None:
-    if link.is_symlink():
+    """Create the link once, tolerating other scan children racing on the same workspace.
+
+    One lstat decides what is there: checking is_symlink() then exists() lets a link created by
+    another process in between read as "exists and is not a symlink".
+    """
+    try:
+        mode = os.lstat(link).st_mode
+    except FileNotFoundError:
+        pass
+    else:
+        if not stat.S_ISLNK(mode):
+            raise RuntimeError(f"{link} exists and is not a symlink")
         if link.resolve() != target:
             raise RuntimeError(f"{link} points to the wrong target")
-    elif link.exists():
-        raise RuntimeError(f"{link} exists and is not a symlink")
-    else:
+        return
+    try:
         link.symlink_to(Path(os.path.relpath(target, link.parent)), target_is_directory=directory)
+    except FileExistsError:  # created by another process between lstat and symlink
+        if not link.is_symlink() or link.resolve() != target:
+            raise
 
 
 def _ensure_overlay(link: Path, target: Path) -> None:
@@ -327,9 +341,7 @@ def _write_context_manifest(workspace: Path, program, context_dir: Path) -> None
         "managed_by": "app/workspaces.py::ensure_program_workspace",
         "files": files,
     }
-    temporary = workspace / ".agent-context-manifest.json.tmp"
-    temporary.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    temporary.replace(workspace / AGENT_CONTEXT_MANIFEST)
+    _atomic_write(workspace / AGENT_CONTEXT_MANIFEST, json.dumps(manifest, indent=2, sort_keys=True) + "\n")
 
 
 def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
@@ -338,19 +350,12 @@ def _write_context_v2(workspace: Path, program, harness_root: Path) -> None:
         _read_context_source(context_dir, name)
     _ensure_symlink(workspace / "agent-modules", context_dir, directory=True)
 
-    context_tmp = workspace / ".CONTEXT.md.tmp"
-    context_tmp.write_text(_render_context(program, context_dir), encoding="utf-8")
-    context_tmp.replace(workspace / "CONTEXT.md")
-
-    opencode_tmp = workspace / ".opencode.md.tmp"
-    opencode_tmp.write_text("@CONTEXT.md\n", encoding="utf-8")
-    opencode_tmp.replace(workspace / "opencode.md")
+    _atomic_write(workspace / "CONTEXT.md", _render_context(program, context_dir))
+    _atomic_write(workspace / "opencode.md", "@CONTEXT.md\n")
 
     agents = workspace / "AGENTS.md"
     if not agents.exists() or AGENT_BOOTSTRAP_MARKER in agents.read_text(encoding="utf-8", errors="replace"):
-        agents_tmp = workspace / ".AGENTS.md.tmp"
-        agents_tmp.write_text(_agent_bootstrap(), encoding="utf-8")
-        agents_tmp.replace(agents)
+        _atomic_write(agents, _agent_bootstrap())
 
     _write_context_manifest(workspace, program, context_dir)
 
@@ -416,19 +421,14 @@ def ensure_program_workspace(program) -> Path:
         # Backward compatibility: updating the general harness must not silently
         # migrate an existing program workspace. Legacy programs keep their managed
         # opencode.md until bb-init-workspace.py --migrate-context is run explicitly.
-        prompt = workspace / "opencode.md"
-        temporary = workspace / ".opencode.md.tmp"
-        temporary.write_text(_managed_prompt(program), encoding="utf-8")
-        temporary.replace(prompt)
+        _atomic_write(workspace / "opencode.md", _managed_prompt(program))
         agents = workspace / "AGENTS.md"
         if not agents.exists():
-            temporary = workspace / ".AGENTS.md.tmp"
-            temporary.write_text(_legacy_agent_bootstrap(), encoding="utf-8")
-            temporary.replace(agents)
+            _atomic_write(agents, _legacy_agent_bootstrap())
 
     current_work = workspace / "PROGRESS.md"
     if not current_work.exists():
-        current_work.write_text(_initial_current_work(program), encoding="utf-8")
+        _atomic_write(current_work, _initial_current_work(program))
 
     write_program_secrets(program, workspace)
 

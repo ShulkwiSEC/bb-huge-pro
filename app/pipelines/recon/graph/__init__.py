@@ -19,6 +19,7 @@ STAGE_LABELS = {
     "historical_urls": "urls",
     "js_secret_mining": "js_secret_candidates",
     "misconfig_scan": "nuclei_findings",
+    "fuzz_bypass": "bypass_findings",
 }
 
 
