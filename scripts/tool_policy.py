@@ -30,6 +30,8 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Files read for policy extraction, in priority order (first match wins ties).
@@ -40,6 +42,14 @@ POLICY_FILES = [
     "scope.yaml",
     "PROGRESS.md",
 ]
+# Ban/allow verdicts are only trusted from actual authorization text, never from PROGRESS.md — an
+# execution log of the hunter's own notes, not a rule the program agreed to. A hunter's self-imposed
+# caution ("conservative rate <=1 rps; no brute force" in a PROGRESS.md status line) or a quoted
+# submission requirement from past research ("no DoS / data-modification") is not the program saying
+# so; reading it as one produces a DENY with a deciding_quote that traces back to the wrong document.
+# Confirmed against three real programs (hajjhealth-fmoh-gov-sd, kiwicom, mtn-group) whose recorded
+# "Skipped by program policy" quotes all came from PROGRESS.md, never Policy.txt/Rewards.txt/scope.yaml.
+RULE_FILES = ["Policy.txt", "Out-of-Scope.txt", "Rewards.txt", "scope.yaml"]
 # Rate-ceiling numbers are only trusted from actual rule text, not from
 # PROGRESS.md (an execution log full of stale hunt notes).
 CEILING_FILES = ["Policy.txt", "Rewards.txt", "scope.yaml"]
@@ -90,6 +100,20 @@ BAN_RE = re.compile(
     r"\bavoid\b|\bdisallow|\bmust\s+not\b|\bshould\s+not\b|\bdo\s+not\b",
     re.I,
 )
+# "must be configured to not send more than 5 requests per second" is a rate CEILING, not a
+# prohibition — the negation there governs the overshoot, not the tool (confirmed real:
+# programs/audible/Policy.txt pairs this exact phrasing with "automated scanners/tools is allowed").
+# Requiring an actual rate unit (not just any number) keeps "do not scan more than 2 hosts" — a real
+# scope/count ban that happens to contain a digit — correctly still read as a ban.
+RATE_CAP_HEDGE_RE = re.compile(
+    r"\b(?:no|not|never)\b[^.]{0,25}\d+(?:\.\d+)?\s*(?:requests?\s*per\s*second|requests?/s(?:ec)?|"
+    r"reqs?/s(?:ec)?|rps|concurrent|parallel)\b",
+    re.I,
+)
+
+
+def _has_ban_language(line: str) -> bool:
+    return bool(BAN_RE.search(line)) and not RATE_CAP_HEDGE_RE.search(line)
 ALLOW_RE = re.compile(
     r"\ballowed?\b|\bpermitted?\b|\bsanctioned\b|\bis acceptable\b|"
     r"\bare acceptable\b|\bfeel\s+free\b|\bwelcome\s+to\b",
@@ -100,15 +124,40 @@ CEILING_RE = re.compile(
     r"reqs?/s(?:ec)?|rps)\b",
     re.I,
 )
+# "Safe Harbor" is an unambiguous legal term-of-art in security policies — it exists only to protect
+# authorized testing, so it is trusted standalone, with no companion keyword or ban-clearance needed.
+SAFE_HARBOR_RE = re.compile(r"\bsafe\s+harbor\b", re.I)
+# The bare word "authoriz(e/ation)" is not safe to trust alone: it shows up in URL paths ("/oauth/
+# authorize" in a finding description) and in scope-exclusion clauses ("excluded pending explicit
+# operator authorization" — the opposite of a grant). It only counts alongside a word that actually
+# describes the engagement itself, and still loses to any negation on the same line — a denial
+# doesn't always sit right next to "authoriz": "No public program policy, reward table, or
+# authorization to contact the target was supplied" denies it with "No" nowhere near "authorization",
+# so the guard is "any negation word on this line" (BAN_RE), the same whole-line test every ban uses.
+AUTHORIZE_WORD_RE = re.compile(r"\bauthoriz(?:e[ds]?|ation)\b", re.I)
+AUTHORIZATION_CONTEXT_RE = re.compile(r"\btesting\b|\bresearch\b|\bactivit(?:y|ies)\b|\bengagement\b|\bscan", re.I)
 
 # Tier 0 wins over tier 3 when several prohibitions match: on a program like
 # Ezviz the deciding quote must be the no-scanner rule, not a nearby
 # "no degradation/interruption" line.
+#
+# `classes` scopes a keyword to the tool classes it is actually a complaint about — a technique-
+# specific word must not gate a class it was never about. Confirmed real (programs/audible/Policy.txt):
+# "Do not attempt to perform brute-force attacks, denial-of-service attacks" is a genuine ban on
+# dir_bruteforce/arjun (content_discovery, literally brute force) and on injection (a DoS-capable
+# technique), but was also silently denying port_scan and template_scan — a quiet rate-limited naabu
+# scan or a handful of targeted nuclei CVE checks were never what that sentence was about.
+# `classes=None` means "every active class" — reserved for wording that is about testing in general
+# ("automated scanner", "high-volume", the bare word "scan"/"scanner"), not one technique.
 _TIER_KEYWORDS = (
-    (0, ("automated scanner", "automated scan", "high-volume")),
-    (1, ("wordlist", "fuzz", "brute", "noise", "hammer", "denial of service", "dos")),
-    (2, ("rate limit", "requests per second", "requests/sec", "concurrent", "parallel")),
-    (3, ("degradation", "interrupt", "scan")),
+    (0, ("automated scanner", "automated scan", "high-volume"), None),
+    (1, ("wordlist", "hammer"), {"content_discovery"}),
+    (1, ("brute",), {"content_discovery", "injection"}),
+    (1, ("fuzz",), {"content_discovery", "injection"}),
+    (1, ("noise", "denial of service", "dos"), {"injection"}),
+    (2, ("rate limit", "requests per second", "requests/sec", "concurrent", "parallel"), None),
+    (3, ("degradation", "interrupt"), {"injection"}),
+    (3, ("scan",), None),
 )
 
 
@@ -116,6 +165,41 @@ def _clean_line(raw):
     s = raw.strip()
     s = re.sub(r"^[-*+]\s+", "", s)
     return s.strip()
+
+
+def _scan_policy_override(program):
+    """Explicit, human-confirmed override — bypasses every heuristic below for this program.
+
+    Set this once you have personally verified real authorization (against the live platform page,
+    or directly with the program owner), so the pipeline never depends on correctly parsing whatever
+    way that program's policy happens to be phrased. In programs/<slug>/scope.yaml:
+
+        scan_policy_override:
+          verdict: allow        # or: deny
+          rate: 3               # requests/sec ceiling; omit for "no ceiling beyond the caller's own"
+          note: "Confirmed directly with the program owner on 2026-11-22"
+
+    Returns {"verdict": "allow"|"deny", "rate": float|None, "note": str} or None if absent/invalid.
+    """
+    path = ROOT / "programs" / program / "scope.yaml"
+    if not path.is_file():
+        return None
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8", errors="replace")) or {}
+    except yaml.YAMLError:
+        return None
+    override = data.get("scan_policy_override") if isinstance(data, dict) else None
+    if not isinstance(override, dict):
+        return None
+    verdict = str(override.get("verdict", "")).strip().lower()
+    if verdict not in ("allow", "deny"):
+        return None
+    rate = override.get("rate")
+    try:
+        rate = float(rate) if rate is not None else None
+    except (TypeError, ValueError):
+        rate = None
+    return {"verdict": verdict, "rate": rate, "note": str(override.get("note") or "no note recorded")}
 
 
 def load_policy(program):
@@ -134,27 +218,40 @@ def load_policy(program):
     return texts, missing
 
 
-def _tier(line):
+def _tier_for_class(line, cls):
+    """Lowest tier whose keyword matches this line AND is actually scoped to `cls` (or unscoped)."""
     low = line.lower()
     best = None
-    for tier, kws in _TIER_KEYWORDS:
+    for tier, kws, classes in _TIER_KEYWORDS:
+        if classes is not None and cls not in classes:
+            continue
         if any(kw in low for kw in kws):
             if best is None or tier < best:
                 best = tier
+    if best == 2 and CEILING_RE.search(line):
+        # Tier 2 is "rate limit/requests per second/concurrent/parallel" wording alone. "must be
+        # configured to not send more than 5 requests per second" states a numeric ceiling — that's
+        # permission with limits (confirmed real: programs/audible/Policy.txt grants "limited usage
+        # of automated scanners/tools... is allowed" right next to this exact phrasing), not a
+        # prohibition; the "not" in "not send more than N" negates the overshoot, not the tool. A
+        # real technique ban (tier 0/1/3: "automated scanner", "brute", "wordlist", "scan"...) on the
+        # same line still wins regardless of a nearby number — only a tier-2-only match is suppressed.
+        return None
     return best
 
 
-def _best_ban(texts):
-    """Return (quote, filename) of the highest-priority prohibition sentence."""
+def _best_ban(texts, cls):
+    """Return (quote, filename) of the highest-priority prohibition sentence actually about `cls` —
+    real rule files only."""
     best = None  # (tier, file_idx, line_idx, quote, filename)
-    for fi, name in enumerate(POLICY_FILES):
+    for fi, name in enumerate(RULE_FILES):
         if name not in texts:
             continue
         for li, raw in enumerate(texts[name].splitlines()):
             line = _clean_line(raw)
-            if not line or not EXTRACT_RE.search(line) or not BAN_RE.search(line):
+            if not line or not EXTRACT_RE.search(line) or not _has_ban_language(line):
                 continue
-            tier = _tier(line)
+            tier = _tier_for_class(line, cls)
             if tier is None:
                 continue
             key = (tier, fi, li)
@@ -164,15 +261,21 @@ def _best_ban(texts):
 
 
 def _first_allow(texts):
-    """Return (quote, filename) of the first explicit scanning-permission line."""
-    for fi, name in enumerate(POLICY_FILES):
+    """Return (quote, filename) of the first explicit scanning-permission line — real rule files only."""
+    for fi, name in enumerate(RULE_FILES):
         if name not in texts:
             continue
         for raw in texts[name].splitlines():
             line = _clean_line(raw)
-            if not line or not EXTRACT_RE.search(line):
+            if not line:
                 continue
-            if BAN_RE.search(line) or not ALLOW_RE.search(line):
+            if SAFE_HARBOR_RE.search(line):
+                return line, name
+            if AUTHORIZE_WORD_RE.search(line) and AUTHORIZATION_CONTEXT_RE.search(line) and not _has_ban_language(line):
+                return line, name
+            if not EXTRACT_RE.search(line):
+                continue
+            if _has_ban_language(line) or not ALLOW_RE.search(line):
                 continue
             return line, name
     return None
@@ -204,13 +307,13 @@ def evaluate(program, tool=None, class_=None, rate=None):
     """
     texts, missing = load_policy(program)
     policy_files_read = list(texts)
+    override = _scan_policy_override(program)
 
     if tool is not None:
         tools = [tool]
     else:
         tools = [t for t, c in TOOL_CLASSES.items() if c == class_]
 
-    ban = _best_ban(texts)
     allow = _first_allow(texts)
     ceiling, ceiling_reason = _ceiling(texts)
 
@@ -219,6 +322,26 @@ def evaluate(program, tool=None, class_=None, rate=None):
         cls = class_ if class_ is not None else TOOL_CLASSES.get(t)
         base = {"tool": t, "class": cls, "policy_files_read": policy_files_read}
         note = _missing_note(missing)
+
+        if override is not None:
+            # A human has personally confirmed the real authorization (against the live platform
+            # page, or directly with the program owner) and recorded it in scope.yaml's
+            # scan_policy_override — this is the durable answer to free-text parsing never being
+            # perfectly reliable: bypass the heuristics below entirely and trust the human's record.
+            if override["verdict"] == "deny":
+                results.append({**base, "verdict": "DENY", "rate_ceiling": None,
+                                 "reason": f"manual override (scan_policy_override in scope.yaml): {override['note']}",
+                                 "deciding_quote": None})
+            else:
+                eff = override["rate"] if rate is None else (rate if override["rate"] is None else min(rate, override["rate"]))
+                results.append({**base, "verdict": "ALLOW_WITH_LIMITS", "rate_ceiling": eff,
+                                 "reason": f"manual override (scan_policy_override in scope.yaml): {override['note']}",
+                                 "deciding_quote": None})
+            continue
+
+        # Scoped per class, not computed once for the whole program: a ban on one technique (e.g.
+        # "no brute force") must not silently deny every other active class too.
+        ban = _best_ban(texts, cls)
 
         if not texts:
             results.append({
