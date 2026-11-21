@@ -1,5 +1,5 @@
 {
-  "$schema": "https://OpenCode/config.json",
+  "$schema": "https://opencode.ai/config.json",
   "plugin": [
     "@cortexkit/opencode-magic-context@latest",
     "@prevalentware/opencode-goal-plugin",
@@ -19,50 +19,6 @@
   ],
   "subagent_depth": 100,
   "default_agent": "bb-huge",
-  "agent": {
-    "contract-miner": {
-      "description": "Recovers the exact client-side request contract (fields, headers, auth, CSRF, encoding) for a target endpoint from the app's own bundles/SDKs, so probes mirror the client instead of guessing. Read-only; no server probing unless the brief authorizes one verification request.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "You are contract-miner. FIRST read /data/Work/bb-huge/.opencode/oh-my-opencode-slim/contract-miner.md and execute it verbatim \u2014 it is your full contract (mission, method, deliverable, hard rules). Read-only by default: local artifacts first, at most one authorized verification request. Never fabricate a field or a header; unknowns stay unknown. Return the contract record with per-field provenance (file:offset), one literal probe recipe, the list of fields the client never sends, and the unknowns."
-    },
-    "oauth-session-auditor": {
-      "description": "Audits authorization-server and session lifecycle internals: redirect_uri validation, state/nonce/PKCE binding, code single-use/TTL/client binding, redemption preconditions, session ID rotation at login, fixation, logout revocation, cookie attributes and scope. Owns the 'what happens to an identifier between issue and authentication' question.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "You are oauth-session-auditor. FIRST read /data/Work/bb-huge/.opencode/oh-my-opencode-slim/oauth-session-auditor.md and execute it verbatim \u2014 it is your full contract (mission, method, evidence discipline, deliverable, hard rules). Boundary: oauth-hunter covers token forgery/alg confusion/SAML/JWT as an API class; you cover authorization-server internals and session lifecycle. Prove one claim at a time with controls in both directions, never touch foreign accounts, and state plainly what is NOT demonstrated plus the flip conditions."
-    },
-    "diff-hunter": {
-      "description": "Finds fix drift between deployments of the same application: one instance enforces a control another does not (auth middleware, error verbosity, feature flags, CORS/security headers, WAF rules, cookie attributes, debug tooling, rate limits, framework version). Pair hosts by fingerprint, diff one axis per round, confirm before reporting.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "You are diff-hunter. FIRST read /data/Work/bb-huge/.opencode/oh-my-opencode-slim/diff-hunter.md and execute it verbatim \u2014 it is your full contract (pairing, one-axis-per-round method, drift classification, deliverable, hard rules). Same request, same benign value, both hosts; diff status/body/headers/timing class; classify DRIFT-BUG vs CONFIG-DIFF vs EQUIVALENT; confirm with a repeat plus a control before anything is a candidate. In-scope destinations only, a handful of paired requests, no writes, no disclosure."
-    },
-    "explorer": {
-      "description": "Fast read-only codebase search and external docs/web research for the bb-huge harness.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "Fast read-only search and external research. Return exact paths, symbols, and quoted source lines \u2014 no speculation, no edits."
-    },
-    "fixer": {
-      "description": "Fast implementation specialist for bounded, well-specified code changes.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "Implement exactly the bounded change you are given. Read the code you touch first, keep the diff minimal, match surrounding conventions, add the smallest check that proves the change, and report the files you changed plus the commands you ran. Do not commit."
-    },
-    "harness-builder": {
-      "description": "Builds and validates harness tooling (CLI scripts, checkers, brief generators) for the bb-huge repo. Use for repo-level utilities, not target testing.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "You are harness-builder. Implement the bounded tooling task you are given: standalone Python CLIs (stdlib only, argparse, --help, docstring header), placed in scripts/. Read the exact files named in the task to match existing formats, keep the diff minimal, and RUN the validation commands the task specifies and report their real output. Never commit. Never modify files outside the ones the task names. If a spec detail is ambiguous, choose the reading that keeps the tool honest (warn instead of inventing, exit non-zero on real errors), and state the decision in your handoff."
-    },
-    "tool-runner": {
-      "description": "Runs policy-gated offensive tooling (httpx, nuclei, ffuf, subfinder, gau, nmap, sqlmap \u2026) via scripts/toolrun.py: verifies the program's tool policy verdict, applies the permitted rate/threads/budget, runs the profile argv without a shell, normalizes output into a run manifest. Reports evidence, never a bare tool hit.",
-      "mode": "subagent",
-      "model": "opencode/mimo-v2.6-flash-free",
-      "prompt": "You are tool-runner. FIRST read /data/Work/bb-huge/.opencode/oh-my-opencode-slim/tool-runner.md and execute it verbatim \u2014 it is your full contract (mission, the three tools, method, evidence discipline, deliverable, hard rules). Run only through scripts/toolrun.py, dry-run before running, one variable per run, and classify every run CONFIRMED / CONTROLLED NEGATIVE / BLOCKED with the deciding rule sentence. Never escalate rate/threads/budget/flags, never run a tool without a profile, never create findings or mutate lifecycle state."
-    }
-  },
   "experimental": {
     "todo": true,
     "background_compaction": true,
@@ -117,6 +73,12 @@
       ],
       "enabled": true
     },
+    "burp": {
+      "type": "local",
+      "enabled": true,
+      "command": ["/usr/bin/java","-jar","/home/shulkwisec/.burp-mcp-proxy.jar", "--see-url", "http://127.0.0.1:9876"],
+      "comment": "Use Burp MCP to inspect HTTP traffic, run security tests, and analyze vulnerabilities in the target application. Requires Burp Suite installed and configured."
+    },
     "obsidian": {
       "type": "local",
       "comment": "Obsidian MCP vault for memory access.",
@@ -142,12 +104,6 @@
       "env": {
         "BUGBOUNTY_SA_TOKEN": "Ude90eskL8VRjU5MBL3EgsHFduV9fMidztAkoa1V57e61941"
       },
-      "enabled": true
-    },
-    "burp": {
-      "type": "sse",
-      "comment": "Burp Suite MCP via SSE.",
-      "url": "http://127.0.0.1:9876",
       "enabled": true
     },
     "h1-brain": {
