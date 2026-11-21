@@ -3262,6 +3262,12 @@ def _import_endpoints(program_id, endpoints_data, default_asset_kind="subdomain"
         db.session.add(endpoint)
         created.append(endpoint)
 
+    if created:
+        from ..services.endpoint_probe import maybe_probe_endpoints
+
+        db.session.flush()  # resolve endpoint.asset before probing
+        maybe_probe_endpoints(created)
+
     # Always commit, even if every endpoint was a duplicate — an auto-created
     # Asset for a previously-untracked host must still persist.
     db.session.commit()
@@ -3320,6 +3326,11 @@ def create_endpoint(aid):
         discovered_by=data.get("discovered_by"),
         notes=data.get("notes", ""),
     )
+    db.session.add(endpoint)
+    db.session.flush()  # resolve endpoint.asset before probing
+    from ..services.endpoint_probe import maybe_probe_endpoint
+
+    maybe_probe_endpoint(endpoint)
     _save(endpoint)
     return jsonify(endpoint.to_dict()), 201
 

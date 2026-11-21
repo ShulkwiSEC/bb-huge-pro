@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import socket
 import uuid
 import threading
 from datetime import datetime, timezone
@@ -8,6 +9,7 @@ from pathlib import Path
 from flask import (Blueprint, render_template, request, redirect, abort,
                    url_for, flash, current_app, jsonify)
 from sqlalchemy import func
+from sqlalchemy.orm import selectinload
 from .. import db
 from ..services import mailclient
 from ..models import (
@@ -42,6 +44,7 @@ from ..models import (
 )
 from ..pipelines.recon.automatic_scripts import run_recon_job
 from .auth import login_required
+from ..services.asset_detail import ENDPOINT_RENDER_CAP, sort_by_promise
 from ..ui_fragments import requested_fragment, fragment_response
 
 
@@ -153,7 +156,7 @@ def toggle_active(pid):
     return redirect(url_for("programs.list_programs"))
 
 
-def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None):
+def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None, endpoint_total=None):
     recon_grouped = recon_grouped or {}
     workspace = Path(current_app.config["PROGRAMS_ROOT"]) / program.workspace_slug
     script_job = next((job for job in jobs if not job.run_id), None)
@@ -178,6 +181,7 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
         "discovery": "Subdomain discovery", "liveness": "DNS and HTTP probe", "port_scan": "Port scan", "tech_fingerprint": "Tech fingerprint",
         "cve_match": "CVE match", "historical_urls": "URL discovery", "dir_bruteforce": "Directory brute force", "js_discovery": "JS discovery",
         "js_secret_mining": "JS analysis", "param_mining": "Parameter mining", "cve_verify": "CVE verify", "misconfig_scan": "Vulnerability scan",
+        "fuzz_bypass": "403 bypass probing",
     }
     phases = []
     for stage_name in active_state.get("stage_order", STAGE_TOOLS) if active_state else STAGE_TOOLS:
@@ -192,21 +196,58 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
         ]})
     completed_phases = sum(phase["status"] in {"completed", "completed_with_errors", "failed", "skipped"} for phase in phases)
     current_phase = min(completed_phases + 1, len(phases)) if phases else 0
-    pipeline_metrics = ([{"label": "Assets", "value": len(assets)}, {"label": "Endpoints", "value": len(endpoints)}]
+    pipeline_metrics = ([{"label": "Assets", "value": len(assets)}, {"label": "Endpoints", "value": len(endpoints) if endpoint_total is None else endpoint_total}]
                         + [{"label": category.replace("_", " ").title(), "value": len(entries)} for category, entries in sorted(recon_grouped.items())]) if not active_state or "discovery" in active_state["stages"] else []
     tool_runs = {}
     for job in pipeline_jobs:
         state = pipeline_states.get(job.run_id)
-        if state and state.get("selected_tool"):
-            tool_runs.setdefault(state["selected_tool"], {}).setdefault(state["target"], (job, state))
+        if not state:
+            continue
+        selected = state.get("selected_tool")
+        if selected:  # a per-tool run belongs to exactly one row
+            tool_runs.setdefault(selected, {}).setdefault(state["target"], (job, state))
+        else:  # a full-flow run drives every stage: show it on each stage's tool rows
+            for stage_name in state.get("stages", {}):
+                for tool in RUNNABLE_TOOLS.get(stage_name, ()):
+                    tool_runs.setdefault(tool, {}).setdefault(state["target"], (job, state))
+
+    from ..pipelines.queue import worker_running
+
+    worker_up = worker_running()
+
+    def _lease_alive(state) -> bool:
+        lease = state.get("lease_owner") or {}
+        if not lease or lease.get("host") != socket.gethostname():
+            return False
+        try:
+            os.kill(int(lease.get("pid")), 0)
+        except (OSError, TypeError, ValueError):
+            return False
+        return True
+
+    def _run_status(job, state, stage_name) -> str:
+        """What this run is really doing: a lease that is gone is parked, never 'running'."""
+        if job.status == "failed":
+            return "failed"
+        if state["stages"][stage_name]["status"] == "skipped":
+            return "skipped"
+        overall = state.get("status")
+        if overall in {"pending", "running"}:
+            if _lease_alive(state):
+                return "running"
+            return "queued" if worker_up else "paused"
+        return overall
+
     tool_rows = []
     for stage_name, tools in RUNNABLE_TOOLS.items():
         for tool in tools:
             # two stages can share a tool (nuclei): keep only the runs that were of THIS stage
             runs = [(job, state) for job, state in tool_runs.get(tool, {}).values() if stage_name in state["stages"]]
-            statuses = ["failed" if job.status == "failed" else "skipped" if state["stages"][stage_name]["status"] == "skipped" else state["status"] for job, state in runs]
+            statuses = [_run_status(job, state, stage_name) for job, state in runs]
             if any(status in {"pending", "running"} for status in statuses):
                 status = "running"
+            elif any(status == "queued" for status in statuses):
+                status = "queued"
             elif any(status in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"} for status in statuses):
                 status = "paused"
             elif any(status == "killed" for status in statuses):
@@ -219,17 +260,21 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
                 status = "completed"
             else:
                 status = "not_started"
+            note = next((error.get("error") or error.get("warning") for _, state in runs for error in state["stages"][stage_name].get("errors", ()) if error.get("warning")), None)
+            if not note and not worker_up and status == "paused" and runs:
+                note = "Scan worker stopped; these runs restart automatically"
             tool_rows.append({"stage": stage_name, "phase": phase_labels[stage_name], "name": tool,
                               "status": status, "runs": runs,
                               "count": sum(state["stages"][stage_name].get("count", 0) for _, state in runs),
-                              "note": next((error.get("error") or error.get("warning") for _, state in runs for error in state["stages"][stage_name].get("errors", ()) if error.get("warning")), None)
-                                      or next((job.error for job, _ in runs if job.error), None)})
+                              "note": note or next((job.error for job, _ in runs if job.error), None)})
+    queued_jobs = sum(job.status == "queued" for job in jobs)
     return dict(script_job=script_job, jobs=jobs[:50], pipeline_states=pipeline_states,
         active_pipeline_state=active_state, scoped_targets=scoped_targets, tool_rows=tool_rows,
         pipeline_phases=phases, pipeline_metrics=pipeline_metrics,
         next_pipeline_stage=next((name for name in active_state.get("stage_order", ()) if active_state["stages"][name]["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}), None) if active_state else next(iter(STAGE_TOOLS), None),
         pipeline_progress={"phase": current_phase if active_state else 0, "total": len(phases), "percent": round(completed_phases * 100 / len(phases)) if active_state and phases else 0},
-        pipeline_running=any(job.status in {"pending", "running", "queued"} for job in jobs))
+        pipeline_running=worker_up and any(job.status in {"pending", "running", "queued"} for job in jobs),
+        pipeline_worker_down=bool(queued_jobs) and not worker_up, pipeline_queued=queued_jobs)
 
 
 # ── Detail ────────────────────────────────────────────────────────────────────
@@ -240,23 +285,33 @@ def detail(pid):
     program  = Program.query.get_or_404(pid)
     names = {"pipeline", "program-logs", "program-surface", "program-identities",
              "program-observations", "program-hypotheses", "program-artifacts", "program-findings",
-             "program-knowledge"}
+             "program-knowledge", "asset"}
     fragment = requested_fragment(names)
+    if fragment == "asset":
+        from ..services.asset_detail import asset_context
+
+        host = (request.args.get("asset") or "").strip().lower()
+        return fragment_response("programs/tabs/_asset.html", program=program,
+            asset=Asset.query.filter_by(program_id=pid, identifier=host).first(),
+            detail=asset_context(program, host))
     if fragment in {"pipeline", "program-logs"}:
         jobs = PipelineJob.query.filter_by(program_id=pid).order_by(PipelineJob.started_at.desc()).all()
         pipeline = _pipeline_context(program, jobs)
         template = "programs/tabs/_pipeline_fragment.html" if fragment == "pipeline" else "programs/tabs/_logs.html"
         return fragment_response(template, program=program, **pipeline)
     if fragment == "program-surface":
-        from sqlalchemy.orm import selectinload
+        from ..services.asset_detail import ENDPOINT_RENDER_CAP, sort_by_promise
         assets = Asset.query.filter_by(program_id=pid).options(selectinload(Asset.endpoints)).order_by(Asset.kind, Asset.identifier).all()
+        cves_by_host = _cves_by_host(program)
+        assets = sort_by_promise(assets, cves_by_host)
         recon = ReconEntry.query.filter_by(program_id=pid).order_by(ReconEntry.category, ReconEntry.created_at.desc()).all()
         grouped = {}
         for row in recon:
             grouped.setdefault(row.category, []).append(row)
+        all_endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
         return fragment_response("programs/tabs/_program_data_tabs.html", program=program, assets=assets,
-            endpoints=[endpoint for asset in assets for endpoint in asset.endpoints], recon_grouped=grouped,
-            cves_by_host=_cves_by_host(program))
+            endpoints=all_endpoints[:ENDPOINT_RENDER_CAP], endpoints_total=len(all_endpoints), recon_grouped=grouped,
+            cves_by_host=cves_by_host)
     if fragment == "program-knowledge":
         # Same context as the full-page render: the lesson form refreshes this
         # panel in place after it saves.
@@ -292,9 +347,13 @@ def detail(pid):
                 .all())
     assets = (
         Asset.query.filter_by(program_id=pid)
+        .options(selectinload(Asset.endpoints))
         .order_by(Asset.kind, Asset.identifier)
         .all()
     )
+    from ..services.asset_detail import sort_by_promise
+
+    assets = sort_by_promise(assets, _cves_by_host(program))
     observations = (
         Observation.query.filter_by(program_id=pid)
         .order_by(Observation.updated_at.desc())
@@ -334,7 +393,11 @@ def detail(pid):
     for entry in recon:
         recon_grouped.setdefault(entry.category, []).append(entry)
     endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
-    pipeline = _pipeline_context(program, jobs, assets, endpoints, recon_grouped)
+    endpoints_total = len(endpoints)
+    from ..services.asset_detail import ENDPOINT_RENDER_CAP
+
+    endpoints = endpoints[:ENDPOINT_RENDER_CAP]
+    pipeline = _pipeline_context(program, jobs, assets, endpoints, recon_grouped, endpoint_total=endpoints_total)
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
         .order_by(ProgramWebhook.created_at.desc())
@@ -368,10 +431,19 @@ def detail(pid):
     }
 
     knowledge = _knowledge_context(program)
+    asset_host = (request.args.get("asset") or "").strip().lower()
+    if asset_host:
+        from ..services.asset_detail import asset_context
+
+        asset_view = asset_context(program, asset_host)
+        asset_row = Asset.query.filter_by(program_id=pid, identifier=asset_host).first()
+    else:
+        asset_view, asset_row = None, None
 
     return render_template(
         "programs/detail.html",
         program=program,
+        asset_host=asset_host, asset_view=asset_view, asset_row=asset_row,
         findings=findings,
         assets=assets,
         cves_by_host=_cves_by_host(program),
@@ -384,6 +456,7 @@ def detail(pid):
         target_context=target_context,
         **pipeline,
         endpoints=endpoints,
+        endpoints_total=endpoints_total,
         webhooks=webhooks,
         webhook_callbacks=webhook_callbacks,
         duplicate_hotspots=duplicate_hotspots,
@@ -1427,9 +1500,26 @@ def add_endpoint(aid):
             notes=request.form.get("notes", ""),
         )
         db.session.add(endpoint)
+        db.session.flush()  # resolve endpoint.asset before probing
+        from ..services.endpoint_probe import maybe_probe_endpoint
+
+        maybe_probe_endpoint(endpoint)
         db.session.commit()
         flash("Endpoint added ✓", "success")
     return redirect(url_for("programs.detail", pid=asset.program_id) + "#assets")
+
+
+@programs_bp.route("/programs/<int:pid>/endpoints/probe", methods=["POST"])
+@login_required
+def probe_endpoints_route(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.endpoint_probe import maybe_probe_endpoints
+
+    endpoints = Endpoint.query.join(Asset).filter(Asset.program_id == program.id).all()
+    maybe_probe_endpoints(endpoints)
+    db.session.commit()
+    flash(f"Probed {len(endpoints)} endpoint(s) ✓", "success")
+    return redirect(url_for("programs.detail", pid=pid) + "#endpoints")
 
 
 @programs_bp.route("/endpoints/<int:eid>/delete", methods=["POST"])

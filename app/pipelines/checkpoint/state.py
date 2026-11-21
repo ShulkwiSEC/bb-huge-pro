@@ -47,6 +47,7 @@ STAGES = (
     "param_mining",       # ParamSpider; Arjun only when the policy allows
     "cve_verify",         # nuclei, exact CVE templates (policy-gated)
     "misconfig_scan",     # nuclei                     (policy-gated)
+    "fuzz_bypass",        # fuzzhttpbypass, 403/401 access-control bypass (policy-gated)
 )
 # Every registered stage runs by default; the policy-gated ones skip themselves when the program forbids scanning.
 DEFAULT_STAGES = tuple(STAGES)
@@ -65,10 +66,11 @@ OUTPUT_FILES = {
     "js_secret_mining": "js-findings.jsonl",
     "param_mining": "params.jsonl",
     "misconfig_scan": "misconfig.jsonl",
+    "fuzz_bypass": "bypass.jsonl",
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
 ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
-DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20}
+DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20, "fuzz_bypass": 1}
 MAX_ATTEMPTS = 3
 
 
@@ -697,7 +699,7 @@ def _run_command_inner(state_path: Path, stage: str, unit: dict, args: list[str]
 
 # Tools that eat CPU/RAM/disk (Chromium for screenshots, big crawls, brute force, template engines). Only a couple may
 # run at once across ALL pipelines and programs, so starting ten programs never means ten Chromiums.
-_HEAVY_TOOLS = {"amass", "nuclei", "katana", "naabu", "dirb", "arjun", "theharvester"}
+_HEAVY_TOOLS = {"amass", "nuclei", "katana", "naabu", "dirb", "arjun", "theharvester", "fuzzhttpbypass", "fuzzhttpbypass.py"}
 
 
 def _is_heavy(args: list[str]) -> bool:
@@ -751,6 +753,8 @@ def _http_text(url: str, *, headers: dict | None = None, timeout: int = 30) -> s
         raise UnitFailure(f"HTTP {exc.code} for {url}", retryable=bool(retry), retry_after=retry) from exc
     except URLError as exc:
         raise UnitFailure(f"fetch failed for {url}: {exc.reason}", retryable=True, retry_after=60) from exc
+    except OSError as exc:  # a server that accepts then stalls/resets raises TimeoutError from read(), not URLError
+        raise UnitFailure(f"fetch failed for {url}: {exc}", retryable=True, retry_after=30) from exc
 
 
 def _redact(value: str) -> str:

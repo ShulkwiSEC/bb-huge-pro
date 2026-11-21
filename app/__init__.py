@@ -135,14 +135,15 @@ def create_app(config_object="config.Config"):
     with app.app_context():
         # SQLite: WAL lets portal and MCP readers coexist with writes, and a
         # busy_timeout makes momentary contention wait instead of raising
-        # raising "database is locked". No-op for non-sqlite backends.
+        # "database is locked". Keep it short so a contended write fails fast
+        # with the retryable 503 instead of stalling a worker child for 5s.
         if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
             from sqlalchemy import event
 
             @event.listens_for(db.engine, "connect")
             def _sqlite_pragmas(dbapi_conn, _rec):
                 cur = dbapi_conn.cursor()
-                timeout = max(1, min(int(app.config.get("SQLITE_BUSY_TIMEOUT_MS", 1000)), 5000))
+                timeout = max(1, min(int(app.config.get("SQLITE_BUSY_TIMEOUT_MS", 2000)), 5000))
                 cur.execute(f"PRAGMA busy_timeout={timeout}")
                 cur.execute("PRAGMA journal_mode=WAL")
                 cur.close()
@@ -165,6 +166,7 @@ def create_app(config_object="config.Config"):
         if not app.testing:
             try:
                 scan_queue.recover_and_kick(app)
+                scan_queue.watch_worker(app)
             except Exception:
                 app.logger.exception("could not recover interrupted pipelines")
         scheduler.start(app)

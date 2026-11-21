@@ -20,7 +20,7 @@ from app.workspaces import _atomic_write
 AFFECTS = {
     "discovery": ("subdomains",), "liveness": ("dns", "http", "tech"), "port_scan": ("ports",), "tech_fingerprint": ("tech",),
     "historical_urls": ("urls", "subdomains", "js"), "dir_bruteforce": ("urls",), "js_discovery": ("js",), "js_secret_mining": ("js",),
-    "param_mining": ("params",), "cve_match": ("vulns",), "cve_verify": ("vulns",), "misconfig_scan": ("vulns",),
+    "param_mining": ("params",), "cve_match": ("vulns",), "cve_verify": ("vulns",), "misconfig_scan": ("vulns",), "fuzz_bypass": ("vulns",),
 }
 FOLDERS = ("subdomains", "dns", "http", "ports", "tech", "urls", "js", "params", "vulns")
 
@@ -119,7 +119,10 @@ def build(workspace: Path, folder: str) -> dict[str, str]:
                     continue
                 if isinstance(hit, dict):
                     nuclei.append(f"[{(hit.get('info') or {}).get('severity', '?')}] {hit.get('template-id', '?')} {hit.get('matched-at') or hit.get('host', '')}")
-        return {"vulns/cves.txt": cves, "vulns/nuclei.txt": _lines(nuclei)}
+        bypass = _lines(f"[{row['classification']}] {row['identifier']} {row.get('method', 'GET')} {row['url']} "
+                       f"({row.get('baseline_status')} -> {row.get('status_code')}, {row.get('category')}: {row.get('name')})"
+                       for _, row in _all(workspace, "bypass.jsonl"))
+        return {"vulns/cves.txt": cves, "vulns/nuclei.txt": _lines(nuclei), "vulns/bypass.txt": bypass}
     raise ValueError(folder)
 
 

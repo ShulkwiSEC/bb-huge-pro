@@ -6,6 +6,8 @@ opened for programs that have a scan in flight, so the 20 s page poll stays chea
 
 from __future__ import annotations
 
+import os
+import socket
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,6 +37,7 @@ STAGE_LABELS = {
     "param_mining": "Parameter mining",
     "cve_verify": "CVE verify",
     "misconfig_scan": "Vulnerability scan",
+    "fuzz_bypass": "403 bypass probing",
 }
 _DONE = {"completed", "completed_with_errors"}
 
@@ -85,16 +88,46 @@ def _stage_state(statuses: list[str]) -> str:
     return "pending"
 
 
-def _live_scan(program_slug: str, jobs: list, paused: bool, stages: tuple[str, ...]) -> dict:
+def _alive_lease(state: dict) -> bool:
+    """A lease naming a dead pid on this host is history, not a scan in flight. No lease = not started yet (the worker picks it up)."""
+    lease = state.get("lease_owner") or {}
+    if not lease:
+        return True
+    if lease.get("host") != socket.gethostname():
+        return False
+    try:
+        os.kill(int(lease.get("pid")), 0)
+    except (OSError, TypeError, ValueError):
+        return False
+    return True
+
+
+def _live_scan(program_slug: str, jobs: list, paused: bool, stages: tuple[str, ...]) -> dict | None:
     root = Path(current_app.config["PROGRAMS_ROOT"]) / program_slug / "pipelines" / ".state"
     from ..pipelines.checkpoint import load_state
 
-    per_stage: dict[str, list[str]] = defaultdict(list)
+    loaded: list[dict] = []
     for job in jobs[:MAX_STATES_PER_PROGRAM]:
         try:
             state = load_state(root / f"{job.run_id}.json")
         except Exception:  # manifest missing or mid-write: the other runs still tell the story
             continue
+        loaded.append(state)
+    if not paused:
+        from ..pipelines.queue import worker_running
+
+        worker_up = worker_running()  # a pending state with no lease is only alive if someone can take it
+
+        def _in_flight(state: dict) -> bool:
+            if state.get("status") not in {"pending", "running", "waiting_rate_limit"} or not _alive_lease(state):
+                return False
+            return bool(state.get("lease_owner")) or worker_up
+
+        loaded = [state for state in loaded if _in_flight(state)]
+        if not loaded:
+            return None  # nothing is actually running: do not claim a scan is in flight
+    per_stage: dict[str, list[str]] = defaultdict(list)
+    for state in loaded:
         for name, detail in state["stages"].items():
             per_stage[name].append(detail["status"])
     segments = [{"stage": STAGE_LABELS.get(name, name), "state": _stage_state(per_stage.get(name, []))} for name in stages]
@@ -147,6 +180,9 @@ def _scans(slugs: dict[int, str], stages: tuple[str, ...]) -> dict[int, dict]:
         if recent:
             recent.sort(key=lambda j: _utc(j.started_at) or now, reverse=True)
             scan = _live_scan(slug, recent, paused=not any(j.status in ACTIVE for j in recent), stages=stages)
+            if scan is None:
+                scans[pid] = _finished_scan(jobs, stages, now)  # jobs = by_program.get(pid, [])
+                continue
             if scan["kind"] == "running" and all(j.status == "queued" for j in recent if j.status in ACTIVE):
                 first = min(j.id for j in recent if j.status == "queued")
                 scan.update(kind="queued", label=f"Queued, {queued_ids.index(first) + 1} of {len(queued_ids)} in line")

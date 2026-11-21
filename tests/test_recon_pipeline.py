@@ -57,7 +57,9 @@ class FakeExecutor:
             ])
         if stage == "liveness":
             return UnitResult([
-                {"identifier": str(item), "url": f"https://{item}", "status_code": 200,
+                # 403 on purpose: every host is "forbidden" so fuzz_bypass gets the same per-host unit
+                # count (and so the same seq==2 crash-recovery coverage) as every other active stage.
+                {"identifier": str(item), "url": f"https://{item}", "status_code": 403,
                  "title": "Local", "tech": ["nginx"], "server": "nginx/1.18.0", "kind": "subdomain", "checked_at": now,
                  "live": True, "resolved": True, "ips": ["192.0.2.1"], "flags": []}
                 for item in items
@@ -98,6 +100,11 @@ class FakeExecutor:
                  "path": "/api/from-js", "validation_status": "unverified", "ai_triage": None, "found_at": now}
                 for item in items
             ])
+        if stage == "fuzz_bypass":
+            return UnitResult([{"identifier": item["identifier"], "url": item["url"], "method": "GET", "headers": {},
+                                "classification": "candidate", "category": "paths", "name": "trailing slash",
+                                "status_code": 200, "response_length": 128, "response_digest": "fake", "baseline_status": 403,
+                                "screenshot": None, "flags": ["candidate:paths"], "discovered_at": now} for item in items])
         return UnitResult([json.dumps({"template-id": "local-misconfig", "host": item["identifier"]}, separators=(",", ":")) for item in items])
 
 
@@ -164,7 +171,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
     def test_default_flow_is_the_documented_one(self):
         self.assertEqual(list(DEFAULT_STAGES), [
             "discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match", "historical_urls", "dir_bruteforce",
-            "js_discovery", "js_secret_mining", "param_mining", "cve_verify", "misconfig_scan"])
+            "js_discovery", "js_secret_mining", "param_mining", "cve_verify", "misconfig_scan", "fuzz_bypass"])
         self.assertEqual(set(DEFAULT_STAGES), set(STAGES))
 
     def test_legacy_five_stage_run_still_loads_and_default_start_attaches_to_it(self):
@@ -205,6 +212,22 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
             self.assertTrue(attached["attached"])
             mutated = mutate_state(state_path, lambda current: current["sync"]["pull"].update(portal_revision=9))
             self.assertEqual(mutated["sync"]["pull"]["portal_revision"], 9)
+
+    def test_non_unit_exception_fails_only_that_unit_and_run_finishes(self):
+        state_path = self.new_run()
+
+        class TransportBlip(FakeExecutor):
+            def execute(inner, path, stage, unit, items):
+                if stage == "historical_urls" and unit["seq"] == 1:
+                    raise TimeoutError("The read operation timed out")
+                return super().execute(path, stage, unit, items)
+
+        state = execute_run(state_path, self.scope, executor=TransportBlip(), auto_wait=True)
+        self.assertNotEqual(state["status"], "failed")
+        stage = state["stages"]["historical_urls"]
+        self.assertEqual(stage["status"], "completed_with_errors")
+        self.assertEqual(stage["units"][0]["status"], "failed")
+        self.assertIn("TimeoutError", stage["units"][0]["error"])
 
     def test_hash_verified_orphan_is_adopted_without_replay(self):
         state_path = self.new_run()
@@ -335,6 +358,20 @@ class StageDisplayStatusTest(unittest.TestCase):
         self.assertEqual(stage_display_status("blocked_drift"), "Skipped")
         self.assertNotEqual(stage_display_status("completed_with_errors"), stage_display_status("completed"))
         self.assertNotEqual(stage_display_status("completed_with_errors"), stage_display_status("blocked_scope"))
+
+
+class HttpTextTimeoutTest(unittest.TestCase):
+    def test_a_stalled_read_is_a_retryable_unit_failure_not_a_crash(self):
+        from unittest import mock
+
+        from app.pipelines.checkpoint import state
+
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.side_effect = TimeoutError("The read operation timed out")
+        with mock.patch.object(state, "urlopen", return_value=response):
+            with self.assertRaises(UnitFailure) as caught:
+                state._http_text("https://slow.example.test/app.js")
+        self.assertTrue(caught.exception.retryable)
 
 
 if __name__ == "__main__":

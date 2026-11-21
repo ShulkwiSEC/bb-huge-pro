@@ -38,6 +38,7 @@
     {% for t in a.technologies[:3] %}<span class="probe-chip">{{ t }}</span>{% endfor %}
   </td>
   <td>{% set host_cves = (cves_by_host or {}).get(a.identifier, []) %}{% for c in host_cves[:3] %}<a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener" title="{{ c.product }} {{ c.version }} · CVSS {{ c.score }}{{ ' · confirmed by nuclei' if c.verified else (' · not confirmed' if c.verified is sameas false else ' · version match, unverified') }}">{{ c.cve }}{{ ' ✓' if c.verified }}</a>{% endfor %}{% for f in pr.get('flags', []) %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% else %}{% if not host_cves %}<span class="mono-tiny">—</span>{% endif %}{% endfor %}</td>
+  <td><button type="button" class="asset-view-btn" data-asset-view="{{ a.identifier }}">View <span class="asset-view-arrow">→</span></button></td>
 </tr>
 {%- endmacro %}
 
@@ -46,6 +47,7 @@
   <td class="truncate-value" title="{{ a.identifier }}">{{ a.identifier }}</td>
   <td>{{ a.environment }}</td>
   <td class="truncate-value" title="{{ a.notes }}">{{ a.notes or '—' }}</td>
+  <td><button type="button" class="asset-view-btn" data-asset-view="{{ a.identifier }}">View <span class="asset-view-arrow">→</span></button></td>
 </tr>
 {%- endmacro %}
 
@@ -56,9 +58,9 @@
       <span class="surface-count">{{ rows|length }}{% if web %} · {{ rows|selectattr('live')|list|length }} live · {{ rows|selectattr('probe.screenshot')|list|length }} with screenshot{% endif %}</span>
     </h3>
     {% if web %}
-      {{ category_table(['Preview','Host','Status','Server / Tech','Flags'], rows, _subdomain_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
+      {{ category_table(['Preview','Host','Status','Server / Tech','Flags',''], rows, _subdomain_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
     {% else %}
-      {{ category_table(['Identifier','Environment','Notes'], rows, _other_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
+      {{ category_table(['Identifier','Environment','Notes',''], rows, _other_row, 'No ' ~ kind.replace('_',' ') ~ ' assets recorded.') }}
     {% endif %}
   </div>
 {%- endmacro %}
@@ -68,6 +70,16 @@
   <td>{{ e.method }}</td>
   <td class="truncate-value" title="{{ e.asset.identifier }}">{{ e.asset.identifier }}</td>
   <td class="truncate-value mono-tiny" title="{{ e.path }}">{{ e.path }}</td>
+  <td>
+    {% if e.live and e.status_code %}<span class="probe-badge probe-live">live · {{ e.status_code }}</span>
+    {% elif e.live is sameas false %}<span class="probe-badge probe-down">unreachable</span>
+    {% else %}<span class="probe-badge">not probed</span>{% endif %}
+  </td>
+  <td>
+    {% if e.auth_required %}<span class="probe-badge probe-down">authenticated</span>
+    {% elif e.auth_required is sameas false %}<span class="probe-badge probe-live">open</span>
+    {% else %}<span class="mono-tiny">—</span>{% endif %}
+  </td>
   <td>{{ e.discovered_by or '—' }}</td>
 </tr>
 {%- endmacro %}
@@ -108,7 +120,10 @@
     {% endif %}
   </div>
   <div id="tab-endpoints" class="tab-panel">
-    {{ category_table(['Method','Asset','Path','Discovered By'], endpoints, _endpoint_row, 'No endpoints recorded yet.') }}
+    <form method="post" action="{{ url_for('programs.probe_endpoints_route', pid=program.id) }}" style="margin-bottom:8px">
+      <button type="submit" class="btn btn-ghost btn-sm" {% if not endpoints %}disabled{% endif %}>Probe all endpoints</button>
+    </form>
+    {{ category_table(['Method','Asset','Path','Status','Auth','Discovered By'], endpoints, _endpoint_row, 'No endpoints recorded yet.') }}
     {% if recon_grouped.get('endpoint') %}
       <div class="surface-group"><h3>Recon entries</h3>{{ category_table(['Value','Source','Notes'], recon_grouped['endpoint'], _recon_row) }}</div>
     {% endif %}

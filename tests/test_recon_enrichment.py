@@ -28,7 +28,7 @@ class LivenessEnrichmentTest(unittest.TestCase):
     def test_default_pipeline_follows_the_recon_flow_and_places_active_stages_after_the_passive_ones(self):
         self.assertEqual(list(DEFAULT_STAGES[:5]), ["discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match"])
         self.assertLess(DEFAULT_STAGES.index("tech_fingerprint"), DEFAULT_STAGES.index("cve_match"))  # versions first, then CVEs
-        self.assertEqual(DEFAULT_STAGES[-1], "misconfig_scan")  # nuclei is the last box of the flow
+        self.assertEqual(DEFAULT_STAGES[-1], "fuzz_bypass")  # 403/401 bypass probing is the last box of the flow
 
     def test_flags_are_deterministic_hints(self):
         self.assertEqual(flags_for({"identifier": "staging.example.test", "status_code": 403, "resolved": True}),

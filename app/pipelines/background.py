@@ -1,15 +1,19 @@
 """Flask background-thread adapter for the deterministic pipeline engine."""
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import time
+
+from flask import current_app
 
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import db
-from app.models import Program, PipelineJob
+from app.models import Asset, Program, PipelineJob
 
-from .checkpoint import _sha256_file, create_scope_runs, execute_run, load_state, scope_entries, scope_excludes
+from .checkpoint import OUTPUT_FILES, _run_dir, _sha256_file, create_run, create_scope_runs, execute_run, load_state, scope_entries, scope_excludes
+from .checkpoint.state import ScopeGuard, _read_snapshot
 
 
 def _sqlite_busy(exc: OperationalError) -> bool:
@@ -25,6 +29,55 @@ def _retry_busy(action):
             if not _sqlite_busy(exc) or attempt == 4:
                 raise
             time.sleep(0.1 * (attempt + 1))
+
+
+def delta_hosts(program: Program, state_path: Path, state: dict) -> list[str]:
+    """In-scope hosts this run saw (historical URLs) but never liveness-checked, scanned, or targeted."""
+    run_dir = _run_dir(state_path, state)
+    def idents(name):
+        path = run_dir / OUTPUT_FILES[name]
+        rows = _read_snapshot(run_dir, OUTPUT_FILES[name]) if path.exists() else []
+        return {r["identifier"].lower() for r in rows if isinstance(r, dict) and r.get("identifier")}
+
+    fresh, seen = idents("historical_urls"), idents("liveness")
+    covered = {a.identifier.lower() for a in Asset.query.filter_by(program_id=program.id)} | {state["target"].lower()}
+    for other in state_path.parent.glob("*.json"):
+        try:
+            covered.add(load_state(other)["target"].lower())
+        except Exception:
+            continue
+    workspace = state_path.parents[2]
+    guard = ScopeGuard(scope_entries(program.scope_in, workspace), scope_excludes(program.scope_out, workspace))
+    hosts = sorted(h for h in fresh - seen - covered if guard.allows(h))
+    return hosts[:int(os.environ.get("BB_AUTO_SCAN_DELTA_BATCH", "25"))]
+
+
+def spawn_delta_runs(program: Program, state_path: Path, triggered_by: str = "auto-delta") -> list[int]:
+    """Start a run per newly found in-scope host (kill switch BB_AUTO_SCAN_DELTA=0). Never raises."""
+    if os.environ.get("BB_AUTO_SCAN_DELTA") == "0":
+        return []
+    spawned = []
+    try:
+        from .queue import enqueue_job
+
+        state = load_state(state_path)
+        workspace = state_path.parents[2]
+        entries = scope_entries(program.scope_in, workspace)
+        exclude = scope_excludes(program.scope_out, workspace)
+        for host in delta_hosts(program, state_path, state):
+            path, child, _ = create_run(workspace, program.id, host, entries, exclude=exclude)
+            job = PipelineJob.query.filter_by(program_id=program.id, run_id=child["run_id"]).first()
+            if job is None:
+                job = PipelineJob(program_id=program.id, status=child["status"], triggered_by=triggered_by, run_id=child["run_id"],
+                                  stage=child.get("stage_order", ["discovery"])[0], resumable=True, state_seq=child["state_seq"])
+                db.session.add(job)
+                db.session.commit()
+            enqueue_job(job)
+            spawned.append(job.id)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("auto-delta spawn failed program=%s", program.id)
+    return spawned
 
 
 def prepare_pipeline_jobs(program: Program, triggered_by: str, workflow: list[dict] | None = None, *, force_new: bool = False, selected_tool: str | None = None):
@@ -143,17 +196,23 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
         except Exception as exc:
             db.session.rollback()
             from .checkpoint.state import mutate_state
+            reason = f"Pipeline orchestration failed: {exc}"
             try:
                 def fail_unless_killed(state):
                     if state["status"] != "killed":
                         state.update(status="failed", lease_owner=None)
+                        # Record the reason on the stage that was executing too, so the
+                        # pipeline panel shows a blocker instead of a silent failure.
+                        for detail in state["stages"].values():
+                            if detail.get("status") == "running":
+                                detail.setdefault("errors", []).append({"warning": reason, "recoverable": True})
                 state = mutate_state(path, fail_unless_killed)
             except (OSError, ValueError, RuntimeError):
                 state = None
             status = "killed" if state and state["status"] == "killed" else "failed"
             stage = None
             state_seq = state_sha256 = None
-            error = f"Pipeline orchestration failed: {exc}"
+            error = reason
 
         def save_job():
             current = db.session.get(PipelineJob, job_id)
@@ -168,3 +227,5 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
             db.session.commit()
 
         _retry_busy(save_job)
+        if status in {"completed", "completed_with_errors"}:
+            spawn_delta_runs(program, path)

@@ -90,10 +90,12 @@ def requeue_orphans(app) -> int:
     fixed = 0
     with app.app_context():
         for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True), PipelineJob.status.in_({"running", "pending", "waiting_rate_limit"})).all():
-            path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
             try:
+                path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
                 state = load_state(path)
-            except Exception:
+            except Exception as exc:  # state gone/unreadable or the workspace cannot be prepared: park it for a human
+                job.status, job.error = "paused", f"Scan cannot resume ({exc}); press Run to continue"
+                fixed += 1
                 continue
             lease = state.get("lease_owner") or {}
             if lease and lease.get("host") == socket.gethostname() and _pid_alive(lease.get("pid")):
@@ -127,3 +129,30 @@ def recover_and_kick(app) -> int:
         if PipelineJob.query.filter_by(status="queued").first() is not None:
             ensure_worker()
     return fixed
+
+
+def watch_worker(app, interval: float = 30.0) -> None:
+    """Keep a supervisor alive for as long as work is queued.
+
+    The worker is a separate process and can die (e.g. a transient SQLite lock). Queued scans must not
+    wait for a portal restart to notice: a lightweight thread re-checks the flock and restarts it.
+    """
+    import threading
+    import time as _time
+
+    if os.environ.get("BB_NO_WORKER") == "1" or app.testing:
+        return
+
+    def _loop() -> None:
+        while True:
+            try:
+                with app.app_context():
+                    from app.models import PipelineJob
+
+                    if PipelineJob.query.filter_by(status="queued").first() is not None:
+                        ensure_worker()
+            except Exception:
+                app.logger.exception("scan worker watchdog check failed")
+            _time.sleep(interval)
+
+    threading.Thread(target=_loop, daemon=True, name="bb-worker-watchdog").start()

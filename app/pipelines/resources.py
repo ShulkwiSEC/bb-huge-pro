@@ -1,7 +1,6 @@
 """Machine-load guard for scans. Everything here is cheap and stdlib-only.
 
 The rule the scanner lives by: a scan may be slow, the portal and the machine may not be. Limits (env, all optional):
-  BB_SCAN_MAX_RUNS     pipelines running at once                         (default 3)
   BB_SCAN_HEAVY        heavy tools (Chromium/amass/nuclei/katana/...) at once, across all runs   (default 2)
   BB_SCAN_LOAD         start nothing new above this 1-min load per core  (default 0.7)
   BB_SCAN_MIN_MEM_GB   start nothing new below this much free RAM        (default 2)
@@ -19,10 +18,6 @@ INSTANCE = Path(os.environ["BB_QUEUE_DIR"]) if os.environ.get("BB_QUEUE_DIR") el
 
 def cores() -> int:
     return os.cpu_count() or 2
-
-
-def max_runs() -> int:
-    return max(1, int(os.environ.get("BB_SCAN_MAX_RUNS", "3")))
 
 
 def heavy_slots() -> int:
