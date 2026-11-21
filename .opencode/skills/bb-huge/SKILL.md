@@ -78,6 +78,8 @@ until the current evaluation/profile and program rules support it.
 | Web recon | `references/bb-recon.md` |
 | Hunt strategy | `references/hunt-engine.md` |
 | Hypothesis prompt recipes | `references/hypothesis-recipes.md` |
+|End-to-end bug bounty toolkit: subdomain recon, Wayback & VirusTotal intel, URL collection, 403 bypass, JWT/Firebase testing, Burp extensions, bookmarklets, AI prompts, wordlists & report templates|references/tools/bug-hunter-toolkit/README.md|
+
 | Browser/authenticated work | `core/browser.md`, `references/bb-browser-and-sessions.md` |
 | Authz/API focus | matching file in `references/playbooks/` |
 | Technical evaluation | `references/vulnerability-evaluation.md` |
