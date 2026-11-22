@@ -13,6 +13,7 @@ from pathlib import Path
 
 from app.workspaces import _atomic_write
 from app.services.poc_index import load_index as load_poc_index, poc_url_for
+from app.services.cvelist import cwe_for
 
 MD_ROW_CAP = 500
 _TABLE_COLUMNS = ("host", "live", "status", "server", "tech", "ip / cdn", "ports", "cves", "flags", "screenshot")
@@ -70,12 +71,21 @@ def build(workspace: Path) -> list[dict]:
     return sorted(dossier, key=lambda d: (not d["live"], -len(d["flags"]), d["host"]))
 
 
+def _safe_cwe(cve: str) -> str | None:
+    try:
+        return cwe_for(cve)
+    except Exception:
+        return None
+
+
 def _cves(host: str, row: dict, cves: dict, tested: dict, poc_index: set[str] | None = None) -> list[dict]:
     """Candidate CVEs for the host's current versions; `verified` is True/False once nuclei tested it, else None.
-    `poc_url` is set when fankh/vulnerability-poc has a runnable PoC for this CVE."""
+    `poc_url` is set when fankh/vulnerability-poc has a runnable PoC for this CVE. `cwe` comes from the
+    official CVE Project record (cvelistV5), feeding app/cwe_mapping.py's OWASP/MITRE/kill-chain lookup."""
     out = [{"cve": c["cve"], "score": c["score"], "severity": c["severity"], "product": c["product"], "version": c["version"],
             "verified": tested.get((host, c["cve"])), "has_template": bool(c.get("template")), "nvd_url": c.get("nvd_url"),
-            "poc_url": poc_url_for(c["cve"], index=poc_index) if poc_index else None}
+            "poc_url": poc_url_for(c["cve"], index=poc_index) if poc_index else None,
+            "cwe": _safe_cwe(c["cve"])}
            for c in cves.get(host, {}).values()] if row.get("live", True) else []
     return sorted(out, key=lambda item: (item["verified"] is not True, -item["score"], item["cve"]))
 
