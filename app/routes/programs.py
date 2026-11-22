@@ -200,7 +200,9 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
     pipeline_metrics = ([{"label": "Assets", "value": len(assets)}, {"label": "Endpoints", "value": len(endpoints) if endpoint_total is None else endpoint_total}]
                         + [{"label": category.replace("_", " ").title(), "value": len(entries)} for category, entries in sorted(recon_grouped.items())]) if not active_state or "discovery" in active_state["stages"] else []
     tool_runs = {}
-    for job in pipeline_jobs:
+    # A live run outranks newer finished ones (e.g. a bulk "skip" must not hide the full scan still executing that stage).
+    live = {"pending", "running", "waiting_rate_limit"}
+    for job in sorted(pipeline_jobs, key=lambda j: not ((pipeline_states.get(j.run_id) or {}).get("status") in live)):
         state = pipeline_states.get(job.run_id)
         if not state:
             continue
@@ -228,8 +230,11 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
             return "skipped"
         overall = state.get("status")
         if overall in {"pending", "running"}:
-            if _lease_alive(state):
-                return "running"
+            own = state["stages"][stage_name]["status"]
+            if own in {"completed", "completed_with_errors", "failed"} and not state.get("selected_tool"):
+                return own  # a full-flow run that is through this stage: report the stage, not the run
+            if _lease_alive(state):  # a full-flow run is only "running" the stage it is in
+                return "running" if own == "running" or state.get("selected_tool") else "queued"
             return "queued" if worker_up else "paused"
         return overall
 
