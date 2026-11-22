@@ -4,6 +4,7 @@ import uuid
 import zlib
 
 from . import db
+from .cwe_mapping import map_cwe
 
 
 SEVERITIES = ["critical", "high", "medium", "low", "informational"]
@@ -838,6 +839,7 @@ class Finding(db.Model):
             },
             "agent": self.agent,
             "cwe": self.cwe,
+            "cwe_enrichment": map_cwe(self.cwe),
             "cvss": self.cvss,
             "confidence": self.confidence,
             "description": self.description,
