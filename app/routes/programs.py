@@ -12,6 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import selectinload
 from .. import db
 from ..services import mailclient
+from ..services.priority import sort_findings, sort_hypotheses, sort_observations
 from ..models import (
     ASSET_ENVIRONMENTS,
     ASSET_KINDS,
@@ -322,14 +323,14 @@ def detail(pid):
             observation_statuses=OBSERVATION_STATUSES, hypothesis_statuses=HYPOTHESIS_STATUSES,
             confidence_levels=CONFIDENCE_LEVELS, severities=SEVERITIES, identity_statuses=IDENTITY_STATUSES)
         if fragment == "program-observations":
-            context["observations"] = Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all()
+            context["observations"] = sort_observations(Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all())
         elif fragment == "program-hypotheses":
-            context["hypotheses"] = Hypothesis.query.filter_by(program_id=pid).order_by(Hypothesis.updated_at.desc()).all()
-            context["observations"] = Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all()
+            context["hypotheses"] = sort_hypotheses(Hypothesis.query.filter_by(program_id=pid).order_by(Hypothesis.updated_at.desc()).all())
+            context["observations"] = sort_observations(Observation.query.filter_by(program_id=pid).order_by(Observation.updated_at.desc()).all())
         elif fragment == "program-artifacts":
             context["artifacts"] = Artifact.query.filter_by(program_id=pid).order_by(Artifact.uploaded_at.desc()).limit(50).all()
         elif fragment == "program-findings":
-            context["findings"] = Finding.query.filter_by(program_id=pid).order_by(Finding.created_at.desc()).all()
+            context["findings"] = sort_findings(Finding.query.filter_by(program_id=pid).order_by(Finding.created_at.desc()).all())
         elif fragment == "program-identities":
             context["identities"] = Identity.query.filter_by(program_id=pid).order_by(Identity.label).all()
             context["sessions"] = [row.to_dict(include_secret=True) for row in AuthSession.query.filter_by(program_id=pid).order_by(AuthSession.label)]
@@ -337,7 +338,7 @@ def detail(pid):
         count = len(context[name])
         return fragment_response(f"programs/tabs/_{name}.html", metadata={"counts": {
             f"program-{name}-count": count, f"program-{name}-total": count}}, **context)
-    findings = (Finding.query
+    findings = sort_findings(Finding.query
                 .filter_by(program_id=pid)
                 .order_by(Finding.created_at.desc())
                 .all())
@@ -354,12 +355,12 @@ def detail(pid):
     from ..services.asset_detail import sort_by_promise
 
     assets = sort_by_promise(assets, _cves_by_host(program))
-    observations = (
+    observations = sort_observations(
         Observation.query.filter_by(program_id=pid)
         .order_by(Observation.updated_at.desc())
         .all()
     )
-    hypotheses = (
+    hypotheses = sort_hypotheses(
         Hypothesis.query.filter_by(program_id=pid)
         .order_by(Hypothesis.updated_at.desc())
         .all()
