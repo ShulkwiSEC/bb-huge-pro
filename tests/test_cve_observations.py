@@ -58,7 +58,8 @@ class CveObservationSyncTests(unittest.TestCase):
             {"host": "a.acme.example", "live": True, "cves": [
                 {"cve": "CVE-2021-44228", "score": 10.0, "severity": "CRITICAL", "product": "log4j", "version": "2.14.0",
                  "verified": True, "nvd_url": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228",
-                 "poc_url": "https://github.com/fankh/vulnerability-poc/tree/main/2021/CVE-2021-44228"},
+                 "poc_url": "https://github.com/fankh/vulnerability-poc/tree/main/2021/CVE-2021-44228",
+                 "cwe": "CWE-502"},
             ]},
             {"host": "b.acme.example", "live": False, "cves": [
                 {"cve": "CVE-2000-0001", "score": 7.5, "severity": "HIGH", "product": "x", "version": "1.0", "verified": None},
@@ -75,6 +76,8 @@ class CveObservationSyncTests(unittest.TestCase):
         self.assertEqual(obs[0].category, "recon")
         self.assertIn("PoC:", obs[0].rationale)
         self.assertIn("nuclei-confirmed", obs[0].rationale)
+        self.assertIn("CWE-502", obs[0].rationale)
+        self.assertIn("A08:2021-Software-Data-Integrity", obs[0].rationale)  # cwe_mapping enrichment
 
         # Rerunning the same dossier (e.g. the next pipeline run) must not duplicate it.
         created_again = sync_cve_observations(self.program, self.workspace)

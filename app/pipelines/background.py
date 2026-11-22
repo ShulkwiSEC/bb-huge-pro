@@ -11,6 +11,7 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import db
+from app.cwe_mapping import map_cwe
 from app.models import Asset, Program, PipelineJob, Observation
 
 from .checkpoint import OUTPUT_FILES, _run_dir, _sha256_file, create_run, create_scope_runs, execute_run, load_state, scope_entries, scope_excludes
@@ -65,6 +66,11 @@ def sync_cve_observations(program: Program, workspace: Path) -> int:
         bits = [f"{c['product']} {c['version']}".strip(), f"CVSS {score:g} ({c.get('severity') or 'UNKNOWN'})"]
         if c.get("verified"):
             bits.append("nuclei-confirmed")
+        if c.get("cwe"):
+            bits.append(c["cwe"])
+            enrichment = map_cwe(c["cwe"])
+            if enrichment:
+                bits.append(f"{enrichment['owasp']} / {enrichment['mitre']} / {enrichment['kill_chain_stage']}")
         if c.get("nvd_url"):
             bits.append(c["nvd_url"])
         if c.get("poc_url"):
