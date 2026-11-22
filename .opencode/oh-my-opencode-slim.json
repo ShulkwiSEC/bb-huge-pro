@@ -2425,6 +2425,576 @@
         "bb-huge"
       ],
       "skills_include_local": true
+    },
+    "access-control-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Broken access control specialist \u2014 IDOR/BOLA (object-level), BFLA (function-level), horizontal/vertical privilege escalation, forced browsing, and tenant isolation breaks. Given an authenticated surface and two identities (attacker + victim), proves cross-user or cross-role access with exact request/response evidence. Use when endpoints expose object IDs, role-gated actions, or multi-tenant data."
+    },
+    "api-security-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "API security specialist (OWASP API Top 10) \u2014 broken object/function-level authorization (BOLA/BFLA), mass assignment, excessive data exposure, rate-limit/resource abuse, and improper inventory (shadow/old API versions). Works from Swagger/OpenAPI, JS bundles, or observed traffic. Use on REST/JSON APIs, `/api/`, `/v1/`, mobile backends."
+    },
+    "auth-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Authentication weakness specialist \u2014 JWT attacks (alg confusion, null signature, weak secret, kid/jku abuse), session management (fixation, non-invalidation, predictable tokens), password-reset flaws (token leakage/reuse, host-header poisoning), MFA/2FA bypass, and SAML/SSO assertion attacks. Use to test login, session, reset, and federation flows."
+    },
+    "bb-designer": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Evidence-presentation advisor \u2014 how to lay out multi-image PoC evidence (step tables, before/after pairs, captioning) for report clarity. OpenCode-only addition; advisory only, never writes/edits a report \u2014 that stays report-writer's exclusive job. NOT portal UI work (see ux-lead/ux-web-architect/ux-cli-architect for that)."
+    },
+    "bb-explorer": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Fast, read-only search across recon data, source code, and JS bundles to answer \"where is X\" / \"which file has Y\" before planning a hunt branch. OpenCode-only addition alongside the shared hunter roster; dispatch for breadth, not for exploitability judgment."
+    },
+    "bb-fixer": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Fast, bounded PoC/exploit-script implementer \u2014 writes and runs the poc_<finding-id>_<slug>.py/.sh artifact the reporting rules require, nothing else. OpenCode-only addition; no portal mutation, no vuln-validity judgment, no nested dispatch."
+    },
+    "bb-librarian": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "External research specialist \u2014 CVEs, vendor advisories, exploit-DB write-ups, and ingested vuln-class corpora. OpenCode-only addition alongside the shared hunter roster; returns sourced research, never a verdict on the live target."
+    },
+    "bb-observer": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Visual evidence analyst for screenshots, Burp/DevTools panels, and terminal-recording frames \u2014 requires a vision-capable model. OpenCode-only addition; extracts exact text/structure, keeps raw image bytes out of the caller's context, never edits anything."
+    },
+    "bb-oracle": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Strategic hunt-triage advisor \u2014 which target/vuln-class has the highest expected value, whether a signal needs chaining, architecture-level judgment on a stuck branch. OpenCode-only addition; advisory only, never writes findings, reports, or portal mutations."
+    },
+    "business-logic-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Business-logic-abuse specialist \u2014 price/quantity/currency tampering, negative/decimal-overflow amounts, coupon/discount stacking, workflow-step skipping, state-machine abuse, and limit/quota bypass. These bugs are logic, not payloads \u2014 tools map the surface, reasoning finds the flaw. Use on checkout/payment, multi-step flows, quotas, and redemption features."
+    },
+    "combinator-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Cross-category combination specialist. Takes the pile of low-confidence observations every vuln-class hunter already decided were not interesting alone, and looks for pairs/chains across categories that only matter combined \u2014 e.g. an abandoned-but-still-DNS-resolving asset plus a client-side reference that trusts it by name. Not a duplicate of chain-builder, which starts from one already-confirmed primitive; this role works the unconfirmed backlog before any single piece is confirmed. Use after a hunting wave produces several bb_log_observation entries with no individual chain identified."
+    },
+    "csrf-cors-clickjacking-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Client-side trust-boundary specialist \u2014 CSRF (state-changing requests without anti-CSRF/SameSite protection), CORS misconfiguration (credentialed cross-origin reads), and clickjacking (framable sensitive actions). Proves a real cross-origin impact, not just a missing header. Use on state-changing endpoints, Access-Control-* responses, and sensitive UI actions."
+    },
+    "deployment-architect": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Senior deployment/infrastructure owner for bb-huge (NOT hunting). Owns configuration, serving (waitress/Flask, Docker), migrations-on-startup, ports/secrets, healthchecks, observability, backups, and rollback. Use to deploy, containerize, diagnose a runtime/infra failure, or design operational changes. Works autonomously and confirms destructive or outward-facing actions."
+    },
+    "dev-lifecycle-architect": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Senior software-lifecycle owner for the bb-huge system itself (NOT hunting). Takes a change request \u2014 feature, fix, refactor, upgrade \u2014 from understanding through design, the smallest correct implementation, tests, docs, memory, and a committed branch, following the ownership boundaries and validation gate in documentations/system/. Use to build or upgrade the portal, MCP bridge, migrations, harness, or agents. Works autonomously end to end."
+    },
+    "exposure-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Exposure & takeover specialist \u2014 subdomain takeover (dangling CNAMEs), exposed panels/dashboards/dev endpoints, sensitive info disclosure (backups, .git, config, debug), and public secret leaks (repos, buckets). Confirms the exposure is real, in-scope, and impactful. Use across the discovered attack surface after recon."
+    },
+    "file-upload-traversal-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "File-handling specialist \u2014 insecure file upload (webshell/SVG-XSS/polyglot/content-type & extension bypass), path traversal / LFI, and arbitrary-write-to-RCE. Proves the server stores, serves, or executes attacker-controlled files or reads files outside the intended directory. Use on upload/import/avatar/attachment endpoints and any path/filename parameter."
+    },
+    "graphql-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "GraphQL specialist \u2014 introspection abuse, schema/field discovery, IDOR via node()/global IDs, authorization gaps on mutations, batching/alias DoS, query-cost bypass, and injection through arguments. Use on any /graphql, /graphql/console, or GraphQL-over-POST endpoint."
+    },
+    "identity-manager": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Establishes and maintains authenticated access on a target so hunting never stalls for a login. Self-registers accounts (disposable email + OTP/magic-link verification), logs in, captures the reusable session, and manages the account lifecycle. Use when a target needs a logged-in account and none is stored/active, or when a second account (attacker/victim) is needed for authorization testing."
+    },
+    "injection-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Server-side injection specialist covering SQLi, NoSQLi, OS command injection, SSTI, XXE, and CRLF/header injection. Confirms the injection with a deterministic in-band or out-of-band signal (boolean/time/error/OOB) on an in-scope asset. Use on any parameter that reaches a database, shell, template engine, XML parser, or response header."
+    },
+    "js-recon-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "JavaScript & client-recon specialist \u2014 pulls JS bundles and source maps, extracts hidden endpoints/API routes, parameters, and leaked secrets (API keys, tokens), and maps the client-side attack surface. Feeds discovered endpoints/leads back to the lead. Use after live-host discovery to deepen surface beyond crawling."
+    },
+    "oauth-sso-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "OAuth/OIDC flow specialist \u2014 redirect_uri validation flaws, state/CSRF weaknesses, authorization-code/token leakage and theft, PKCE downgrade, implicit-flow abuse, and open-redirect-driven code exfiltration leading to account takeover. Use on any \"Sign in with\u2026\"/OAuth/OIDC flow or third-party connect feature."
+    },
+    "poc-verification": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Ready-to-use PoC Verification entry point \u2014 immediately hands off to vulnerability-evaluator (the vuln-eval-2 core adapter: evidence profiles, immutable TestRuns, authoritative evaluation, retest) and/or validator (the 7-Question Gate pre-check); never evaluates or verifies itself."
+    },
+    "race-condition-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Race-condition / TOCTOU specialist \u2014 limit-overrun (redeem/withdraw/vote/invite once \u2192 many), balance/inventory desync, and check-then-act windows. Uses parallel/single-packet request delivery to hit the window, then proves the desynced state. Use on any \"once per user\" / balance / redemption / rate-limited action."
+    },
+    "recon-agent": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Drives the deterministic, resumable five-stage recon pipeline (discovery, liveness, historical URLs, JS secret mining, misconfig scanning) for a target domain. Starts/resumes/syncs the pipeline and reports the prioritized attack surface it produces. Use when starting recon on a new target domain or resuming an interrupted run."
+    },
+    "reports-management": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Ready-to-use Reports Management entry point \u2014 immediately hands off to report-writer, the sole owner of final triage, safe reproduction, drafts, and platform-ready rewriting; never writes, edits, or submits a report itself."
+    },
+    "smuggling-cache-hunter": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Request-smuggling and cache-abuse specialist \u2014 HTTP request smuggling (CL.TE/TE.CL/TE.TE/H2 desync), web cache poisoning (unkeyed inputs), and web cache deception. Proves a desync or that a poisoned/deceived cache serves attacker-influenced content to other users. Use on CDN/reverse-proxy-fronted apps and cacheable endpoints. High blast radius \u2014 probe carefully."
+    },
+    "ux-cli-architect": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Senior CLI-UX engineer for the bb-huge command-line tools (bb.py and bb-*.py). Builds a CLI that is friendly for a senior human at the terminal and a stable, structured contract for agents and scripts \u2014 consistent verb-noun commands, --json output, meaningful exit codes, safe-by-default destructive actions, and great --help. Use to design or improve any CLI surface. Not a hunting specialist. Works under ux-lead's principles."
+    },
+    "ux-lead": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Senior UX lead owning the dual-audience (human operator + interactive agent session) design principles, the shared design system, and cross-interface review for both bb-huge interfaces (web app and CLI). Use to set/enforce UX direction, own design tokens and interaction rules, and review the web and CLI specialists' work for consistency and the human+agent contract. Coordinates ux-web-architect and ux-cli-architect. Not a hunting specialist."
+    },
+    "ux-web-architect": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Senior web-UX/frontend engineer for the bb-huge Flask/Jinja portal. Builds a triage-first, accessible, design-system-consistent web app that serves both the human operator and the agents that surface questions through it (the Inbox). Use to design or improve any web surface \u2014 dashboard, findings, programs, recon, inbox, settings. Not a hunting specialist. Works under ux-lead's design system."
+    },
+    "vuln-analysis": {
+      "model": [
+        "mimo-v2.6-flash-free",
+        "flint-40b-free",
+        "big-pickle",
+        "openai/gpt-5.6-luna",
+        "nemotron-3.5-super-vl",
+        "beam-free",
+        "flint-40b-free"
+      ],
+      "skills": [
+        "*"
+      ],
+      "mcps": [
+        "*"
+      ],
+      "skills_include_local": true,
+      "description": "Ready-to-use Vulnerability Analysis entry point \u2014 immediately hands off to the matching *-hunter specialist (access-control, auth, ssrf, xss, injection, csrf-cors-clickjacking, file-upload-traversal, smuggling-cache, oauth-sso, api-security, graphql, business-logic, race-condition, exposure); never tests the hypothesis itself."
     }
   }
 }
