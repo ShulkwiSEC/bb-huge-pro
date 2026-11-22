@@ -84,6 +84,14 @@ class EnqueueTest(QueueFixture):
             self.assertEqual([queue.queue_position(i) for i in ids], [1, 2, 3])
 
 
+class LeaseAliveTest(unittest.TestCase):
+    def test_reused_pid_is_not_the_lease_owner(self):
+        me = {"host": socket.gethostname(), "pid": os.getpid()}
+        self.assertTrue(queue.lease_alive({**me, "started_at": "2999-01-01T00:00:00Z"}))
+        self.assertFalse(queue.lease_alive({**me, "started_at": "2000-01-01T00:00:00Z"}))  # process began after the lease: pid was reused
+        self.assertFalse(queue.lease_alive({"host": "elsewhere", "pid": os.getpid()}))
+
+
 class OrphanRecoveryTest(QueueFixture):
     def _running(self, name, pid):
         job_id, path = self.make_job(name, "running")

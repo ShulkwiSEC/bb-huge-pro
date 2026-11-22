@@ -46,7 +46,7 @@ class Worker:
         except Exception:
             return False
         lease = state.get("lease_owner") or {}
-        return bool(lease) and lease.get("host") == socket.gethostname() and queue._pid_alive(lease.get("pid"))
+        return queue.lease_alive(lease)
 
     def _alive(self, job) -> bool:
         child = self.children.get(job.id)

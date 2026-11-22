@@ -98,7 +98,7 @@ def requeue_orphans(app) -> int:
                 fixed += 1
                 continue
             lease = state.get("lease_owner") or {}
-            if lease and lease.get("host") == socket.gethostname() and _pid_alive(lease.get("pid")):
+            if lease_alive(lease):
                 continue  # still running somewhere
             if state["status"] in {"running", "pending", "waiting_rate_limit"}:
                 mutate_state(path, lambda s: s.update(status="pending", lease_owner=None, pause_requested=False))
@@ -120,12 +120,40 @@ def _pid_alive(pid) -> bool:
     return True
 
 
+def lease_alive(lease) -> bool:
+    """True only if the lease's owner process is still running on this host.
+
+    A bare pid check is fooled by pid reuse after a force-quit/reboot: some unrelated process now owns that pid, so a dead
+    scan looks "still scanning" and cannot be killed. A process started after the lease was taken cannot be its owner.
+    """
+    import socket
+    from datetime import datetime
+
+    lease = lease or {}
+    if not lease or lease.get("host") != socket.gethostname() or not _pid_alive(lease.get("pid")):
+        return False
+    try:
+        taken = datetime.fromisoformat(lease["started_at"].replace("Z", "+00:00")).timestamp()
+        return os.stat(f"/proc/{int(lease['pid'])}").st_mtime <= taken + 5  # /proc/<pid> mtime ~ process start; 5s slack
+    except (KeyError, AttributeError, ValueError, OSError):
+        return True  # no timestamp / no /proc: fall back to the plain pid check
+
+
 def recover_and_kick(app) -> int:
     """Portal start-up: requeue orphans, and make sure queued work has a worker."""
     from app.models import PipelineJob
 
+    from datetime import datetime, timezone
+
+    from app import db
+
     fixed = requeue_orphans(app)
     with app.app_context():
+        # Automatic-scripts jobs (no run_id) run as a thread inside this web process: at start-up none can be alive.
+        for job in PipelineJob.query.filter_by(status="running", run_id=None).all():
+            job.status, job.error, job.finished_at = "failed", "Portal stopped while this was running; press Restart to run again", datetime.now(timezone.utc)
+            fixed += 1
+        db.session.commit()
         if PipelineJob.query.filter_by(status="queued").first() is not None:
             ensure_worker()
     return fixed
