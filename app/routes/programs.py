@@ -217,14 +217,8 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
     worker_up = worker_running()
 
     def _lease_alive(state) -> bool:
-        lease = state.get("lease_owner") or {}
-        if not lease or lease.get("host") != socket.gethostname():
-            return False
-        try:
-            os.kill(int(lease.get("pid")), 0)
-        except (OSError, TypeError, ValueError):
-            return False
-        return True
+        from ..pipelines.queue import lease_alive
+        return lease_alive(state.get("lease_owner"))
 
     def _run_status(job, state, stage_name) -> str:
         """What this run is really doing: a lease that is gone is parked, never 'running'."""

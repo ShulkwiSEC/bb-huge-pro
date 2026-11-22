@@ -90,16 +90,10 @@ def _stage_state(statuses: list[str]) -> str:
 
 def _alive_lease(state: dict) -> bool:
     """A lease naming a dead pid on this host is history, not a scan in flight. No lease = not started yet (the worker picks it up)."""
+    from ..pipelines.queue import lease_alive
+
     lease = state.get("lease_owner") or {}
-    if not lease:
-        return True
-    if lease.get("host") != socket.gethostname():
-        return False
-    try:
-        os.kill(int(lease.get("pid")), 0)
-    except (OSError, TypeError, ValueError):
-        return False
-    return True
+    return not lease or lease_alive(lease)
 
 
 def _live_scan(program_slug: str, jobs: list, paused: bool, stages: tuple[str, ...]) -> dict | None:
