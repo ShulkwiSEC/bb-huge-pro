@@ -11,6 +11,8 @@ from html import escape
 import markdown
 import nh3
 
+from .cwe_mapping import map_cwe
+
 
 def _mermaid_fence(source, language, class_name, options, md, **kwargs):
     """Keep Mermaid source as text until the shared browser renderer runs."""
@@ -108,10 +110,14 @@ def finding_markdown(finding, generated_at=None) -> str:
         return (label, value) if value not in (None, "") else None
 
     cvss = f"{finding.cvss:.1f}" if finding.cvss is not None else None
+    cwe_enrichment = map_cwe(finding.cwe)
     facts = [
         _fact("Severity", finding.severity),
         _fact("Status", finding.status),
         _fact("CWE", finding.cwe),
+        _fact("OWASP Top 10", cwe_enrichment["owasp"] if cwe_enrichment else None),
+        _fact("MITRE ATT&CK", cwe_enrichment["mitre"] if cwe_enrichment else None),
+        _fact("Kill Chain Stage", cwe_enrichment["kill_chain_stage"] if cwe_enrichment else None),
         _fact("CVSS", cvss),
         _fact("Target", finding.target),
         _fact("Program", finding.program.name if finding.program else None),
