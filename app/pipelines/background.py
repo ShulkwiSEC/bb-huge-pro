@@ -1,6 +1,7 @@
 """Flask background-thread adapter for the deterministic pipeline engine."""
 
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import time
@@ -10,7 +11,7 @@ from flask import current_app
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app import db
-from app.models import Asset, Program, PipelineJob
+from app.models import Asset, Program, PipelineJob, Observation
 
 from .checkpoint import OUTPUT_FILES, _run_dir, _sha256_file, create_run, create_scope_runs, execute_run, load_state, scope_entries, scope_excludes
 from .checkpoint.state import ScopeGuard, _read_snapshot
@@ -29,6 +30,64 @@ def _retry_busy(action):
             if not _sqlite_busy(exc) or attempt == 4:
                 raise
             time.sleep(0.1 * (attempt + 1))
+
+
+def sync_cve_observations(program: Program, workspace: Path) -> int:
+    """Back every live host's CVE candidates in recon/dossier.json with an Observation, so a hunter
+    sees "this asset has CVE-X, try exploit" in the work queue instead of it living only in a JSON
+    file nobody re-reads. Idempotent via the (program_id, idempotency_key) unique index — reruns
+    only add CVEs genuinely new to this program, never duplicate existing ones.
+    """
+    try:
+        entries = json.loads((workspace / "recon" / "dossier.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    wanted: dict[str, tuple[str, dict]] = {}
+    for entry in entries:
+        if not entry.get("live"):
+            continue
+        for c in entry.get("cves") or []:
+            wanted[f"cve:{entry['host']}:{c['cve']}"] = (entry["host"], c)
+    if not wanted:
+        return 0
+    existing = {
+        row.idempotency_key
+        for row in Observation.query.filter_by(program_id=program.id)
+        .filter(Observation.idempotency_key.in_(list(wanted)))
+        .with_entities(Observation.idempotency_key)
+    }
+    created = 0
+    for key, (host, c) in wanted.items():
+        if key in existing:
+            continue
+        score = c.get("score") or 0.0
+        priority = "hot" if score >= 9 else ("warm" if score >= 7 else "cold")
+        bits = [f"{c['product']} {c['version']}".strip(), f"CVSS {score:g} ({c.get('severity') or 'UNKNOWN'})"]
+        if c.get("verified"):
+            bits.append("nuclei-confirmed")
+        if c.get("nvd_url"):
+            bits.append(c["nvd_url"])
+        if c.get("poc_url"):
+            bits.append(f"PoC: {c['poc_url']}")
+        db.session.add(Observation(
+            program_id=program.id,
+            title=f"{c['cve']} candidate on {host}",
+            summary=f"Version-matched CVE from recon; not yet attempted.",
+            category="recon",
+            agent="cve_match",
+            source_tool="cve_match",
+            confidence="high" if c.get("verified") else "medium",
+            priority=priority,
+            rationale=" · ".join(bits),
+            idempotency_key=key,
+        ))
+        created += 1
+    if created:
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()  # a concurrent run already inserted one of these; not an error
+    return created
 
 
 def delta_hosts(program: Program, state_path: Path, state: dict) -> list[str]:
@@ -165,10 +224,15 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
 
             from .recon import dossier
 
-            changes = dossier.write(ensure_program_workspace(program))
+            workspace = ensure_program_workspace(program)
+            changes = dossier.write(workspace)
             summary = "; ".join(f"{key}: {len(value)}" for key, value in changes.items() if value)
             if summary:
                 notify_event_async("recon.changes", {"title": f"Recon changes · {program.name}", "message": summary, "program": program.name})
+            try:
+                sync_cve_observations(program, workspace)
+            except Exception:  # an Observation backlog is a bonus, never a reason to fail the run
+                app.logger.exception("CVE observation sync failed job=%s", job_id)
 
         try:
             selected_tool = load_state(path).get("selected_tool")

@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 
 from app.workspaces import _atomic_write
+from app.services.poc_index import load_index as load_poc_index, poc_url_for
 
 MD_ROW_CAP = 500
 _TABLE_COLUMNS = ("host", "live", "status", "server", "tech", "ip / cdn", "ports", "cves", "flags", "screenshot")
@@ -26,6 +27,14 @@ def _read_jsonl(path: Path):
                 continue
 
 
+def _poc_index() -> set[str]:
+    """Best-effort PoC-repo index; a stale/unreachable cache never fails a dossier rebuild."""
+    try:
+        return load_poc_index()
+    except Exception:
+        return set()
+
+
 def build(workspace: Path) -> list[dict]:
     """Newest probe per host across all runs, with that host's open ports attached."""
     hosts: dict[str, dict] = {}
@@ -33,6 +42,7 @@ def build(workspace: Path) -> list[dict]:
     cves: dict[str, dict[str, dict]] = {}
     whatweb: dict[str, set[str]] = {}
     tested: dict[tuple[str, str], bool] = {}
+    poc_index = _poc_index()
     for run_dir in sorted(p for p in (workspace / "pipelines").glob("*") if p.is_dir() and not p.name.startswith(".")):
         for row in _read_jsonl(run_dir / "liveness.jsonl"):
             host = row.get("identifier")
@@ -54,16 +64,18 @@ def build(workspace: Path) -> list[dict]:
             "host": host, "live": bool(row.get("live", True)), "resolved": row.get("resolved", True),
             "url": row.get("url"), "status": row.get("status_code"), "title": row.get("title"), "server": row.get("server"),
             "tech": sorted({*row.get("tech", []), *whatweb.get(host, ())}), "ips": row.get("ips", []), "cdn": row.get("cdn"), "cname": row.get("cname", []),
-            "ports": open_ports, "cves": _cves(host, row, cves, tested), "flags": row.get("flags", []), "screenshot": row.get("screenshot"),
+            "ports": open_ports, "cves": _cves(host, row, cves, tested, poc_index), "flags": row.get("flags", []), "screenshot": row.get("screenshot"),
             "tls": row.get("tls") or {}, "checked_at": row.get("checked_at"),
         })
     return sorted(dossier, key=lambda d: (not d["live"], -len(d["flags"]), d["host"]))
 
 
-def _cves(host: str, row: dict, cves: dict, tested: dict) -> list[dict]:
-    """Candidate CVEs for the host's current versions; `verified` is True/False once nuclei tested it, else None."""
+def _cves(host: str, row: dict, cves: dict, tested: dict, poc_index: set[str] | None = None) -> list[dict]:
+    """Candidate CVEs for the host's current versions; `verified` is True/False once nuclei tested it, else None.
+    `poc_url` is set when fankh/vulnerability-poc has a runnable PoC for this CVE."""
     out = [{"cve": c["cve"], "score": c["score"], "severity": c["severity"], "product": c["product"], "version": c["version"],
-            "verified": tested.get((host, c["cve"])), "has_template": bool(c.get("template")), "nvd_url": c.get("nvd_url")}
+            "verified": tested.get((host, c["cve"])), "has_template": bool(c.get("template")), "nvd_url": c.get("nvd_url"),
+            "poc_url": poc_url_for(c["cve"], index=poc_index) if poc_index else None}
            for c in cves.get(host, {}).values()] if row.get("live", True) else []
     return sorted(out, key=lambda item: (item["verified"] is not True, -item["score"], item["cve"]))
 
