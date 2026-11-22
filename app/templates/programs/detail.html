@@ -486,6 +486,10 @@
   .asset-detail-pane { background:#09090d; border:1px solid #24242e; border-radius:8px; padding:14px; min-height:460px; max-height:460px; overflow:auto; }
   .asset-detail-head { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:11px; color:var(--muted); font-family:var(--mono); }
   .asset-detail-pane pre { font:11px/1.6 var(--mono); color:#c7cad1; white-space:pre-wrap; word-break:break-word; margin:0 0 14px; }
+  /* Burp/ZAP-style numbered request/response gutter: 2-col grid, one ln/lc pair per source line. */
+  .pre-numbered { display:grid; grid-template-columns:auto 1fr; column-gap:10px; font:11px/1.6 var(--mono); white-space:pre; overflow-x:auto; margin:0 0 14px; }
+  .pre-numbered .ln { color:var(--muted); text-align:right; user-select:none; }
+  .pre-numbered .lc { color:#c7cad1; }
   .asset-detail-empty { color:var(--muted); font-size:12px; }
   .zap-pane-label { font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin:0 0 4px; display:flex; align-items:center; gap:6px; }
   .zap-pane-label small { text-transform:none; letter-spacing:0; font-size:10px; opacity:.7; }
@@ -1295,6 +1299,11 @@
       document.querySelectorAll('.zap-leaf.is-active').forEach(el => el.classList.remove('is-active'));
       if (rowTrigger.classList.contains('zap-leaf')) rowTrigger.classList.add('is-active');
       const esc = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+      // Burp/ZAP-style numbered gutter: one <span> pair per source line, laid out as a
+      // 2-column grid (see .pre-numbered) instead of a single wrapped <pre> block.
+      const numbered = text => text.split('\n')
+        .map((line, i) => `<span class="ln">${i + 1}</span><span class="lc">${line || ' '}</span>`)
+        .join('');
       const raw = data.raw || {};
       const headerLines = Object.entries(raw.headers || {}).map(([k, v]) => `${k}: ${v}`).join('\n');
       const request = `${esc(data.method)} ${esc(data.path || '/')} HTTP/1.1` + (headerLines ? `\n${esc(headerLines)}` : '\n(no request headers captured)');
@@ -1305,11 +1314,11 @@
       pane.innerHTML = `
         <div class="asset-detail-head"><span>${esc(data.file)}</span><span>${esc(data.run_id)}</span></div>
         <div class="zap-pane-label">Request <small>(reconstructed from recon data, not a wire capture)</small></div>
-        <pre>${request}</pre>
+        <div class="pre-numbered">${numbered(request)}</div>
         <div class="zap-pane-label">Response</div>
-        <pre>${response}</pre>
+        <div class="pre-numbered">${numbered(response)}</div>
         <div class="zap-pane-label">Raw record</div>
-        <pre>${esc(JSON.stringify(raw, null, 2))}</pre>`;
+        <div class="pre-numbered">${numbered(esc(JSON.stringify(raw, null, 2)))}</div>`;
     }
   });
   document.addEventListener('keydown', (e) => {
