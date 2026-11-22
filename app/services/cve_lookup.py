@@ -4,6 +4,8 @@ import time
 
 import requests
 
+from .poc_index import poc_url_for
+
 NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NVD_DETAIL_URL = "https://nvd.nist.gov/vuln/detail/{}"
 _CACHE_TTL = 6 * 60 * 60
@@ -128,8 +130,17 @@ def normalize_cve_entry(vuln, tech, query):
         "tech": tech,
         "query": query,
         "nvd_url": NVD_DETAIL_URL.format(cve_id),
+        "poc_url": _safe_poc_url(cve_id),
         "source": "NVD",
     }
+
+
+def _safe_poc_url(cve_id):
+    # Button-driven, interactive call: a GitHub hiccup must not break the lookup.
+    try:
+        return poc_url_for(cve_id)
+    except Exception:
+        return None
 
 
 def _query_nvd(query):
