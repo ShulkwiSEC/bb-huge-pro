@@ -301,12 +301,14 @@ class ChildStartupTest(QueueFixture):
 class PipelinePanelTest(QueueFixture):
     """The detail page's tool table must tell the truth about a full-flow run, whatever the worker's state."""
 
-    def _rows(self, worker_up, lease=None):
+    def _rows(self, worker_up, lease=None, stage=None):
         from app.routes.programs import _pipeline_context
 
         job_id, path = self.make_job("Panel", "queued")
         if lease is not None:
             mutate_state(path, lambda s: s.update(status="running", lease_owner=lease))
+        if stage:
+            mutate_state(path, lambda s: s["stages"][stage].update(status="running"))
         with self.app.app_context(), patch("app.pipelines.queue.worker_running", return_value=worker_up):
             job = db.session.get(PipelineJob, job_id)
             return _pipeline_context(job.program, [job])
@@ -324,9 +326,13 @@ class PipelinePanelTest(QueueFixture):
         self.assertTrue(ctx["pipeline_worker_down"])
         self.assertTrue(all("restart" in (row["note"] or "") for row in ctx["tool_rows"]))
 
-    def test_a_live_lease_shows_running(self):
-        ctx = self._rows(worker_up=False, lease={"host": socket.gethostname(), "pid": os.getpid()})
-        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"running"})
+    def test_a_live_lease_marks_only_the_stage_in_progress_as_running(self):
+        ctx = self._rows(worker_up=False, lease={"host": socket.gethostname(), "pid": os.getpid()}, stage="discovery")
+        by_stage = {}
+        for row in ctx["tool_rows"]:
+            by_stage.setdefault(row["stage"], set()).add(row["status"])
+        self.assertEqual(by_stage["discovery"], {"running"})
+        self.assertEqual({st for stage, sts in by_stage.items() if stage != "discovery" for st in sts}, {"queued"})
 
 
 if __name__ == "__main__":
