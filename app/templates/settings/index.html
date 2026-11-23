@@ -1,86 +1,47 @@
 {% extends "base.html" %}
-{% block title %}Settings{% endblock %}
+{% block title %}Webhooks · Settings{% endblock %}
 
 {% block extra_head %}
 <style>
-  .section-title { font-size:16px; font-weight:600; margin-bottom:16px; }
-  .webhook-card {
-    background:var(--bg3); border:1px solid var(--border);
-    border-radius:9px; padding:16px 18px; margin-bottom:10px;
-    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-  }
-  .webhook-card.inactive { opacity:.5; }
-  .wh-name  { font-weight:600; font-size:14px; flex:1; min-width:120px; }
-  .wh-type  { font-family:var(--mono); font-size:11px; color:var(--muted);
-              background:var(--bg2); padding:2px 8px; border-radius:4px; }
-  .wh-events { display:flex; gap:4px; flex-wrap:wrap; }
-  .wh-event-tag {
-    font-size:10px; background:rgba(124,106,255,.1);
-    color:var(--accent2); padding:2px 6px; border-radius:3px;
-    font-family:var(--mono);
-  }
-  .wh-actions { display:flex; gap:6px; }
-
-  /* Add form */
-  .add-form { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:22px; }
+  .wh-events { display:flex; gap:4px; flex-wrap:wrap; margin-top:8px; }
+  .wh-event-tag { font:10px var(--code); background:rgba(124,106,245,.1); color:var(--accent2); padding:2px 6px; }
   .form-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   @media(max-width:600px){ .form-grid-2 { grid-template-columns:1fr; } }
   .events-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:8px; margin-top:4px; }
   .event-check { display:flex; align-items:center; gap:8px; font-size:13px; }
   .event-check input { width:auto; accent-color:var(--accent); }
-  .type-fields { margin-top:12px; padding:12px; background:var(--bg3); border-radius:8px; border:1px solid var(--border); }
+  .type-fields { margin-top:12px; padding:12px; background:var(--bg3); border:1px solid var(--border); }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container" style="max-width:860px">
-  <div class="page-header">
-    <div class="page-title">Settings</div>
-  </div>
-
-  {% if webhooks %}
-    {% for w in webhooks %}
-    <div class="webhook-card {{ 'inactive' if not w.active }}">
-      <div>
-        <div class="wh-name">{{ w.name }}</div>
-        <div style="margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <span class="wh-type">{{ w.wtype }}</span>
-          {% if not w.active %}<span class="wh-type" style="color:var(--critical)">disabled</span>{% endif %}
-        </div>
-      </div>
-      <div class="wh-events" style="flex:1">
-        {% for e in w.events %}
-        <span class="wh-event-tag">{{ e }}</span>
-        {% endfor %}
-      </div>
-      <div class="wh-actions">
-        <form method="POST" action="{{ url_for('settings.test_webhook', wid=w.id) }}" style="display:inline">
-          <button type="submit" class="btn btn-ghost btn-sm" title="Send test">Test</button>
-        </form>
-        <form method="POST" action="{{ url_for('settings.toggle_webhook', wid=w.id) }}" style="display:inline">
-          <button type="submit" class="btn btn-ghost btn-sm">
-            {{ 'Disable' if w.active else 'Enable' }}
-          </button>
-        </form>
-        <a href="{{ url_for('settings.edit_webhook', wid=w.id) }}" class="btn btn-ghost btn-sm">Edit</a>
-        <form method="POST" action="{{ url_for('settings.delete_webhook', wid=w.id) }}" style="display:inline"
-              onsubmit="return confirm('Delete webhook?')">
-          <button type="submit" class="btn btn-danger btn-sm">✕</button>
-        </form>
-      </div>
+<div class="container" style="max-width:1000px">
+{% with count = webhooks|length ~ ' webhooks' %}{% include "settings/_nav.html" %}{% endwith %}
+<section class="st-intro">
+  <div><p class="st-eyebrow">Notifications</p><h2>Webhooks</h2>
+  <p>Discord and Telegram endpoints that receive bb-huge events.</p></div>
+</section>
+<div class="st-list">
+{% for w in webhooks %}
+  <article class="st-item {{ 'off' if not w.active }}">
+    <div class="st-main">
+      <div class="st-head"><span class="st-mark">{{ 'DC' if w.wtype == 'discord' else 'TG' }}</span>
+        <div><h2>{{ w.name }}</h2><div class="st-meta">{{ w.wtype }}</div></div></div>
+      <div class="wh-events">{% for e in w.events %}<span class="wh-event-tag">{{ e }}</span>{% endfor %}</div>
     </div>
-    {% endfor %}
-  {% else %}
-    <div class="text-muted" style="margin-bottom:20px;font-size:13px">No webhooks configured yet.</div>
-  {% endif %}
-
-  <!-- Add webhook form -->
-  <div style="margin-top:24px">
-    <div style="font-size:14px;font-weight:600;color:var(--muted);text-transform:uppercase;
-                letter-spacing:.4px;margin-bottom:14px;font-size:12px">
-      Add Webhook
+    <div class="st-actions">
+      <span class="st-chip {{ 'on' if w.active else 'off' }}">{{ 'active' if w.active else 'disabled' }}</span>
+      <form method="POST" action="{{ url_for('settings.test_webhook', wid=w.id) }}"><button type="submit" class="btn btn-ghost btn-sm">Test</button></form>
+      <form method="POST" action="{{ url_for('settings.toggle_webhook', wid=w.id) }}"><button type="submit" class="btn btn-ghost btn-sm">{{ 'Disable' if w.active else 'Enable' }}</button></form>
+      <a href="{{ url_for('settings.edit_webhook', wid=w.id) }}" class="btn btn-ghost btn-sm">Edit</a>
+      <form method="POST" action="{{ url_for('settings.delete_webhook', wid=w.id) }}" onsubmit="return confirm('Delete webhook?')"><button type="submit" class="btn btn-danger btn-sm">✕</button></form>
     </div>
-    <div class="add-form">
+  </article>
+{% else %}<p class="st-empty">No webhooks configured yet.</p>{% endfor %}
+</div>
+
+<div class="st-section"><h2>Add webhook</h2></div>
+    <div class="st-form">
       <form method="POST" action="{{ url_for('settings.add_webhook') }}">
         <div class="form-grid-2">
           <div class="form-group">
@@ -132,7 +93,6 @@
         <button type="submit" class="btn btn-primary" style="margin-top:8px">Add Webhook</button>
       </form>
     </div>
-  </div>
 </div>
 {% endblock %}
 

@@ -4,6 +4,7 @@ from .. import db
 from ..models import WebhookConfig, Note, Finding, WEBHOOK_EVENTS, AGENTS
 from .auth import login_required
 from ..utils import send_webhook
+from ..services import opencode_config as oc
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -17,6 +18,65 @@ def index():
     return render_template("settings/index.html",
                            webhooks=webhooks,
                            webhook_events=WEBHOOK_EVENTS)
+
+
+# ── Skills (opencode) ─────────────────────────────────────────────────────────
+
+@settings_bp.route("/settings/skills")
+@login_required
+def skills():
+    return render_template("settings/skills.html", skills=oc.list_skills(),
+                           states=oc.SKILL_STATES)
+
+
+@settings_bp.route("/settings/skills/<name>/state", methods=["POST"])
+@login_required
+def set_skill_state(name):
+    try:
+        oc.set_skill_state(name, request.form.get("state", ""))
+        flash("Skill configuration saved ✓", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("settings.skills"))
+
+
+# ── Agents (opencode, read-only) ──────────────────────────────────────────────
+
+@settings_bp.route("/settings/agents")
+@login_required
+def agents():
+    return render_template("settings/agents.html", agents=oc.list_agents())
+
+
+# ── MCP servers (opencode) ────────────────────────────────────────────────────
+
+@settings_bp.route("/settings/mcp")
+@login_required
+def mcp():
+    return render_template("settings/mcp.html", servers=oc.list_mcp())
+
+
+@settings_bp.route("/settings/mcp/add", methods=["POST"])
+@login_required
+def add_mcp():
+    try:
+        oc.add_mcp(request.form.get("name", ""), request.form.get("kind", "local"),
+                   request.form.get("target", ""))
+        flash("MCP server added ✓", "success")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("settings.mcp"))
+
+
+@settings_bp.route("/settings/mcp/<name>/<action>", methods=["POST"])
+@login_required
+def manage_mcp(name, action):
+    try:
+        {"toggle": oc.toggle_mcp, "delete": oc.delete_mcp}[action](name)
+        flash(f"MCP server '{name}': {action} done.", "info")
+    except (KeyError, ValueError) as e:
+        flash(str(e), "error")
+    return redirect(url_for("settings.mcp"))
 
 
 # ── Webhook: Add ──────────────────────────────────────────────────────────────

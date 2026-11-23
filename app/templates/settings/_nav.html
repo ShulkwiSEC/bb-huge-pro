@@ -1,0 +1,11 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+<div class="st-header">
+  <div><p class="st-eyebrow">Workspace control</p><h1>Settings</h1></div>
+  <span class="st-count">{{ count }}</span>
+</div>
+<nav class="st-tabs" aria-label="Settings">
+  <a class="{{ 'active' if request.endpoint in ('settings.index','settings.edit_webhook') }}" href="{{ url_for('settings.index') }}">Webhooks</a>
+  <a class="{{ 'active' if request.endpoint == 'settings.skills' }}" href="{{ url_for('settings.skills') }}">Skills</a>
+  <a class="{{ 'active' if request.endpoint == 'settings.agents' }}" href="{{ url_for('settings.agents') }}">Agents</a>
+  <a class="{{ 'active' if request.endpoint == 'settings.mcp' }}" href="{{ url_for('settings.mcp') }}">MCP</a>
+</nav>

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "settings/_badge.html" import builtin_badge %}
+{% block title %}MCP · Settings{% endblock %}
+{% block content %}
+<div class="container" style="max-width:1000px">
+{% with count = servers|length ~ ' servers' %}{% include "settings/_nav.html" %}{% endwith %}
+<section class="st-intro">
+  <div><p class="st-eyebrow">Tool transport</p><h2>MCP servers</h2>
+  <p>Servers from the <code>mcp</code> section of <code>.opencode/opencode.json</code>. Changes apply to new opencode sessions. Environment values are never shown.</p></div>
+</section>
+<div class="st-toolbar" data-inv="mcp-list">
+  <label><span>Search</span><input type="search" data-inv-search placeholder="server or command…"></label>
+  <label><span>Status</span><select data-inv-filter="state"><option value="">All states</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></select></label>
+  <label><span>Sort</span><select data-inv-sort><option value="name">Name A–Z</option><option value="state">Status</option></select></label>
+  <span class="st-inv-count" data-inv-count></span>
+</div>
+<div class="st-list" id="mcp-list">
+{% for s in servers %}
+  <article class="st-item {{ 'off' if not s.enabled }} {{ 'builtin' if s.builtin }}" data-search="{{ s.name }} {{ s.target }}" data-name="{{ s.name|lower }}" data-state="{{ 'enabled' if s.enabled else 'disabled' }}">
+    <div class="st-main">
+      <div class="st-head"><span class="st-mark mcp">MCP</span><div><h2>{{ s.name }}{% if s.builtin %}{{ builtin_badge("MCP server") }}{% endif %}</h2>
+        <div class="st-meta">{{ s.type }}{% if s.env_keys %} · env: {{ s.env_keys|join(', ') }}{% endif %}</div></div></div>
+      <code class="st-path" title="{{ s.target }}">{{ s.target }}</code>
+      {% if s.comment %}<p class="st-desc">{{ s.comment }}</p>{% endif %}
+    </div>
+    <div class="st-actions">
+      <span class="st-chip {{ 'on' if s.enabled else 'off' }}">{{ 'enabled' if s.enabled else 'disabled' }}</span>
+      <form method="post" action="{{ url_for('settings.manage_mcp', name=s.name, action='toggle') }}"{% if s.builtin and s.enabled %} onsubmit="return confirm('{{ s.name }} is a built-in bb-huge MCP server that agents depend on. Disable anyway?')"{% endif %}><button class="btn btn-ghost btn-sm" type="submit">{{ 'Disable' if s.enabled else 'Enable' }}</button></form>
+      <form method="post" action="{{ url_for('settings.manage_mcp', name=s.name, action='delete') }}" onsubmit="return confirm('{{ "Built-in bb-huge MCP server — agents depend on it. Remove" if s.builtin else "Remove MCP server" }} {{ s.name }}?')"><button class="btn btn-danger btn-sm" type="submit">✕</button></form>
+    </div>
+  </article>
+{% else %}<p class="st-empty">No MCP servers configured.</p>{% endfor %}
+</div>
+<div class="st-section"><h2>Add server</h2></div>
+<section class="st-intro dashed">
+  <div><p>Local: a command line (e.g. <code>npx -y some-mcp</code>). Remote: an <code>https://</code> URL. Secrets go in your shell env, not here.</p></div>
+  <form method="post" action="{{ url_for('settings.add_mcp') }}">
+    <input required name="name" placeholder="name" pattern="[A-Za-z0-9][A-Za-z0-9._-]*">
+    <select name="kind"><option value="local">Local</option><option value="remote">Remote</option></select>
+    <input required name="target" placeholder="command or URL">
+    <button class="btn btn-primary" type="submit">Add</button>
+  </form>
+</section>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/settings-inventory.js') }}"></script>{% endblock %}
