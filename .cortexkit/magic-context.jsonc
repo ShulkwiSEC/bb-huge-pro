@@ -1,0 +1,31 @@
+
+{
+  "$schema": "https://raw.githubusercontent.com/cortexkit/magic-context/master/assets/magic-context.schema.json",
+
+  "enabled": true,
+
+  // Use a lightweight guidance surface.
+  "prompt_surface": {
+    "default": "light"
+  },
+
+  // Manage context before it becomes excessively large.
+  "execute_threshold_percentage": 65,
+  "history_budget_percentage": 0.15,
+
+  // Preserve useful knowledge through local semantic search.
+  "embedding": {
+    "provider": "local"
+  },
+
+  // Keep persistent project memory enabled.
+  "memory": {
+    "enabled": true,
+    "injection_budget_tokens": 5000,
+    "auto_search": {
+      "enabled": true,
+      "score_threshold": 0.6,
+      "min_prompt_chars": 20
+    }
+  }
+}

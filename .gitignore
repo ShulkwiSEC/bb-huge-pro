@@ -30,7 +30,8 @@ UPGRADE_EXPLAINER.md
 .tmp
 *tmp
 docs
-.cortexkit
+.cortexkit/*
+!.cortexkit/
 !.cortexkit/magic-context.jsonc
 artifacts/
 .agentbridge
