@@ -216,9 +216,16 @@
   .target-sortbar label:first-child { flex:1; min-width:0; }
   .target-sortbar .btn { flex:0 0 auto; height:28px; padding:0 12px; color:var(--accent2); border-color:rgba(124,106,255,.5); }
   .target-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 12px; border-top:1px solid var(--border); font-size:11px; color:var(--muted); white-space:nowrap; }
+  #target-refresh[hidden] { display:none; }
   #target-refresh { height:24px; padding:0 10px; color:#ffc942; border-color:rgba(255,201,66,.5); }
   .target-host-list[aria-busy="true"] { opacity:.6; transition:opacity .15s ease; }
   .data-table-cap { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .target-pager { display:flex; align-items:center; justify-content:center; gap:6px; padding:6px 10px; border-top:1px solid var(--border); font-size:12px; color:var(--muted); }
+  .target-pager[hidden] { display:none; }
+  .target-pager button { width:28px; height:26px; display:grid; place-items:center; font:600 13px var(--sans); color:var(--text); background:var(--bg3); border:1px solid var(--border); border-radius:6px; cursor:pointer; }
+  .target-pager button:hover:not(:disabled) { border-color:var(--accent); }
+  .target-pager button:disabled { opacity:.35; cursor:default; }
+  #target-page-info { min-width:96px; text-align:center; }
   .target-keys { overflow:hidden; text-overflow:ellipsis; }
   .target-keys kbd { padding:0 4px; border:1px solid var(--border2); border-bottom-width:2px; border-radius:4px; font:600 10px var(--mono); color:var(--text); }
 
@@ -1567,7 +1574,7 @@
   // browser only ever holds one page of cards (a program can have thousands of hosts). Star + status stay in this browser.
   const STATES = ['new', 'testing', 'done', 'skip'];
   const ui = window._targetUI = window._targetUI || { filters: new Set(), q: '', sort: localStorage.getItem('bb_target_sort') || 'priority',
-    hideDone: false, next: null, total: 0, all: 0, loading: false, version: null, ctl: null };
+    hideDone: false, page: 0, size: 0, total: 0, all: 0, loading: false, version: null, ctl: null };
   const listEl = () => document.getElementById('target-host-list');
   const pid = () => document.getElementById('program-surface')?.dataset.programId;
   const triageKey = () => 'bb_triage_' + pid();
@@ -1593,8 +1600,16 @@
     const el = document.getElementById('target-count');
     if (!el) return;
     const done = hostsWith(t => t.state === 'done').length;
-    const shown = cards().length;
-    el.textContent = `Showing ${shown} of ${ui.total}` + (ui.total !== ui.all ? ` matching (${ui.all} hosts)` : '') + (done ? ` · ${done} done` : '');
+    const size = ui.size || 50, from = ui.total ? ui.page * size + 1 : 0, to = Math.min(ui.total, (ui.page + 1) * size);
+    el.textContent = `${from}–${to} of ${ui.total}` + (ui.total !== ui.all ? ` matching (${ui.all} hosts)` : '') + (done ? ` · ${done} done` : '');
+    const pages = pageCount();
+    const set = (id, fn) => { const b = document.getElementById(id); if (b) fn(b); };
+    set('target-page-info', b => { b.textContent = `Page ${ui.page + 1} of ${pages}`; });
+    set('target-page-first', b => { b.disabled = ui.page <= 0; });
+    set('target-page-prev', b => { b.disabled = ui.page <= 0; });
+    set('target-page-next', b => { b.disabled = ui.page >= pages - 1; });
+    set('target-page-last', b => { b.disabled = ui.page >= pages - 1; });
+    document.getElementById('target-pager')?.toggleAttribute('hidden', pages <= 1);
   }
 
   function markSelected() {
@@ -1602,23 +1617,27 @@
     if (host) cards().forEach(c => c.classList.toggle('is-selected', c.dataset.host === host));
   }
 
-  async function fetchHosts(reset) {
+  async function fetchHosts(page) {
     const el = listEl();
     if (!el) return;
-    if (!reset && (ui.next == null || ui.loading)) return;
+    ui.size = ui.size || Number(el.dataset.hostsSize) || 50;
+    page = Math.max(0, page || 0);
     ui.ctl?.abort();
     const ctl = ui.ctl = new AbortController();
     ui.loading = true;
     el.setAttribute('aria-busy', 'true');
-    const body = { sort: ui.sort, filters: [...ui.filters], q: ui.q, offset: reset ? 0 : ui.next, limit: 60,
+    const body = { sort: ui.sort, filters: [...ui.filters], q: ui.q, offset: page * ui.size, limit: ui.size,
       starred: hostsWith(t => t.star), hide: ui.hideDone ? hostsWith(t => ['done', 'skip'].includes(t.state)) : [] };
     try {
       const res = await fetch(el.dataset.hostsUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
       if (!res.ok) throw new Error('hosts ' + res.status);
       const data = await res.json();
-      if (reset) { el.innerHTML = data.html.trim() || '<div class="ctx-empty">No hosts match these filters.</div>'; el.scrollTop = 0; }
-      else el.insertAdjacentHTML('beforeend', data.html);
-      ui.next = data.next; ui.total = data.total; ui.version = data.version;
+      ui.total = data.total; ui.version = data.version;
+      const last = Math.max(0, Math.ceil(ui.total / ui.size) - 1);
+      if (page > last) { ui.loading = false; return fetchHosts(last); }   // the filtered list shrank under us
+      ui.page = page;
+      el.innerHTML = data.html.trim() || '<div class="ctx-empty">No hosts match these filters.</div>';
+      el.scrollTop = 0;
       window.applyTriage(); markSelected(); updateCount();
       document.getElementById('target-refresh')?.setAttribute('hidden', '');
     } catch (err) {
@@ -1627,8 +1646,18 @@
       if (ui.ctl === ctl) { ui.loading = false; el.removeAttribute('aria-busy'); }
     }
   }
-  window.reloadHosts = () => fetchHosts(true);
-  window.loadMoreHosts = () => fetchHosts(false);
+  const pageCount = () => Math.max(1, Math.ceil(ui.total / (ui.size || 50)));
+  // go to a page; `edge` picks which card to select afterwards (keyboard walking across a page boundary)
+  window.goPage = async function(n, edge) {
+    n = Math.min(Math.max(0, n), pageCount() - 1);
+    if (n === ui.page && !edge) return;
+    await fetchHosts(n);
+    if (edge) {
+      const all = cards(), card = edge === 'last' ? all[all.length - 1] : all[0];
+      if (card) window.selectTargetHost(card.dataset.host, card, false);
+    }
+  };
+  window.reloadHosts = (keepPage) => fetchHosts(keepPage ? ui.page : 0);
 
   window.setTriage = function(host, patch) {
     const store = readTriage();
@@ -1636,17 +1665,13 @@
     try { localStorage.setItem(triageKey(), JSON.stringify(store)); } catch (e) {}
     window.applyTriage(); updateCount();
     // starred hosts sort first and "Starred" / "Hide done" are server-side filters, so those changes need a fresh page
-    if ((patch.star !== undefined && (ui.sort === 'priority' || ui.filters.has('starred'))) || (patch.state !== undefined && ui.hideDone)) fetchHosts(true);
+    if ((patch.star !== undefined && (ui.sort === 'priority' || ui.filters.has('starred'))) || (patch.state !== undefined && ui.hideDone)) window.reloadHosts(true);
   };
 
   window.refreshTargetList = function() {
     // runs after every render of the Target tab: bind the scroll loader, mirror saved state into the controls
     const el = listEl();
     if (!el) return;
-    if (!el._hostsBound) {
-      el._hostsBound = true;
-      el.addEventListener('scroll', () => { if (el.scrollTop + el.clientHeight >= el.scrollHeight - 240) fetchHosts(false); }, { passive: true });
-    }
     const input = document.getElementById('target-host-filter');
     if (input && input.value !== ui.q) input.value = ui.q;
     const sel = document.getElementById('target-sort'); if (sel) sel.value = ui.sort;
@@ -1654,14 +1679,13 @@
     document.querySelectorAll('.target-tag-filter').forEach(t => {
       t.classList.toggle('active', t.dataset.filter === 'all' ? ui.filters.size === 0 : ui.filters.has(t.dataset.filter));
     });
-    const next = el.dataset.hostsNext;
     ui.all = Number(el.dataset.hostsAll) || ui.all;
     if (!el.dataset.hostsSeen) {
       // the server rendered page 1 for the default view; take over from there
       el.dataset.hostsSeen = '1';
-      ui.next = next === '' ? null : Number(next); ui.total = Number(el.dataset.hostsTotal) || 0; ui.version = el.dataset.hostsVersion;
+      ui.size = Number(el.dataset.hostsSize) || 50; ui.page = 0; ui.total = Number(el.dataset.hostsTotal) || 0; ui.version = el.dataset.hostsVersion;
       window.applyTriage(); updateCount();
-      if (!isDefaultView() || hostsWith(t => t.star).length) fetchHosts(true);
+      if (!isDefaultView() || hostsWith(t => t.star).length) fetchHosts(0);
     }
   };
 
@@ -1770,7 +1794,16 @@
       return;
     }
     if (e.target.closest('#target-start-here')) { window.startHere(); return; }
-    if (e.target.closest('#target-refresh')) { window.reloadHosts(); return; }
+    if (e.target.closest('#target-refresh')) { window.reloadHosts(true); return; }
+    const pg = e.target.closest('[id^="target-page-"]');
+    if (pg && !pg.disabled) {
+      const id = pg.id;
+      if (id === 'target-page-first') window.goPage(0);
+      else if (id === 'target-page-prev') window.goPage(ui.page - 1);
+      else if (id === 'target-page-next') window.goPage(ui.page + 1);
+      else if (id === 'target-page-last') window.goPage(pageCount() - 1);
+      return;
+    }
   });
 
   // Target search / sort / hide-done controls
@@ -1798,8 +1831,9 @@
     const cur = document.querySelector('.target-host-card.is-selected');
     const move = (d) => {
       const i = visible.indexOf(cur);
+      if (d > 0 && i === visible.length - 1 && ui.page < pageCount() - 1) return window.goPage(ui.page + 1, 'first');
+      if (d < 0 && i <= 0 && ui.page > 0) return window.goPage(ui.page - 1, 'last');
       const next = visible[Math.min(visible.length - 1, Math.max(0, i + d))];
-      if (i >= visible.length - 3) window.loadMoreHosts?.();
       if (next) { next.scrollIntoView({ block: 'nearest' }); window.selectTargetHost(next.dataset.host, next, false); }
     };
     const setState = (st) => cur && window.setTriage(cur.dataset.host, { state: cur.dataset.state === st ? 'new' : st });
@@ -1810,6 +1844,8 @@
       case 't': setState('testing'); break;
       case 'd': setState('done'); break;
       case 'x': setState('skip'); break;
+      case ']': window.goPage(ui.page + 1); break;
+      case '[': window.goPage(ui.page - 1); break;
       case '/': document.getElementById('target-host-filter')?.focus(); break;
       default: return;
     }

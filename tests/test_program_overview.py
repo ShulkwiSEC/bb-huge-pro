@@ -261,3 +261,21 @@ class AssetTabAndPromiseOrderTest(ProgramOverviewTest):
         self.assertEqual((len(page["rows"]), page["total"], page["next"]), (3, 4, 3))
         self.assertEqual(host_start(hosts, {}, ["admin.x"]), "db.x")                 # skips touched + dead hosts
 
+    def test_findings_and_logs_panels_are_not_hidden(self):
+        """#tab-findings / #tab-logs are `.tab-panel`s, which CSS hides unless they carry `active`; each is the only
+        content of its main tab, so a missing `active` made the findings table and the run logs vanish."""
+        from app.models import Finding
+        with self.app.app_context():
+            program = self._program("Visible")
+            db.session.add(Finding(program_id=program.id, title="Reflected XSS", target="app.example.test", severity="high"))
+            db.session.commit()
+            pid = program.id
+        self._login()
+        html = self.client.get(f"/programs/{pid}").get_data(as_text=True)
+        for panel in ("tab-findings", "tab-logs"):
+            tag = html[html.index(f'id="{panel}"'):].split(">", 1)[0]
+            self.assertIn("tab-panel active", tag, panel)
+        findings = html[html.index('id="tab-findings"'):html.index('id="main-tab-intel"')]
+        self.assertIn("<table", findings)
+        self.assertIn("Reflected XSS", findings)
+

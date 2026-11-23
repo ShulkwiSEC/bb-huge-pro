@@ -1,4 +1,4 @@
-    <div id="tab-findings" data-bb-fragment="program-findings" data-bb-poll="20000" data-bb-visible class="tab-panel">
+    <div id="tab-findings" data-bb-fragment="program-findings" data-bb-poll="20000" data-bb-visible class="tab-panel active">
       {% if findings %}
       {% set crit_count = findings|selectattr('severity', 'equalto', 'critical')|list|length %}
       {% set high_count = findings|selectattr('severity', 'equalto', 'high')|list|length %}

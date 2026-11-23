@@ -91,16 +91,23 @@
             <button type="button" class="btn btn-ghost btn-sm" id="target-start-here" title="Open the hottest host you haven't touched">Start here</button>
           </div>
         </div>
-        <div class="target-host-list" id="target-host-list" role="listbox" aria-label="Target hosts list" data-hosts-url="{{ url_for('programs.hosts_page', pid=program.id) }}" data-hosts-version="{{ hosts_version }}" data-hosts-total="{{ host_total }}" data-hosts-all="{{ facets.all }}" data-hosts-next="{{ host_next if host_next is not none else '' }}">
+        <div class="target-host-list" id="target-host-list" role="listbox" aria-label="Target hosts list" data-hosts-url="{{ url_for('programs.hosts_page', pid=program.id) }}" data-hosts-version="{{ hosts_version }}" data-hosts-total="{{ host_total }}" data-hosts-all="{{ facets.all }}" data-hosts-size="{{ host_size }}">
           {% set select_first = true %}{% include "programs/tabs/_host_cards.html" %}
           {% if not facets.all %}
             <div class="ctx-empty">No target assets recorded yet.</div>
           {% endif %}
         </div>
+        <div class="target-pager" id="target-pager" role="navigation" aria-label="Host pages"{% if host_total <= host_size %} hidden{% endif %}>
+          <button type="button" id="target-page-first" aria-label="First page" disabled>«</button>
+          <button type="button" id="target-page-prev" aria-label="Previous page" disabled>‹</button>
+          <span id="target-page-info" aria-live="polite">Page 1 of {{ ((host_total / host_size)|round(0, 'ceil'))|int or 1 }}</span>
+          <button type="button" id="target-page-next" aria-label="Next page">›</button>
+          <button type="button" id="target-page-last" aria-label="Last page">»</button>
+        </div>
         <div class="target-foot">
           <span id="target-count" aria-live="polite"></span>
           <button type="button" class="btn btn-ghost btn-sm" id="target-refresh" hidden>New data · refresh</button>
-          <span class="target-keys" title="j/k move · s star · t testing · d done · x skip · / filter"><kbd>j</kbd><kbd>k</kbd> move <kbd>s</kbd> star <kbd>d</kbd> done <kbd>/</kbd> filter</span>
+          <span class="target-keys" title="j/k move · s star · t testing · d done · x skip · [ ] page · / filter"><kbd>j</kbd><kbd>k</kbd> move <kbd>s</kbd> star <kbd>d</kbd> done <kbd>[</kbd><kbd>]</kbd> page <kbd>/</kbd> filter</span>
         </div>
       </aside>
 

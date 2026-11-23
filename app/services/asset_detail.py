@@ -196,7 +196,7 @@ def endpoint_page(program_id: int, limit: int = ENDPOINT_RENDER_CAP):
     return rows, total
 
 
-HOST_PAGE = 60
+HOST_PAGE = 50
 WEB_KINDS = {"subdomain", "domain", "api_host"}
 
 
