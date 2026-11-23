@@ -61,6 +61,8 @@
     border-top: 1px solid var(--border);
   }
   .pstat { padding: 10px 0; text-align: center; border-right: 1px solid var(--border); }
+  button.pstat { background: none; border-top: none; border-bottom: none; border-left: none; cursor: pointer; color: inherit; font-family: inherit; transition: background .15s ease; width: 100%; }
+  button.pstat:hover { background: var(--bg3); }
   .pstat:last-child { border-right: none; }
   .pstat-val { font-family: var(--mono); font-size: 18px; font-weight: 700; line-height: 1; }
   .pstat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 3px; }
@@ -76,12 +78,246 @@
   }
   .tab-btn:hover { color:var(--text); }
   .tab-btn.active { color:var(--accent2); border-bottom-color:var(--accent2); }
-  .tab-panel { display:none; }
-  .tab-panel.active { display:block; }
   .tab-count {
     margin-left:5px; background:rgba(124,106,255,.15);
     color:var(--accent2); padding:1px 6px; border-radius:4px; font-size:11px;
   }
+
+  /* ─── Main Tabs & Sub-Navigation Panels ──────────────────── */
+  .tabs.main-tabs { display:flex; gap:2px; border-bottom:1px solid var(--border); margin-bottom:20px; overflow:auto; overflow-y:hidden; }
+  .main-tab-panel { display:none; }
+  .main-tab-panel.active { display:block; }
+  .subtab-panel { display:none; }
+  .subtab-panel.active { display:block; }
+  .tab-panel:not(.subtab-panel):not(.main-tab-panel) { display:none; }
+  .tab-panel:not(.subtab-panel):not(.main-tab-panel).active { display:block; }
+
+  .subtabs-bar { display:flex; gap:4px; align-items:center; overflow-x:auto; margin-bottom:18px; }
+  .subtab-btn {
+    display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+    padding:6px 12px; font:500 12.5px var(--sans); color:var(--muted);
+    background:none; border:0; border-radius:6px; cursor:pointer; white-space:nowrap;
+    transition:color .15s ease, background .15s ease;
+  }
+  .subtab-btn:hover { color:var(--text); background:rgba(255,255,255,.04); }
+  .subtab-btn.active { color:var(--text); background:rgba(124,106,255,.16); }
+  .subtab-btn .tab-count {
+    margin-left:3px; background:rgba(255,255,255,.07); color:var(--muted);
+    padding:1px 6px; border-radius:999px; font-size:10px; font-family:var(--mono);
+  }
+
+  /* Program-wide panels living in the asset inspector */
+  .subtab-btn:focus-visible, .asset-tab:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; border-radius:6px; }
+  .asset-tab > b:empty { display:none; }
+  .asset-tabs { overflow-x:auto; white-space:nowrap; }
+  .asset-tabs-sep { width:1px; margin:8px 14px 8px 0; background:var(--border2); }
+  #asset-workbench-content[data-global] .asset-panel { display:none; }
+  #asset-workbench-content[data-global] .asset-tab.is-active:not([data-asset-global]) { color:var(--muted); border-color:transparent; }
+  #asset-workbench-content[data-global="endpoints"] [data-asset-global="endpoints"],
+  #asset-workbench-content[data-global="technologies"] [data-asset-global="technologies"],
+  #asset-workbench-content[data-global="domains"] [data-asset-global="domains"] { color:var(--accent2); border-color:var(--accent); }
+  .asset-global-panel { margin-top:0; }
+  .pf-banner { position:relative; display:block; height:150px; overflow:hidden; background:var(--bg3); border-radius:10px; }
+  .target-inspector-pane .pf-banner { margin:-18px -20px 0; border-radius:0; height:170px; }
+  .pf-banner img { display:block; width:100%; height:100%; object-fit:cover; object-position:top; transition:transform .3s ease; }
+  a.pf-banner:hover img { transform:scale(1.02); }
+  .pf-banner::after { content:""; position:absolute; inset:0; background:linear-gradient(to bottom, rgba(8,8,14,0) 40%, var(--bg2) 100%); pointer-events:none; }
+  a.pf-banner:focus-visible { outline:2px solid var(--accent2); outline-offset:-2px; }
+  .pf-banner-blank { background:radial-gradient(120% 140% at 15% 0%, hsl(var(--hue) 55% 26% / .75), transparent 60%), radial-gradient(90% 120% at 90% 100%, hsl(calc(var(--hue) + 40) 50% 22% / .6), transparent 65%), var(--bg3); }
+  .pf-head { display:flex; align-items:flex-start; gap:16px; margin:-34px 0 14px; position:relative; z-index:1; }
+  .pf-avatar { flex:0 0 auto; width:68px; height:68px; display:grid; place-items:center; border-radius:16px; border:3px solid var(--bg2); background:var(--bg3); font:700 28px var(--sans); color:var(--muted); }
+  .pf-avatar.is-live { background:rgba(6,214,160,.16); color:#06d6a0; }
+  .pf-avatar.is-down { background:rgba(255,77,109,.16); color:#ff4d6d; }
+  .pf-id { min-width:0; flex:1; padding-top:40px; }
+  .pf-id .asset-hero { margin-bottom:2px; }
+  .pf-title { margin:2px 0 6px; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pf-act { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; font:500 12px var(--sans); color:var(--muted); background:var(--bg3); border:1px solid var(--border2); border-radius:6px; text-decoration:none; cursor:pointer; }
+  .pf-act:hover { color:var(--text); border-color:var(--accent); text-decoration:none; }
+  .pf-actions { display:flex; gap:6px; margin-left:auto; }
+  .pf-prio { font:700 11px var(--mono); padding:2px 8px; border-radius:5px; border:1px solid var(--border2); color:var(--muted); }
+  .pf-prio.tier-1 { color:#ff4d6d; border-color:rgba(255,77,109,.5); background:rgba(255,77,109,.12); }
+  .pf-prio.tier-2 { color:#ffc942; border-color:rgba(255,201,66,.45); background:rgba(255,201,66,.1); }
+  .pf-prio.tier-3 { color:var(--accent2); border-color:rgba(124,106,255,.4); }
+  .pf-chips .probe-chip { font-size:11px; padding:1px 7px; border-radius:5px; }
+  .asset-global-panel[hidden] { display:none; }
+
+  /* ─── Findings Severity Strip ───────────────────────────── */
+  .findings-summary-strip {
+    display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; margin-bottom:16px;
+  }
+  @media (max-width: 768px) {
+    .findings-summary-strip { grid-template-columns:repeat(3, 1fr); }
+  }
+  .fstat-card {
+    background:var(--bg3); border:1px solid var(--border); border-radius:8px;
+    padding:10px 12px; text-align:center; display:flex; flex-direction:column; gap:2px;
+  }
+  .fstat-val { font-family:var(--mono); font-size:18px; font-weight:700; line-height:1; }
+  .fstat-label { font-size:9px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-top:4px; }
+  .fstat-critical .fstat-val { color:var(--critical); }
+  .fstat-high .fstat-val { color:var(--high); }
+  .fstat-medium .fstat-val { color:var(--medium); }
+  .fstat-low .fstat-val { color:var(--low); }
+  .fstat-info .fstat-val { color:var(--muted); }
+  .fstat-total .fstat-val { color:var(--accent2); }
+
+  /* ─── Burp / ZAP Style Target Workbench ─────────────────── */
+  .target-assets-toolbar {
+    display:flex; justify-content:space-between; align-items:center;
+    gap:12px; flex-wrap:wrap; margin-bottom:14px;
+  }
+  .target-metrics-summary {
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted);
+  }
+  .target-metric strong { color:var(--text); }
+  .target-metric.text-live strong { color:#06d6a0; }
+  .target-metric.text-preview strong { color:var(--accent2); }
+  .target-metric.text-danger strong { color:var(--critical); }
+
+
+  /* ─── Target workbench: one viewport-based height, navigator + inspector share it ─── */
+  .target-workbench {
+    --tw-h: clamp(560px, calc(100vh - 210px), 860px);
+    display:grid; grid-template-columns:clamp(320px, 32%, 420px) minmax(0, 1fr);
+    gap:14px; height:var(--tw-h); align-items:stretch;
+  }
+  .target-nav-pane {
+    background:var(--bg2); border:1px solid var(--border); border-radius:10px;
+    display:flex; flex-direction:column; overflow:hidden; min-height:0;
+  }
+  .target-nav-header { display:flex; flex-direction:column; gap:8px; padding:10px; border-bottom:1px solid var(--border); }
+  .target-search-wrap { position:relative; display:flex; align-items:center; }
+  .target-search-icon { position:absolute; left:10px; width:14px; height:14px; color:var(--muted); pointer-events:none; }
+  .target-search-input {
+    width:100%; box-sizing:border-box; height:34px; padding:0 10px 0 30px;
+    font:13px var(--sans); background:var(--bg3); border:1px solid var(--border);
+    color:var(--text); border-radius:8px;
+  }
+  .target-search-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--glow); }
+
+  .target-filter-tags {
+    display:flex; gap:5px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-right:24px;
+    -webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent);
+            mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .target-filter-tags::-webkit-scrollbar { display:none; }
+  .target-tag-filter {
+    flex:0 0 auto; height:24px; padding:0 10px; font:500 11.5px var(--sans); color:var(--muted);
+    background:transparent; border:1px solid var(--border); border-radius:999px; cursor:pointer;
+    transition:color .12s ease, background .12s ease, border-color .12s ease; white-space:nowrap;
+  }
+  .target-tag-filter:hover { color:var(--text); border-color:var(--border2); }
+  .target-tag-filter.active { background:rgba(124,106,255,.2); color:var(--text); border-color:var(--accent); }
+  .target-tag-filter.is-cve.active { background:rgba(255,77,109,.18); border-color:rgba(255,77,109,.6); }
+
+  .target-sortbar { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
+  .target-sortbar label { display:inline-flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0; font-weight:500; white-space:nowrap; }
+  .target-sortbar select { flex:1; min-width:0; height:28px; padding:0 8px; font:12px var(--sans); color:var(--text); background:var(--bg3); border:1px solid var(--border); border-radius:6px; }
+  .target-sortbar label:first-child { flex:1; min-width:0; }
+  .target-sortbar .btn { flex:0 0 auto; height:28px; padding:0 12px; color:var(--accent2); border-color:rgba(124,106,255,.5); }
+  .target-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 12px; border-top:1px solid var(--border); font-size:11px; color:var(--muted); white-space:nowrap; }
+  #target-refresh { height:24px; padding:0 10px; color:#ffc942; border-color:rgba(255,201,66,.5); }
+  .target-host-list[aria-busy="true"] { opacity:.6; transition:opacity .15s ease; }
+  .data-table-cap { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .target-keys { overflow:hidden; text-overflow:ellipsis; }
+  .target-keys kbd { padding:0 4px; border:1px solid var(--border2); border-bottom-width:2px; border-radius:4px; font:600 10px var(--mono); color:var(--text); }
+
+  .target-host-list { flex:1; min-height:0; overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:4px; }
+  .target-host-list::-webkit-scrollbar { width:5px; }
+  .target-host-list::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+  .target-host-card {
+    position:relative; display:grid; grid-template-columns:32px minmax(0, 1fr) auto; gap:9px; align-items:start;
+    padding:9px 10px; background:transparent; border:1px solid transparent; border-left:3px solid transparent;
+    border-radius:8px; cursor:pointer; user-select:none; transition:background .12s ease, border-color .12s ease;
+  }
+  .target-host-card:hover { background:rgba(255,255,255,.035); }
+  .target-host-card:focus-visible { outline:2px solid var(--accent2); outline-offset:-2px; }
+  .target-host-card.is-selected { background:rgba(124,106,255,.13); border-color:rgba(124,106,255,.35); border-left-color:var(--accent); }
+  .target-host-card[hidden] { display:none; }
+  .target-host-card[data-state="testing"] { border-left-color:#ffc942; }
+  .target-host-card[data-state="done"] { border-left-color:#06d6a0; opacity:.6; }
+  .target-host-card[data-state="skip"] { opacity:.4; }
+  .target-host-card[data-state="skip"] .th-hostname { text-decoration:line-through; }
+
+  .th-prio { align-self:start; margin-top:1px; height:24px; display:grid; place-items:center; font:700 11.5px var(--mono); border-radius:6px; background:var(--bg3); color:var(--muted); border:1px solid var(--border); }
+  .th-prio.tier-1 { background:rgba(255,77,109,.16); color:#ff4d6d; border-color:rgba(255,77,109,.5); }
+  .th-prio.tier-2 { background:rgba(255,201,66,.14); color:#ffc942; border-color:rgba(255,201,66,.45); }
+  .th-prio.tier-3 { color:var(--accent2); border-color:rgba(124,106,255,.4); }
+
+  .th-info { min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .th-host-row { display:flex; align-items:center; gap:7px; min-width:0; }
+  .th-status-dot { width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .th-status-dot.is-live { background:#06d6a0; box-shadow:0 0 6px rgba(6,214,160,.6); }
+  .th-status-dot.is-down { background:#ff4d6d; opacity:.7; }
+  .th-status-dot.is-unknown { background:var(--muted); opacity:.4; }
+  .th-hostname { flex:1; min-width:0; font:600 12.5px/1.3 var(--code); color:var(--text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+  .th-host-row { align-items:flex-start; }
+  .th-host-row .th-status-dot { margin-top:5px; }
+  .th-code-badge { flex:0 0 auto; font:700 10.5px var(--mono); padding:1px 6px; border-radius:4px; }
+  .code-2xx { color:#06d6a0; background:rgba(6,214,160,.12); }
+  .code-3xx { color:#6bbcff; background:rgba(107,188,255,.12); }
+  .code-4xx { color:#ffd166; background:rgba(255,209,102,.12); }
+  .code-5xx { color:#ff8ba0; background:rgba(255,139,160,.12); }
+  .th-sub { font-size:11.5px; line-height:1.35; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .th-chips-row { display:flex; align-items:center; gap:5px; overflow:hidden; white-space:nowrap; }
+  .th-kind-badge { flex:0 0 auto; font-size:10.5px; padding:1px 6px; border-radius:4px; background:rgba(255,255,255,.05); color:var(--muted); }
+  .th-cve-badge { flex:0 0 auto; font:700 10.5px var(--sans); padding:1px 6px; border-radius:4px; background:rgba(255,77,109,.15); color:#ff4d6d; border:1px solid rgba(255,77,109,.3); }
+  .th-flag-badge { flex:0 0 auto; font:10.5px var(--mono); padding:1px 6px; border-radius:4px; }
+  .th-flag-danger { background:rgba(255,77,109,.15); color:#ff4d6d; }
+  .th-flag-warn { background:rgba(255,209,102,.15); color:#ffd166; }
+  .th-meta-chip { flex:0 0 auto; font:10.5px var(--code); color:var(--muted); }
+
+  .th-side { display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+  .th-star { background:none; border:0; padding:0; font-size:16px; line-height:1; color:var(--muted); cursor:pointer; }
+  .th-star:hover, .th-star[aria-pressed="true"] { color:#ffc942; }
+  .th-state { font:600 10px var(--mono); padding:1px 7px; border-radius:999px; color:var(--muted); background:transparent; border:1px solid var(--border); cursor:pointer; }
+  .target-host-card[data-state="testing"] .th-state { color:#ffc942; border-color:rgba(255,201,66,.5); }
+  .target-host-card[data-state="done"] .th-state { color:#06d6a0; border-color:rgba(6,214,160,.5); }
+  .th-expand-btn { position:absolute; right:6px; bottom:5px; width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:6px; background:none; border:0; padding:0; color:var(--muted); cursor:pointer; opacity:0; transition:opacity .12s ease, background .12s ease, color .12s ease; }
+  .target-host-card:hover .th-expand-btn, .target-host-card:focus-within .th-expand-btn, .target-host-card.is-selected .th-expand-btn { opacity:1; }
+  .th-expand-btn:hover { background:var(--bg3); color:var(--accent2); }
+  @media (hover: none) { .th-expand-btn { opacity:1; } }
+
+  .target-inspector-pane {
+    background:var(--bg2); border:1px solid var(--border);
+    border-radius:10px; overflow-y:auto; height:100%; padding:18px 20px;
+    box-sizing:border-box;
+  }
+  .target-inspector-pane::-webkit-scrollbar { width:6px; }
+  .target-inspector-pane::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+  /* stacked layout: declared after the pane rules so it wins the cascade */
+  @media (max-width: 1100px) {
+    .target-workbench { grid-template-columns:1fr; height:auto; }
+    .target-nav-pane { height:min(400px, 62vh); }
+    .target-inspector-pane { height:auto; min-height:460px; }
+  }
+
+
+  .workbench-empty-state {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:100%; min-height:380px; text-align:center; padding:40px 20px; color:var(--muted);
+  }
+  .workbench-empty-icon { font-size:40px; line-height:1; margin-bottom:12px; opacity:.7; }
+  .workbench-empty-title { font-size:15px; font-weight:700; color:var(--text); margin-bottom:4px; }
+  .workbench-empty-subtitle { font-size:12px; max-width:320px; line-height:1.5; }
+
+  /* ─── Recon Category Bar ────────────────────────────────── */
+  .recon-cat-bar {
+    display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:14px;
+  }
+  .recon-cat-pill {
+    padding:5px 12px; font-size:11.5px; font-weight:600; color:var(--muted);
+    background:var(--bg3); border:1px solid var(--border); border-radius:999px;
+    cursor:pointer; transition:all .15s ease; font-family:var(--sans);
+  }
+  .recon-cat-pill:hover { color:var(--text); border-color:var(--border2); }
+  .recon-cat-pill.active {
+    background:var(--accent); color:#fff; border-color:var(--accent);
+  }
+  .recon-cat-panel[hidden] { display:none; }
+  .recon-cat-panel { display:block; }
 
   .finding-link { color:var(--text); text-decoration:none; font-weight:500; }
   .finding-link:hover { color:var(--accent2); }
@@ -570,19 +806,32 @@
   .asset-hero-pill.is-live { color:#06d6a0; background:rgba(6,214,160,.1); border-color:rgba(6,214,160,.35); }
   .asset-hero-pill.is-down { color:#ff4d6d; background:rgba(255,77,109,.1); border-color:rgba(255,77,109,.35); }
   .asset-hero-pill.is-unknown { color:var(--muted); background:var(--bg3); }
-  .asset-caveat { font-size:11px; color:var(--muted); margin:6px 0 18px; padding:8px 12px; background:rgba(255,255,255,.02); border:1px dashed var(--border2); border-radius:8px; }
+  .asset-caveat { font-size:11.5px; line-height:1.5; color:var(--muted); margin:22px 0 4px; padding:0 0 0 10px; border-left:2px solid var(--border2); max-width:70ch; }
 
-  .asset-fields { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px,1fr)); gap:10px; margin:14px 0 18px; }
-  .asset-field {
-    background:var(--bg3); border:1px solid var(--border); border-left:3px solid var(--border2); border-radius:8px;
-    padding:10px 12px; transition:transform .15s ease, border-color .15s ease;
-  }
-  .asset-field:hover { transform:translateY(-2px); border-color:var(--accent2); }
-  .asset-field.accent-live { border-left-color:#06d6a0; }
-  .asset-field.accent-danger { border-left-color:#ff4d6d; }
-  .asset-field.accent-warn { border-left-color:#ffc942; }
-  .asset-field label { display:block; font-size:9.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); margin-bottom:5px; }
-  .asset-field div { font-size:13px; font-weight:500; }
+  /* Host overview: screenshot banner, vitals strip, exposure + identity columns */
+  .ov { display:flex; flex-direction:column; gap:18px; margin-top:2px; }
+  .ov-vitals { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px,1fr)); border-block:1px solid var(--border); }
+  .ov-vital { padding:14px 16px; border-left:1px solid var(--border); display:flex; flex-direction:column; gap:3px; }
+  .ov-vital:first-child { border-left:0; padding-left:2px; }
+  .ov-vital b { font:700 26px/1 var(--mono); letter-spacing:-.02em; color:var(--muted); }
+  .ov-vital span { font-size:11.5px; color:var(--muted); }
+  .ov-vital.is-warn b { color:#ffc942; }
+  .ov-vital.is-danger b { color:#ff4d6d; }
+  .ov-cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px,1fr)); gap:28px; }
+  .ov-col h4 { margin:0 0 10px; font-size:12px; font-weight:600; color:var(--muted); }
+  .ov-col > * + * { margin-top:10px; }
+  .ov-line .probe-chip, .ov-dl .probe-chip { font-size:11.5px; padding:2px 8px; border-radius:5px; margin:2px 5px 2px 0; }
+  .ov a.probe-chip { text-decoration:none; }
+  .ov-cve { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ov-cve .probe-chip { font-size:11.5px; padding:2px 8px; border-radius:5px; margin:0; }
+  .ov-cve span { font-size:12px; color:var(--muted); }
+  .ov-none { margin:0; font-size:12.5px; color:var(--muted); }
+  .ov-dl { display:grid; grid-template-columns:72px minmax(0,1fr); gap:9px 12px; margin:0; align-items:baseline; }
+  .ov-dl dt { font-size:12px; color:var(--muted); }
+  .ov-dl dd { margin:0; font-size:13.5px; font-weight:500; overflow-wrap:anywhere; }
+  .port-row { display:flex; flex-wrap:wrap; gap:6px; }
+  .port { font:600 12.5px var(--mono); padding:3px 9px; border-radius:5px; background:var(--bg3); border:1px solid var(--border2); }
+  .port.is-web { color:var(--accent2); border-color:var(--accent); background:rgba(124,106,255,.1); }
   .data-table-controls { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
   .data-table-search { min-width:90%; padding:5px 9px; font-size:12px; background:var(--bg3); border:1px solid var(--border); color:var(--text); border-radius:6px; }
   .data-table-search:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--glow); }
@@ -863,244 +1112,337 @@
     </div>
 
     <div class="prog-stats-strip">
-      <div class="pstat"><div class="pstat-val" style="color:var(--accent2)">{{ s.total }}</div><div class="pstat-label">Findings</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:var(--low)" id="program-observations-total">{{ observations|length }}</div><div class="pstat-label">Observations</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:var(--medium)" id="program-hypotheses-total">{{ hypotheses|length }}</div><div class="pstat-label">Hypotheses</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:var(--reward)" id="program-artifacts-total">{{ artifacts|length }}</div><div class="pstat-label">Artifacts</div></div>
-      <div class="pstat"><div class="pstat-val" style="color:var(--accent2)" id="program-assets-total">{{ assets|length }}</div><div class="pstat-label">Assets</div></div>
+      <button type="button" class="pstat" onclick="showTab('findings', this)" aria-label="Findings ({{ s.total }})"><div class="pstat-val" style="color:var(--accent2)">{{ s.total }}</div><div class="pstat-label">Findings</div></button>
+      <button type="button" class="pstat" onclick="showTab('observations', this)" aria-label="Observations ({{ observations|length }})"><div class="pstat-val" style="color:var(--low)" id="program-observations-total">{{ observations|length }}</div><div class="pstat-label">Observations</div></button>
+      <button type="button" class="pstat" onclick="showTab('hypotheses', this)" aria-label="Hypotheses ({{ hypotheses|length }})"><div class="pstat-val" style="color:var(--medium)" id="program-hypotheses-total">{{ hypotheses|length }}</div><div class="pstat-label">Hypotheses</div></button>
+      <button type="button" class="pstat" onclick="showTab('artifacts', this)" aria-label="Artifacts ({{ artifacts|length }})"><div class="pstat-val" style="color:var(--reward)" id="program-artifacts-total">{{ artifacts|length }}</div><div class="pstat-label">Artifacts</div></button>
+      <button type="button" class="pstat" onclick="showTab('assets', this)" aria-label="Assets ({{ assets|length }})"><div class="pstat-val" style="color:var(--accent2)" id="program-assets-total">{{ assets|length }}</div><div class="pstat-label">Assets</div></button>
     </div>
   </div>
 
   <div class="card">
-    <div class="tabs">
-      <button class="tab-btn active" onclick="showTab('home',this)" id="home-tab-btn">Home</button>
-      <button class="tab-btn" onclick="showTab('overview',this)" id="overview-tab-btn">Overview</button>
-      <button class="tab-btn" onclick="showTab('assets',this)" id="assets-tab-btn">Assets<span class="tab-count">{{ assets|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('endpoints',this)" id="endpoints-tab-btn">Endpoints<span class="tab-count">{{ endpoints|length + recon_grouped.get('endpoint', [])|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('domains',this)" id="domains-tab-btn">Domains<span class="tab-count">{{ recon_grouped.get('subdomain', [])|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('technologies',this)" id="technologies-tab-btn">Technologies<span class="tab-count">{{ recon_grouped.get('technology', [])|length }}</span></button>
-      {% for category, entries in recon_grouped|dictsort if category not in ['subdomain', 'technology', 'endpoint'] %}
-        <button class="tab-btn" onclick="showTab('recon-{{ category }}',this)" id="recon-{{ category }}-tab-btn">{{ category.replace('_',' ')|title }}<span class="tab-count">{{ entries|length }}</span></button>
-      {% endfor %}
-      <button class="tab-btn" onclick="showTab('findings',this)">Findings<span class="tab-count" id="program-findings-count">{{ findings|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('identities',this)" id="identities-tab-btn">Identities<span class="tab-count" id="program-identities-count">{{ identities|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('observations',this)" id="observations-tab-btn">Observations<span class="tab-count" id="program-observations-count">{{ observations|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('hypotheses',this)" id="hypotheses-tab-btn">Hypotheses<span class="tab-count" id="program-hypotheses-count">{{ hypotheses|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('artifacts',this)" id="artifacts-tab-btn">Artifacts<span class="tab-count" id="program-artifacts-count">{{ artifacts|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('webhooks',this)" id="webhooks-tab-btn">Webhooks<span class="tab-count">{{ webhooks|length }}</span></button>
-      <button class="tab-btn" onclick="showTab('scope',this)">Scope</button>
-      <button class="tab-btn" onclick="showTab('notes',this)">Notes</button>
-      <button class="tab-btn" onclick="showTab('knowledge',this)" id="knowledge-tab-btn">Knowledge</button>
+    <!-- ═══════════════════════════════════════════════════════
+         PRIMARY PROGRAM WORKSPACES (BURP/ZAP SUITE INSPIRED)
+    ════════════════════════════════════════════════════════ -->
+    <div class="tabs main-tabs">
+      <button class="tab-btn main-tab-btn active" onclick="showMainTab('pipeline',this)" id="home-tab-btn">Pipeline</button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('target',this)" id="target-tab-btn">Target<span class="tab-count" id="program-assets-count">{{ assets|length }}</span></button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('findings',this)" id="findings-tab-btn">Findings<span class="tab-count" id="program-findings-count">{{ findings|length }}</span></button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('intel',this)" id="intel-tab-btn">Intelligence<span class="tab-count" id="program-intel-count">{{ observations|length + hypotheses|length + identities|length }}</span></button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('program-info',this)" id="overview-tab-btn">Program Info</button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs|length }}</span></button>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
-         HOME DASHBOARD
+         1. PIPELINE WORKSPACE (RUNNER & TOOL CONTROLS)
     ════════════════════════════════════════════════════════ -->
-    <div id="tab-home" class="tab-panel active">
+    <div id="tab-home" class="tab-panel main-tab-panel active">
       {% include "programs/tabs/_pipeline_fragment.html" %}
-    </div><!-- /tab-home -->
+    </div>
 
-    <div id="tab-overview" class="tab-panel">
-      <div id="overview-progress" class="brief-panel" style="margin-bottom:14px">
-        <div class="brief-panel-head">
-          <div class="brief-panel-title">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-            Pipeline Progress
-          </div>
-          <span class="tiny" style="color:var(--accent2);font-weight:600">{{ pipeline_progress.percent }}% · phase {{ pipeline_progress.phase }}/{{ pipeline_progress.total }}</span>
-        </div>
-        <div class="brief-panel-body" style="padding:12px 14px">
-          <div class="phase-tracker" aria-hidden="true">
-            {% for phase in pipeline_phases %}
-              <div class="phase-seg status-{{ phase.display }}" title="{{ phase.label }}: {{ phase.display|capitalize }}"></div>
-            {% endfor %}
-          </div>
-        </div>
+    <!-- ═══════════════════════════════════════════════════════
+         2. TARGET WORKSPACE (BURP TARGET & ZAP SITES MAP)
+    ════════════════════════════════════════════════════════ -->
+    <div id="main-tab-target" class="tab-panel main-tab-panel">
+      {% include "programs/tabs/_program_data_tabs.html" %}
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         3. FINDINGS WORKSPACE (SECURITY ALERTS & CVES)
+    ════════════════════════════════════════════════════════ -->
+    <div id="main-tab-findings" class="tab-panel main-tab-panel">
+      {% include "programs/tabs/_findings.html" %}
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         4. INTELLIGENCE WORKSPACE (SIGNALS & RECON RECALL)
+    ════════════════════════════════════════════════════════ -->
+    <div id="main-tab-intel" class="tab-panel main-tab-panel">
+      <div class="subtabs-bar" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="subtab-btn active" id="observations-tab-btn" onclick="showIntelSubTab('observations', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+          <span>Observations</span>
+          <span class="tab-count" id="program-observations-count">{{ observations|length }}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="hypotheses-tab-btn" onclick="showIntelSubTab('hypotheses', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7 2a1 1 0 00-.707 1.707L7 4.414v3.758a1 1 0 01-.293.707l-4 4C.814 14.773 2.158 18 4.828 18h10.344c2.67 0 4.014-3.227 2.121-5.121l-4-4A1 1 0 0113 8.172V4.414l.707-.707A1 1 0 0013 2H7zm2 6.172V4h2v4.172a3 3 0 00.879 2.12l1.027 1.028a4 4 0 00-2.176.68h-1.46a4 4 0 00-2.176-.68l1.027-1.028A3 3 0 009 8.172z" clip-rule="evenodd"/></svg>
+          <span>Hypotheses</span>
+          <span class="tab-count" id="program-hypotheses-count">{{ hypotheses|length }}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="identities-tab-btn" onclick="showIntelSubTab('identities', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
+          <span>Identities</span>
+          <span class="tab-count" id="program-identities-count">{{ identities|length }}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="knowledge-tab-btn" onclick="showIntelSubTab('knowledge', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/></svg>
+          <span>Knowledge</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="artifacts-tab-btn" onclick="showIntelSubTab('artifacts', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
+          <span>Artifacts</span>
+          <span class="tab-count" id="program-artifacts-count">{{ artifacts|length }}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="webhooks-tab-btn" onclick="showIntelSubTab('webhooks', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M12.316 3.051a1 1 0 01.633 1.265l-4 12a1 1 0 11-1.898-.632l4-12a1 1 0 011.265-.633zM5.707 6.293a1 1 0 010 1.414L3.414 10l2.293 2.293a1 1 0 11-1.414 1.414l-3-3a1 1 0 010-1.414l3-3a1 1 0 011.414 0zm8.586 0a1 1 0 011.414 0l3 3a1 1 0 010 1.414l-3 3a1 1 0 11-1.414-1.414L16.586 10l-2.293-2.293a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+          <span>Webhooks</span>
+          <span class="tab-count">{{ webhooks|length }}</span>
+        </button>
       </div>
 
-      <div class="brief-layout">
+      {% include "programs/tabs/_observations.html" %}
+      {% include "programs/tabs/_hypotheses.html" %}
+      {% include "programs/tabs/_identities.html" %}
+      {% include "programs/tabs/_knowledge.html" %}
+      {% include "programs/tabs/_artifacts.html" %}
 
-        <!-- LEFT COLUMN -->
-        <div style="display:grid;gap:14px;">
+      <div id="tab-webhooks" class="tab-panel subtab-panel">
+        {% include "programs/_webhook_panel.html" %}
+      </div>
+    </div>
 
-          <!-- Program Summary -->
-          <div class="brief-panel">
-            <div class="brief-panel-head">
-              <div class="brief-panel-title">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
-                Program Summary
-              </div>
-            </div>
-            <div class="brief-panel-body">
-              {% if program.summary %}
-                <div style="font-size:13px;line-height:1.5;color:var(--text)">{{ program.summary }}</div>
-              {% else %}
-                <div class="ctx-empty">No summary generated yet</div>
-              {% endif %}
-            </div>
-          </div>
+    <!-- ═══════════════════════════════════════════════════════
+         5. PROGRAM INFO (BRIEF, SCOPE, NOTES)
+    ════════════════════════════════════════════════════════ -->
+    <div id="main-tab-program-info" class="tab-panel main-tab-panel">
+      <div class="subtabs-bar" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="subtab-btn active" id="sub-overview-tab-btn" onclick="showInfoSubTab('overview', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+          <span>Overview & Context</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="scope-tab-btn" onclick="showInfoSubTab('scope', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+          <span>Scope</span>
+        </button>
+        <button type="button" role="tab" aria-selected="false" class="subtab-btn" id="notes-tab-btn" onclick="showInfoSubTab('notes', this)">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 13V5a2 2 0 00-2-2H4a2 2 0 00-2 2v8a2 2 0 002 2h3l3 3 3-3h3a2 2 0 002-2zM5 7a1 1 0 011-1h8a1 1 0 110 2H6a1 1 0 01-1-1zm1 3a1 1 0 100 2h3a1 1 0 100-2H6z" clip-rule="evenodd"/></svg>
+          <span>Notes</span>
+        </button>
+      </div>
 
-          <!-- Tech Stack -->
-          <div class="brief-panel">
-            <div class="brief-panel-head">
-              <div class="brief-panel-title">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
-                Technology Stack
-              </div>
-            </div>
-            <div class="brief-panel-body">
-              {% if program.tech_stack %}
-                <div class="chip-list">
-                  {% for tech in program.tech_stack %}
-                    <span class="brief-chip">{{ tech }}</span>
-                  {% endfor %}
+      <div id="tab-overview" class="tab-panel subtab-panel active">
+        <div class="brief-layout">
+          <!-- LEFT COLUMN -->
+          <div style="display:grid;gap:14px;">
+            <!-- Program Summary -->
+            <div class="brief-panel">
+              <div class="brief-panel-head">
+                <div class="brief-panel-title">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+                  Program Summary
                 </div>
-              {% else %}
-                <div class="ctx-empty">No tech stack identified yet</div>
-              {% endif %}
-            </div>
-          </div>
-
-          <!-- Saved Context -->
-          <div class="brief-panel">
-            <div class="brief-panel-head">
-              <div class="brief-panel-title">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
-                Saved Context
+              </div>
+              <div class="brief-panel-body">
+                {% if program.summary %}
+                  <div style="font-size:13px;line-height:1.5;color:var(--text)">{{ program.summary }}</div>
+                {% else %}
+                  <div class="ctx-empty">No summary generated yet</div>
+                {% endif %}
               </div>
             </div>
-            <div class="brief-panel-body" style="padding:0">
-              {% if target_context and target_context.data %}
-                <div class="ctx-code">{{ target_context.data | tojson(indent=2) }}</div>
-              {% else %}
-                <div class="ctx-empty">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
-                  No saved target context yet
+
+            <!-- Tech Stack -->
+            <div class="brief-panel">
+              <div class="brief-panel-head">
+                <div class="brief-panel-title">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg>
+                  Technology Stack
                 </div>
-              {% endif %}
-            </div>
-          </div>
-
-          <!-- Duplicate Hotspots -->
-          <div class="brief-panel">
-            <div class="brief-panel-head">
-              <div class="brief-panel-title">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-                Duplicate Hotspots
               </div>
-            </div>
-            <div class="brief-panel-body">
-              <div class="hotspot-cols">
-                <div>
-                  <div class="hotspot-group-label">By CWE</div>
-                  {% if duplicate_hotspots.by_cwe %}
-                    {% for cwe, count in duplicate_hotspots.by_cwe %}
-                      <div class="hotspot-pill">
-                        <span class="hotspot-pill-name">{{ cwe }}</span>
-                        <span class="hotspot-pill-count">{{ count }}</span>
-                      </div>
+              <div class="brief-panel-body">
+                {% if program.tech_stack %}
+                  <div class="chip-list">
+                    {% for tech in program.tech_stack %}
+                      <span class="brief-chip">{{ tech }}</span>
                     {% endfor %}
-                  {% else %}
-                    <div class="hotspot-empty">No CWE hotspots yet</div>
-                  {% endif %}
-                </div>
-                <div>
-                  <div class="hotspot-group-label">By Target</div>
-                  {% if duplicate_hotspots.by_target %}
-                    {% for target, count in duplicate_hotspots.by_target %}
-                      <div class="hotspot-pill">
-                        <span class="hotspot-pill-name">{{ target }}</span>
-                        <span class="hotspot-pill-count">{{ count }}</span>
-                      </div>
-                    {% endfor %}
-                  {% else %}
-                    <div class="hotspot-empty">No target hotspots yet</div>
-                  {% endif %}
-                </div>
+                  </div>
+                {% else %}
+                  <div class="ctx-empty">No tech stack identified yet</div>
+                {% endif %}
               </div>
             </div>
-          </div>
 
-        </div><!-- /left column -->
-
-        <!-- RIGHT COLUMN — Recent Signals -->
-        <div class="brief-panel" style="min-width:0">
-          <div class="brief-panel-head">
-            <div class="brief-panel-title">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-              Recent Signals
+            <!-- Saved Context -->
+            <div class="brief-panel">
+              <div class="brief-panel-head">
+                <div class="brief-panel-title">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+                  Saved Context
+                </div>
+              </div>
+              <div class="brief-panel-body" style="padding:0">
+                {% if target_context and target_context.data %}
+                  <div class="ctx-code">{{ target_context.data | tojson(indent=2) }}</div>
+                {% else %}
+                  <div class="ctx-empty">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+                    No saved target context yet
+                  </div>
+                {% endif %}
+              </div>
             </div>
-          </div>
 
-          <div class="signals-tabs">
-            <button class="sig-tab active" onclick="showSigTab('obs',this)">
-              Observations
-              <span class="sig-count">{{ observations|length }}</span>
-            </button>
-            <button class="sig-tab" onclick="showSigTab('hyp',this)">
-              Hypotheses
-              <span class="sig-count">{{ hypotheses|length }}</span>
-            </button>
-          </div>
-
-          <!-- Observations panel -->
-          <div id="sig-obs" class="sig-panel active">
-            {% if observations %}
-              {% for observation in observations[:5] %}
-                <div class="sig-card">
-                  <div class="sig-accent-bar obs"></div>
-                  <div class="sig-body">
-                    <div class="sig-title">{{ observation.title }}</div>
-                    <div class="sig-meta">
-                      <span class="sig-badge cat">{{ observation.category }}</span>
-                      <span class="sig-badge stat">{{ observation.status }}</span>
-                      <span class="sig-agent">{{ observation.agent }}</span>
-                    </div>
+            <!-- Duplicate Hotspots -->
+            <div class="brief-panel">
+              <div class="brief-panel-head">
+                <div class="brief-panel-title">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                  Duplicate Hotspots
+                </div>
+              </div>
+              <div class="brief-panel-body">
+                <div class="hotspot-cols">
+                  <div>
+                    <div class="hotspot-group-label">By CWE</div>
+                    {% if duplicate_hotspots.by_cwe %}
+                      {% for cwe, count in duplicate_hotspots.by_cwe %}
+                        <div class="hotspot-pill">
+                          <span class="hotspot-pill-name">{{ cwe }}</span>
+                          <span class="hotspot-pill-count">{{ count }}</span>
+                        </div>
+                      {% endfor %}
+                    {% else %}
+                      <div class="hotspot-empty">No CWE hotspots yet</div>
+                    {% endif %}
+                  </div>
+                  <div>
+                    <div class="hotspot-group-label">By Target</div>
+                    {% if duplicate_hotspots.by_target %}
+                      {% for target, count in duplicate_hotspots.by_target %}
+                        <div class="hotspot-pill">
+                          <span class="hotspot-pill-name">{{ target }}</span>
+                          <span class="hotspot-pill-count">{{ count }}</span>
+                        </div>
+                      {% endfor %}
+                    {% else %}
+                      <div class="hotspot-empty">No target hotspots yet</div>
+                    {% endif %}
                   </div>
                 </div>
-              {% endfor %}
-            {% else %}
-              <div class="sig-empty">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
-                No observations yet
               </div>
-            {% endif %}
-          </div>
+            </div>
 
-          <!-- Hypotheses panel -->
-          <div id="sig-hyp" class="sig-panel">
-            {% if hypotheses %}
-              {% for hypothesis in hypotheses[:5] %}
-                <div class="sig-card">
-                  <div class="sig-accent-bar hyp"></div>
-                  <div class="sig-body">
-                    <div class="sig-title">{{ hypothesis.title }}</div>
-                    <div class="sig-meta">
-                      {% if hypothesis.severity_hint %}
-                        <span class="sig-badge sev-{{ hypothesis.severity_hint }}">{{ hypothesis.severity_hint }}</span>
-                      {% endif %}
-                      {% if hypothesis.cwe %}
-                        <span class="sig-badge cwe">{{ hypothesis.cwe }}</span>
-                      {% endif %}
-                      <span class="sig-badge stat">{{ hypothesis.status }}</span>
-                      <span class="sig-agent">{{ hypothesis.agent }}</span>
+          </div><!-- /left column -->
+
+          <!-- RIGHT COLUMN — Recent Signals -->
+          <div class="brief-panel" style="min-width:0">
+            <div class="brief-panel-head">
+              <div class="brief-panel-title">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                Recent Signals
+              </div>
+            </div>
+
+            <div class="signals-tabs">
+              <button class="sig-tab active" onclick="showSigTab('obs',this)">
+                Observations
+                <span class="sig-count">{{ observations|length }}</span>
+              </button>
+              <button class="sig-tab" onclick="showSigTab('hyp',this)">
+                Hypotheses
+                <span class="sig-count">{{ hypotheses|length }}</span>
+              </button>
+            </div>
+
+            <!-- Observations panel -->
+            <div id="sig-obs" class="sig-panel active">
+              {% if observations %}
+                {% for observation in observations[:5] %}
+                  <div class="sig-card">
+                    <div class="sig-accent-bar obs"></div>
+                    <div class="sig-body">
+                      <div class="sig-title">{{ observation.title }}</div>
+                      <div class="sig-meta">
+                        <span class="sig-badge cat">{{ observation.category }}</span>
+                        <span class="sig-badge stat">{{ observation.status }}</span>
+                        <span class="sig-agent">{{ observation.agent }}</span>
+                      </div>
                     </div>
                   </div>
+                {% endfor %}
+              {% else %}
+                <div class="sig-empty">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+                  No observations yet
                 </div>
-              {% endfor %}
+              {% endif %}
+            </div>
+
+            <!-- Hypotheses panel -->
+            <div id="sig-hyp" class="sig-panel">
+              {% if hypotheses %}
+                {% for hypothesis in hypotheses[:5] %}
+                  <div class="sig-card">
+                    <div class="sig-accent-bar hyp"></div>
+                    <div class="sig-body">
+                      <div class="sig-title">{{ hypothesis.title }}</div>
+                      <div class="sig-meta">
+                        {% if hypothesis.severity_hint %}
+                          <span class="sig-badge sev-{{ hypothesis.severity_hint }}">{{ hypothesis.severity_hint }}</span>
+                        {% endif %}
+                        {% if hypothesis.cwe %}
+                          <span class="sig-badge cwe">{{ hypothesis.cwe }}</span>
+                        {% endif %}
+                        <span class="sig-badge stat">{{ hypothesis.status }}</span>
+                        <span class="sig-agent">{{ hypothesis.agent }}</span>
+                      </div>
+                    </div>
+                  </div>
+                {% endfor %}
+              {% else %}
+                <div class="sig-empty">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
+                  No hypotheses yet
+                </div>
+              {% endif %}
+            </div>
+
+          </div><!-- /right column -->
+        </div><!-- /brief-layout -->
+      </div><!-- /tab-overview -->
+
+      <div id="tab-scope" class="tab-panel subtab-panel">
+        <div class="scope-grid">
+          <div class="scope-box in-scope">
+            <div class="scope-box-title">✅ In Scope</div>
+            {% if program.scope_in %}
+              <div class="md-body" id="md-scope-in">{{ program.scope_in }}</div>
             {% else %}
-              <div class="sig-empty">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/></svg>
-                No hypotheses yet
-              </div>
+              <div class="text-muted">No in-scope rules defined.</div>
             {% endif %}
           </div>
+          <div class="scope-box out-scope">
+            <div class="scope-box-title">❌ Out of Scope</div>
+            {% if program.scope_out %}
+              <div class="md-body" id="md-scope-out">{{ program.scope_out }}</div>
+            {% else %}
+              <div class="text-muted">No out-of-scope rules defined.</div>
+            {% endif %}
+          </div>
+        </div>
+        <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit Scope →</a>
+      </div>
 
-        </div><!-- /right column -->
-      </div><!-- /brief-layout -->
-    </div><!-- /tab-overview -->
+      <div id="tab-notes" class="tab-panel subtab-panel">
+        {% if program.notes %}
+          <div class="md-body" id="md-notes">{{ program.notes }}</div>
+          <div style="margin-top:16px"><a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit Notes →</a></div>
+        {% else %}
+          <div class="muted-box">No notes yet. <a href="{{ url_for('programs.edit_program', pid=program.id) }}" style="color:var(--accent2)">Add notes →</a></div>
+        {% endif %}
+      </div>
+    </div><!-- /main-tab-program-info -->
 
+    <!-- ═══════════════════════════════════════════════════════
+         6. LOGS WORKSPACE (RUNS & PIPELINE ACTIVITY)
+    ════════════════════════════════════════════════════════ -->
+    <div id="main-tab-logs" class="tab-panel main-tab-panel">
+      {% include "programs/tabs/_logs.html" %}
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════
+         ASSET INSPECTOR DRAWER (SLIDE-IN MODAL FOR MOBILE / EXPAND)
+    ════════════════════════════════════════════════════════ -->
     <div id="asset-drawer" class="asset-drawer" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-label="Asset details">
       <div class="asset-drawer-backdrop" data-asset-back></div>
       <div class="asset-drawer-panel">
@@ -1110,87 +1452,6 @@
         <div id="asset-drawer-content"></div>
       </div>
     </div>
-    {% include "programs/tabs/_program_data_tabs.html" %}
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         FINDINGS TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_findings.html" %}
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         IDENTITIES TAB — self-managed target accounts
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_identities.html" %}
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         OBSERVATIONS TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_observations.html" %}
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         HYPOTHESES TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_hypotheses.html" %}
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         ARTIFACTS TAB
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_artifacts.html" %}
-
-
-    {% include "programs/tabs/_logs.html" %}
-
-    <!-- ═══════════════════════════════════════════════════════
-         SCOPE TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    <div id="tab-webhooks" class="tab-panel">
-      {% include "programs/_webhook_panel.html" %}
-    </div>
-
-    <div id="tab-scope" class="tab-panel">
-      <div class="scope-grid">
-        <div class="scope-box in-scope">
-          <div class="scope-box-title">✅ In Scope</div>
-          {% if program.scope_in %}
-            <div class="md-body" id="md-scope-in">{{ program.scope_in }}</div>
-          {% else %}
-            <div class="text-muted">No in-scope rules defined.</div>
-          {% endif %}
-        </div>
-        <div class="scope-box out-scope">
-          <div class="scope-box-title">❌ Out of Scope</div>
-          {% if program.scope_out %}
-            <div class="md-body" id="md-scope-out">{{ program.scope_out }}</div>
-          {% else %}
-            <div class="text-muted">No out-of-scope rules defined.</div>
-          {% endif %}
-        </div>
-      </div>
-      <a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit Scope →</a>
-    </div>
-
-
-    <!-- ═══════════════════════════════════════════════════════
-         NOTES TAB — unchanged
-    ════════════════════════════════════════════════════════ -->
-    <div id="tab-notes" class="tab-panel">
-      {% if program.notes %}
-        <div class="md-body" id="md-notes">{{ program.notes }}</div>
-        <div style="margin-top:16px"><a href="{{ url_for('programs.edit_program', pid=program.id) }}" class="btn btn-ghost btn-sm">Edit Notes →</a></div>
-      {% else %}
-        <div class="muted-box">No notes yet. <a href="{{ url_for('programs.edit_program', pid=program.id) }}" style="color:var(--accent2)">Add notes →</a></div>
-      {% endif %}
-    </div>
-
-    <!-- ═══════════════════════════════════════════════════════
-         KNOWLEDGE TAB — vault recall the lanes are handed
-    ════════════════════════════════════════════════════════ -->
-    {% include "programs/tabs/_knowledge.html" %}
 
   </div><!-- /card -->
 
@@ -1236,12 +1497,9 @@
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='js/data-table.js') }}"></script>
 <script>
-// "View" on an asset row slides in that host's own stage-by-stage results; "Back" slides it out.
-// One listener handles all three: opening the drawer, closing it, and (inside the loaded fragment)
-// clicking a tree/table row to fill the detail pane — delegation means it survives the innerHTML swap.
 (() => {
   const drawer = document.getElementById('asset-drawer');
-  const content = document.getElementById('asset-drawer-content');
+  const drawerContent = document.getElementById('asset-drawer-content');
   let lastFocus = null;
 
   function openDrawer() {
@@ -1259,48 +1517,216 @@
     if (lastFocus) lastFocus.focus();
   }
 
+  window.openAssetDrawer = openDrawer;
+  window.closeAssetDrawer = closeDrawer;
+
+  window.loadAssetDossier = async function(host, openInDrawer = false) {
+    if (!host) return;
+    const workbenchContent = document.getElementById('asset-workbench-content');
+    const targetContent = openInDrawer ? drawerContent : (workbenchContent || drawerContent);
+
+    if (openInDrawer) {
+      drawerContent.innerHTML = `<div class="asset-drawer-loading">Loading ${host}…</div>`;
+      openDrawer();
+    } else if (workbenchContent) {
+      setAssetGlobal(null);
+      workbenchContent.innerHTML = `<div class="asset-drawer-loading">Loading ${host}…</div>`;
+    }
+
+    try {
+      const res = await fetch(location.pathname + '?asset=' + encodeURIComponent(host), {headers: {'X-BB-Fragment': 'asset'}});
+      const html = res.ok ? (await res.json()).html : '<div class="muted-box">Could not load this asset.</div>';
+      
+      if (openInDrawer) {
+        drawerContent.innerHTML = html;
+        drawerContent.classList.remove('is-ready');
+        requestAnimationFrame(() => drawerContent.classList.add('is-ready'));
+        document.dispatchEvent(new CustomEvent('bb:updated', {detail: {root: drawerContent}}));
+      } else if (workbenchContent) {
+        workbenchContent.innerHTML = html;
+        workbenchContent.classList.remove('is-ready');
+        requestAnimationFrame(() => workbenchContent.classList.add('is-ready'));
+        document.dispatchEvent(new CustomEvent('bb:updated', {detail: {root: workbenchContent}}));
+      }
+    } catch (err) {
+      if (targetContent) targetContent.innerHTML = `<div class="muted-box">Error loading asset: ${err.message}</div>`;
+    }
+  };
+
+  window.selectTargetHost = function(host, cardEl, openInDrawer = false) {
+    if (!host) return;
+    window._selectedTargetHost = host;
+    document.querySelectorAll('.target-host-card').forEach(c => {
+      c.classList.toggle('is-selected', c.dataset.host === host);
+    });
+    if (window.innerWidth < 860) openInDrawer = true;
+    window.loadAssetDossier(host, openInDrawer);
+  };
+
+  // ── Target navigator: server-driven. Filter / sort / search / paging run in POST /programs/<id>/hosts, so the
+  // browser only ever holds one page of cards (a program can have thousands of hosts). Star + status stay in this browser.
+  const STATES = ['new', 'testing', 'done', 'skip'];
+  const ui = window._targetUI = window._targetUI || { filters: new Set(), q: '', sort: localStorage.getItem('bb_target_sort') || 'priority',
+    hideDone: false, next: null, total: 0, all: 0, loading: false, version: null, ctl: null };
+  const listEl = () => document.getElementById('target-host-list');
+  const pid = () => document.getElementById('program-surface')?.dataset.programId;
+  const triageKey = () => 'bb_triage_' + pid();
+  const readTriage = () => { try { return JSON.parse(localStorage.getItem(triageKey()) || '{}'); } catch (e) { return {}; } };
+  const hostsWith = (pred) => Object.entries(readTriage()).filter(([, t]) => pred(t)).map(([h]) => h);
+  const cards = () => [...document.querySelectorAll('.target-host-card')];
+  const isDefaultView = () => ui.sort === 'priority' && !ui.filters.size && !ui.q && !ui.hideDone;
+
+  window.applyTriage = function() {
+    const store = readTriage();
+    cards().forEach(c => {
+      const t = store[c.dataset.host] || {};
+      c.dataset.star = t.star ? '1' : '0';
+      c.dataset.state = STATES.includes(t.state) ? t.state : 'new';
+      const star = c.querySelector('.th-star');
+      if (star) { star.textContent = t.star ? '★' : '☆'; star.setAttribute('aria-pressed', t.star ? 'true' : 'false'); }
+      const st = c.querySelector('.th-state');
+      if (st) st.textContent = c.dataset.state;
+    });
+  };
+
+  function updateCount() {
+    const el = document.getElementById('target-count');
+    if (!el) return;
+    const done = hostsWith(t => t.state === 'done').length;
+    const shown = cards().length;
+    el.textContent = `Showing ${shown} of ${ui.total}` + (ui.total !== ui.all ? ` matching (${ui.all} hosts)` : '') + (done ? ` · ${done} done` : '');
+  }
+
+  function markSelected() {
+    const host = window._selectedTargetHost;
+    if (host) cards().forEach(c => c.classList.toggle('is-selected', c.dataset.host === host));
+  }
+
+  async function fetchHosts(reset) {
+    const el = listEl();
+    if (!el) return;
+    if (!reset && (ui.next == null || ui.loading)) return;
+    ui.ctl?.abort();
+    const ctl = ui.ctl = new AbortController();
+    ui.loading = true;
+    el.setAttribute('aria-busy', 'true');
+    const body = { sort: ui.sort, filters: [...ui.filters], q: ui.q, offset: reset ? 0 : ui.next, limit: 60,
+      starred: hostsWith(t => t.star), hide: ui.hideDone ? hostsWith(t => ['done', 'skip'].includes(t.state)) : [] };
+    try {
+      const res = await fetch(el.dataset.hostsUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+      if (!res.ok) throw new Error('hosts ' + res.status);
+      const data = await res.json();
+      if (reset) { el.innerHTML = data.html.trim() || '<div class="ctx-empty">No hosts match these filters.</div>'; el.scrollTop = 0; }
+      else el.insertAdjacentHTML('beforeend', data.html);
+      ui.next = data.next; ui.total = data.total; ui.version = data.version;
+      window.applyTriage(); markSelected(); updateCount();
+      document.getElementById('target-refresh')?.setAttribute('hidden', '');
+    } catch (err) {
+      if (err.name !== 'AbortError') console.error(err);
+    } finally {
+      if (ui.ctl === ctl) { ui.loading = false; el.removeAttribute('aria-busy'); }
+    }
+  }
+  window.reloadHosts = () => fetchHosts(true);
+  window.loadMoreHosts = () => fetchHosts(false);
+
+  window.setTriage = function(host, patch) {
+    const store = readTriage();
+    store[host] = { ...(store[host] || {}), ...patch };
+    try { localStorage.setItem(triageKey(), JSON.stringify(store)); } catch (e) {}
+    window.applyTriage(); updateCount();
+    // starred hosts sort first and "Starred" / "Hide done" are server-side filters, so those changes need a fresh page
+    if ((patch.star !== undefined && (ui.sort === 'priority' || ui.filters.has('starred'))) || (patch.state !== undefined && ui.hideDone)) fetchHosts(true);
+  };
+
+  window.refreshTargetList = function() {
+    // runs after every render of the Target tab: bind the scroll loader, mirror saved state into the controls
+    const el = listEl();
+    if (!el) return;
+    if (!el._hostsBound) {
+      el._hostsBound = true;
+      el.addEventListener('scroll', () => { if (el.scrollTop + el.clientHeight >= el.scrollHeight - 240) fetchHosts(false); }, { passive: true });
+    }
+    const input = document.getElementById('target-host-filter');
+    if (input && input.value !== ui.q) input.value = ui.q;
+    const sel = document.getElementById('target-sort'); if (sel) sel.value = ui.sort;
+    const hide = document.getElementById('target-hide-done'); if (hide) hide.checked = ui.hideDone;
+    document.querySelectorAll('.target-tag-filter').forEach(t => {
+      t.classList.toggle('active', t.dataset.filter === 'all' ? ui.filters.size === 0 : ui.filters.has(t.dataset.filter));
+    });
+    const next = el.dataset.hostsNext;
+    ui.all = Number(el.dataset.hostsAll) || ui.all;
+    if (!el.dataset.hostsSeen) {
+      // the server rendered page 1 for the default view; take over from there
+      el.dataset.hostsSeen = '1';
+      ui.next = next === '' ? null : Number(next); ui.total = Number(el.dataset.hostsTotal) || 0; ui.version = el.dataset.hostsVersion;
+      window.applyTriage(); updateCount();
+      if (!isDefaultView() || hostsWith(t => t.star).length) fetchHosts(true);
+    }
+  };
+
+  window.startHere = async function() {
+    const el = listEl();
+    if (!el) return;
+    const res = await fetch(el.dataset.hostsUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'start', exclude: hostsWith(t => t.state && t.state !== 'new') }) });
+    const { host } = await res.json();
+    if (!host) return;
+    const card = cards().find(c => c.dataset.host === host);
+    card?.scrollIntoView({ block: 'nearest' });
+    window.selectTargetHost(host, card || null, false);
+  };
+
+  // Cheap change check instead of re-rendering the whole tab: one tiny request, a button appears if hosts changed
+  if (!window._hostsPoll) window._hostsPoll = setInterval(async () => {
+    const el = listEl();
+    if (document.hidden || !el || !document.getElementById('main-tab-target')?.classList.contains('active')) return;
+    try {
+      const res = await fetch(el.dataset.hostsUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'version' }) });
+      const { version } = await res.json();
+      if (ui.version && version !== ui.version) document.getElementById('target-refresh')?.removeAttribute('hidden');
+    } catch (e) {}
+  }, 45000);
+
+  // Delegated clicks for asset drawer, tree leaves, activity rows, and workbench controls
   document.addEventListener('click', async (e) => {
+    // Expand in drawer view
     const viewBtn = e.target.closest('[data-asset-view]');
     if (viewBtn) {
       e.preventDefault();
+      e.stopPropagation();
       const host = viewBtn.dataset.assetView;
-      content.innerHTML = `<div class="asset-drawer-loading">Loading ${host}…</div>`;
-      openDrawer();
-      const res = await fetch(location.pathname + '?asset=' + encodeURIComponent(host), {headers: {'X-BB-Fragment': 'asset'}});
-      // Fragment routes answer JSON ({html: "..."}, see ui_fragments.fragment_response) — never res.text()
-      // directly, or the raw JSON (escaped \n, \uXXXX) ends up on the page instead of the markup it wraps.
-      content.innerHTML = res.ok ? (await res.json()).html : '<div class="muted-box">Could not load this asset.</div>';
-      content.classList.remove('is-ready');
-      requestAnimationFrame(() => content.classList.add('is-ready'));
-      document.dispatchEvent(new CustomEvent('bb:updated', {detail: {root: content}}));  // wake the all-rows data-table
+      window.selectTargetHost(host, null, true);
       return;
     }
+    // Close drawer
     if (e.target.closest('[data-asset-back]')) {
       e.preventDefault();
       closeDrawer();
       return;
     }
-    // Inside the loaded fragment: Overview/Activity tabs.
+    // Inside asset dossier: Overview vs Activity tabs
+    const globalBtn = e.target.closest('[data-asset-global]');
+    if (globalBtn) { setAssetGlobal(globalBtn.dataset.assetGlobal); return; }
     const tabBtn = e.target.closest('[data-asset-tab]');
     if (tabBtn) {
+      setAssetGlobal(null);
       const root = tabBtn.closest('.surface-group');
       root.querySelectorAll('[data-asset-tab]').forEach(b => b.classList.toggle('is-active', b === tabBtn));
       root.querySelectorAll('[data-asset-panel]').forEach(p => { p.hidden = p.dataset.assetPanel !== tabBtn.dataset.assetTab; });
       return;
     }
-    // Inside the loaded fragment: a Sites-tree leaf or a history-table row both fill the same pane,
-    // reconstructed as a Request/Response view (this is recon data, never a captured wire exchange).
+    // Inside asset dossier: Target tree leaf or history row click
     const rowTrigger = e.target.closest('[data-row-target]');
     if (rowTrigger) {
       const blob = document.getElementById(rowTrigger.dataset.rowTarget);
-      const pane = document.getElementById('asset-detail-pane');
+      const root = rowTrigger.closest('.surface-group') || document;
+      const pane = root.querySelector('#asset-detail-pane') || document.getElementById('asset-detail-pane');
       if (!blob || !pane) return;
       const data = JSON.parse(blob.textContent);
-      document.querySelectorAll('.zap-leaf.is-active').forEach(el => el.classList.remove('is-active'));
+      root.querySelectorAll('.zap-leaf.is-active').forEach(el => el.classList.remove('is-active'));
       if (rowTrigger.classList.contains('zap-leaf')) rowTrigger.classList.add('is-active');
       const esc = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
-      // Burp/ZAP-style numbered gutter: one <span> pair per source line, laid out as a
-      // 2-column grid (see .pre-numbered) instead of a single wrapped <pre> block.
       const numbered = text => text.split('\n')
         .map((line, i) => `<span class="ln">${i + 1}</span><span class="lc">${line || ' '}</span>`)
         .join('');
@@ -1319,8 +1745,77 @@
         <div class="pre-numbered">${numbered(response)}</div>
         <div class="zap-pane-label">Raw record</div>
         <div class="pre-numbered">${numbered(esc(JSON.stringify(raw, null, 2)))}</div>`;
+      return;
+    }
+    // Triage (star / status) buttons on a host card
+    const triageBtn = e.target.closest('[data-triage]');
+    if (triageBtn) {
+      e.stopPropagation();
+      const card = triageBtn.closest('.target-host-card');
+      const host = card.dataset.host;
+      if (triageBtn.dataset.triage === 'star') window.setTriage(host, { star: card.dataset.star !== '1' });
+      else window.setTriage(host, { state: STATES[(STATES.indexOf(card.dataset.state) + 1) % STATES.length] });
+      return;
+    }
+    // Target host filter chips (combine with AND; "All" clears)
+    const filterTag = e.target.closest('.target-tag-filter');
+    if (filterTag) {
+      e.preventDefault();
+      const f = filterTag.dataset.filter;
+      if (f === 'all') ui.filters.clear();
+      else if (ui.filters.has(f)) ui.filters.delete(f);
+      else ui.filters.add(f);
+      document.querySelectorAll('.target-tag-filter').forEach(t => t.classList.toggle('active', t.dataset.filter === 'all' ? ui.filters.size === 0 : ui.filters.has(t.dataset.filter)));
+      window.reloadHosts();
+      return;
+    }
+    if (e.target.closest('#target-start-here')) { window.startHere(); return; }
+    if (e.target.closest('#target-refresh')) { window.reloadHosts(); return; }
+  });
+
+  // Target search / sort / hide-done controls
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'target-host-filter') {
+      ui.q = e.target.value;
+      clearTimeout(window._hostsQ);
+      window._hostsQ = setTimeout(() => window.reloadHosts(), 220);
     }
   });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'target-sort') {
+      ui.sort = e.target.value;
+      try { localStorage.setItem('bb_target_sort', ui.sort); } catch (err) {}
+      window.reloadHosts();
+    } else if (e.target.id === 'target-hide-done') { ui.hideDone = e.target.checked; window.reloadHosts(); }
+  });
+
+  // Keyboard triage, only while the Target tab is open and nothing is being typed in
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!document.getElementById('main-tab-target')?.classList.contains('active')) return;
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const visible = cards();
+    const cur = document.querySelector('.target-host-card.is-selected');
+    const move = (d) => {
+      const i = visible.indexOf(cur);
+      const next = visible[Math.min(visible.length - 1, Math.max(0, i + d))];
+      if (i >= visible.length - 3) window.loadMoreHosts?.();
+      if (next) { next.scrollIntoView({ block: 'nearest' }); window.selectTargetHost(next.dataset.host, next, false); }
+    };
+    const setState = (st) => cur && window.setTriage(cur.dataset.host, { state: cur.dataset.state === st ? 'new' : st });
+    switch (e.key) {
+      case 'j': move(1); break;
+      case 'k': move(-1); break;
+      case 's': cur && window.setTriage(cur.dataset.host, { star: cur.dataset.star !== '1' }); break;
+      case 't': setState('testing'); break;
+      case 'd': setState('done'); break;
+      case 'x': setState('skip'); break;
+      case '/': document.getElementById('target-host-filter')?.focus(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && drawer.classList.contains('is-open')) closeDrawer();
   });
@@ -1343,14 +1838,122 @@
     });
   }
 
+  // Primary workspace switcher
+  function showMainTab(mainName, btn) {
+    document.querySelectorAll('.main-tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.main-tab-btn').forEach(b => b.classList.remove('active'));
+    btn?.classList.add('active');
+
+    const panelMap = {
+      'pipeline': 'tab-home',
+      'target': 'main-tab-target',
+      'findings': 'main-tab-findings',
+      'intel': 'main-tab-intel',
+      'program-info': 'main-tab-program-info',
+      'logs': 'main-tab-logs'
+    };
+    const targetId = panelMap[mainName] || `main-tab-${mainName}`;
+    const panel = document.getElementById(targetId);
+    if (panel) panel.classList.add('active');
+    btn?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+
+    if (mainName === 'target') {
+      const currentAsset = document.querySelector('#asset-workbench-content .surface-group');
+      if (!currentAsset) {
+        const firstCard = document.querySelector('.target-host-card:not([hidden])');
+        if (firstCard && firstCard.dataset.host && window.innerWidth >= 860) {
+          window.selectTargetHost(firstCard.dataset.host, firstCard, false);
+        }
+      }
+    }
+  }
+
+  // Target workspace sub-tab switcher
+  // Endpoints / Technologies / Domains & Recon are tabs of the asset inspector (data-asset-global)
+  function showTargetSubTab(subName) {
+    setAssetGlobal(subName === 'assets' ? null : subName);
+  }
+  function setAssetGlobal(name) {
+    window._assetGlobal = name;
+    const wc = document.getElementById('asset-workbench-content');
+    if (!wc) return;
+    if (name) wc.dataset.global = name; else delete wc.dataset.global;
+    document.querySelectorAll('.asset-global-panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; });
+    document.querySelectorAll('[data-asset-global]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.assetGlobal === name));
+      const c = b.querySelector('b'), p = document.getElementById('tab-' + b.dataset.assetGlobal);
+      if (c && p) c.textContent = p.dataset.count;
+    });
+  }
+
+  // Intelligence workspace sub-tab switcher
+  function showIntelSubTab(subName, btn) {
+    const intel = document.getElementById('main-tab-intel');
+    if (!intel) return;
+    intel.querySelectorAll('.subtabs-bar .subtab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+    intel.querySelectorAll('.subtab-panel').forEach(p => p.classList.remove('active'));
+    btn?.classList.add('active'); btn?.setAttribute('aria-selected', 'true');
+    const panel = document.getElementById('tab-' + subName);
+    if (panel) panel.classList.add('active');
+    btn?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    if (subName === 'webhooks') window.whSelectFirst?.();
+  }
+
+  // Program Info workspace sub-tab switcher
+  function showInfoSubTab(subName, btn) {
+    const info = document.getElementById('main-tab-program-info');
+    if (!info) return;
+    info.querySelectorAll('.subtabs-bar .subtab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+    info.querySelectorAll('.subtab-panel').forEach(p => p.classList.remove('active'));
+    btn?.classList.add('active'); btn?.setAttribute('aria-selected', 'true');
+    const panel = document.getElementById('tab-' + subName);
+    if (panel) panel.classList.add('active');
+    btn?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
+
+  // Recon category switcher
+  function showReconCategory(category, btn) {
+    const parent = document.getElementById('tab-domains');
+    if (!parent) return;
+    parent.querySelectorAll('.recon-cat-bar .recon-cat-pill').forEach(b => b.classList.remove('active'));
+    parent.querySelectorAll('.recon-cat-panel').forEach(p => { p.hidden = true; p.classList.remove('active'); });
+    btn?.classList.add('active');
+    const target = document.getElementById(category === 'subdomain' ? 'recon-cat-subdomain' : 'tab-recon-' + category);
+    if (target) {
+      target.hidden = false;
+      target.classList.add('active');
+    }
+  }
+
+  // Compatibility showTab function for test suites and legacy callers
   function showTab(name, btn) {
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-    document.getElementById('tab-'+name).classList.add('active');
-    btn.classList.add('active');
-    // The strip scrolls horizontally on narrow screens; keep the active tab visible.
-    btn.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    if (name === 'webhooks') window.whSelectFirst?.();
+    if (name === 'home' || name === 'pipeline') {
+      showMainTab('pipeline', document.getElementById('home-tab-btn'));
+    } else if (name === 'assets' || name === 'endpoints' || name === 'technologies' || name === 'domains') {
+      showMainTab('target', document.getElementById('target-tab-btn'));
+      showTargetSubTab(name, document.getElementById(name + '-tab-btn'));
+    } else if (name.startsWith('recon-')) {
+      const cat = name.replace('recon-', '');
+      showMainTab('target', document.getElementById('target-tab-btn'));
+      showTargetSubTab('domains', document.getElementById('domains-tab-btn'));
+      showReconCategory(cat, document.getElementById('recon-' + cat + '-tab-btn'));
+    } else if (name === 'findings') {
+      showMainTab('findings', document.getElementById('findings-tab-btn'));
+    } else if (['observations', 'hypotheses', 'identities', 'knowledge', 'artifacts', 'webhooks'].includes(name)) {
+      showMainTab('intel', document.getElementById('intel-tab-btn'));
+      showIntelSubTab(name, document.getElementById(name + '-tab-btn'));
+    } else if (['overview', 'brief', 'scope', 'notes'].includes(name)) {
+      showMainTab('program-info', document.getElementById('overview-tab-btn'));
+      const subId = name === 'brief' ? 'sub-overview-tab-btn' : (name === 'overview' ? 'sub-overview-tab-btn' : name + '-tab-btn');
+      showInfoSubTab(name === 'brief' ? 'overview' : name, document.getElementById(subId));
+    } else if (name === 'logs') {
+      showMainTab('logs', document.getElementById('logs-tab-btn'));
+    } else {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name)?.classList.add('active');
+      btn?.classList.add('active');
+    }
   }
 
   function showSigTab(name, btn) {
@@ -1363,19 +1966,36 @@
   const hashToTab = {
     '#home': 'home-tab-btn', '#pipeline': 'home-tab-btn',
     '#brief': 'overview-tab-btn', '#overview': 'overview-tab-btn',
+    '#target': 'target-tab-btn', '#sitemap': 'target-tab-btn',
     '#assets': 'assets-tab-btn', '#endpoints': 'endpoints-tab-btn',
     '#recon': 'domains-tab-btn', '#domains': 'domains-tab-btn',
     '#technologies': 'technologies-tab-btn',
     '#recon-subdomain': 'domains-tab-btn', '#recon-technology': 'technologies-tab-btn',
     '#recon-endpoint': 'endpoints-tab-btn',
+    '#findings': 'findings-tab-btn',
+    '#intel': 'intel-tab-btn',
     '#observations': 'observations-tab-btn', '#hypotheses': 'hypotheses-tab-btn',
     '#artifacts': 'artifacts-tab-btn', '#identities': 'identities-tab-btn',
     '#logs': 'logs-tab-btn', '#webhooks': 'webhooks-tab-btn',
-    '#knowledge': 'knowledge-tab-btn'
+    '#knowledge': 'knowledge-tab-btn',
+    '#scope': 'scope-tab-btn', '#notes': 'notes-tab-btn'
   };
+
   const hash = window.location.hash;
   const tabId = hashToTab[hash] || (hash.startsWith('#recon-') ? `${hash.slice(1)}-tab-btn` : null);
-  if (tabId) document.getElementById(tabId)?.click();
+  if (tabId) {
+    const el = document.getElementById(tabId);
+    if (el) {
+      if (['assets-tab-btn', 'endpoints-tab-btn', 'technologies-tab-btn', 'domains-tab-btn'].includes(tabId)) {
+        showMainTab('target', document.getElementById('target-tab-btn'));
+      } else if (['observations-tab-btn', 'hypotheses-tab-btn', 'identities-tab-btn', 'knowledge-tab-btn', 'artifacts-tab-btn', 'webhooks-tab-btn'].includes(tabId)) {
+        showMainTab('intel', document.getElementById('intel-tab-btn'));
+      } else if (['sub-overview-tab-btn', 'scope-tab-btn', 'notes-tab-btn'].includes(tabId)) {
+        showMainTab('program-info', document.getElementById('overview-tab-btn'));
+      }
+      el.click();
+    }
+  }
 
   document.addEventListener('click', async event => {
     const button = event.target.closest('.cve-lookup-btn');
@@ -1443,8 +2063,26 @@
     if (event.target.id !== 'bulk-tool-control') return;
     if (!document.querySelector('.tool-select:checked') || (event.submitter?.dataset.bulkAction === 'kill' && !confirm('Kill selected pipeline runs?'))) event.preventDefault();
   });
-  document.addEventListener('bb:updated', updateToolSelection);
+  document.addEventListener('bb:updated', (e) => {
+    updateToolSelection();
+    window.refreshTargetList?.();
+    if (window._assetGlobal) setAssetGlobal(window._assetGlobal);
+    else setAssetGlobal(null);
+    // If program surface refreshed and we have a selected target host, ensure selection is preserved
+    if (window._selectedTargetHost) {
+      document.querySelectorAll('.target-host-card').forEach(c => {
+        c.classList.toggle('is-selected', c.dataset.host === window._selectedTargetHost);
+      });
+      const workbenchContent = document.getElementById('asset-workbench-content');
+      if (workbenchContent && workbenchContent.querySelector('.workbench-empty-state')) {
+        window.loadAssetDossier(window._selectedTargetHost, false);
+      }
+    }
+  });
   updateToolSelection();
+  window.refreshTargetList?.();
+
+</script>
 
 </script>
 {% endblock %}

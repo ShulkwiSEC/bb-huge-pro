@@ -291,27 +291,30 @@ def detail(pid):
         from ..services.asset_detail import asset_context
 
         host = (request.args.get("asset") or "").strip().lower()
-        return fragment_response("programs/tabs/_asset.html", program=program,
-            asset=Asset.query.filter_by(program_id=pid, identifier=host).first(),
-            detail=asset_context(program, host))
+        from ..services.asset_detail import priority
+
+        asset_row = Asset.query.filter_by(program_id=pid, identifier=host).first()
+        detail = asset_context(program, host)
+        return fragment_response("programs/tabs/_asset.html", program=program, asset=asset_row, detail=detail,
+            prio=priority(asset_row, (detail.get("dossier") or {}).get("cves")) if asset_row else None)
     if fragment in {"pipeline", "program-logs"}:
         jobs = PipelineJob.query.filter_by(program_id=pid).order_by(PipelineJob.started_at.desc()).all()
         pipeline = _pipeline_context(program, jobs)
         template = "programs/tabs/_pipeline_fragment.html" if fragment == "pipeline" else "programs/tabs/_logs.html"
         return fragment_response(template, program=program, **pipeline)
     if fragment == "program-surface":
-        from ..services.asset_detail import ENDPOINT_RENDER_CAP, sort_by_promise
-        assets = Asset.query.filter_by(program_id=pid).options(selectinload(Asset.endpoints)).order_by(Asset.kind, Asset.identifier).all()
+        from ..services.asset_detail import endpoint_page, sort_by_promise
+        assets = Asset.query.filter_by(program_id=pid).order_by(Asset.kind, Asset.identifier).all()
         cves_by_host = _cves_by_host(program)
         assets = sort_by_promise(assets, cves_by_host)
         recon = ReconEntry.query.filter_by(program_id=pid).order_by(ReconEntry.category, ReconEntry.created_at.desc()).all()
         grouped = {}
         for row in recon:
             grouped.setdefault(row.category, []).append(row)
-        all_endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
+        endpoints, endpoints_total = endpoint_page(pid)
         return fragment_response("programs/tabs/_program_data_tabs.html", program=program, assets=assets,
-            endpoints=all_endpoints[:ENDPOINT_RENDER_CAP], endpoints_total=len(all_endpoints), recon_grouped=grouped,
-            cves_by_host=cves_by_host)
+            endpoints=endpoints, endpoints_total=endpoints_total, recon_grouped=grouped,
+            cves_by_host=cves_by_host, **_hosts_context(program, assets, cves_by_host))
     if fragment == "program-knowledge":
         # Same context as the full-page render: the lesson form refreshes this
         # panel in place after it saves.
@@ -345,13 +348,8 @@ def detail(pid):
                 .filter_by(program_id=pid)
                 .order_by(ReconEntry.category, ReconEntry.created_at.desc())
                 .all())
-    assets = (
-        Asset.query.filter_by(program_id=pid)
-        .options(selectinload(Asset.endpoints))
-        .order_by(Asset.kind, Asset.identifier)
-        .all()
-    )
-    from ..services.asset_detail import sort_by_promise
+    assets = Asset.query.filter_by(program_id=pid).order_by(Asset.kind, Asset.identifier).all()
+    from ..services.asset_detail import endpoint_page, sort_by_promise
 
     assets = sort_by_promise(assets, _cves_by_host(program))
     observations = sort_observations(
@@ -392,11 +390,7 @@ def detail(pid):
     recon_grouped = {}
     for entry in recon:
         recon_grouped.setdefault(entry.category, []).append(entry)
-    endpoints = [endpoint for asset in assets for endpoint in asset.endpoints]
-    endpoints_total = len(endpoints)
-    from ..services.asset_detail import ENDPOINT_RENDER_CAP
-
-    endpoints = endpoints[:ENDPOINT_RENDER_CAP]
+    endpoints, endpoints_total = endpoint_page(pid)
     pipeline = _pipeline_context(program, jobs, assets, endpoints, recon_grouped, endpoint_total=endpoints_total)
     webhooks = (
         ProgramWebhook.query.filter_by(program_id=pid)
@@ -447,6 +441,7 @@ def detail(pid):
         findings=findings,
         assets=assets,
         cves_by_host=_cves_by_host(program),
+        **_hosts_context(program, assets, _cves_by_host(program)),
         observations=observations,
         hypotheses=hypotheses,
         artifacts=artifacts,
@@ -1427,6 +1422,37 @@ def delete_artifact(artifact_id):
     db.session.commit()
     flash("Artifact deleted.", "info")
     return redirect(url_for("programs.detail", pid=pid) + "#artifacts")
+
+
+def _hosts_context(program, assets, cves_by_host):
+    """First page of the host navigator plus facet counts: what the Target tab renders inline."""
+    from ..services.asset_detail import host_facets, host_list, hosts_version
+
+    page = host_list(assets, cves_by_host, {"sort": "priority"})
+    return {"facets": host_facets(assets, cves_by_host), "host_rows": page["rows"], "prio_by_host": page["prio"],
+            "host_total": page["total"], "host_next": page["next"], "hosts_version": hosts_version(program.id)}
+
+
+@programs_bp.post("/programs/<int:pid>/hosts")
+@login_required
+def hosts_page(pid):
+    """One page of the host navigator (filter/sort/search happen here, so the browser never holds thousands of cards).
+    mode=version returns only the change marker; mode=start returns the hottest untouched host."""
+    from flask import jsonify, render_template
+    from ..services.asset_detail import host_list, host_start, hosts_version
+
+    program = Program.query.get_or_404(pid)
+    spec = request.get_json(silent=True) or {}
+    if spec.get("mode") == "version":
+        return jsonify(version=hosts_version(pid))
+    assets = Asset.query.filter_by(program_id=pid).all()
+    cves = _cves_by_host(program)
+    if spec.get("mode") == "start":
+        return jsonify(host=host_start(assets, cves, spec.get("exclude")))
+    page = host_list(assets, cves, spec)
+    html = render_template("programs/tabs/_host_cards.html", program=program, host_rows=page["rows"], prio_by_host=page["prio"],
+                           cves_by_host=cves, select_first=False)
+    return jsonify(html=html, total=page["total"], next=page["next"], version=hosts_version(pid))
 
 
 def _cves_by_host(program):

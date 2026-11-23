@@ -233,3 +233,31 @@ class AssetTabAndPromiseOrderTest(ProgramOverviewTest):
         dead, live_a, live_cve = mk("a.x", False), mk("b.x", True), mk("c.x", True)
         ordered = sort_by_promise([dead, live_a, live_cve], {"c.x": ["CVE-1"]})
         self.assertEqual([a.identifier for a in ordered], ["c.x", "b.x", "a.x"])
+
+    def test_priority_explains_its_score(self):
+        from app.services.asset_detail import priority
+        hot = Asset(identifier="admin.x", live=True, last_status_code=403, probe_json='{"flags": ["takeover-candidate"], "ports": [{"port": 443}, {"port": 6379}]}')
+        cold = Asset(identifier="www.x", live=False, probe_json="{}")
+        p_hot, p_cold = priority(hot, [{"verified": True}]), priority(cold, [])
+        self.assertEqual(p_hot["tier"], 1)
+        self.assertEqual(p_cold["tier"], 4)
+        for reason in ("takeover candidate", "1 verified CVE", "exposed redis (6379)", "interesting name: admin", "auth-gated (403)"):
+            self.assertIn(reason, p_hot["reasons"])
+        self.assertIn("not live", p_cold["reasons"])
+
+    def test_host_list_filters_sorts_and_pages_on_the_server(self):
+        from app.services.asset_detail import host_list, host_start
+        mk = lambda ident, live, probe="{}", status=None: Asset(identifier=ident, kind="subdomain", live=live, last_status_code=status, probe_json=probe)
+        hosts = [mk("www.x", True, status=200), mk("admin.x", True, '{"flags": ["takeover-candidate"]}', 403), mk("old.x", False), mk("db.x", True, '{"ports": [{"port": 6379}]}', 200)]
+        names = lambda spec: [a.identifier for a in host_list(hosts, {}, spec)["rows"]]
+        self.assertEqual(names({})[0], "admin.x")                                    # hottest first
+        self.assertEqual(names({"sort": "name"}), ["admin.x", "db.x", "old.x", "www.x"])
+        self.assertEqual(names({"filters": ["auth"]}), ["admin.x"])
+        self.assertEqual(names({"filters": ["live", "ports"]}), ["db.x"])            # filters combine
+        self.assertEqual(names({"q": "6379"}), ["db.x"])                             # search reaches port numbers
+        self.assertEqual(names({"hide": ["admin.x"]})[0], "db.x")
+        self.assertEqual(names({"starred": ["www.x"]})[0], "www.x")                  # starred sort first
+        page = host_list(hosts, {}, {"sort": "name", "limit": 3})
+        self.assertEqual((len(page["rows"]), page["total"], page["next"]), (3, 4, 3))
+        self.assertEqual(host_start(hosts, {}, ["admin.x"]), "db.x")                 # skips touched + dead hosts
+

@@ -1,0 +1,42 @@
+{# One page of host-navigator cards. Rendered inline for the first page and by POST /programs/<id>/hosts for the rest. #}
+          {% for a in host_rows %}
+            {% set pr = a.probe or {} %}
+            {% set pri = (prio_by_host or {}).get(a.identifier, {'score': 0, 'tier': 4, 'reasons': []}) %}
+            {% set host_cves = (cves_by_host or {}).get(a.identifier, []) %}
+            {% set port_nums = (pr.get('ports') or [])|map(attribute='port')|list %}
+            {% set why = pri.reasons|reject('in', ['live', 'not probed yet'])|list %}
+            <div class="target-host-card {% if select_first and loop.first %}is-selected{% endif %}"
+                 role="option"
+                 tabindex="0"
+                 data-host="{{ a.identifier }}"
+                 data-score="{{ pri.score }}"
+                 onclick="if (!event.target.closest('[data-triage]')) selectTargetHost('{{ a.identifier }}', this)">
+              <span class="th-prio tier-{{ pri.tier }}" title="Priority {{ pri.score }}/100{% if pri.reasons %}: {{ pri.reasons|join(' · ') }}{% endif %}">{{ pri.score }}</span>
+              <div class="th-info">
+                <div class="th-host-row">
+                  <span class="th-status-dot {% if a.live %}is-live{% elif a.live is sameas false %}is-down{% else %}is-unknown{% endif %}"
+                        title="{% if a.live %}Live · {{ a.last_status_code or 'OK' }}{% elif a.live is sameas false %}Offline / unreachable{% else %}Not probed{% endif %}"></span>
+                  <span class="th-hostname" title="{{ a.identifier }}">{{ a.identifier }}</span>
+                </div>
+                {% if why %}<div class="th-sub" title="{{ pri.reasons|join(' · ') }}">{{ why[:2]|join(' · ') }}</div>
+                {% elif pr.get('title') %}<div class="th-sub" dir="auto" title="{{ pr.title }}">{{ pr.title }}</div>{% endif %}
+                <div class="th-chips-row">
+                  {% if a.last_status_code %}
+                    <span class="th-code-badge {% if a.last_status_code in (200, 201, 204) %}code-2xx{% elif a.last_status_code in (301, 302, 307) %}code-3xx{% elif a.last_status_code in (401, 403) %}code-4xx{% elif a.last_status_code >= 500 %}code-5xx{% endif %}">{{ a.last_status_code }}</span>
+                  {% endif %}
+                  <span class="th-kind-badge">{{ a.kind.replace('_', ' ') }}</span>
+                  {% if host_cves %}<span class="th-cve-badge">{{ host_cves|length }} CVE{{ 's' if host_cves|length != 1 }}</span>{% endif %}
+                  {% for f in pr.get('flags', [])[:1] %}<span class="th-flag-badge {{ 'th-flag-danger' if f.startswith('takeover') else 'th-flag-warn' }}">{{ f }}</span>{% endfor %}
+                  {% if port_nums %}<span class="th-meta-chip">{{ port_nums|length }} port{{ 's' if port_nums|length != 1 }}</span>{% endif %}
+                  {% if pr.get('server') %}<span class="th-meta-chip">{{ pr.server }}</span>{% endif %}
+                </div>
+              </div>
+              <div class="th-side">
+                <button type="button" class="th-star" data-triage="star" aria-pressed="false" aria-label="Star {{ a.identifier }}" title="Star (s)">☆</button>
+                <button type="button" class="th-state" data-triage="state" title="Status: new → testing → done → skip (click to cycle)">new</button>
+                <button type="button" class="th-expand-btn" data-asset-view="{{ a.identifier }}" title="Open in drawer view" aria-label="Open in drawer for {{ a.identifier }}">
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="M5 10h10M11 6l4 4-4 4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </div>
+            </div>
+          {% endfor %}

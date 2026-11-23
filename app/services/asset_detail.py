@@ -176,6 +176,166 @@ def promise_key(asset, cves: list) -> tuple:
     )
 
 
+HUNT_NAMES = ("admin", "internal", "intranet", "staging", "stage", "uat", "dev", "test", "beta", "sandbox", "preprod", "jenkins",
+              "grafana", "kibana", "gitlab", "git", "vpn", "sso", "auth", "login", "portal", "console", "debug", "backup", "old", "api")
+EXPOSED_PORTS = {21: "ftp", 23: "telnet", 445: "smb", 1433: "mssql", 2375: "docker", 3306: "mysql", 3389: "rdp", 5432: "postgres",
+                 5900: "vnc", 6379: "redis", 9200: "elasticsearch", 11211: "memcached", 27017: "mongodb"}
+RISKY_STACK = ("wordpress", "jenkins", "phpmyadmin", "tomcat", "struts", "drupal", "joomla", "weblogic", "jboss", "confluence", "jira")
+
+
+def endpoint_page(program_id: int, limit: int = ENDPOINT_RENDER_CAP):
+    """(rows, total) for the Endpoints tab straight from SQL. Never touch `Asset.endpoints`: one program holds 300k+
+    rows, and loading them as ORM objects cost ~18 s and hundreds of MB on every refresh."""
+    from sqlalchemy.orm import joinedload
+    from .. import db
+    from ..models import Asset, Endpoint
+
+    total = db.session.query(db.func.count(Endpoint.id)).join(Asset).filter(Asset.program_id == program_id).scalar() or 0
+    rows = (Endpoint.query.join(Asset).filter(Asset.program_id == program_id)
+            .options(joinedload(Endpoint.asset)).order_by(Asset.identifier, Endpoint.path).limit(limit).all())
+    return rows, total
+
+
+HOST_PAGE = 60
+WEB_KINDS = {"subdomain", "domain", "api_host"}
+
+
+def _odd_ports(asset) -> list:
+    return [p["port"] for p in (asset.probe or {}).get("ports") or [] if isinstance(p, dict) and p.get("port") not in (80, 443)]
+
+
+def _search_blob(asset, cves) -> str:
+    probe = asset.probe or {}
+    ports = [str(p.get("port")) for p in probe.get("ports") or [] if isinstance(p, dict)]
+    ids = [c.get("cve", "") for c in cves or () if isinstance(c, dict)]
+    parts = [asset.identifier, asset.last_title or "", " ".join(map(str, asset.technologies or [])), " ".join(ports),
+             " ".join(ids), " ".join(map(str, probe.get("flags") or []))]
+    return " ".join(parts).lower()
+
+
+def host_facets(assets, cves_by_host) -> dict:
+    """Counts for the chips / summary line; cheap enough to compute over every asset."""
+    cves_by_host = cves_by_host or {}
+    return {"all": len(assets), "live": sum(1 for a in assets if a.live), "cve": sum(1 for a in assets if cves_by_host.get(a.identifier)),
+            "previews": sum(1 for a in assets if (a.probe or {}).get("screenshot"))}
+
+
+def host_list(assets, cves_by_host, spec: dict) -> dict:
+    """Server-side filter + sort + search + page of the host navigator, so the browser only ever holds one page.
+
+    spec: sort, filters[], q, hide[], starred[], offset, limit. Triage (star / status) lives in the browser, so the
+    client sends the hostnames that matter for it instead of the server knowing about them."""
+    cves_by_host = cves_by_host or {}
+    starred, hide = set(spec.get("starred") or ()), set(spec.get("hide") or ())
+    filters = [f for f in spec.get("filters") or () if f in HOST_FILTERS]
+    terms = str(spec.get("q") or "").lower().split()
+    prio = {a.identifier: priority(a, cves_by_host.get(a.identifier, [])) for a in assets}
+    rows = []
+    for a in assets:
+        if a.identifier in hide:
+            continue
+        if not all(HOST_FILTERS[f](a, cves_by_host.get(a.identifier), starred) for f in filters):
+            continue
+        if terms:
+            blob = _search_blob(a, cves_by_host.get(a.identifier))
+            if not all(t in blob for t in terms):
+                continue
+        rows.append(a)
+    keys = {
+        "priority": lambda a: (a.identifier not in starred, -prio[a.identifier]["score"], a.identifier),
+        "name": lambda a: a.identifier,
+        "status": lambda a: (a.last_status_code or 999, a.identifier),
+        "ports": lambda a: (-len((a.probe or {}).get("ports") or []), a.identifier),
+        "cves": lambda a: (-len(cves_by_host.get(a.identifier) or []), a.identifier),
+        "newest": lambda a: (-(a.created_at.timestamp() if a.created_at else 0), a.identifier),
+    }
+    rows.sort(key=keys.get(spec.get("sort"), keys["priority"]))
+    offset = max(0, int(spec.get("offset") or 0))
+    limit = max(0, min(int(spec.get("limit") or HOST_PAGE), 200))
+    page = rows[offset:offset + limit]
+    return {"rows": page, "total": len(rows), "next": offset + len(page) if offset + len(page) < len(rows) else None,
+            "prio": {a.identifier: prio[a.identifier] for a in page}}
+
+
+def host_start(assets, cves_by_host, exclude) -> str | None:
+    """Hottest host that is not dead and not already triaged (the client sends the hosts it has touched)."""
+    skip = set(exclude or ())
+    best = [(priority(a, (cves_by_host or {}).get(a.identifier, [])), a) for a in assets if a.live is not False and a.identifier not in skip]
+    return max(best, key=lambda t: (t[0]["score"], t[1].identifier), default=(None, None))[1].identifier if best else None
+
+
+def hosts_version(program_id: int) -> str:
+    from .. import db
+    from ..models import Asset
+
+    n, last = db.session.query(db.func.count(Asset.id), db.func.max(Asset.updated_at)).filter(Asset.program_id == program_id).one()
+    return f"{n}:{last.isoformat() if last else ''}"
+
+
+def priority(asset, cves=()) -> dict:
+    """Explainable 0-100 hunt score: {score, tier 1-4, reasons}. Reasons are shown to the hunter, so every point has a label."""
+    probe = asset.probe or {}
+    pts, why = 0, []
+
+    def add(n, reason):
+        nonlocal pts
+        pts += n
+        why.append(reason)
+
+    flags = [str(f) for f in (probe.get("flags") or [])]
+    if any(f.startswith("takeover") for f in flags):
+        add(50, "takeover candidate")
+    for f in flags:
+        if f.startswith(("auth", "interesting", "exposed")):
+            add(12, f)
+    verified = [c for c in cves or () if isinstance(c, dict) and c.get("verified")]
+    unverified = len(cves or ()) - len(verified)
+    if verified:
+        add(min(60, 30 * len(verified)), f"{len(verified)} verified CVE{'s' if len(verified) != 1 else ''}")
+    if unverified > 0:
+        add(min(24, 12 * unverified), f"{unverified} CVE candidate{'s' if unverified != 1 else ''}")
+    ports = [p.get("port") for p in probe.get("ports") or [] if isinstance(p, dict)]
+    for port in ports:
+        if port in EXPOSED_PORTS:
+            add(20, f"exposed {EXPOSED_PORTS[port]} ({port})")
+    extra = [p for p in ports if p not in (80, 443) and p not in EXPOSED_PORTS]
+    if extra:
+        add(min(12, 3 * len(extra)), "extra ports: " + ", ".join(str(p) for p in extra[:4]))
+    label = (asset.identifier or "").lower().split(".")[0]
+    word = next((w for w in HUNT_NAMES if w in label), None)
+    if word:
+        add(12, f"interesting name: {word}")
+    status = asset.last_status_code or probe.get("status")
+    if status in (401, 403):
+        add(12, f"auth-gated ({status})")
+    elif isinstance(status, int) and status >= 500:
+        add(10, f"server error ({status})")
+    tech = " ".join(str(t) for t in (asset.technologies or [])).lower()
+    stack = next((t for t in RISKY_STACK if t in tech), None)
+    if stack:
+        add(8, f"risky stack: {stack}")
+    if asset.live:
+        add(10, "live")
+    elif asset.live is False:
+        add(-30, "not live")
+    else:
+        why.append("not probed yet")
+    score = max(0, min(100, pts))
+    return {"score": score, "tier": 1 if score >= 60 else 2 if score >= 35 else 3 if score >= 15 else 4, "reasons": why}
+
+
+HOST_FILTERS = {
+    "live": lambda a, cves, starred: a.live is True,
+    "cve": lambda a, cves, starred: bool(cves),
+    "flagged": lambda a, cves, starred: bool((a.probe or {}).get("flags")),
+    "auth": lambda a, cves, starred: a.last_status_code in (401, 403),
+    "ports": lambda a, cves, starred: bool(_odd_ports(a)),
+    "web": lambda a, cves, starred: a.kind in WEB_KINDS,
+    "unprobed": lambda a, cves, starred: a.live is None,
+    "starred": lambda a, cves, starred: a.identifier in starred,
+}
+
+
 def sort_by_promise(assets, cves_by_host: dict | None):
     return sorted(assets, key=lambda a: promise_key(a, (cves_by_host or {}).get(a.identifier, [])))
 
