@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "settings/_badge.html" import builtin_badge %}
+{% block title %}Skills · Settings{% endblock %}
+{% block content %}
+<div class="container" style="max-width:1000px">
+{% with count = skills|length ~ ' skills' %}{% include "settings/_nav.html" %}{% endwith %}
+<section class="st-intro">
+  <div><p class="st-eyebrow">Capability library</p><h2>opencode skills</h2>
+  <p>Skills discovered in <code>.opencode/skills</code>. State is stored as <code>permission.skill</code> in <code>opencode.json</code>: <b>Disabled</b> blocks the agent from loading it, <b>Ask first</b> prompts before each use.</p></div>
+</section>
+<div class="st-toolbar" data-inv="skills-list">
+  <label><span>Search</span><input type="search" data-inv-search placeholder="recon, ssrf, oauth…"></label>
+  <label><span>Status</span><select data-inv-filter="state"><option value="">All states</option>{% for v, l in states.items() %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></label>
+  <label><span>Origin</span><select data-inv-filter="builtin"><option value="">All</option><option value="yes">Built-in</option><option value="no">Third-party</option></select></label>
+  <label><span>Sort</span><select data-inv-sort><option value="name">Name A–Z</option><option value="state">Status</option></select></label>
+  <span class="st-inv-count" data-inv-count></span>
+</div>
+<div class="st-list" id="skills-list">
+{% for s in skills %}
+  <article class="st-item {{ 'off' if s.state == 'deny' }} {{ 'builtin' if s.builtin }}" data-search="{{ s.name }} {{ s.description }}" data-name="{{ s.name|lower }}" data-state="{{ s.state }}" data-builtin="{{ 'yes' if s.builtin else 'no' }}">
+    <div class="st-main">
+      <div class="st-head"><span class="st-mark">SK</span><div><h2>{{ s.name }}{% if s.builtin %}{{ builtin_badge("skill") }}{% endif %}</h2><div class="st-meta">{{ 'linked' if s.linked else 'project' }} skill</div></div></div>
+      <p class="st-desc">{{ s.description }}</p>
+    </div>
+    <form class="st-control" method="post" action="{{ url_for('settings.set_skill_state', name=s.name) }}">
+      <label><span>Invocation</span><select name="state" {% if s.builtin %}onchange="if(this.value==='allow'||confirm('{{ s.name }} is a built-in bb-huge skill that agents are told to load. Change it anyway?'))this.form.submit();else this.value='{{ s.state }}'"{% else %}onchange="this.form.submit()"{% endif %}>
+        {% for v, l in states.items() %}<option value="{{ v }}" {{ 'selected' if s.state == v }}>{{ l }}</option>{% endfor %}
+      </select></label>
+      <span class="st-chip {{ {'allow':'on','ask':'warn','deny':'off'}.get(s.state, '') }}">{{ s.state }}</span>
+    </form>
+  </article>
+{% else %}<p class="st-empty">No skills found in .opencode/skills.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/settings-inventory.js') }}"></script>{% endblock %}

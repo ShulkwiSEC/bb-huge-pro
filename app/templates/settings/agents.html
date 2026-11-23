@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "settings/_badge.html" import builtin_badge %}
+{% block title %}Agents · Settings{% endblock %}
+{% block content %}
+<div class="container" style="max-width:1000px">
+{% with count = agents|length ~ ' agents' %}{% include "settings/_nav.html" %}{% endwith %}
+<section class="st-intro">
+  <div><p class="st-eyebrow">Delegation roster</p><h2>opencode agents</h2>
+  <p>Agents defined in <code>.opencode/oh-my-opencode-slim.json</code>. <b>Built-in</b> agents are the official roster in <code>coordinators.json</code>; the rest are helpers. Read-only here.</p></div>
+</section>
+<div class="st-toolbar" data-inv="agents-list">
+  <label><span>Search</span><input type="search" data-inv-search placeholder="recon, xss, report…"></label>
+  <label><span>Origin</span><select data-inv-filter="builtin"><option value="">All</option><option value="yes">Built-in</option><option value="no">Helper</option></select></label>
+  <label><span>Sort</span><select data-inv-sort><option value="name">Name A–Z</option><option value="builtin">Origin</option></select></label>
+  <span class="st-inv-count" data-inv-count></span>
+</div>
+<div class="st-list" id="agents-list">
+{% for a in agents %}
+  <article class="st-item {{ 'builtin' if a.builtin }}" data-search="{{ a.name }} {{ a.description }}" data-name="{{ a.name|lower }}" data-builtin="{{ 'yes' if a.builtin else 'no' }}">
+    <div class="st-main">
+      <div class="st-head"><span class="st-mark">AG</span><div><h2>{{ a.name }}{% if a.builtin %}{{ builtin_badge("agent") }}{% endif %}</h2><div class="st-meta">{{ 'coordinator' if a.builtin else 'helper' }} · {{ a.model }}</div></div></div>
+      <p class="st-desc">{{ a.description }}</p>
+    </div>
+  </article>
+{% else %}<p class="st-empty">No agents configured.</p>{% endfor %}
+</div>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{{ url_for('static', filename='js/settings-inventory.js') }}"></script>{% endblock %}

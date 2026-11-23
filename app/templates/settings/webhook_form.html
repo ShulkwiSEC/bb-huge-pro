@@ -2,12 +2,9 @@
 {% block title %}Edit Webhook{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width:660px">
-  <div class="page-header">
-    <a href="{{ url_for('settings.index') }}" class="text-muted" style="font-size:13px;text-decoration:none">← Settings</a>
-    <div class="page-title" style="margin-top:6px">Edit Webhook — {{ webhook.name }}</div>
-  </div>
-  <div class="card">
+<div class="container" style="max-width:1000px">
+{% with count = "edit webhook" %}{% include "settings/_nav.html" %}{% endwith %}
+  <div class="st-form" style="max-width:660px">
     <form method="POST">
       <div class="form-group">
         <label for="name">Label</label>
