@@ -374,6 +374,11 @@ def pull_portal(program: Program, state_path: Path) -> dict:
         ),
     )
     hashes["scope"] = _sha256_file(scope_path)
+    try:  # derived index: a graph failure must never break portal sync
+        from app.services.recon_graph import rebuild_graph
+        rebuild_graph(program)
+    except Exception:
+        current_app.logger.exception("recon graph rebuild failed for program %s", program.id)
     revision = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
     def advance(current):

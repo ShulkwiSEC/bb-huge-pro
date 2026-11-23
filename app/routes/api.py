@@ -4091,6 +4091,25 @@ def _parse_ts(ts_str):
         return None
 
 
+@api_bp.get("/programs/<int:pid>/graph")
+@api_key_required
+def query_recon_graph(pid):
+    """Traverse the recon graph: ?ref=&depth=&direction=out|in|both|lineage&relation=&kind=&format=text"""
+    from ..services.recon_graph import query_graph
+    _require_program(pid)
+    a = request.args
+    result = query_graph(pid, a.get("ref"), int(a.get("depth", 1)), a.get("direction", "out"),
+                         a.get("relation"), a.get("kind"), int(a.get("limit", 200)))
+    return (result["text"], 200, {"Content-Type": "text/plain"}) if a.get("format") == "text" and "error" not in result else jsonify(result)
+
+
+@api_bp.post("/programs/<int:pid>/graph/rebuild")
+@api_key_required
+def rebuild_recon_graph(pid):
+    from ..services.recon_graph import rebuild_graph
+    return jsonify(rebuild_graph(_require_program(pid)))
+
+
 @api_bp.get("/programs/<int:pid>/target-entities")
 @api_key_required
 def list_target_entities(pid):
