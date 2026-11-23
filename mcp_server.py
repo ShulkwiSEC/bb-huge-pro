@@ -1984,6 +1984,23 @@ TOOLS = [
         },
     },
     {
+        "name": "bb_graph_query",
+        "description": "Traverse the program's linked recon graph (host/ip/port/tech/endpoint/js_bundle/secret/cve/observation/hypothesis/finding nodes, edges point away from the program root). Give `ref` (e.g. 'host:api.example.com', or a unique substring) with direction out|in|both for neighbours, or 'lineage' for the path back to the root. Omit `ref` and pass `kind` to list nodes. Set rebuild=true to regenerate the graph from workspace files + portal first. Prefer this over grepping recon/*.jsonl to correlate entities.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "ref": {"type": "string"},
+                "direction": {"type": "string", "enum": ["out", "in", "both", "lineage"]},
+                "depth": {"type": "integer"},
+                "relation": {"type": "string"},
+                "kind": {"type": "string"},
+                "rebuild": {"type": "boolean"},
+            },
+        },
+    },
+    {
         "name": "bb_recon_cve_lookup",
         "description": "On-demand NVD CVE lookup for a fingerprinted technology + version (or an existing recon entry). A manual tool for the agent to run per hit, not an automatic scanner.",
         "inputSchema": {
@@ -2663,6 +2680,13 @@ def dispatch(name: str, args: dict) -> Any:
 
     elif name == "bb_get_recon_summary":
         return api_get(f"/programs/{args['program_id']}/recon/summary")
+
+    elif name == "bb_graph_query":
+        pid = args.pop("program_id")
+        if args.pop("rebuild", False):
+            api_post(f"/programs/{pid}/graph/rebuild", {})
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph{'?' + qs if qs else ''}")
 
     elif name == "bb_recon_cve_lookup":
         pid = args.pop("program_id")
