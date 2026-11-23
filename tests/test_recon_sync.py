@@ -131,8 +131,8 @@ class ReconPipelineSyncTest(unittest.TestCase):
         page = self.client.get(f"/programs/{pid}#pipeline")
         self.assertEqual(page.status_code, 200)
         self.assertIn(b'id="pipeline-panel"', page.data)
-        self.assertIn(b'id="assets-tab-btn">Assets', page.data)
-        self.assertIn(b'id="domains-tab-btn">Domains', page.data)
+        self.assertIn(b'id="target-host-list"', page.data)  # the Target tab's host navigator
+        self.assertIn(b'id="tab-domains"', page.data)       # Domains & Recon panel (opened from the asset tab row)
         self.assertNotIn(b'In-scope target', page.data)
         self.assertIn(b'id="tab-domains"', page.data)
         self.assertIn(b'id="tab-assets"', page.data)

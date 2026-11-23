@@ -285,21 +285,20 @@ class WebSurfaceTest(SchedulerTest):
             resumed = load_state(path)
             self.assertEqual((resumed["status"], resumed["pause_requested"]), ("pending", False))  # continued, not silently re-paused
 
-    def test_every_web_kind_gets_the_same_screenshot_table_and_other_kinds_get_notes(self):
+    def test_every_asset_kind_is_listed_as_a_host_card(self):
         from app.models import Asset
         program = self._program("Kinds")
+        kinds = (("subdomain", "a.example.test", True), ("domain", "example.test", None), ("api_host", "api.example.test", False), ("mobile_app", "com.example.app", None))
         with self.app.app_context():
-            for kind, name, live in (("subdomain", "a.example.test", True), ("domain", "example.test", None), ("api_host", "api.example.test", False), ("mobile_app", "com.example.app", None)):
-                db.session.add(Asset(program_id=program["id"], kind=kind, identifier=name, live=live, notes="Android app" if kind == "mobile_app" else ""))
+            for kind, name, live in kinds:
+                db.session.add(Asset(program_id=program["id"], kind=kind, identifier=name, live=live))
             db.session.commit()
         self._login()
         html = self.client.get(f"/programs/{program['id']}?fragment=program-surface").get_data(as_text=True)
-        self.assertEqual(html.count("Sort by Preview"), 3)  # subdomain, domain, api host share one table design
-        self.assertEqual(html.count("Sort by Notes"), 1)    # the mobile app
-        for placeholder in ("not probed", "offline"):
-            self.assertIn(placeholder, html)
-        self.assertIn("with screenshot", html)
-        self.assertLess(html.index("Subdomain"), html.index("Api Host"))  # fixed, meaningful order
+        self.assertEqual(html.count('class="target-host-card'), 4)
+        for label in ("subdomain", "domain", "api host", "mobile app", "Not probed", "Offline / unreachable"):
+            self.assertIn(label, html)
+        self.assertLess(html.index("a.example.test"), html.index("com.example.app"))  # live host outranks the unprobed app
 
     def test_table_renders_preview_status_flags_cves_and_the_route_serves_only_pipeline_pngs(self):
         from app.models import Asset
@@ -320,8 +319,11 @@ class WebSurfaceTest(SchedulerTest):
         self._login()
         base = f"/programs/{program['id']}"
         html = self.client.get(f"{base}?fragment=program-surface").get_data(as_text=True)
-        for needle in (f"{base}/screenshots/{rel}", "live · 200", "takeover-candidate:heroku", "no DNS", "shot-empty", "CVE-2021-23017 ✓"):
+        for needle in ("Live · 200", "takeover-candidate:heroku", "Offline / unreachable", "dead.example.test", "1 CVE"):  # host cards
             self.assertIn(needle, html)
+        profile = self.client.get(f"{base}?asset=a.example.test", headers={"X-BB-Fragment": "asset"}).get_json()["html"]
+        for needle in ("CVE-2021-23017 ✓", "takeover candidate", "P1"):  # host profile: CVE list + why it ranks
+            self.assertIn(needle, profile)
         self.assertEqual(self.client.get(f"{base}/screenshots/{rel}").status_code, 200)
         for bad in ("pipelines/run1/other/x.png", "pipelines/run1/httpx/screenshot/a/x.txt", "../../etc/passwd.png", "pipelines/run1/httpx/screenshot/../../../x.png"):
             self.assertEqual(self.client.get(f"{base}/screenshots/{bad}").status_code, 404, bad)

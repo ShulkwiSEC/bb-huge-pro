@@ -1,5 +1,18 @@
     <div id="tab-findings" data-bb-fragment="program-findings" data-bb-poll="20000" data-bb-visible class="tab-panel">
       {% if findings %}
+      {% set crit_count = findings|selectattr('severity', 'equalto', 'critical')|list|length %}
+      {% set high_count = findings|selectattr('severity', 'equalto', 'high')|list|length %}
+      {% set med_count = findings|selectattr('severity', 'equalto', 'medium')|list|length %}
+      {% set low_count = findings|selectattr('severity', 'equalto', 'low')|list|length %}
+      {% set info_count = findings|selectattr('severity', 'in', ['informational', 'info'])|list|length %}
+      <div class="findings-summary-strip">
+        <div class="fstat-card fstat-total"><span class="fstat-val">{{ findings|length }}</span><span class="fstat-label">Total</span></div>
+        <div class="fstat-card fstat-critical"><span class="fstat-val">{{ crit_count }}</span><span class="fstat-label">Critical</span></div>
+        <div class="fstat-card fstat-high"><span class="fstat-val">{{ high_count }}</span><span class="fstat-label">High</span></div>
+        <div class="fstat-card fstat-medium"><span class="fstat-val">{{ med_count }}</span><span class="fstat-label">Medium</span></div>
+        <div class="fstat-card fstat-low"><span class="fstat-val">{{ low_count }}</span><span class="fstat-label">Low</span></div>
+        <div class="fstat-card fstat-info"><span class="fstat-val">{{ info_count }}</span><span class="fstat-label">Info</span></div>
+      </div>
       <div style="overflow-x:auto">
         <table>
           <thead>

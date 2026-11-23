@@ -3,44 +3,93 @@
    sortable/filterable history table underneath. Two ways to reach the same detail: tree or table. #}
 {% set d = detail.dossier or {} %}
 <div class="surface-group">
-  <div class="asset-hero">
-    <span class="asset-hero-host">{{ detail.host or 'No asset selected' }}</span>
-    {% if d.live is sameas true %}
-      <span class="asset-hero-pill is-live"><span class="dot"></span>Live{% if d.status %} · {{ d.status }}{% endif %}</span>
-    {% elif d.live is sameas false %}
-      <span class="asset-hero-pill is-down"><span class="dot"></span>{{ 'No DNS' if d.resolved is sameas false else 'No HTTP' }}</span>
+  {% set live_cls = 'is-live' if d.live is sameas true else ('is-down' if d.live is sameas false else 'is-unknown') %}
+  <header class="pf">
+    {% set shot_url = url_for('programs.asset_screenshot', pid=program.id, rel=d.screenshot) if d.screenshot else None %}
+    {% if shot_url %}
+      <a class="pf-banner" href="{{ shot_url }}" target="_blank" rel="noopener" aria-label="Open full screenshot of {{ detail.host }}">
+        <img loading="lazy" decoding="async" alt="Screenshot of {{ detail.host }}" src="{{ shot_url }}">
+      </a>
     {% else %}
-      <span class="asset-hero-pill is-unknown"><span class="dot"></span>Not probed</span>
+      <div class="pf-banner pf-banner-blank" style="--hue:{{ 170 + ((detail.host or '')|length * 37) % 90 }}" aria-hidden="true"></div>
     {% endif %}
-    {% if d.ports %}<span class="probe-chip">{{ d.ports|length }} ports</span>{% endif %}
-    {% if d.cves %}<span class="probe-chip probe-chip-danger">{{ d.cves|length }} CVEs</span>{% endif %}
-    {% if detail.rows %}<span class="probe-chip">{{ detail.rows|length }} captured</span>{% endif %}
-  </div>
-  <div class="asset-caveat">Dir brute force caps 10 hosts and parameter mining 15 per run: a missing entry here is not proof the host is clean.</div>
+    <div class="pf-head">
+      <div class="pf-avatar {{ live_cls }}" aria-hidden="true">{{ (detail.host or '?')[0]|upper }}</div>
+      <div class="pf-id">
+        <div class="asset-hero">
+          <span class="asset-hero-host">{{ detail.host or 'No asset selected' }}</span>
+          {% if d.live is sameas true %}
+            <span class="asset-hero-pill is-live"><span class="dot"></span>Live{% if d.status %} · {{ d.status }}{% endif %}</span>
+          {% elif d.live is sameas false %}
+            <span class="asset-hero-pill is-down"><span class="dot"></span>{{ 'No DNS' if d.resolved is sameas false else 'No HTTP' }}</span>
+          {% else %}
+            <span class="asset-hero-pill is-unknown"><span class="dot"></span>Not probed</span>
+          {% endif %}
+          {% if asset %}
+            <span class="pf-actions">
+              {% if asset.kind in ('subdomain', 'domain', 'api_host') %}<a class="pf-act" href="https://{{ detail.host }}" target="_blank" rel="noopener noreferrer" title="Open https://{{ detail.host }} in a new tab">Open ↗</a>{% endif %}
+              <button type="button" class="pf-act" data-copy="{{ detail.host }}" onclick="copySecret(this)" title="Copy host">Copy</button>
+            </span>
+          {% endif %}
+        </div>
+        {% if d.title %}<p class="pf-title" dir="auto" title="{{ d.title }}">{{ d.title }}</p>{% endif %}
+        <div class="pf-chips">
+          {% if prio %}<span class="pf-prio tier-{{ prio.tier }}" title="Hunt priority {{ prio.score }}/100">P{{ prio.tier }} · {{ prio.score }}</span>
+            {% for r in prio.reasons if r not in ('live', 'not probed yet') %}<span class="probe-chip">{{ r }}</span>{% endfor %}{% endif %}
+          {% if detail.rows %}<span class="probe-chip">{{ detail.rows|length }} captured</span>{% endif %}
+          {% if asset %}<span class="probe-chip">{{ asset.kind.replace('_', ' ') }} #{{ asset.id }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </header>
 
   <div class="asset-tabs" role="tablist" aria-label="Asset detail">
     <button type="button" class="asset-tab is-active" data-asset-tab="overview">Overview</button>
     <button type="button" class="asset-tab" data-asset-tab="activity">Activity <b>{{ detail.rows|length }}</b></button>
+    <span class="asset-tabs-sep" aria-hidden="true"></span>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="endpoints">Endpoints <b></b></button>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="technologies">Technologies <b></b></button>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="domains">Domains &amp; Recon <b></b></button>
   </div>
 
   <div class="asset-panel" data-asset-panel="overview">
-    <div class="asset-fields">
-      {% if d.title %}<div class="asset-field"><label>Title</label><div class="truncate-value" title="{{ d.title }}">{{ d.title }}</div></div>{% endif %}
-      {% if d.server %}<div class="asset-field"><label>Server</label><div>{{ d.server }}</div></div>{% endif %}
-      {% if d.tech %}<div class="asset-field"><label>Technologies</label><div>{% for t in d.tech %}<span class="probe-chip">{{ t }}</span>{% endfor %}</div></div>{% endif %}
-      {% if d.ips %}<div class="asset-field"><label>IP</label><div class="mono-tiny">{{ d.ips|join(', ') }}</div></div>{% endif %}
-      {% if d.cdn %}<div class="asset-field"><label>CDN</label><div>{{ d.cdn }}</div></div>{% endif %}
-      {% if d.ports %}<div class="asset-field accent-warn"><label>Open ports</label><div>{% for p in d.ports %}<span class="probe-chip">{{ p.port }}{% if p.web %} · web{% endif %}</span>{% endfor %}</div></div>{% endif %}
-      {% if d.cves %}<div class="asset-field accent-danger"><label>CVEs</label><div>{% for c in d.cves %}<a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener" title="{{ c.product }} {{ c.version }} · CVSS {{ c.score }}{% if c.cwe %} · {{ c.cwe }}{% endif %}">{{ c.cve }}{{ ' ✓' if c.verified }}</a>{% if c.poc_url %}<a class="probe-chip" href="{{ c.poc_url }}" target="_blank" rel="noopener" title="Known PoC: fankh/vulnerability-poc">PoC</a>{% endif %}{% endfor %}</div></div>{% endif %}
-      {% if d.flags %}<div class="asset-field accent-warn"><label>Flags</label><div>{% for f in d.flags %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% endfor %}</div></div>{% endif %}
-      {% if d.checked_at %}<div class="asset-field accent-live"><label>Last checked</label><div class="mono-tiny">{{ d.checked_at }}</div></div>{% endif %}
-      {% if asset %}<div class="asset-field"><label>Asset</label><div class="mono-tiny">#{{ asset.id }} · {{ asset.kind }}</div></div>{% endif %}
+    {% set web_ports = (d.ports or [])|selectattr('web')|list %}
+    {% set verified = (d.cves or [])|selectattr('verified')|list %}
+    <div class="ov">
+      <div class="ov-vitals">
+        <div class="ov-vital{{ ' is-warn' if d.ports }}"><b>{{ (d.ports or [])|length }}</b><span>open ports{% if web_ports %} · {{ web_ports|length }} web{% endif %}</span></div>
+        <div class="ov-vital{{ ' is-danger' if d.cves }}"><b>{{ (d.cves or [])|length }}</b><span>CVEs{% if verified %} · {{ verified|length }} verified{% endif %}</span></div>
+        <div class="ov-vital"><b>{{ (d.tech or [])|length }}</b><span>technologies</span></div>
+        <div class="ov-vital"><b>{{ detail.rows|length }}</b><span>captured requests</span></div>
+      </div>
+
+      <div class="ov-cols">
+        <section class="ov-col">
+          <h4>Exposure</h4>
+          {% if d.flags %}<div class="ov-line">{% for f in d.flags %}<span class="probe-chip {{ 'probe-chip-danger' if f.startswith('takeover') else 'probe-chip-warn' }}">{{ f }}</span>{% endfor %}</div>{% endif %}
+          {% if d.ports %}<div class="port-row">{% for p in d.ports %}<span class="port{{ ' is-web' if p.web }}"{% if p.web %} title="Serves HTTP"{% endif %}>{{ p.port }}</span>{% endfor %}</div>{% endif %}
+          {% for c in d.cves or [] %}
+            <div class="ov-cve">
+              <a class="probe-chip {{ 'probe-chip-danger' if c.verified else 'probe-chip-warn' }}" href="{{ c.nvd_url }}" target="_blank" rel="noopener">{{ c.cve }}{{ ' ✓' if c.verified }}</a>
+              <span>{{ c.product }} {{ c.version }}{% if c.score %} · CVSS {{ c.score }}{% endif %}{% if c.cwe %} · {{ c.cwe }}{% endif %}</span>
+              {% if c.poc_url %}<a class="probe-chip" href="{{ c.poc_url }}" target="_blank" rel="noopener" title="Known PoC: fankh/vulnerability-poc">PoC</a>{% endif %}
+            </div>
+          {% endfor %}
+          {% if not (d.flags or d.ports or d.cves) %}<p class="ov-none">{{ 'Nothing exposed in the last probe.' if d.checked_at else 'Not probed yet. Run the pipeline to fill this in.' }}</p>{% endif %}
+        </section>
+
+        <section class="ov-col">
+          <h4>Identity</h4>
+          <dl class="ov-dl">
+            {% if d.server %}<dt>Server</dt><dd>{{ d.server }}</dd>{% endif %}
+            {% if d.ips %}<dt>IP</dt><dd class="mono-tiny">{{ d.ips|join(', ') }}</dd>{% endif %}
+            {% if d.cdn %}<dt>CDN</dt><dd>{{ d.cdn }}</dd>{% endif %}
+            {% if d.tech %}<dt>Stack</dt><dd>{% for t in d.tech %}<span class="probe-chip">{{ t }}</span>{% endfor %}</dd>{% endif %}
+            {% if d.checked_at %}<dt>Checked</dt><dd class="mono-tiny" title="{{ d.checked_at }}">{{ (d.checked_at|string)[:16]|replace('T', ' ') }} UTC</dd>{% endif %}
+          </dl>
+        </section>
+      </div>
     </div>
-    {% if d.screenshot %}
-      <a class="shot" style="width:220px" href="{{ url_for('programs.asset_screenshot', pid=program.id, rel=d.screenshot) }}" target="_blank" rel="noopener">
-        <img loading="lazy" decoding="async" alt="Screenshot of {{ detail.host }}" src="{{ url_for('programs.asset_screenshot', pid=program.id, rel=d.screenshot) }}">
-      </a>
-    {% endif %}
   </div>
 
   <div class="asset-panel" data-asset-panel="activity" hidden>
@@ -120,4 +169,5 @@
       <div class="muted-box">No committed stage rows or tracked endpoints mention this host in the newest runs. Re-run its stages or check the run logs.</div>
     {% endif %}
   </div>
+  <div class="asset-caveat">Dir brute force caps 10 hosts and parameter mining 15 per run: a missing entry here is not proof the host is clean.</div>
 </div>

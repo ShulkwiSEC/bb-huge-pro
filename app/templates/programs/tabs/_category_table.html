@@ -4,7 +4,7 @@
    row_macro: a macro (defined by the caller) taking one entry and rendering a <tr>.
    Rendered rows are enhanced client-side by static/js/data-table.js (search,
    click-to-sort headers, pagination) — see the `data-table` wrapper below. #}
-{% macro category_table(columns, entries, row_macro, empty_text='No records yet.') %}
+{% macro category_table(columns, entries, row_macro, empty_text='No records yet.', cap=500) %}
   {% if entries %}
     <div class="data-table" data-table>
       <div class="data-table-controls">
@@ -15,10 +15,11 @@
         <table class="recon-table">
           <thead><tr>{% for c in columns %}<th data-sort="{{ loop.index0 }}" tabindex="0" role="button" aria-label="Sort by {{ c }}">{{ c }}</th>{% endfor %}</tr></thead>
           <tbody>
-            {% for entry in entries %}{{ row_macro(entry) }}{% endfor %}
+            {% for entry in entries[:cap] %}{{ row_macro(entry) }}{% endfor %}
           </tbody>
         </table>
       </div>
+      {% if entries|length > cap %}<p class="data-table-cap">Showing the first {{ cap }} of {{ entries|length }} rows. Narrow it down on the server: the full list is in the program workspace export.</p>{% endif %}
       <div class="data-table-pager">
         <button type="button" class="btn btn-ghost btn-sm data-table-prev" aria-label="Previous page">‹ Prev</button>
         <span class="data-table-pageinfo"></span>
