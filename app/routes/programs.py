@@ -865,7 +865,12 @@ def _control_pipeline_tool(program, tool, action):
         changed = []
         for job in jobs:
             path = _ui_pipeline_path(program, job.run_id)
-            state = load_state(path)
+            try:
+                state = load_state(path)
+            except RuntimeError:  # state file pruned/corrupt: nothing can be running; don't let it block the rest
+                if action in {"stop", "kill"}:
+                    job.status, job.error = "killed", "Scan state file missing; job closed"
+                continue
             if state.get("selected_tool") != tool or state["status"] not in ACTIVE_RUN_STATES:
                 continue
             if action == "resume" and state["status"] not in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"}:
