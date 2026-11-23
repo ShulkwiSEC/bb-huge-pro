@@ -1,4 +1,4 @@
-<div id="tab-logs" data-bb-fragment="program-logs" data-bb-poll="{{ 4000 if pipeline_running else 20000 }}" data-bb-visible class="tab-panel">
+<div id="tab-logs" data-bb-fragment="program-logs" data-bb-poll="{{ 4000 if pipeline_running else 20000 }}" data-bb-visible class="tab-panel active">
   <div class="log-actions">
     <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">Restart scripts</button>
     {% if active_pipeline_state %}

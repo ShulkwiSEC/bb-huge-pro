@@ -1426,11 +1426,11 @@ def delete_artifact(artifact_id):
 
 def _hosts_context(program, assets, cves_by_host):
     """First page of the host navigator plus facet counts: what the Target tab renders inline."""
-    from ..services.asset_detail import host_facets, host_list, hosts_version
+    from ..services.asset_detail import HOST_PAGE, host_facets, host_list, hosts_version
 
     page = host_list(assets, cves_by_host, {"sort": "priority"})
     return {"facets": host_facets(assets, cves_by_host), "host_rows": page["rows"], "prio_by_host": page["prio"],
-            "host_total": page["total"], "host_next": page["next"], "hosts_version": hosts_version(program.id)}
+            "host_total": page["total"], "host_size": HOST_PAGE, "hosts_version": hosts_version(program.id)}
 
 
 @programs_bp.post("/programs/<int:pid>/hosts")
