@@ -54,6 +54,7 @@ class ReconGraphTests(unittest.TestCase):
     def test_every_node_reaches_root_and_secrets_are_not_stored(self):
         self._write("discovery/subdomains.jsonl", json.dumps({"value": "acme.example"}) + "\n" + json.dumps({"value": "api.acme.example"}) + "\n")
         self._write("liveness/live_hosts.jsonl", json.dumps({"identifier": "api.acme.example", "ips": ["1.2.3.4"], "cname": ["x.cdn.net"], "tech": ["Nginx"], "live": True}) + "\n")
+        self._write("exposure/takeover_candidates_1.jsonl", json.dumps({"hostname": "api.acme.example", "cname_target": "x.gone.net", "dangling": True, "rank": 1}) + "\n")
         self._write("ports/ports.txt", "api.acme.example:8443\n")
         self._write("vulns/cves.txt", "api.acme.example CVE-2021-23017 nginx\n")
         self._write("js_miner/secrets.jsonl", json.dumps({"kind": "hardcoded_token", "value": "SUPERSECRETVALUE", "source_file": "bundles/app.js"}) + "\n")
@@ -77,13 +78,24 @@ class ReconGraphTests(unittest.TestCase):
         self.assertEqual(len(everything["nodes"]), counts["nodes"])  # no orphan: all reachable from root
         host = query_graph(self.program.id, "api.acme.example", depth=1)["text"]
         for expected in ("-resolves_to-> ip:1.2.3.4", "-cname_to-> host:x.cdn.net", "-exposes-> port:api.acme.example:8443",
-                         "-affected_by-> cve:CVE-2021-23017", "-has_observation-> observation:"):
+                         "-affected_by-> cve:CVE-2021-23017", "-takeover_candidate-> takeover:api.acme.example", "-has_observation-> observation:"):
             self.assertIn(expected, host)
         lineage = query_graph(self.program.id, "finding:" + str(Finding.query.first().id), direction="lineage")["text"].splitlines()
         self.assertTrue(lineage[0].startswith("program:acme"), lineage)
         self.assertIn("-confirmed_by-> finding:", lineage[-1])
         self.assertNotIn("SUPERSECRETVALUE", (self.recon / "GRAPH.generated.jsonl").read_text())
         self.assertTrue((self.recon / "GRAPH.generated.md").is_file())
+
+    def test_http_routes(self):
+        self._write("liveness/live_hosts.jsonl", json.dumps({"identifier": "a.acme.example", "ips": ["9.9.9.9"], "live": True}) + "\n")
+        client = self.app.test_client()
+        h = {"X-Dev-Key": "test"}
+        pid = self.program.id
+        self.assertEqual(client.post(f"/api/v1/programs/{pid}/graph/rebuild", headers=h).status_code, 200)
+        r = client.get(f"/api/v1/programs/{pid}/graph?ref=a.acme.example&format=text", headers=h)
+        self.assertIn("-resolves_to-> ip:9.9.9.9", r.get_data(as_text=True))
+        listing = client.get(f"/api/v1/programs/{pid}/graph?kind=host", headers=h).get_json()
+        self.assertEqual(listing["nodes"][0]["canonical_key"], "a.acme.example")
 
 
 if __name__ == "__main__":

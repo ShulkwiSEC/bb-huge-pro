@@ -97,7 +97,7 @@ class _Graph:
             score = (3 * bool(m.get("live")) + 3 * ("interesting-name" in str(m.get("flags")))
                      + (3 if max(cves, default=0) >= 9 else 2 if max(cves, default=0) >= 7 else 0) + min(len(ports), 3)
                      + 2 * bool(re.search(r"(^|[.-])(staging|stage|dev|test|qa|uat|admin|internal|api|sso|auth|vpn|jenkins|git)([.-]|$)", n["key"]))
-                     + 2 * any(r == "has_observation" for r, _ in out) + 4 * any(r in ("targeted_by", "confirmed_by") for r, _ in out)
+                     + 2 * any(r == "has_observation" for r, _ in out) + 4 * any(r in ("targeted_by", "confirmed_by") for r, _ in out) + 4 * any(r == "takeover_candidate" for r, _ in out)
                      + 2 * (m.get("status") in (401, 403)) - 3 * (m.get("live") is False))
             n["metadata"] = {"tier": "hot" if score >= 8 else "warm" if score >= 4 else "cold", "tier_score": score, **m}
 
@@ -166,6 +166,12 @@ def _ingest_files(g: _Graph, recon: Path):
             if CVE_RE.fullmatch(cid):
                 m = {} if isinstance(cve, str) else {k: cve.get(k) for k in ("severity", "score", "product", "version", "cwe", "verified", "poc_url", "nvd_url")}
                 g.edge(hr, "affected_by", g.node(_ref("cve", cid), "cve", cid, cid, "inferred", "dossier", **m), "inferred")
+    for path in sorted((recon / "exposure").glob("takeover_candidates*.jsonl")):
+        for row in _jsonl(path):
+            if h := norm_host(row.get("hostname")):
+                t = g.node(_ref("takeover", h), "takeover", h, f"takeover candidate: {h} -> {row.get('cname_target')}", "inferred", f"exposure/{path.name}",
+                           target_service=row.get("target_service"), dangling=row.get("dangling"), claimability=str(row.get("claimability"))[:80], rank=row.get("rank"))
+                g.edge(g.host(h, "exposure"), "takeover_candidate", t, "inferred", f"exposure/{path.name}")
     # flat text outputs
     for line in _lines(recon / "dns/resolved.txt"):
         host, _, ips = line.partition(" ")
@@ -411,7 +417,10 @@ def resolve(nodes: dict, ref: str) -> str | None:
         return ref
     hits = [r for r in nodes if ref.lower() in r.lower()]
     exact = [r for r in hits if r.split(":", 1)[-1].lower() == ref.lower()]
-    return (exact or hits)[0] if len(exact or hits) == 1 else None
+    pool = exact or hits
+    if len(pool) > 1 and f"host:{ref.lower()}" in pool:  # a bare hostname means the host, not its takeover/port nodes
+        return f"host:{ref.lower()}"
+    return pool[0] if len(pool) == 1 else None
 
 
 def query_graph(program_id: int, ref: str | None = None, depth: int = 1, direction: str = "out",
