@@ -4107,7 +4107,7 @@ def query_recon_graph(pid):
 @api_key_required
 def rebuild_recon_graph(pid):
     from ..services.recon_graph import rebuild_graph
-    return jsonify(rebuild_graph(_require_program(pid)))
+    return jsonify(rebuild_graph(Program.query.get_or_404(pid)))
 
 
 @api_bp.get("/programs/<int:pid>/target-entities")
