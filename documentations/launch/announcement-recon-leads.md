@@ -36,7 +36,7 @@ all you need to publish. No program names.)*
 
 **Then something to do in two minutes:**
 
-> Open the [talk](https://shulkwisec.github.io/bb-huge-pro/), go to slide 10 and press 1 to 4: it shows which of the 24 stages
+> Open the [talk](https://shulkwisec.github.io/bb-huge-pro/), go to the "The gate in action" slide and press 1 to 4: it shows which of the 24 stages
 > run under four example policies, from the real parser. And here are [ten checks](scope-safe-checklist.md) for any agent
 > setup, ours or not.
 

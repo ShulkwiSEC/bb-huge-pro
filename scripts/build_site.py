@@ -159,6 +159,22 @@ def check_publishable(label: str, text: str, words: set[str]) -> None:
             raise SystemExit(f"refusing to publish {label}: it contains the blocked word {word!r} (see site/blocklist.txt)")
 
 
+def repo_counts() -> dict[str, int]:
+    """Counts quoted on the slides, read from the repository so they cannot drift."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import harness_eval
+
+    tools = set(re.findall(r'"name":\s*"(bb_\w+)"', (ROOT / "mcp_server.py").read_text(encoding="utf-8")))
+    return {
+        "N_AGENTS": len(json.loads((ROOT / ".opencode/coordinators.json").read_text(encoding="utf-8"))["coordinators"]),
+        "N_SKILLS": len(list((ROOT / ".opencode/skills").glob("*/SKILL.md"))),
+        "N_RULES": len(list((ROOT / ".opencode/rules").glob("*.md"))),
+        "N_MCP_TOOLS": len(tools),
+        "N_HARNESS_CASES": len(harness_eval.CASES),
+        "N_REPORT_STYLES": len(list((ROOT / ".opencode/references").glob("report-style-*"))),
+    }
+
+
 def fill(template: str, values: dict[str, str]) -> str:
     for key, value in values.items():
         template = template.replace("{{" + key + "}}", str(value))
@@ -185,6 +201,7 @@ def build(out: Path, use_local_slugs: bool = True) -> Path:
         "POS_SEEDED": controls["positive_control"]["seeded"], "POS_FOUND": controls["positive_control"]["found"],
         "TESTS_TOTAL": tests["total"], "POLICY_TESTS": tests["policy_parser"],
         "N_STAGES": len(rows), "N_GATED": sum(1 for r in rows if r["kind"] == "gated"),
+        **repo_counts(),
         "DATA_JSON": json.dumps({"eval": data, "gate": gate_demo(), "reading": reading_examples(), "stages": rows}, ensure_ascii=False).replace("</", "<\\/"),
     }
     html = fill((SITE / "slides.html").read_text(encoding="utf-8"), values)

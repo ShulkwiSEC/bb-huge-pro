@@ -28,4 +28,4 @@ Most people do, the first time. Start with 1, 2 and 3. They remove the failures 
 
 ## Where this comes from
 
-bb-huge enforces these checks in code: [`scripts/tool_policy.py`](../../scripts/tool_policy.py) for 1, 2, 4 and 5, the scope guard in [`app/pipelines/checkpoint/state.py`](../../app/pipelines/checkpoint/state.py) for 3, and the stage code under [`app/pipelines/recon/`](../../app/pipelines/recon/) for 6, 7 and 8. The policy part is demonstrated on four example policies in the [talk](https://shulkwisec.github.io/bb-huge-pro/), slide 10.
+bb-huge enforces these checks in code: [`scripts/tool_policy.py`](../../scripts/tool_policy.py) for 1, 2, 4 and 5, the scope guard in [`app/pipelines/checkpoint/state.py`](../../app/pipelines/checkpoint/state.py) for 3, and the stage code under [`app/pipelines/recon/`](../../app/pipelines/recon/) for 6, 7 and 8. The policy part is demonstrated on four example policies in the [talk](https://shulkwisec.github.io/bb-huge-pro/), on the "The gate in action" slide.

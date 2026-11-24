@@ -91,12 +91,14 @@ class TalkBuildTest(unittest.TestCase):
         self.assertEqual(rows["static_files"]["tool"], "staticprobe")
         self.assertEqual([r["stage"] for r in self.data["stages"]], list(rows))
 
-    def test_slides_that_point_at_other_slides_point_at_the_right_ones(self):
+    def test_the_talk_has_the_structure_the_script_and_the_docs_rely_on(self):
         titles = [t for t, _ in self.slides]
-        self.assertEqual(titles[8], "Reading policy text")  # the "Reproduce" slide says slides 9 and 10
-        self.assertEqual(titles[9], "The gate in action")
-        self.assertEqual(titles[9], "The gate in action")  # the interactive demo's key handler matches on this title
-        self.assertIn("slides 9 and 10", dict(self.slides)["Reproduce this talk"])
+        for needed in ("Component map", "What a harness is", "The lead never hunts", "The gate in action",
+                       "Hackathon: computing and data", "Hackathon: AI and data science", "Hackathon: vulnerability discovery"):
+            self.assertIn(needed, titles)  # the gate demo's key handler matches on its title; docs name it
+        html = (build_site.SITE / "slides.html").read_text(encoding="utf-8")
+        self.assertEqual(len(set(re.findall(r'data-tracks="([^"]+)"', html)) - {"cs ai sec full", "cs ai full", "ai sec full", "cs sec full", "ai cs full", "cs full", "ai full", "sec full", "full"}), 0)
+        self.assertEqual(html.count('data-comp="'), len(re.findall(r'data-comp="[HPRMEIG ]*"', html)))
 
 
 if __name__ == "__main__":

@@ -48,7 +48,7 @@ A trigger has to be frequent and already in the hunter's week. This one is: the 
 (or "no brute forcing", "max 5 requests per second") in a program policy. Hunters read that sentence constantly. The line to
 attach to it is short: **"Run it through the gate."**
 
-Make the gate demo (slide 10 of the talk) and the one-line CLI the place that sentence leads to: `python scripts/tool_policy.py --program <slug> --tool nuclei`
+Make the gate demo (the "The gate in action" slide of the talk) and the one-line CLI the place that sentence leads to: `python scripts/tool_policy.py --program <slug> --tool nuclei`
 prints the verdict and the line that decided it. Mention them wherever the sentence shows up in our own content.
 
 ## Emotion: what makes them tell someone
