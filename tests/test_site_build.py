@@ -31,7 +31,7 @@ class TalkBuildTest(unittest.TestCase):
 
     def test_the_site_is_just_the_talk(self):
         names = sorted(p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file())
-        self.assertEqual(names, [".nojekyll", "404.html", "assets/social-preview.jpg", "index.html"])
+        self.assertEqual(names, [".nojekyll", "404.html", "assets/hunt-graph.png", "assets/social-preview.jpg", "index.html"])
 
     def test_every_slide_has_a_title_and_real_speaker_notes(self):
         self.assertGreaterEqual(len(self.slides), 20)
@@ -51,7 +51,7 @@ class TalkBuildTest(unittest.TestCase):
         build_site.check_publishable("x", "a clean page", {"ezviz"})
 
     def test_only_the_social_preview_image_is_published(self):
-        self.assertEqual(build_site.PUBLIC_IMAGES, ("social-preview.jpg",))
+        self.assertEqual(build_site.PUBLIC_IMAGES, ("social-preview.jpg", "hunt-graph.png"))
         self.assertNotIn("target-leads.png", self.html, "that screenshot shows a real program")
 
     def test_the_gate_demo_is_the_real_engine_output(self):
@@ -94,7 +94,7 @@ class TalkBuildTest(unittest.TestCase):
     def test_the_talk_has_the_structure_the_script_and_the_docs_rely_on(self):
         titles = [t for t, _ in self.slides]
         for needed in ("Component map", "What a harness is", "The lead never hunts", "The gate in action",
-                       "Hackathon: computing and data", "Hackathon: AI and data science", "Hackathon: vulnerability discovery"):
+                       "BB-Huge🤗: computing and data", "BB-Huge🤗: AI and data science", "BB-Huge🤗: vulnerability discovery", "The blind spot", "The Hunt Graph"):
             self.assertIn(needed, titles)  # the gate demo's key handler matches on its title; docs name it
         html = (build_site.SITE / "slides.html").read_text(encoding="utf-8")
         self.assertEqual(len(set(re.findall(r'data-tracks="([^"]+)"', html)) - {"cs ai sec full", "cs ai full", "ai sec full", "cs sec full", "ai cs full", "cs full", "ai full", "sec full", "full"}), 0)

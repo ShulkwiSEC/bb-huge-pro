@@ -28,7 +28,7 @@ SITE = ROOT / "site"
 REPO_URL = "https://github.com/ShulkwiSEC/bb-huge-pro"
 SITE_URL = "https://shulkwisec.github.io/bb-huge-pro/"  # where Pages serves it once the repository is public
 # Images the public site may use. Demo data only (reserved .test domains). Add to this list deliberately.
-PUBLIC_IMAGES = ("social-preview.jpg",)
+PUBLIC_IMAGES = ("social-preview.jpg", "hunt-graph.png")
 
 # Example policies for the gate demo. The verdicts shown on the slide are computed from these, not typed.
 GATE_POLICIES = [

@@ -125,7 +125,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <h2>Make everything checkable except the judgment</h2>
   <div class="cols c3" style="gap:20px 24px">
     <div class="card" data-step="1"><span class="tag" style="color:var(--cR)">1</span><h3>Deterministic backbone</h3><p>Recon runs as code with no model in the loop. It is repeatable and cheap.</p></div>
-    <div class="card" data-step="2"><span class="tag" style="color:var(--cM)">2</span><h3>State outside the model</h3><p>A portal, a memory graph and a one-page work state hold the hunt. Chat is a cache.</p></div>
+    <div class="card" data-step="2"><span class="tag" style="color:var(--cM)">2</span><h3>State outside the model</h3><p>A portal, a hunt graph and a one-page work state hold the hunt. Chat is a cache.</p></div>
     <div class="card" data-step="3"><span class="tag" style="color:var(--cH)">3</span><h3>A harness, not a prompt</h3><p>A lead that never hunts, specialist roles, a skill router and a small map of rules.</p></div>
     <div class="card" data-step="4"><span class="tag" style="color:var(--cE)">4</span><h3>Evidence ladder</h3><p>Observation, hypothesis, finding, draft. Each rung needs more proof.</p></div>
     <div class="card" data-step="5"><span class="tag" style="color:var(--cP)">5</span><h3>Constraints in code</h3><p>Policy and scope are checked where traffic is produced, not requested in a prompt.</p></div>
@@ -140,7 +140,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <div class="tree">
     <div class="root">bb-huge</div>
     <div class="branch" data-step="1" style="--c:var(--cH)"><b class="node">H</b><h3>Harness</h3><p>lead orchestrator · {{N_AGENTS}} specialist roles · {{N_SKILLS}} skills and a router · {{N_RULES}} rules</p><span class="layer">AI</span></div>
-    <div class="branch" data-step="2" style="--c:var(--cP)"><b class="node">P</b><h3>Portal and MCP</h3><p>Flask and SQLite · {{N_MCP_TOOLS}} MCP tools · work claims · platform adapters</p><span class="layer">State</span></div>
+    <div class="branch" data-step="2" style="--c:var(--cP)"><b class="node">P</b><h3>Portal and MCP</h3><p>Flask and SQLite · the hunt graph · {{N_MCP_TOOLS}} MCP tools · work claims</p><span class="layer">State</span></div>
     <div class="branch" data-step="3" style="--c:var(--cR)"><b class="node">R</b><h3>Recon engine</h3><p>{{N_STAGES}} checkpointed stages · policy gate and scope guard · leads</p><span class="layer">Backbone</span></div>
     <div class="branch" data-step="4" style="--c:var(--cM)"><b class="node">M</b><h3>Memory</h3><p>vault and knowledge graph · one-page work state · token-budgeted packets</p><span class="layer">State</span></div>
     <div class="branch" data-step="5" style="--c:var(--cE)"><b class="node">E</b><h3>Evidence</h3><p>observation to draft · pre-submission evaluation · {{N_REPORT_STYLES}} report styles</p><span class="layer">Truth</span></div>
@@ -166,6 +166,60 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   </div>
   <p class="muted" data-step="9" style="margin-top:30px;font-size:28px">It is a loop. A new asset found in step 5 re-enters at step 2.</p>
   <aside class="notes"><p>Follow one hunt across the components. The program is taken in through the portal. The recon engine produces ranked leads. The harness turns leads into at most three hypotheses and dispatches specialists to test them, using identities when access control is involved. Results climb the evidence ladder, get an evaluation, and become a report that a human submits. The last step feeds memory and the gym. It is a loop, since a new asset found during testing goes back to recon.</p></aside>
+</section>
+
+<section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The blind spot" data-comp="P M E">
+  <p class="kick">2.3 · The blind spot</p>
+  <h2>Two leads on two hosts, and nothing connects them</h2>
+  <div style="display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:stretch">
+    <div class="card" data-step="1" style="border-color:var(--cP)"><span class="tag" style="color:var(--cP)">api.acme-demo.test</span><h3>A lookup that leaks an id</h3><p class="mono" style="font-size:22px;margin-bottom:10px">GET /v2/profile/lookup?username=</p><p>Returns the profile, including the user's <b>uuid</b>. On its own: a minor information leak.</p></div>
+    <div data-step="3" style="display:grid;place-items:center;text-align:center"><div><div class="big" style="font-size:110px;color:var(--bad)">?</div><div class="mono muted" style="font-size:20px">no link</div></div></div>
+    <div class="card" data-step="2" style="border-color:var(--cE)"><span class="tag" style="color:var(--cE)">account.acme-demo.test</span><h3>A takeover that needs an id</h3><p class="mono" style="font-size:22px;margin-bottom:10px">POST /api/account/recover/confirm</p><p>Takes over any account, <b>if</b> you know its uuid. The uuid is random, so nobody can guess it.</p></div>
+  </div>
+  <p data-step="4" style="margin-top:26px">Both leads were in the context. The agent read them as two separate items: one harmless, one unexploitable. The hunter saw one chain.</p>
+  <p data-step="5" class="mono" style="font-size:29px;color:var(--accent2)">username → uuid (host 1) → account takeover (host 2)</p>
+  <aside class="notes"><p>This is a real situation from a hunt, shown with demo hostnames. One host leaks a user's uuid when you give it a username. A different host has an account takeover that only needs the uuid, and the uuid cannot be guessed. Both leads were already recorded, but the agent treated them as unrelated, because nothing in its context connected a host to another host. The hunter connected them by hand. The next slides show how the Hunt Graph makes that connection visible to the agent.</p></aside>
+</section>
+
+<section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The Hunt Graph" data-comp="P M E">
+  <p class="kick">2.4 · The Hunt Graph</p>
+  <h2 style="margin-bottom:14px;font-size:50px">One structure for every lead</h2>
+  <div style="display:grid;grid-template-columns:500px 1fr;gap:40px;align-items:start">
+    <div class="fig" style="padding:8px"><img src="assets/hunt-graph.png" alt="The Hunt Graph of the demo program as shown in the portal: a green observation node linked by amber inferred edges to the api host and the account host, with a blue hypothesis node attached to it." style="display:block;width:100%;height:auto;border-radius:12px"></div>
+    <div>
+      <div class="legend" style="flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;font-size:21px"><span><i style="background:#f4b400"></i>host</span><span><i style="background:#e23636"></i>endpoint</span><span><i style="background:#2ecc71"></i>observation</span><span><i style="background:#3aa0ff"></i>hypothesis</span><span><i style="background:#b86bff"></i>program</span></div>
+      <ul style="font-size:29px">
+        <li data-step="1">The <b>observation</b> names both hosts, so it is linked to both. The amber links are inferred.</li>
+        <li data-step="2">The <b>hypothesis</b> hangs off that observation and off the account endpoint.</li>
+        <li data-step="3">One query from the observation now returns both leads together.</li>
+      </ul>
+      <p class="muted" data-step="4" style="font-size:24px;margin-top:12px">An inferred link is a suggestion. It waits in a review queue until a human or an agent confirms it.</p>
+      <div class="cap" style="font-size:21px"><b>Figure 2.</b> The portal's Hunt Graph on a demo program, explored from the observation.</div>
+    </div>
+  </div>
+  <aside class="notes"><p>This is a screenshot of the portal's Hunt Graph tab on a seeded demo program, with reserved dot-test domains. The green node is the observation about the leaked uuid. Its text names both hosts, so the graph connects it to both with amber dashed links, which mean inferred. The blue hypothesis, the account takeover with a uuid from the other host, hangs off the observation and the endpoint. So when the agent asks for the neighborhood of one lead, the other lead is in the answer. A human or an agent can review each amber link.</p></aside>
+</section>
+
+<section class="slide" data-tracks="cs ai full" data-sec="Method" data-title="Algorithm 2: building the graph" data-comp="P M">
+  <p class="kick">2.5 · The data structure</p>
+  <h2 style="margin-bottom:18px;font-size:50px">Typed nodes, directed edges, one root</h2>
+  <div class="algo">
+    <div class="t">Algorithm 2 &nbsp; BuildHuntGraph(program)</div>
+    <div class="l" data-hl="1"><span>1</span><span>root ← program node; <b>for each</b> asset: host node, edge(root → host, <em>structural</em>)</span></div>
+    <div class="l" data-hl="1"><span>2</span><span><b>for each</b> endpoint: node, edge(host → endpoint, <em>observed</em>)</span></div>
+    <div class="l" data-hl="2"><span>3</span><span><b>for each</b> observation o: H ← hosts named in o.title and o.summary</span></div>
+    <div class="l" data-hl="2"><span>4</span><span>&nbsp;&nbsp;<b>for each</b> h in H (or root if none): edge(h → o, <em>inferred</em>)</span></div>
+    <div class="l" data-hl="3"><span>5</span><span><b>for each</b> hypothesis y: parents ← its observation, its endpoint or asset</span></div>
+    <div class="l" data-hl="3"><span>6</span><span>&nbsp;&nbsp;edge(p → y, <em>observed</em>) for each parent p; findings likewise</span></div>
+    <div class="l" data-hl="4"><span>7</span><span><b>query</b>(ref, depth, direction): the neighborhood, or the lineage back to root</span></div>
+  </div>
+  <div style="margin-top:14px;min-height:96px">
+    <p data-at="1" style="font-size:26px">Edges always point away from the root, so every node has a path back to the program.</p>
+    <p data-at="2" class="hid" style="font-size:26px">This is the bridge: one observation, linked to every host its text names.</p>
+    <p data-at="3" class="hid" style="font-size:26px">Hypotheses and findings inherit their parents, so a chain stays connected as it matures.</p>
+    <p data-at="4" class="hid" style="font-size:26px">Edges carry how they were learned: observed, inferred, structural or human. A rebuild keeps the human ones.</p>
+  </div>
+  <aside class="notes"><p>This is the data structure behind the picture, simplified from the real builder. Nodes are typed: hosts, endpoints, observations, hypotheses, findings and more. Edges point from parent to child, away from the root, so every node has a path back to the program. Line four is the bridge: an observation is linked to every known host its text names. Each edge records how it was learned, and inferred ones go to a review queue. A rebuild is repeatable and keeps edges a human asserted. The graph does not prove a chain. It makes the chain visible.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai full" data-sec="Harness" data-title="What a harness is" data-comp="H">
@@ -240,7 +294,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <p class="kick">3.5 · Memory</p>
   <h2>Three places, one source of truth each</h2>
   <table>
-    <tr data-step="1"><td style="width:330px"><b>Portal</b></td><td>structured shared state: programs, assets, observations, hypotheses, findings, claims</td></tr>
+    <tr data-step="1"><td style="width:330px"><b>Portal</b></td><td>structured shared state and the hunt graph: assets, endpoints, observations, hypotheses, findings, claims</td></tr>
     <tr data-step="2"><td><b>Vault and graph</b></td><td>durable reusable knowledge: lessons, patterns, playbooks, ruled-out approaches</td></tr>
     <tr data-step="3"><td><b>Work state</b></td><td>one page: goal, decisions, blockers, one next action</td></tr>
   </table>
@@ -452,6 +506,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
     <li data-step="1">The gate matches words per line. A line with both a permission and a ban reads as a ban.</li>
     <li data-step="2">If a policy allows scanning and bans something in wording the rules miss, the gate allows it. This is the unsafe direction.</li>
     <li data-step="3">Failing closed costs recall: some programs that allow scanning get skipped.</li>
+    <li data-step="3">The graph links by names in text. A bridge that names no host is not drawn automatically.</li>
     <li data-step="4">The data is one operator over {{PERIOD_START}} to {{PERIOD_END}}, not a random sample.</li>
     <li data-step="5">The effect of the harness design on outcomes is unmeasured.</li>
   </ul>
@@ -488,41 +543,41 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <table style="font-size:27px">
     <tr data-step="1"><td class="mono" style="color:var(--accent2);width:70px">C1</td><td>A method: deterministic backbone, state outside the model, an evidence ladder</td></tr>
     <tr data-step="2"><td class="mono" style="color:var(--accent2)">C2</td><td>A harness: a lead that never hunts, {{N_AGENTS}} roles, deterministic skill routing, token-budgeted packets</td></tr>
-    <tr data-step="3"><td class="mono" style="color:var(--accent2)">C3</td><td>Crash-consistent recon execution</td></tr>
-    <tr data-step="4"><td class="mono" style="color:var(--accent2)">C4</td><td>Constraints enforced in code at the call site</td></tr>
+    <tr data-step="3"><td class="mono" style="color:var(--accent2)">C3</td><td>A hunt graph that puts leads from different hosts in one structure</td></tr>
+    <tr data-step="4"><td class="mono" style="color:var(--accent2)">C4</td><td>Crash-consistent recon execution and constraints enforced in code</td></tr>
     <tr data-step="5"><td class="mono" style="color:var(--accent2)">C5</td><td>Proof-based detectors with positive and negative controls</td></tr>
     <tr data-step="6"><td class="mono" style="color:var(--accent2)">C6</td><td>An open implementation: {{TESTS_TOTAL}} tests, MIT</td></tr>
   </table>
   <aside class="notes"><p>Six contributions, in the order they appeared. The first two are the methodology and the harness, which is the core of the work. The next three are mechanisms that make it dependable. The last is that all of it is open and tested. If someone remembers one thing, it should be the sentence from the method slide: make everything checkable except the judgment.</p></aside>
 </section>
 
-<section class="slide" data-tracks="cs full" data-sec="Hackathon" data-title="Hackathon: computing and data" data-comp="R P">
-  <p class="kick">For the programming hackathon</p>
-  <h2>Build this weekend: computing and data</h2>
+<section class="slide" data-tracks="cs full" data-sec="BB-Huge🤗" data-title="BB-Huge🤗: computing and data" data-comp="R P">
+  <p class="kick">BB-Huge🤗 · Computing and data</p>
+  <h2>Build on it: computing and data</h2>
   <div class="cols c2" style="gap:22px">
     <div class="card" data-step="1"><h3>A recon stage</h3><p>A parser, a proof predicate and a test. A complete example is about 60 lines.</p></div>
     <div class="card" data-step="2"><h3>Crash injection</h3><p>Kill the engine at each of the four crash windows and assert the resume rule holds.</p></div>
     <div class="card" data-step="3"><h3>A typed policy parser</h3><p>Turn policy text into structured commitments and compare with the rule-based gate.</p></div>
     <div class="card" data-step="4"><h3>A better ranking</h3><p>Change the lead score and compare orderings on seeded data.</p></div>
   </div>
-  <aside class="notes"><p>Four ideas that fit a weekend, for the computing audience. A recon stage is the easiest way in: the repository has a guide and a small complete example. Crash injection is a classic systems exercise and the four crash windows are the spec. A typed policy parser is a real open problem. And the ranking function is small enough to experiment with on the seeded data. These are suggestions, not requirements.</p></aside>
+  <aside class="notes"><p>Four ideas that fit a short project, for a computing audience. A recon stage is the easiest way in: the repository has a guide and a small complete example. Crash injection is a classic systems exercise and the four crash windows are the spec. A typed policy parser is a real open problem. And the ranking function is small enough to experiment with on the seeded data. These are suggestions, not requirements.</p></aside>
 </section>
 
-<section class="slide" data-tracks="ai full" data-sec="Hackathon" data-title="Hackathon: AI and data science" data-comp="H G">
-  <p class="kick">For the AI hackathon</p>
-  <h2>Build this weekend: agents and evaluation</h2>
+<section class="slide" data-tracks="ai full" data-sec="BB-Huge🤗" data-title="BB-Huge🤗: AI and data science" data-comp="H G">
+  <p class="kick">BB-Huge🤗 · AI and data science</p>
+  <h2>Build on it: agents and evaluation</h2>
   <div class="cols c2" style="gap:22px">
     <div class="card" data-step="1"><h3>A specialist role or skill</h3><p>Add one, then score it in the gym against the baseline.</p></div>
     <div class="card" data-step="2"><h3>The held-out split</h3><p>Build the held-out gym scenarios the improvement loop is missing.</p></div>
     <div class="card" data-step="3"><h3>Packet budgets</h3><p>Vary the token budget of task packets and measure what breaks first.</p></div>
     <div class="card" data-step="4"><h3>An LLM policy reader</h3><p>Let a model suggest typed commitments that a human confirms. Compare with the rules.</p></div>
   </div>
-  <aside class="notes"><p>Four ideas for the AI audience. Adding a role or skill and scoring it in the gym is the core loop of harness engineering. The held-out split is listed in our own notes as not yet built, so it is a real contribution. Varying the packet budget is a clean ablation. And an LLM that suggests policy commitments for a human to confirm is the most interesting use of a model in the safety path. These are suggestions, not requirements.</p></aside>
+  <aside class="notes"><p>Four ideas for an AI audience. Adding a role or skill and scoring it in the gym is the core loop of harness engineering. The held-out split is listed in our own notes as not yet built, so it is a real contribution. Varying the packet budget is a clean ablation. And an LLM that suggests policy commitments for a human to confirm is the most interesting use of a model in the safety path. These are suggestions, not requirements.</p></aside>
 </section>
 
-<section class="slide" data-tracks="sec full" data-sec="Hackathon" data-title="Hackathon: vulnerability discovery" data-comp="R E">
-  <p class="kick">For the cybersecurity hackathon</p>
-  <h2>Hunt this weekend, inside the rules</h2>
+<section class="slide" data-tracks="sec full" data-sec="BB-Huge🤗" data-title="BB-Huge🤗: vulnerability discovery" data-comp="R E">
+  <p class="kick">BB-Huge🤗 · Vulnerability discovery</p>
+  <h2>Hunt with it, inside the rules</h2>
   <div class="cols c2" style="gap:22px">
     <div class="card" data-step="1"><h3>Practice on the gym</h3><p>A seeded vulnerable app on localhost. Find the bugs and compare with the answer key.</p></div>
     <div class="card" data-step="2"><h3>Run recon on a target you may test</h3><p>Read its policy first. Open the leads and promote one.</p></div>
@@ -530,7 +585,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
     <div class="card" data-step="4"><h3>Add a detector</h3><p>Write one with a proof predicate that fails on a soft-404 server.</p></div>
   </div>
   <p class="muted" data-step="4" style="margin-top:22px;font-size:26px">Only test what you are authorized to test.</p>
-  <aside class="notes"><p>Four ideas for the security audience, and the last line is the rule that matters most. Practice on the gym first: it is a deliberately vulnerable app on localhost with an answer key. For a real target, only one you are authorized to test, read the policy before anything else. Take one lead up the evidence ladder rather than collecting many. And a new detector is a good contribution if its predicate fails on a server that answers 200 to everything.</p></aside>
+  <aside class="notes"><p>Four ideas for a security audience, and the last line is the rule that matters most. Practice on the gym first: it is a deliberately vulnerable app on localhost with an answer key. For a real target, only one you are authorized to test, read the policy before anything else. Take one lead up the evidence ladder rather than collecting many. And a new detector is a good contribution if its predicate fails on a server that answers 200 to everything.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs full" data-sec="Artifact" data-title="Reproduce this talk" data-comp="">
