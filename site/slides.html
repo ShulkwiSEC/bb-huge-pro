@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bb-huge: engineering AI agents for bug bounty hunting</title>
-<meta name="description" content="The methodology, the harness and the evidence behind bb-huge: AI agents that hunt vulnerabilities with a deterministic backbone, external state and an evidence ladder.">
-<meta property="og:title" content="bb-huge: engineering AI agents for bug bounty hunting">
+<title>BB-Huge🤗: engineering AI agents for bug bounty hunting</title>
+<meta name="description" content="The methodology, the harness and the evidence behind BB-Huge🤗: AI agents that hunt vulnerabilities with a deterministic backbone, external state and an evidence ladder.">
+<meta property="og:title" content="BB-Huge🤗: engineering AI agents for bug bounty hunting">
 <meta property="og:description" content="A deterministic recon backbone, a harness around the model, an evidence ladder, and the numbers.">
 <meta property="og:image" content="{{SITE_URL}}assets/social-preview.jpg">
 <meta property="og:type" content="website">
@@ -83,7 +83,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 <div class="hdr"><span id="sec"></span><div class="map off" id="map" aria-label="Components this slide is about"></div><span id="pg"></span></div>
 
 <section class="slide title on" data-tracks="cs ai sec full" data-sec="" data-title="Title">
-  <div class="wordmark">bb-huge<span class="cursor"></span></div>
+  <div class="wordmark">BB-Huge🤗<span class="cursor"></span></div>
   <h1>Engineering AI agents for bug bounty hunting</h1>
   <p class="sub">The methodology, the harness around the model, and the evidence</p>
   <div class="lens" role="group" aria-label="Choose a lens for this talk">
@@ -94,14 +94,14 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   </div>
   <div id="mark" aria-hidden="true"></div>
   <div class="markcap">seven components, one hunt</div>
-  <div class="meta">The bb-huge project · open source (MIT) · {{GENERATED}}</div>
+  <div class="meta">The BB-Huge🤗 project · open source (MIT) · {{GENERATED}}</div>
   <aside class="notes"><p>Choose the lens that fits the room. Computing covers the systems and data side: the pipeline, crash consistency, the ranking function. AI covers the agent harness, context, memory and how we measure it. Security covers how vulnerabilities are found, proven and kept inside the rules. The seven colored tiles are the components of bb-huge. They come back as a small strip at the top of every slide so the audience always knows which part we are in.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Abstract" data-title="Abstract">
   <p class="kick">Abstract</p>
   <div class="fig" style="padding:34px 44px">
-    <p style="font:31px/1.5 var(--serif);max-width:none">Bug bounty hunting is a long, adversarial task where every action must respect a program's rules and every claim must survive triage. bb-huge is a self-hosted system for engineering AI agents to do it. The method has six parts: a <b>deterministic reconnaissance backbone</b> with no model in the loop; <b>state kept outside the model</b>; a <b>harness</b> in which a lead agent that never hunts delegates to {{N_AGENTS}} specialist roles; an <b>evidence ladder</b>; <b>constraints enforced in code</b>; and a <b>gym</b> that measures the harness.</p>
+    <p style="font:31px/1.5 var(--serif);max-width:none">Bug bounty hunting is a long, adversarial task where every action must respect a program's rules and every claim must survive triage. BB-Huge🤗 is a self-hosted system for engineering AI agents to do it. The method has six parts: a <b>deterministic reconnaissance backbone</b> with no model in the loop; <b>state kept outside the model</b>; a <b>harness</b> in which a lead agent that never hunts delegates to {{N_AGENTS}} specialist roles; an <b>evidence ladder</b>; <b>constraints enforced in code</b>; and a <b>gym</b> that measures the harness.</p>
     <p data-step="1" style="font:31px/1.5 var(--serif);max-width:none">We report operating data from {{RUNS}} runs on {{PROGRAMS}} programs, where the policy gate refused {{GATED_REFUSED}} of {{GATED_TOTAL}} gated stage executions ({{REFUSED_PCT}}%), and a controlled experiment in which content-proof detectors raised {{NEG_OURS}} alerts on a server that answers 200 to everything. We also say what we have not measured.</p>
   </div>
   <p class="small muted mono" style="margin-top:20px">Keywords: bug bounty · AI agents · harness engineering · reconnaissance · evidence</p>
@@ -136,9 +136,9 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="Component map">
   <p class="kick">2.1 · Map</p>
-  <h2 style="margin-bottom:16px">bb-huge in seven components</h2>
+  <h2 style="margin-bottom:16px">BB-Huge🤗 in seven components</h2>
   <div class="tree">
-    <div class="root">bb-huge</div>
+    <div class="root">BB-Huge🤗</div>
     <div class="branch" data-step="1" style="--c:var(--cH)"><b class="node">H</b><h3>Harness</h3><p>lead orchestrator · {{N_AGENTS}} specialist roles · {{N_SKILLS}} skills and a router · {{N_RULES}} rules</p><span class="layer">AI</span></div>
     <div class="branch" data-step="2" style="--c:var(--cP)"><b class="node">P</b><h3>Portal and MCP</h3><p>Flask and SQLite · the hunt graph · {{N_MCP_TOOLS}} MCP tools · work claims</p><span class="layer">State</span></div>
     <div class="branch" data-step="3" style="--c:var(--cR)"><b class="node">R</b><h3>Recon engine</h3><p>{{N_STAGES}} checkpointed stages · policy gate and scope guard · leads</p><span class="layer">Backbone</span></div>
@@ -433,7 +433,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <h2>What we defend against, and what we do not</h2>
   <div class="cols c3">
     <div class="card" data-step="1"><h3>Modeled</h3><ul style="font-size:26px"><li>model error</li><li>instructions injected through target content</li><li>ambiguous policy text</li><li>crashes mid-run</li></ul></div>
-    <div class="card" data-step="2" style="border-color:var(--run)"><h3>Covered</h3><ul style="font-size:26px"><li>anything run as a bb-huge stage</li><li>every row it commits</li></ul></div>
+    <div class="card" data-step="2" style="border-color:var(--run)"><h3>Covered</h3><ul style="font-size:26px"><li>anything run as a BB-Huge🤗 stage</li><li>every row it commits</li></ul></div>
     <div class="card" data-step="3" style="border-color:var(--bad)"><h3>Not covered</h3><ul style="font-size:26px"><li>an agent's own shell or browser</li><li>a malicious operator</li><li>a wrong or stale policy</li></ul></div>
   </div>
   <p class="muted" data-step="3" style="margin-top:26px;font-size:27px">The gate constrains the tool, not the person.</p>
