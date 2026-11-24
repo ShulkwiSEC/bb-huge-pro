@@ -2,6 +2,11 @@
 .mcp.json
 .mcp.json.*
 mcp_servers/h1-brain/
+# Third-party MCP servers cloned for local use. They were committed once as submodule pointers with no .gitmodules,
+# which broke every recursive clone and modern checkout. See mcp_servers/README.md.
+mcp_servers/bugcrowd-mcp/
+mcp_servers/intigriti-mcp/
+mcp_servers/yeswehack-mcp/
 mcp_servers/postimages-mcp/.storage_state.json
 instance/
 __pycache__/

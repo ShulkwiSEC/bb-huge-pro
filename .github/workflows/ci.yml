@@ -43,6 +43,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: No submodule pointers without a .gitmodules
+        run: |
+          links="$(git ls-files -s | awk '$1=="160000"{print $4}')"
+          if [ -n "$links" ] && [ ! -f .gitmodules ]; then echo "Gitlinks with no .gitmodules (they break clones):"; echo "$links"; exit 1; fi
       - name: No secrets or caches tracked
         run: |
           bad="$(git ls-files | grep -E '(^|/)(\.env|\.mcp\.json)$|\.pem$|\.pyc$|(^|/)__pycache__/' || true)"
