@@ -1,0 +1,6 @@
+# Safety-critical paths: the policy gate and the scope guard need a maintainer's review.
+/scripts/tool_policy.py                      @ShulkwiSEC
+/app/pipelines/checkpoint/                   @ShulkwiSEC
+/.github/                                    @ShulkwiSEC
+/SECURITY.md                                 @ShulkwiSEC
+*                                            @ShulkwiSEC

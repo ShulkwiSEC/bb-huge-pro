@@ -1,0 +1,37 @@
+name: Propose a recon stage or tool
+description: Add a tool or technique to the recon engine
+labels: ["recon-stage", "help wanted"]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool or technique
+      placeholder: "e.g. kiterunner, dnsReaper, a custom check"
+    validations:
+      required: true
+  - type: textarea
+    id: finds
+    attributes:
+      label: What does it find, and what is the proof?
+      description: A hit needs content proof, not just a status code. What does a true positive look like?
+    validations:
+      required: true
+  - type: dropdown
+    id: active
+    attributes:
+      label: Does it send traffic to the target beyond passive lookups?
+      description: If yes, it is policy-gated.
+      options: [No, passive only, Yes, light (a few requests per host), Yes, heavy (wordlists, fuzzing)]
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Example output
+      description: A real sample from the tool, on a target you are allowed to test or a local test server.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this (see CONTRIBUTING.md, "Add a recon stage").
