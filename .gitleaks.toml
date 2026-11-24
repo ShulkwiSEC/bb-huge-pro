@@ -1,0 +1,17 @@
+title = "bb-huge"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example keys in docs and disclosed reports, third-party skills, and the deliberately vulnerable gym fixtures"
+paths = [
+  '''^memory/(kb|raw|inbox|snippets|wiki)/''',
+  '''^\.opencode/skills/''',
+  '''^skills/''',
+  '''^gym/range/''',
+  '''^tests/''',
+  '''^documentations/''',
+  '''^upstream\.lock\.json$''',
+  '''^skills-lock\.json$''',
+]

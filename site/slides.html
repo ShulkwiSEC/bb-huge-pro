@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bb-huge: hunt bugs with AI agents, inside the rules</title>
+<meta property="og:image" content="assets/social-preview.jpg">
+<style>
+:root{--bg:#07070d;--bg2:#0d0d18;--line:#282838;--text:#e8e8f2;--muted:#9a9ab5;--accent:#7c6af5;--accent2:#a898ff;--green:#06d6a0;--amber:#ffc942;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:light){:root{--bg:#fafafd;--bg2:#fff;--line:#d3d3e2;--text:#16161f;--muted:#5d5d78;--accent:#5b48e0;--accent2:#5b48e0}}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:22px/1.5 Inter,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:6vh 9vw}.slide.on{display:flex}
+h1{font-size:3em;line-height:1.1;margin:0 0 .4em;letter-spacing:-.02em}h2{font-size:2em;margin:0 0 .6em;letter-spacing:-.01em}p{margin:.4em 0;max-width:34em}
+.muted{color:var(--muted)}code,pre{font-family:var(--mono)}pre{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:16px 20px;font-size:.8em}
+ul{padding-left:1.1em}li{margin:.35em 0}img{max-width:100%;max-height:62vh;border:1px solid var(--line);border-radius:12px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:18px 20px}.card b{display:block;margin-bottom:6px;color:var(--accent2)}
+.bar{position:fixed;left:0;top:0;height:3px;background:var(--accent);transition:width .2s}.num{position:fixed;right:20px;bottom:14px;font:14px var(--mono);color:var(--muted)}
+.hint{position:fixed;left:20px;bottom:14px;font-size:13px;color:var(--muted)}a{color:var(--accent2)}
+@media print{html,body{overflow:visible;height:auto}.slide{position:static;display:flex;min-height:100vh;page-break-after:always}.bar,.num,.hint{display:none}}
+</style></head><body>
+<div class="bar" id="bar"></div>
+<section class="slide"><h1>Hunt bugs with AI agents, inside the rules</h1><p class="muted">bb-huge is an open-source workbench for AI-assisted bug bounty hunting.</p></section>
+<section class="slide"><h2>What goes wrong</h2><ul><li>The agent scans hosts the policy ruled out.</li><li>A new chat starts from zero and yesterday's recon is gone.</li><li>The report reads well and has nothing behind it.</li></ul></section>
+<section class="slide"><h2>The usual setup</h2><p>A pile of scripts, a notes app, and a prompt you rewrite every day. It works until you run a third program, or step away for a week.</p></section>
+<section class="slide"><h2>What bb-huge adds</h2><div class="cols"><div class="card"><b>It reads the policy first</b>Gated stages only run when the rules allow scanning. A stated rate limit caps every tool.</div><div class="card"><b>It remembers</b>Each recon stage commits, so a crash resumes. One portal holds programs, evidence and accounts for every agent.</div><div class="card"><b>It wants proof</b>A hit has to show in the response body. Output is leads, and you decide what becomes a finding.</div></div></section>
+<section class="slide"><h2>The Target tab</h2><img src="assets/target-leads.jpg" alt="The Target tab with hosts ranked by what looks worth testing"><p class="muted">Hosts ranked by what looks worth testing. Each lead shows its evidence and the usual next step.</p></section>
+<section class="slide"><h2>The gate</h2><img src="assets/hero.svg" alt="A recon run where two stages are skipped by program policy"><p class="muted">Two stages skipped, because this program's policy forbids scanning.</p></section>
+<section class="slide"><h2>The recon engine</h2><ul><li>24 stages, no AI in the loop.</li><li>11 are gated by the program's policy.</li><li>Each stage commits atomically, so a closed laptop resumes where it stopped.</li><li>A 200 on <code>/.git/HEAD</code> only counts if the body starts with <code>ref:</code>.</li></ul></section>
+<section class="slide"><h2>Agents share state</h2><pre>your agent  --MCP-->  MCP server  --REST-->  portal
+                                             programs, evidence,
+                                             identities, claims
+                                             memory vault
+                                             recon engine --> program policy</pre><p>Any MCP-capable agent sees the same programs. Agents claim work in the portal, so two of them don't repeat each other.</p></section>
+<section class="slide"><h2>Who it's for</h2><p>Hunters who already use an AI coding agent, run a few programs at once, and are fine self-hosting a Python app.</p><p class="muted">Not for you if you want a hosted click-to-hack service, reports submitted without a human, or testing without authorization.</p></section>
+<section class="slide"><h2>Try it</h2><pre>git clone {{repo}}.git bb-huge
+cd bb-huge &amp;&amp; ./setup.sh
+python run.py</pre><p>Paste a policy into the <a href="policy.html">policy checker</a>, or read the <a href="research/scope-safe-checklist.html">scope-safe agent checklist</a>.</p></section>
+<div class="hint">← → space · f fullscreen</div><div class="num" id="num"></div>
+<script>
+const s=[...document.querySelectorAll('.slide')];let i=Math.max(0,Math.min(s.length-1,(+location.hash.slice(1)||1)-1));
+function show(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach((e,k)=>e.classList.toggle('on',k===i));document.getElementById('bar').style.width=((i+1)/s.length*100)+'%';document.getElementById('num').textContent=(i+1)+' / '+s.length;history.replaceState(null,'','#'+(i+1))}
+addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown',' ','PageDown'].includes(e.key)){e.preventDefault();show(i+1)}else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){e.preventDefault();show(i-1)}else if(e.key==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}else if(e.key==='Home')show(0);else if(e.key==='End')show(s.length-1)});
+addEventListener('click',e=>{if(e.target.closest('a,pre'))return;show(e.clientX<innerWidth/3?i-1:i+1)});
+let x0;addEventListener('touchstart',e=>x0=e.touches[0].clientX);addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>40)show(i+(d<0?1:-1))});
+show(i);
+</script></body></html>
