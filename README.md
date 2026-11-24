@@ -1,6 +1,6 @@
 |||
 | :--- | :--- |
-|<h1>BB-Huge</h1>|<p align="center"> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a> <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB.svg"> <img alt="MCP server" src="https://img.shields.io/badge/MCP-100%2B%20tools-7c6aff.svg"> <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-yes-06d6a0.svg"> <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a> </p>|
+|<h1>BB-Huge🤗</h1>|<p align="center"> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a> <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB.svg"> <img alt="MCP server" src="https://img.shields.io/badge/MCP-100%2B%20tools-7c6aff.svg"> <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-yes-06d6a0.svg"> <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a> </p>|
 
 |||
 | :--- | :--- |
