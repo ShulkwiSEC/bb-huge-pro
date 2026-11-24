@@ -14,6 +14,7 @@ on:
       - "app/pipelines/checkpoint/policy.py"
       - "app/pipelines/checkpoint/state.py"
       - "assets/images/social-preview.jpg"
+      - "assets/images/hunt-graph.jpg"
       - ".github/workflows/pages.yml"
   schedule:
     - cron: "17 5 * * 1"

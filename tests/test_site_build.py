@@ -31,7 +31,7 @@ class TalkBuildTest(unittest.TestCase):
 
     def test_the_site_is_just_the_talk(self):
         names = sorted(p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file())
-        self.assertEqual(names, [".nojekyll", "404.html", "assets/hunt-graph.png", "assets/social-preview.jpg", "index.html"])
+        self.assertEqual(names, [".nojekyll", "404.html", "assets/hunt-graph.jpg", "assets/social-preview.jpg", "index.html"])
 
     def test_every_slide_has_a_title_and_real_speaker_notes(self):
         self.assertGreaterEqual(len(self.slides), 20)
@@ -51,7 +51,7 @@ class TalkBuildTest(unittest.TestCase):
         build_site.check_publishable("x", "a clean page", {"ezviz"})
 
     def test_only_the_social_preview_image_is_published(self):
-        self.assertEqual(build_site.PUBLIC_IMAGES, ("social-preview.jpg", "hunt-graph.png"))
+        self.assertEqual(build_site.PUBLIC_IMAGES, ("social-preview.jpg", "hunt-graph.jpg"))
         self.assertNotIn("target-leads.png", self.html, "that screenshot shows a real program")
 
     def test_the_gate_demo_is_the_real_engine_output(self):
