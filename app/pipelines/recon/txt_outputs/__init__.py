@@ -21,8 +21,10 @@ AFFECTS = {
     "discovery": ("subdomains",), "liveness": ("dns", "http", "tech"), "port_scan": ("ports",), "tech_fingerprint": ("tech",),
     "historical_urls": ("urls", "subdomains", "js"), "dir_bruteforce": ("urls",), "js_discovery": ("js",), "js_secret_mining": ("js",),
     "param_mining": ("params",), "cve_match": ("vulns",), "cve_verify": ("vulns",), "misconfig_scan": ("vulns",), "fuzz_bypass": ("vulns",),
+    "takeover_scan": ("vulns",), "source_leaks": ("vulns",), "vuln_probes": ("vulns",), "content_fuzz": ("urls",), "js_endpoints": ("js",), "js_deep": ("js", "vulns"), "static_files": ("vulns",),
+    "asset_intel": ("intel",), "cloud_assets": ("intel",), "api_discovery": ("intel",), "change_monitor": ("intel",),
 }
-FOLDERS = ("subdomains", "dns", "http", "ports", "tech", "urls", "js", "params", "vulns")
+FOLDERS = ("subdomains", "dns", "http", "ports", "tech", "urls", "js", "params", "vulns", "intel")
 
 
 def _rows(path: Path):
@@ -93,13 +95,26 @@ def build(workspace: Path, folder: str) -> dict[str, str]:
             merged.setdefault(row["identifier"], set()).update(row.get("tech") or [])
         return {"tech/tech.txt": _lines(f"{host}: {', '.join(sorted(tech))}" for host, tech in merged.items() if tech)}
     if folder == "urls":
-        urls = {_url(row) for _, row in _all(workspace, "urls.jsonl")} | {row["url"] for _, row in _all(workspace, "dirs.jsonl") if row.get("url")}
-        dirs = {f"{row.get('status') or '---'} {row['url']}" for _, row in _all(workspace, "dirs.jsonl") if row.get("url")}
+        dir_rows = [row for name in ("dirs.jsonl", "content.jsonl") for _, row in _all(workspace, name) if row.get("url")]
+        urls = {_url(row) for _, row in _all(workspace, "urls.jsonl")} | {row["url"] for row in dir_rows}
+        dirs = {f"{row.get('status') or '---'} {row['url']}" + (f" [vhost {row['vhost']}]" if row.get("vhost") else "") for row in dir_rows}
         return {"urls/urls.txt": _lines(urls), "urls/dirs.txt": _lines(dirs)}
     if folder == "js":
         js = {row["url"] for _, row in _all(workspace, "js-urls.jsonl") if row.get("url")}
         js |= {_url(row) for _, row in _all(workspace, "urls.jsonl") if (row.get("path") or "").lower().split("?")[0].endswith(".js")}
-        return {"js/js.txt": _lines(js)}
+        endpoints = [row for _, row in _all(workspace, "js-endpoints.jsonl")]
+        return {"js/js.txt": _lines(js),
+                "js/js-endpoints.txt": _lines(f"{row['value']} <- {row['bundle_url']}" + (f" [{', '.join(row['params'])}]" if row.get("params") else "")
+                                              for row in endpoints if row.get("kind") == "endpoint"),
+                "js/sourcemaps.txt": _lines(row["value"] for row in endpoints if row.get("kind") == "sourcemap"),
+                "js/js-libraries.txt": _lines(f"[{row.get('severity')}] {row['component']} {row.get('version')} {','.join(row.get('cves') or [])} <- {row['bundle_url']}"
+                                              for _, row in _all(workspace, "js-deep.jsonl") if row.get("kind") == "vulnerable_library"),
+                "js/js-external-hosts.txt": _lines(f"{row['value']} (abandoned, loaded by {row['found_on']})" for _, row in _all(workspace, "js-deep.jsonl")
+                                                   if row.get("kind") == "dangling_script_host"),
+                "js/js-secrets.txt": _lines(f"{row.get('rule')} {row.get('excerpt_redacted')} <- {row['bundle_url']}" for _, row in _all(workspace, "js-deep.jsonl")
+                                            if row.get("kind") == "secret_candidate"),
+                "js/js-cloud-config.txt": _lines(f"{row.get('project')} {row.get('database_url') or ''} <- {row['bundle_url']}".strip() for _, row in _all(workspace, "js-deep.jsonl")
+                                                 if row.get("kind") == "cloud_config")}
     if folder == "params":
         rows = [row for _, row in _all(workspace, "params.jsonl")]
         return {"params/params.txt": _lines(f"{row['url']} [{', '.join(row.get('params') or [])}]" for row in rows),
@@ -122,7 +137,27 @@ def build(workspace: Path, folder: str) -> dict[str, str]:
         bypass = _lines(f"[{row['classification']}] {row['identifier']} {row.get('method', 'GET')} {row['url']} "
                        f"({row.get('baseline_status')} -> {row.get('status_code')}, {row.get('category')}: {row.get('name')})"
                        for _, row in _all(workspace, "bypass.jsonl"))
-        return {"vulns/cves.txt": cves, "vulns/nuclei.txt": _lines(nuclei), "vulns/bypass.txt": bypass}
+        takeover = _lines(f"{row['identifier']} [{row.get('service')}] cname={','.join(row.get('cname') or [])}" for _, row in _all(workspace, "takeover.jsonl"))
+        leaks = _lines(f"[{row['kind']}] {row['identifier']} {row.get('url')}" + (f" rule={row['rule']} file={row.get('file')}" if row.get("rule") else "")
+                       for _, row in _all(workspace, "leaks.jsonl"))
+        probes = _lines(f"[{row['kind']}] {row['identifier']} {row['url']}" + (f" param={row['param']}" if row.get("param") else "") + (f" {row['evidence']}" if row.get("evidence") else "")
+                        for _, row in _all(workspace, "probes.jsonl"))
+        return {"vulns/cves.txt": cves, "vulns/nuclei.txt": _lines(nuclei), "vulns/bypass.txt": bypass,
+                "vulns/takeover.txt": takeover,
+                "vulns/static-files.txt": _lines(f"[{row['proof']}] {row['identifier']} {row['url']}" for _, row in _all(workspace, "static-files.jsonl")), "vulns/leaks.txt": leaks, "vulns/probes.txt": probes}
+    if folder == "intel":
+        intel = [row for _, row in _all(workspace, "intel.jsonl")]
+        by_kind = lambda kind: [row for row in intel if row.get("kind") == kind]  # noqa: E731
+        return {
+            "intel/waf.txt": _lines(f"{row['identifier']} {row['value']}" for row in by_kind("waf")),
+            "intel/cert-names.txt": _lines(f"{row['value']} <- {row['identifier']}" for row in by_kind("cert_name")),
+            "intel/asn.txt": _lines(f"{row['value']} {row.get('cidr') or ''} {row.get('org') or ''} <- {row['identifier']}".strip() for row in by_kind("asn")),
+            "intel/favicon-clusters.txt": _lines(f"{row['value']}: {', '.join(row['hosts'])}" for row in by_kind("favicon_cluster")),
+            "intel/cloud.txt": _lines(f"[{row.get('provider')}] {row.get('bucket')} ({row.get('access')}, ownership {row.get('ownership')})" for _, row in _all(workspace, "cloud.jsonl")),
+            "intel/api.txt": _lines(f"[{row['kind']}] {row['url']}" + (f" engine={row['engine']}" if row.get("engine") else "") + (" introspection" if row.get("introspection") else "")
+                                    for _, row in _all(workspace, "api.jsonl")),
+            "intel/changes.txt": _lines(f"[{row['kind']}] {row['value']}" for _, row in _all(workspace, "changes.jsonl") if row.get("kind") != "baseline"),
+        }
     raise ValueError(folder)
 
 

@@ -40,14 +40,25 @@ STAGES = (
     "port_scan",          # naabu                      (policy-gated)
     "tech_fingerprint",   # whatweb (+ httpx tech from liveness)
     "cve_match",          # NVD, version-exact
-    "historical_urls",    # katana, gau, waybackurls, cdx, theHarvester
+    "takeover_scan",      # subzy on CNAME-to-third-party hosts (policy-gated)
+    "asset_intel",        # wafw00f, tlsx SANs, asnmap, favicon clusters, shodan (passive/low volume)
+    "cloud_assets",       # s3scanner + cloud_enum on the program keyword (contacts cloud providers only)
+    "historical_urls",    # katana, gospider, hakrawler (crawl) + gau, waybackurls, cdx, theHarvester (archives)
     "dir_bruteforce",     # dirb + common.txt          (policy-gated)
+    "content_fuzz",       # ffuf dirs + vhosts, auto-calibrated (policy-gated)
+    "source_leaks",       # /.git /.env probes, git-dumper + gitleaks (policy-gated)
+    "api_discovery",      # OpenAPI/Swagger, GraphQL (+graphw00f), actuator (policy-gated)
     "js_discovery",       # subjs
     "js_secret_mining",   # JS fetch + patterns + trufflehog3
+    "js_endpoints",       # jsluice routes/params + exposed source maps
+    "js_deep",            # jsluice secrets, retire.js, sourcemapper+gitleaks, dangling external script hosts
+    "static_files",       # backups/dumps/archives/logs/keys served as static files, content-proven (policy-gated)
     "param_mining",       # ParamSpider; Arjun only when the policy allows
+    "vuln_probes",        # dalfox XSS, open redirect, CORS on deduped parameter URLs (policy-gated)
     "cve_verify",         # nuclei, exact CVE templates (policy-gated)
     "misconfig_scan",     # nuclei                     (policy-gated)
     "fuzz_bypass",        # fuzzhttpbypass, 403/401 access-control bypass (policy-gated)
+    "change_monitor",     # diff against the previous finished run of this target (zero network)
 )
 # Every registered stage runs by default; the policy-gated ones skip themselves when the program forbids scanning.
 DEFAULT_STAGES = tuple(STAGES)
@@ -67,10 +78,23 @@ OUTPUT_FILES = {
     "param_mining": "params.jsonl",
     "misconfig_scan": "misconfig.jsonl",
     "fuzz_bypass": "bypass.jsonl",
+    "takeover_scan": "takeover.jsonl",
+    "asset_intel": "intel.jsonl",
+    "cloud_assets": "cloud.jsonl",
+    "content_fuzz": "content.jsonl",
+    "source_leaks": "leaks.jsonl",
+    "api_discovery": "api.jsonl",
+    "js_endpoints": "js-endpoints.jsonl",
+    "js_deep": "js-deep.jsonl",
+    "static_files": "static-files.jsonl",
+    "vuln_probes": "probes.jsonl",
+    "change_monitor": "changes.jsonl",
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
 ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
-DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20, "fuzz_bypass": 1}
+DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20, "fuzz_bypass": 1,
+                  "takeover_scan": 50, "asset_intel": 25, "cloud_assets": 1, "content_fuzz": 1, "source_leaks": 5, "api_discovery": 5, "js_endpoints": 25,
+                  "vuln_probes": 10, "change_monitor": 1, "js_deep": 10, "static_files": 20}
 MAX_ATTEMPTS = 3
 
 
@@ -494,8 +518,8 @@ def create_run(
     if not isinstance(workflow, list):
         raise ValueError("workflow must be a list of stages")
     names = [item.get("name") for item in workflow if isinstance(item, dict)]
-    if len(names) != len(workflow) or any(not isinstance(name, str) for name in names) or len(set(names)) != len(names) or not names or len(names) > 20:
-        raise ValueError("workflow must contain 1 to 20 unique stages")
+    if len(names) != len(workflow) or any(not isinstance(name, str) for name in names) or len(set(names)) != len(names) or not names or len(names) > 40:
+        raise ValueError("workflow must contain 1 to 40 unique stages")
     for item in workflow:
         if set(item) != {"name", "phase", "kind"}:
             raise ValueError("each stage needs only name, phase, and kind")
@@ -699,7 +723,7 @@ def _run_command_inner(state_path: Path, stage: str, unit: dict, args: list[str]
 
 # Tools that eat CPU/RAM/disk (Chromium for screenshots, big crawls, brute force, template engines). Only a couple may
 # run at once across ALL pipelines and programs, so starting ten programs never means ten Chromiums.
-_HEAVY_TOOLS = {"amass", "nuclei", "katana", "naabu", "dirb", "arjun", "theharvester", "fuzzhttpbypass", "fuzzhttpbypass.py"}
+_HEAVY_TOOLS = {"amass", "nuclei", "katana", "naabu", "dirb", "arjun", "theharvester", "fuzzhttpbypass", "fuzzhttpbypass.py", "ffuf", "puredns", "dalfox", "git-dumper", "cloud_enum", "gospider", "hakrawler"}
 
 
 def _is_heavy(args: list[str]) -> bool:

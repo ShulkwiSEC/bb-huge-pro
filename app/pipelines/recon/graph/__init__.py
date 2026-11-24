@@ -20,6 +20,13 @@ STAGE_LABELS = {
     "js_secret_mining": "js_secret_candidates",
     "misconfig_scan": "nuclei_findings",
     "fuzz_bypass": "bypass_findings",
+    "takeover_scan": "takeover_findings",
+    "source_leaks": "source_leaks",
+    "api_discovery": "api_endpoints",
+    "vuln_probes": "probe_findings",
+    "change_monitor": "changes",
+    "js_deep": "js_deep_findings",
+    "static_files": "static_files",
 }
 
 
