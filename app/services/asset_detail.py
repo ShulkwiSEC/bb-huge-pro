@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from ..workspaces import ensure_program_workspace
 
+SKIP_DIRS = {".parts", "js_cache", "js_sources", "source_leaks", "httpx", "fuzz_bypass"}  # recovered repos/sources can hold any file name
 MAX_RUNS = 3  # newest runs only: older rows are usually superseded
 MAX_ROWS = 2000  # per file: enough to be truthful, bounded so the tab stays fast
 PREVIEW = 20  # rows shown per file; the rest stay in the run dir
@@ -84,6 +85,13 @@ PATH_URL_KEYS = ("matched_at", "matched-at", "bundle_url", "url")
 
 
 def _headline(row: dict) -> str:
+    kind = row.get("kind")
+    if kind and kind != "fake":  # newer stages: "static_file: https://…", "vulnerable_library: jquery 1.8.1"
+        detail = row.get("url") or row.get("value") or row.get("bundle_url") or row.get("bucket") or row.get("component")
+        if row.get("component"):
+            detail = f"{row['component']} {row.get('version') or ''}".strip()
+        if detail:
+            return f"{kind}: {detail}"
     for key in HEADLINE_KEYS:
         value = row.get(key)
         if value:
@@ -213,31 +221,36 @@ def _search_blob(asset, cves) -> str:
     return " ".join(parts).lower()
 
 
-def host_facets(assets, cves_by_host) -> dict:
+def host_facets(assets, cves_by_host, leads_by_host=None) -> dict:
     """Counts for the chips / summary line; cheap enough to compute over every asset."""
-    cves_by_host = cves_by_host or {}
+    from .pipeline_findings import actionable
+
+    cves_by_host, leads_by_host = cves_by_host or {}, leads_by_host or {}
     return {"all": len(assets), "live": sum(1 for a in assets if a.live), "cve": sum(1 for a in assets if cves_by_host.get(a.identifier)),
+            "leads": sum(1 for a in assets if actionable(leads_by_host.get(a.identifier))),
             "previews": sum(1 for a in assets if (a.probe or {}).get("screenshot"))}
 
 
-def host_list(assets, cves_by_host, spec: dict) -> dict:
+def host_list(assets, cves_by_host, spec: dict, leads_by_host=None) -> dict:
     """Server-side filter + sort + search + page of the host navigator, so the browser only ever holds one page.
 
     spec: sort, filters[], q, hide[], starred[], offset, limit. Triage (star / status) lives in the browser, so the
     client sends the hostnames that matter for it instead of the server knowing about them."""
-    cves_by_host = cves_by_host or {}
+    from .pipeline_findings import actionable
+
+    cves_by_host, leads_by_host = cves_by_host or {}, leads_by_host or {}
     starred, hide = set(spec.get("starred") or ()), set(spec.get("hide") or ())
-    filters = [f for f in spec.get("filters") or () if f in HOST_FILTERS]
+    filters = [f for f in spec.get("filters") or () if f in HOST_FILTERS or f == "leads"]
     terms = str(spec.get("q") or "").lower().split()
-    prio = {a.identifier: priority(a, cves_by_host.get(a.identifier, [])) for a in assets}
+    prio = {a.identifier: priority(a, cves_by_host.get(a.identifier, []), leads_by_host.get(a.identifier, [])) for a in assets}
     rows = []
     for a in assets:
         if a.identifier in hide:
             continue
-        if not all(HOST_FILTERS[f](a, cves_by_host.get(a.identifier), starred) for f in filters):
+        if not all((bool(actionable(leads_by_host.get(a.identifier))) if f == "leads" else HOST_FILTERS[f](a, cves_by_host.get(a.identifier), starred)) for f in filters):
             continue
         if terms:
-            blob = _search_blob(a, cves_by_host.get(a.identifier))
+            blob = _search_blob(a, cves_by_host.get(a.identifier)) + " " + " ".join(f"{l['title']} {l['kind']} {l['sev']}" for l in leads_by_host.get(a.identifier, [])).lower()
             if not all(t in blob for t in terms):
                 continue
         rows.append(a)
@@ -247,6 +260,7 @@ def host_list(assets, cves_by_host, spec: dict) -> dict:
         "status": lambda a: (a.last_status_code or 999, a.identifier),
         "ports": lambda a: (-len((a.probe or {}).get("ports") or []), a.identifier),
         "cves": lambda a: (-len(cves_by_host.get(a.identifier) or []), a.identifier),
+        "leads": lambda a: (-len(actionable(leads_by_host.get(a.identifier))), a.identifier),
         "newest": lambda a: (-(a.created_at.timestamp() if a.created_at else 0), a.identifier),
     }
     rows.sort(key=keys.get(spec.get("sort"), keys["priority"]))
@@ -257,10 +271,10 @@ def host_list(assets, cves_by_host, spec: dict) -> dict:
             "prio": {a.identifier: prio[a.identifier] for a in page}}
 
 
-def host_start(assets, cves_by_host, exclude) -> str | None:
+def host_start(assets, cves_by_host, exclude, leads_by_host=None) -> str | None:
     """Hottest host that is not dead and not already triaged (the client sends the hosts it has touched)."""
     skip = set(exclude or ())
-    best = [(priority(a, (cves_by_host or {}).get(a.identifier, [])), a) for a in assets if a.live is not False and a.identifier not in skip]
+    best = [(priority(a, (cves_by_host or {}).get(a.identifier, []), (leads_by_host or {}).get(a.identifier, [])), a) for a in assets if a.live is not False and a.identifier not in skip]
     return max(best, key=lambda t: (t[0]["score"], t[1].identifier), default=(None, None))[1].identifier if best else None
 
 
@@ -272,7 +286,7 @@ def hosts_version(program_id: int) -> str:
     return f"{n}:{last.isoformat() if last else ''}"
 
 
-def priority(asset, cves=()) -> dict:
+def priority(asset, cves=(), leads=()) -> dict:
     """Explainable 0-100 hunt score: {score, tier 1-4, reasons}. Reasons are shown to the hunter, so every point has a label."""
     probe = asset.probe or {}
     pts, why = 0, []
@@ -314,6 +328,11 @@ def priority(asset, cves=()) -> dict:
     stack = next((t for t in RISKY_STACK if t in tech), None)
     if stack:
         add(8, f"risky stack: {stack}")
+    from .pipeline_findings import lead_points
+
+    lead_pts, lead_why = lead_points(leads)
+    if lead_pts:
+        add(lead_pts, " + ".join(lead_why))
     if asset.live:
         add(10, "live")
     elif asset.live is False:
@@ -345,7 +364,7 @@ def asset_context(program, host: str) -> dict:
 
     host = (host or "").strip().lower()
     if not host:
-        return {"host": "", "stages": [], "rows": [], "tree": {"folders": {}, "items": {}}, "endpoints": [], "dossier": {}}
+        return {"host": "", "stages": [], "rows": [], "tree": {"folders": {}, "items": {}}, "endpoints": [], "dossier": {}, "leads": [], "lead_counts": {}, "surface": None, "changes": []}
     workspace = ensure_program_workspace(program)
     stages = []
     jobs = (PipelineJob.query.filter_by(program_id=program.id)
@@ -355,7 +374,7 @@ def asset_context(program, host: str) -> dict:
         if not run_dir.is_dir():
             continue
         files = []
-        for path in sorted(entry for entry in run_dir.rglob("*.jsonl") if ".parts" not in entry.parts):
+        for path in sorted(entry for entry in run_dir.rglob("*.jsonl") if not SKIP_DIRS.intersection(entry.relative_to(run_dir).parts)):
             rows = _funnel(path, host)
             if rows:
                 name = str(path.relative_to(run_dir))
@@ -367,5 +386,10 @@ def asset_context(program, host: str) -> dict:
                  .order_by(Endpoint.path).all())
     flat_rows = [record for stage in stages for file in stage["files"] for record in file["records"]]
     flat_rows += [_endpoint_record(endpoint) for endpoint in endpoints]
+    from .pipeline_findings import program_findings, severity_counts
+
+    findings = program_findings(workspace)
+    leads = findings["by_host"].get(host, [])
     return {"host": host, "stages": stages, "rows": flat_rows, "tree": _site_tree(flat_rows), "endpoints": endpoints,
-            "dossier": _dossier_entry(workspace, host)}
+            "dossier": _dossier_entry(workspace, host), "leads": leads, "lead_counts": severity_counts(leads),
+            "surface": findings["surface"].get(host), "changes": [c for c in findings["changes"] if c["host"] == host]}

@@ -26,7 +26,8 @@
     function cacheValues() {
     rows.forEach(row => {
       const cells = [...row.cells].map(cell => cell.textContent.trim());
-      values.set(row, cells);
+      // a cell may carry data-sort-value (e.g. severity rank) so it sorts by meaning, not alphabetically
+      values.set(row, [...row.cells].map((cell, i) => cell.dataset.sortValue ?? cells[i]));
       row.dataset.tableSearch = cells.join(' ').toLowerCase();
     });
 

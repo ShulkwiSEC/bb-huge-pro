@@ -4,6 +4,7 @@
             {% set pri = (prio_by_host or {}).get(a.identifier, {'score': 0, 'tier': 4, 'reasons': []}) %}
             {% set host_cves = (cves_by_host or {}).get(a.identifier, []) %}
             {% set port_nums = (pr.get('ports') or [])|map(attribute='port')|list %}
+            {% set host_leads = (leads_by_host or {}).get(a.identifier, [])|rejectattr('sev', 'equalto', 'info')|list %}
             {% set why = pri.reasons|reject('in', ['live', 'not probed yet'])|list %}
             <div class="target-host-card {% if select_first and loop.first %}is-selected{% endif %}"
                  role="option"
@@ -26,6 +27,7 @@
                   {% endif %}
                   <span class="th-kind-badge">{{ a.kind.replace('_', ' ') }}</span>
                   {% if host_cves %}<span class="th-cve-badge">{{ host_cves|length }} CVE{{ 's' if host_cves|length != 1 }}</span>{% endif %}
+                  {% if host_leads %}<span class="th-lead-badge sev-{{ host_leads[0].sev }}" title="{{ host_leads[:5]|map(attribute='title')|join(' · ') }}">{{ host_leads|length }} lead{{ 's' if host_leads|length != 1 }} · {{ host_leads[0].sev }}</span>{% endif %}
                   {% for f in pr.get('flags', [])[:1] %}<span class="th-flag-badge {{ 'th-flag-danger' if f.startswith('takeover') else 'th-flag-warn' }}">{{ f }}</span>{% endfor %}
                   {% if port_nums %}<span class="th-meta-chip">{{ port_nums|length }} port{{ 's' if port_nums|length != 1 }}</span>{% endif %}
                   {% if pr.get('server') %}<span class="th-meta-chip">{{ pr.server }}</span>{% endif %}

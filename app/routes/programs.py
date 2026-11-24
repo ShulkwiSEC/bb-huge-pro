@@ -184,6 +184,9 @@ def _pipeline_context(program, jobs, assets=(), endpoints=(), recon_grouped=None
         "cve_match": "CVE match", "historical_urls": "URL discovery", "dir_bruteforce": "Directory brute force", "js_discovery": "JS discovery",
         "js_secret_mining": "JS analysis", "param_mining": "Parameter mining", "cve_verify": "CVE verify", "misconfig_scan": "Vulnerability scan",
         "fuzz_bypass": "403 bypass probing",
+        "takeover_scan": "Subdomain takeover", "asset_intel": "Asset intel (WAF, TLS, ASN)", "cloud_assets": "Cloud storage",
+        "content_fuzz": "Content and vhost fuzzing", "source_leaks": "Exposed source and secrets", "api_discovery": "API discovery",
+        "js_endpoints": "JS endpoints", "js_deep": "JS deep analysis", "static_files": "Sensitive static files", "vuln_probes": "Parameter probes", "change_monitor": "Change monitor",
     }
     phases = []
     for stage_name in active_state.get("stage_order", STAGE_TOOLS) if active_state else STAGE_TOOLS:
@@ -297,7 +300,7 @@ def detail(pid):
         asset_row = Asset.query.filter_by(program_id=pid, identifier=host).first()
         detail = asset_context(program, host)
         return fragment_response("programs/tabs/_asset.html", program=program, asset=asset_row, detail=detail,
-            prio=priority(asset_row, (detail.get("dossier") or {}).get("cves")) if asset_row else None)
+            prio=priority(asset_row, (detail.get("dossier") or {}).get("cves"), detail.get("leads")) if asset_row else None)
     if fragment in {"pipeline", "program-logs"}:
         jobs = PipelineJob.query.filter_by(program_id=pid).order_by(PipelineJob.started_at.desc()).all()
         pipeline = _pipeline_context(program, jobs)
@@ -1593,13 +1596,33 @@ def delete_artifact(artifact_id):
     return redirect(url_for("programs.detail", pid=pid) + "#artifacts")
 
 
+def _program_findings(program):
+    from ..services.pipeline_findings import program_findings
+    from ..workspaces import ensure_program_workspace
+
+    return program_findings(ensure_program_workspace(program))
+
+
 def _hosts_context(program, assets, cves_by_host):
     """First page of the host navigator plus facet counts: what the Target tab renders inline."""
     from ..services.asset_detail import HOST_PAGE, host_facets, host_list, hosts_version
 
-    page = host_list(assets, cves_by_host, {"sort": "priority"})
-    return {"facets": host_facets(assets, cves_by_host), "host_rows": page["rows"], "prio_by_host": page["prio"],
-            "host_total": page["total"], "host_size": HOST_PAGE, "hosts_version": hosts_version(program.id)}
+    pf = _program_findings(program)
+    page = host_list(assets, cves_by_host, {"sort": "priority"}, pf["by_host"])
+    known = {a.identifier for a in assets}
+    return {"facets": host_facets(assets, cves_by_host, pf["by_host"]), "host_rows": page["rows"], "prio_by_host": page["prio"],
+            "host_total": page["total"], "host_size": HOST_PAGE, "hosts_version": hosts_version(program.id),
+            "pf": pf, "leads_by_host": pf["by_host"], "known_hosts": known}
+
+
+@programs_bp.get("/programs/<int:pid>/leads.json")
+@login_required
+def leads_json(pid):
+    """The same leads / surface / intel / changes the Target tab shows, as JSON for scripts and AI agents."""
+    from flask import jsonify
+
+    pf = _program_findings(Program.query.get_or_404(pid))
+    return jsonify(leads=pf["leads"], surface=pf["surface"], intel=pf["intel"], changes=pf["changes"])
 
 
 @programs_bp.post("/programs/<int:pid>/hosts")
@@ -1611,16 +1634,17 @@ def hosts_page(pid):
     from ..services.asset_detail import host_list, host_start, hosts_version
 
     program = Program.query.get_or_404(pid)
+    leads_by_host = _program_findings(program)["by_host"]
     spec = request.get_json(silent=True) or {}
     if spec.get("mode") == "version":
         return jsonify(version=hosts_version(pid))
     assets = Asset.query.filter_by(program_id=pid).all()
     cves = _cves_by_host(program)
     if spec.get("mode") == "start":
-        return jsonify(host=host_start(assets, cves, spec.get("exclude")))
-    page = host_list(assets, cves, spec)
+        return jsonify(host=host_start(assets, cves, spec.get("exclude"), leads_by_host))
+    page = host_list(assets, cves, spec, leads_by_host)
     html = render_template("programs/tabs/_host_cards.html", program=program, host_rows=page["rows"], prio_by_host=page["prio"],
-                           cves_by_host=cves, select_first=False)
+                           cves_by_host=cves, leads_by_host=leads_by_host, select_first=False)
     return jsonify(html=html, total=page["total"], next=page["next"], version=hosts_version(pid))
 
 

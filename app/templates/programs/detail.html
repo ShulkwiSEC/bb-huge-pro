@@ -850,6 +850,38 @@
   .ov-cve { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .ov-cve .probe-chip { font-size:11.5px; padding:2px 8px; border-radius:5px; margin:0; }
   .ov-cve span { font-size:12px; color:var(--muted); }
+
+  /* ─── Pipeline leads: severity chips, lead cards, surface, intel ─── */
+  .sev { display:inline-block; font:700 10px var(--mono); letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:4px; border:1px solid currentColor; white-space:nowrap; }
+  .sev-critical { color:var(--critical); background:rgba(255,77,109,.14); }
+  .sev-high { color:var(--high); background:rgba(255,138,76,.12); }
+  .sev-medium { color:var(--medium); background:rgba(255,201,66,.10); }
+  .sev-low { color:var(--low); background:rgba(88,166,255,.10); }
+  .sev-info { color:var(--muted); background:transparent; }
+  .th-lead-badge { flex:0 0 auto; font:700 10.5px var(--sans); padding:1px 6px; border-radius:4px; border:1px solid currentColor; }
+  .ov-leads, .ov-surface { margin-top:22px; }
+  .ov-leads > h4, .ov-surface > h4 { margin:0 0 10px; font-size:12px; font-weight:600; color:var(--muted); display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .lead { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; padding:10px 12px; border:1px solid var(--border); border-left-width:3px; border-radius:8px; background:var(--bg2); }
+  .lead + .lead { margin-top:8px; }
+  .lead.lead-critical { border-left-color:var(--critical); } .lead.lead-high { border-left-color:var(--high); }
+  .lead.lead-medium { border-left-color:var(--medium); } .lead.lead-low { border-left-color:var(--low); } .lead.lead-info { border-left-color:var(--border2); }
+  .lead-title { font-weight:600; font-size:13px; color:var(--text); overflow-wrap:anywhere; }
+  .lead-evidence { grid-column:2; font:11.5px var(--mono); color:var(--muted); overflow-wrap:anywhere; }
+  .lead-evidence a { color:var(--accent2); }
+  .lead-next { grid-column:2; font-size:12px; color:var(--muted); }
+  .lead-next::before { content:"Next → "; color:var(--accent2); font-weight:600; }
+  .lead-tools { grid-column:2; display:flex; gap:8px; align-items:center; font-size:11px; color:var(--muted); }
+  .surf-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px,1fr)); gap:18px 28px; }
+  .surf-grid h5 { margin:0 0 6px; font-size:11.5px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+  .surf-list { display:flex; flex-direction:column; gap:4px; font:12px var(--mono); }
+  .surf-list a, .surf-list span { overflow-wrap:anywhere; }
+  .lead-sevbar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; align-items:center; }
+  .lead-sevbar button.sev { cursor:pointer; background:transparent; }
+  .lead-sevbar button.sev.is-on { background:currentColor; }
+  .lead-sevbar button.sev.is-on span { color:var(--bg); }
+  .intel-block { margin-bottom:22px; }
+  .intel-block h4 { margin:0 0 4px; font-size:13px; } .intel-block p { margin:0 0 10px; font-size:12px; color:var(--muted); }
+  .lead-host { color:var(--accent2); cursor:pointer; text-decoration:none; }
   .ov-none { margin:0; font-size:12.5px; color:var(--muted); }
   .ov-dl { display:grid; grid-template-columns:72px minmax(0,1fr); gap:9px 12px; margin:0; align-items:baseline; }
   .ov-dl dt { font-size:12px; color:var(--muted); }
@@ -1994,6 +2026,20 @@
     }
     if (mainName === 'graph') window.loadHuntGraph?.();
   }
+
+  // Leads panel: severity chips filter the table through its own search box
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-lead-sev]');
+    if (!chip) return;
+    const box = document.querySelector('#leads-table .data-table-search');
+    if (!box) return;
+    const on = chip.dataset.leadSev && chip.getAttribute('aria-pressed') !== 'true';
+    document.querySelectorAll('[data-lead-sev]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    document.querySelectorAll('.lead-sevbar .sev').forEach(b => b.classList.remove('is-on'));
+    if (on) { chip.setAttribute('aria-pressed', 'true'); chip.classList.add('is-on'); }
+    box.value = on ? chip.dataset.leadSev : '';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 
   // Target workspace sub-tab switcher
   // Endpoints / Technologies / Domains & Recon are tabs of the asset inspector (data-asset-global)
