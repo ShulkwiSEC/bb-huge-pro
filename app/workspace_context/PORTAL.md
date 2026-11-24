@@ -13,6 +13,17 @@ Use your actual provider as the `agent` argument for portal mutations.
 - Hypothesis: falsifiable security claim with target, control/variant, expected differentiator, and next test.
 - Finding: only after candidate-finding gates in `CONTEXT.md` are met.
 - Never store secrets, raw credentials, PII, or full raw dumps in portal prose when an evidence reference is sufficient.
+- Keep the human and agent work connected with `bb_graph_query` and `bb_graph_record_learning`. Record
+  consequential skill/knowledge recalls, relation reviews, and next-action/hypothesis outcomes with an
+  actor, subject, rationale, and evidence reference. Do not log a recall as useful until it was actually used.
+- A `next_action` event requires concrete action text and outcome `recommended`; record `action_outcome` against the resulting
+  next-action graph node so the recommendation and result remain linked.
+- Check `bb_graph_review_queue` before treating inferred links as facts. For each decisive review, cite a
+  program graph node, portal record, or recon source location; use `inconclusive` when the evidence does not decide it.
+- Use `bb_graph_unlinked_nodes` to find nodes with no evidence relationship. This is a gap queue; inspect
+  the source before adding any relationship, and leave unrelated records unlinked.
+- Use `bb_graph_contradictions` to inspect opposing review decisions or different proposed corrections.
+  The queue preserves disagreement and evidence; it does not decide which reviewer is right.
 
 ## Identity/session handling
 If a target login/session is needed, read the workspace `secrets.md` mirror only when required. Save/update identities through the supported session/identity MCP tools. Never invent accounts, tokens, or roles.

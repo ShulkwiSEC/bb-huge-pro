@@ -45,6 +45,8 @@ MIGRATION_SESSION_AUTH_UPGRADE = "20261101_session_auth_upgrade"
 MIGRATION_PROGRAM_FOLDER = "20261102_program_folder"
 MIGRATION_ASSET_PROBE = "20261117_asset_probe"
 MIGRATION_ENDPOINT_PROBE = "20261121_endpoint_probe"
+MIGRATION_GRAPH_EDGE_DETAILS = "20261123_graph_edge_details"
+MIGRATION_HUNT_LEARNING_EVENTS = "20261124_hunt_learning_events"
 
 
 def _migration_endpoint_probe(conn):
@@ -55,6 +57,32 @@ def _migration_endpoint_probe(conn):
         _add_column_if_missing(conn, cols, "status_code", "ALTER TABLE endpoints ADD COLUMN status_code INTEGER")
         _add_column_if_missing(conn, cols, "live", "ALTER TABLE endpoints ADD COLUMN live BOOLEAN")
         _add_column_if_missing(conn, cols, "checked_at", "ALTER TABLE endpoints ADD COLUMN checked_at DATETIME")
+
+
+def _migration_graph_edge_details(conn):
+    if "target_relationships" in inspect(conn).get_table_names():
+        columns = {column["name"] for column in inspect(conn).get_columns("target_relationships")}
+        _add_column_if_missing(conn, columns, "details_json", "ALTER TABLE target_relationships ADD COLUMN details_json TEXT NOT NULL DEFAULT '{}'")
+
+
+def _migration_hunt_learning_events(conn):
+    conn.execute(text("""
+        CREATE TABLE IF NOT EXISTS hunt_learning_events (
+            id VARCHAR(40) PRIMARY KEY,
+            program_id INTEGER NOT NULL REFERENCES programs(id),
+            event_type VARCHAR(40) NOT NULL,
+            actor_type VARCHAR(20) NOT NULL,
+            actor VARCHAR(100) NOT NULL,
+            subject_ref VARCHAR(200),
+            subject_label VARCHAR(300) NOT NULL DEFAULT '',
+            evidence_ref VARCHAR(200),
+            rationale TEXT NOT NULL DEFAULT '',
+            outcome VARCHAR(40) NOT NULL DEFAULT '',
+            details_json TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_hunt_learning_program_created ON hunt_learning_events (program_id, created_at)"))
 
 
 def _migration_asset_probe(conn):
@@ -195,6 +223,8 @@ def _migrations():
         (MIGRATION_PROGRAM_FOLDER, _migration_program_folder),
         (MIGRATION_ASSET_PROBE, _migration_asset_probe),
         (MIGRATION_ENDPOINT_PROBE, _migration_endpoint_probe),
+        (MIGRATION_GRAPH_EDGE_DETAILS, _migration_graph_edge_details),
+        (MIGRATION_HUNT_LEARNING_EVENTS, _migration_hunt_learning_events),
     ]
 
 

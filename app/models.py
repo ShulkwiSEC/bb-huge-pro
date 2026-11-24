@@ -2016,12 +2016,45 @@ class TargetRelationship(db.Model):
     target_ref = db.Column(db.String(200), nullable=False)
     assertion = db.Column(db.String(20), nullable=False, default="observed")
     evidence_ref = db.Column(db.String(200), nullable=True)
+    _details = db.Column("details_json", db.Text, nullable=False, default="{}")
     created_at = db.Column(db.DateTime, default=_now)
+
+    details = property(lambda self: _load_json(self._details, {}),
+                       lambda self, value: setattr(self, "_details", _dump_json(value, {})))
 
     def to_dict(self):
         return {"id": self.id, "program_id": self.program_id, "source_ref": self.source_ref,
                 "relation": self.relation, "target_ref": self.target_ref,
                 "assertion": self.assertion, "evidence_ref": self.evidence_ref,
+                "details": self.details,
+                "created_at": self.created_at.isoformat() if self.created_at else None}
+
+
+class HuntLearningEvent(db.Model):
+    """Attributed human, agent, or tool feedback used to improve future hunt work."""
+    __tablename__ = "hunt_learning_events"
+
+    id = db.Column(db.String(40), primary_key=True, default=lambda: f"hle_{uuid.uuid4().hex}")
+    program_id = db.Column(db.Integer, db.ForeignKey("programs.id"), nullable=False)
+    event_type = db.Column(db.String(40), nullable=False)
+    actor_type = db.Column(db.String(20), nullable=False)
+    actor = db.Column(db.String(100), nullable=False)
+    subject_ref = db.Column(db.String(200), nullable=True)
+    subject_label = db.Column(db.String(300), nullable=False, default="")
+    evidence_ref = db.Column(db.String(200), nullable=True)
+    rationale = db.Column(db.Text, nullable=False, default="")
+    outcome = db.Column(db.String(40), nullable=False, default="")
+    _details = db.Column("details_json", db.Text, nullable=False, default="{}")
+    created_at = db.Column(db.DateTime, default=_now)
+
+    details = property(lambda self: _load_json(self._details, {}),
+                       lambda self, value: setattr(self, "_details", _dump_json(value, {})))
+
+    def to_dict(self):
+        return {"id": self.id, "program_id": self.program_id, "event_type": self.event_type,
+                "actor_type": self.actor_type, "actor": self.actor, "subject_ref": self.subject_ref,
+                "subject_label": self.subject_label, "evidence_ref": self.evidence_ref,
+                "rationale": self.rationale, "outcome": self.outcome, "details": self.details,
                 "created_at": self.created_at.isoformat() if self.created_at else None}
 
 

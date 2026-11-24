@@ -114,6 +114,7 @@
   <script>
 (() => {
   const url = {{ url_for('programs.knowledge_recall_preview', pid=program.id)|tojson }};
+  const learningUrl = {{ url_for('programs.program_graph_learning_event', pid=program.id)|tojson }};
 
   const line = (text, className) => {
     const element = document.createElement('div');
@@ -149,14 +150,49 @@
       const hits = data.hits || [];
       const rows = [];
       if (data.notice) rows.push(line(data.notice, 'tiny'));
+      if (data.learning_log_failed) rows.push(line('Recall results are shown, but some learning events could not be saved.', 'tiny'));
       if (hits.length) {
         rows.push(line(`${hits.length} note${hits.length === 1 ? '' : 's'} matched`, 'tiny'));
+        if (data.learning_events_recorded) rows.push(line('Recall saved. Mark each note useful or not useful to improve future hunts.', 'tiny'));
         hits.forEach(hit => {
           const card = document.createElement('div');
           card.className = 'knowledge-hit';
           card.append(line(hit.label, 'knowledge-hit-title'));
           card.append(line(`${hit.path}:${hit.line}`, 'knowledge-path'));
           if (hit.excerpt) card.append(line(hit.excerpt, 'knowledge-excerpt'));
+          if (hit.prior_feedback) {
+            const prior = hit.prior_feedback;
+            card.append(line(`Earlier ratings: ${prior.helpful} useful, ${prior.not_helpful} not useful; latest was ${prior.latest}. Reassess for this task.`, 'tiny'));
+          }
+          const feedback = document.createElement('div');
+          feedback.className = 'knowledge-feedback';
+          const ref = `${hit.path}:${hit.line}`;
+          ['helpful', 'not_helpful'].forEach(outcome => {
+            const choice = document.createElement('button');
+            choice.type = 'button';
+            choice.className = 'btn btn-secondary btn-sm';
+            choice.textContent = outcome === 'helpful' ? 'Useful' : 'Not useful';
+            choice.addEventListener('click', async () => {
+              choice.disabled = true;
+              try {
+                const saved = await fetch(learningUrl, {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-BB-Fragment': 'program-graph'},
+                  body: JSON.stringify({event_type: 'knowledge_recall', subject_label: hit.label,
+                    skill_ref: ref, evidence_ref: hit.path, consumer: agent || 'human', outcome,
+                    rationale: outcome === 'helpful' ? 'Human hunter marked this recalled note useful for the stated task.' : 'Human hunter marked this recalled note not useful for the stated task.'})
+                });
+                const result = await saved.json().catch(() => ({}));
+                if (!saved.ok) throw new Error(result.error || `Feedback save failed (${saved.status}).`);
+                feedback.replaceChildren(line(outcome === 'helpful' ? 'Marked useful.' : 'Marked not useful.', 'tiny'));
+              } catch (error) {
+                choice.disabled = false;
+                feedback.replaceChildren(line(error.message, 'tiny'));
+              }
+            });
+            feedback.append(choice);
+          });
+          card.append(feedback);
           rows.push(card);
         });
       } else if (!data.notice) {

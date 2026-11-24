@@ -1,3 +1,4 @@
+import uuid
 from urllib.parse import urlparse
 
 from flask import jsonify, Blueprint, render_template, request, redirect, url_for, session, current_app
@@ -17,6 +18,15 @@ def login_required(f):
     return decorated
 
 
+def human_actor():
+    """Return a server-owned identifier for this authenticated browser session."""
+    actor = session.get("hunt_actor")
+    if not actor:
+        actor = f"human-session-{uuid.uuid4().hex[:16]}"
+        session["hunt_actor"] = actor
+    return actor
+
+
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("authenticated"):
@@ -28,6 +38,7 @@ def login():
         if key == current_app.config["DEV_KEY"]:
             session.permanent = True
             session["authenticated"] = True
+            human_actor()
             next_url = _safe_next_url(request.args.get("next")) or url_for("findings.dashboard")
             return redirect(next_url)
         error = "Invalid key. Try again."

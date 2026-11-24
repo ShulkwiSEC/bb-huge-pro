@@ -86,6 +86,37 @@ class ReconGraphTests(unittest.TestCase):
         self.assertNotIn("SUPERSECRETVALUE", (self.recon / "GRAPH.generated.jsonl").read_text())
         self.assertTrue((self.recon / "GRAPH.generated.md").is_file())
 
+    def test_query_graph_respects_limit_on_a_hub_node(self):
+        # one host exposing many ports: a hub with high fan-out, the shape that exposed
+        # the BFS limit bug (a single expansion step blowing straight past `limit`).
+        self._write("liveness/live_hosts.jsonl", json.dumps({"identifier": "hub.acme.example", "live": True}) + "\n")
+        self._write("ports/ports.txt", "\n".join(f"hub.acme.example:{p}" for p in range(2000, 2200)) + "\n")
+        rebuild_graph(self.program)
+
+        limited = query_graph(self.program.id, "hub.acme.example", direction="both", depth=2, limit=10)
+        self.assertLessEqual(len(limited["nodes"]), 10, "a bounded query must not return more nodes than its limit")
+        self.assertLessEqual(len(limited["edges"]), 10)
+
+        wider = query_graph(self.program.id, "hub.acme.example", direction="both", depth=2, limit=150)
+        self.assertLessEqual(len(wider["nodes"]), 150)
+        self.assertGreater(len(wider["nodes"]), len(limited["nodes"]))  # a larger limit returns more, not everything
+
+    def test_load_cache_invalidates_on_rebuild(self):
+        # _load() caches the per-program node/edge set between bb_graph_query calls
+        # (see app/services/recon_graph.py); a rebuild must still be reflected immediately.
+        self._write("liveness/live_hosts.jsonl", json.dumps({"identifier": "cache.acme.example", "live": True}) + "\n")
+        rebuild_graph(self.program)
+        first = query_graph(self.program.id, "program:acme", depth=50)
+        self.assertNotIn("host:new.acme.example", {n["ref"] for n in first["nodes"]})
+
+        self._write("liveness/live_hosts.jsonl",
+                     json.dumps({"identifier": "cache.acme.example", "live": True}) + "\n" +
+                     json.dumps({"identifier": "new.acme.example", "live": True}) + "\n")
+        rebuild_graph(self.program)
+        second = query_graph(self.program.id, "program:acme", depth=50)
+        self.assertIn("host:new.acme.example", {n["ref"] for n in second["nodes"]},
+                      "a stale cache must not hide nodes added by a later rebuild")
+
     def test_http_routes(self):
         self._write("liveness/live_hosts.jsonl", json.dumps({"identifier": "a.acme.example", "ips": ["9.9.9.9"], "live": True}) + "\n")
         client = self.app.test_client()
