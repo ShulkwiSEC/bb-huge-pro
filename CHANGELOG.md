@@ -16,6 +16,7 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
   CI, Dependabot, NOTICE, positioning and launch kit.
 
 ### Changed
+- The public site is now a single slide deck: a research-style talk on the policy gate, the scope guard, crash-consistent execution and proof-based detection, with the evaluation numbers. The landing, docs, research and policy-checker pages are gone. The deck is built from the code (`scripts/build_site.py`), its numbers come from `site/data/evaluation.json`, and a test fails if they drift.
 - The workflow stage limit rose from 20 to 40.
 - `DataTable` cells may carry `data-sort-value`, so severity sorts by rank instead of alphabetically.
 

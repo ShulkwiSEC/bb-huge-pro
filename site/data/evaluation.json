@@ -1,0 +1,59 @@
+{
+ "generated": "2026-11-24",
+ "operational": {
+  "programs": 23,
+  "programs_with_a_refusal": 8,
+  "runs": 882,
+  "period": [
+   "2026-10-07",
+   "2026-11-24"
+  ],
+  "gated_stage_executions": 763,
+  "gated_ran": 238,
+  "gated_refused": 525,
+  "refused_share": 0.688,
+  "by_stage": {
+   "port_scan": {
+    "ran": 71,
+    "refused": 142
+   },
+   "cve_verify": {
+    "ran": 39,
+    "refused": 127
+   },
+   "dir_bruteforce": {
+    "ran": 41,
+    "refused": 125
+   },
+   "misconfig_scan": {
+    "ran": 44,
+    "refused": 123
+   },
+   "fuzz_bypass": {
+    "ran": 37,
+    "refused": 8
+   },
+   "takeover_scan": {
+    "ran": 6,
+    "refused": 0
+   }
+  }
+ },
+ "controls": {
+  "negative_control": {
+   "requests": 58,
+   "status_code_detector_flags": 58,
+   "content_proof_flags": 0
+  },
+  "positive_control": {
+   "seeded": 8,
+   "found": 8,
+   "extra": [],
+   "requests": 59
+  }
+ },
+ "tests": {
+  "total": 488,
+  "policy_parser": 26
+ }
+}

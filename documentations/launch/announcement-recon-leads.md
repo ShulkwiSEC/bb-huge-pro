@@ -34,11 +34,11 @@ all you need to publish. No program names.)*
 3. Anything on your list that stopped resolving but still serves a script to your in-scope pages is flagged. If the domain is
    free to register, whoever takes it runs code on those pages. (`js_deep`, abandoned script hosts.)
 
-**Then something to do in two minutes, no install:**
+**Then something to do in two minutes:**
 
-> Paste a program's policy into the [policy checker](https://shulkwisec.github.io/bb-huge-pro/policy.html) and see which of
-> the 24 stages would run. It runs the real parser in your browser. And here are [ten checks](scope-safe-checklist.md)
-> for any agent setup, ours or not.
+> Open the [talk](https://shulkwisec.github.io/bb-huge-pro/), go to slide 10 and press 1 to 4: it shows which of the 24 stages
+> run under four example policies, from the real parser. And here are [ten checks](scope-safe-checklist.md) for any agent
+> setup, ours or not.
 
 **Close with the thing to show off:**
 
@@ -49,17 +49,17 @@ all you need to publish. No program names.)*
 | STEPPS driver | Where it shows up in the announcement |
 |---|---|
 | Social currency | The surprising number, and a card you can post that says you hunt carefully |
-| Triggers | The policy sentence hunters read every week ("automated scanners are not allowed"), tied to the checker |
+| Triggers | The policy sentence hunters read every week ("automated scanners are not allowed"), tied to the gate demo |
 | Emotion | Surprise at the count, and the shared sting of the ban story |
 | Public | The card and the badge carry the repository link |
-| Practical value | The policy checker and the checklist, useful without installing anything |
+| Practical value | The gate demo in the talk and the checklist, useful without installing anything |
 | Stories | The incident that created the gate, ending in the product |
 
 ## Channels
 
 - **GitHub release notes** (the tag): the "After" text, with the changelog underneath for people who want the list.
 - **Discussions, Announcements category:** the same post, ending with the question "what did your agent do that you wish it hadn't?"
-- **X or LinkedIn:** the title, the three repeatable lines, one screenshot of the Target tab on demo data, the checker link.
+- **X or LinkedIn:** the title, the three repeatable lines, one screenshot of the Target tab on demo data, the talk link.
 - **Show HN:** the title becomes the lead of the first comment (see the launch kit).
 
 ## Before you publish
@@ -67,7 +67,7 @@ all you need to publish. No program names.)*
 - [ ] The incident in the opening is true and the program isn't identifiable.
 - [ ] The number is yours, from `hunt_wrapped.py --json`, and has no names attached.
 - [ ] The screenshot is demo data on reserved `.test` domains. **Not** the real-program screenshot currently at the top of the README.
-- [ ] The policy checker link works (Pages is deployed) and the card script runs on a clean checkout.
+- [ ] The talk link works (Pages is deployed) and the card script runs on a clean checkout.
 
 ## Score
 

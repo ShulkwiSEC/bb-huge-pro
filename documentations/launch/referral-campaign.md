@@ -46,10 +46,10 @@ They are earned by merged work, so they can't be faked, and each one maps to som
 
 A trigger has to be frequent and already in the hunter's week. This one is: the sentence "automated scanners are not allowed"
 (or "no brute forcing", "max 5 requests per second") in a program policy. Hunters read that sentence constantly. The line to
-attach to it is short: **"Paste it into the policy checker."**
+attach to it is short: **"Run it through the gate."**
 
-Make the checker the place that sentence leads to. Put its link in every place the sentence shows up in our own content:
-the README, the checklist, each post.
+Make the gate demo (slide 10 of the talk) and the one-line CLI the place that sentence leads to: `python scripts/tool_policy.py --program <slug> --tool nuclei`
+prints the verdict and the line that decided it. Mention them wherever the sentence shows up in our own content.
 
 ## Emotion: what makes them tell someone
 
@@ -62,15 +62,14 @@ the README, the checklist, each post.
 
 - The badge and the card are both visible by design, and both carry the repository link.
 - The hero image in the README is a run, not a logo. Anyone who sees it sees the gate working.
-- The policy checker's "Copy the verdict as text" button produces one line anyone can paste into a chat:
-  `bb-huge policy check: 13 of 24 recon stages would run; skipped: ...`. It contains no policy text.
+- The demo slide shows a skipped stage together with the quote that decided it. A screenshot of that is easy to post and contains only the example policy.
 
 ## Practical value: why they pass it on
 
-- The **policy checker** answers a question hunters really ask: what can my agent safely run on this program?
+- The **gate demo and the CLI** answer a question hunters really ask: what can my agent safely run on this program?
 - The **scope-safe agent checklist** ([here](scope-safe-checklist.md)) is ten tests for any setup, bb-huge or not. It is
   the thing to forward to the friend whose agent has no gate.
-- Both are useful to someone who never installs bb-huge. That is the point: help first, and the tool follows.
+- The checklist is useful to someone who never installs bb-huge. That is the point: help first, and the tool follows.
 
 ## Stories: the one worth retelling
 
@@ -84,10 +83,10 @@ saying "bb-huge", it doesn't work yet.
 
 ## How a referral actually happens
 
-1. A hunter makes their card, or uses the checker on a policy they're reading.
+1. A hunter makes their card, or runs the gate on a policy they're reading.
 2. They paste the card or the one-line verdict somewhere other hunters are (a Discord, a chat, a post).
-3. Someone asks how. The answer is the repo link, or the checker link, or the badge.
-4. That person runs the checker (30 seconds, no install, no account) and decides.
+3. Someone asks how. The answer is the repo link, or the talk link, or the badge.
+4. That person opens the talk, or runs the one-line CLI on a policy they already have, and decides.
 
 There are no referral codes, no tracking pixels and no accounts. Measure it with questions, not surveillance (see below).
 
@@ -96,7 +95,7 @@ There are no referral codes, no tracking pixels and no accounts. Measure it with
 | Question | How to ask |
 |---|---|
 | How did you hear about bb-huge? | A monthly poll in Discussions (category "Polls") |
-| How many people use the checker? | Not measured. The page doesn't phone home. Ask for stories instead. |
+| How many people open the talk? | Not measured. The page doesn't phone home. Ask for stories instead. |
 | Is the badge spreading? | Search GitHub for `"hunted with bb-huge"` once a month |
 | Did the card get shared? | The "Show and tell" category: ask people to post theirs |
 | Is the contributor ladder working? | Count merged `good first issue` items and second-time contributors |
@@ -115,10 +114,10 @@ Each driver: 0 absent, 1 present but weak, 2 strong and deliberate.
 | Driver | Score | Why | To reach 2 |
 |---|---|---|---|
 | Social currency | 2 | The card, the badge, the tiers and the founding list all say something good and true about the hunter | |
-| Triggers | 1 | The policy sentence is a frequent cue, but we have not tested that hunters connect it to bb-huge | Show five hunters the checker and ask what they'd remember it by |
+| Triggers | 1 | The policy sentence is a frequent cue, but we have not tested that hunters connect it to bb-huge | Show five hunters the gate demo and ask what they'd remember it by |
 | Emotion | 1 | The numbers are surprising, but there's no real demo clip yet | Record the 60-second run with the skipped stages (see the launch kit) |
 | Public | 2 | The badge and the card are built to be seen and carry the link | |
-| Practical value | 2 | The checker and the checklist are useful to people who never install it | |
+| Practical value | 2 | The gate demo and the checklist are useful to people who never install it | |
 | Stories | 1 | The origin story is a placeholder until the real incident is written | Write the true story and pass the retelling test |
 
 **Raw 9 of 12, which maps to 8 of 10.** Three small jobs take it to 10: test the trigger with five hunters, record the demo
