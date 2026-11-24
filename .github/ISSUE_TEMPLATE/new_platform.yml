@@ -1,0 +1,27 @@
+name: Request a bug bounty platform
+description: Add support for another platform
+labels: ["platform", "help wanted"]
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: "e.g. HackenProof, Immunefi, a private program portal"
+    validations:
+      required: true
+  - type: textarea
+    id: api
+    attributes:
+      label: Does it have an API, and how do you authenticate?
+      description: Link the documentation. Do not paste keys.
+  - type: textarea
+    id: needs
+    attributes:
+      label: What should bb-huge do with it?
+      description: Import programs and scope, format reports, submit, read triage status?
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to help implement this (see documentations/system/17-adding-a-platform.md).

@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in bb-huge does not work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not paste tokens, cookies, `.env` contents or private program data.**
+        Use a reserved domain (`example.test`) when you can.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Add a program with scope *.example.test\n2. Start the pipeline\n3. ..."
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Recon engine, Portal / UI, MCP server, Agents and skills, Memory vault, Platform integration, Setup / install, Docs, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `git rev-parse --short HEAD`
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, agent/provider you use. Output of `bb doctor` helps.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Redact secrets first.
+      render: shell
