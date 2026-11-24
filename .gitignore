@@ -26,6 +26,7 @@ app/static/uploads/*
 *.sqlite3
 .DS_Store
 *.log
+.impeccable/
 .omo
 .understand-anything/
 discord_server_init.py
