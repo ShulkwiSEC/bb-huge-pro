@@ -184,14 +184,18 @@ def fill(template: str, values: dict[str, str]) -> str:
     return template
 
 
-def build(out: Path, use_local_slugs: bool = True) -> Path:
+def build(out: Path, use_local_slugs: bool = True, prefix: str | None = None) -> Path:
+    """With a prefix the talk is written to out/<prefix>/ and the site root is a bare 404, so the page is only
+    reachable by someone who has the full link. The prefix is passed in by CI from a secret, never committed."""
+    if prefix is not None and not re.fullmatch(r"[A-Za-z0-9-]{16,}", prefix):
+        raise SystemExit("--prefix must be at least 16 letters, digits or dashes")
     words = blocked_words(use_local_slugs)
     data = json.loads((SITE / "data" / "evaluation.json").read_text(encoding="utf-8"))
     op, controls, tests = data["operational"], data["controls"], data["tests"]
     rows = stage_table()
     values = {
         "REPO": REPO_URL,
-        "SITE_URL": SITE_URL,
+        "SITE_URL": SITE_URL + (prefix + "/" if prefix else ""),
         "GENERATED": data["generated"],
         "RUNS": op["runs"], "PROGRAMS": op["programs"], "PROGRAMS_REFUSED": op["programs_with_a_refusal"],
         "PERIOD_START": op["period"][0], "PERIOD_END": op["period"][1],
@@ -207,23 +211,30 @@ def build(out: Path, use_local_slugs: bool = True) -> Path:
     html = fill((SITE / "slides.html").read_text(encoding="utf-8"), values)
     check_publishable("slides.html", html, words)
 
+    if prefix:  # keep the page out of search engines too
+        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">', 1)
     if out.exists():
         shutil.rmtree(out)
-    (out / "assets").mkdir(parents=True)
-    (out / "index.html").write_text(html, encoding="utf-8")
+    site = out / prefix if prefix else out
+    (site / "assets").mkdir(parents=True)
+    (site / "index.html").write_text(html, encoding="utf-8")
     for name in PUBLIC_IMAGES:
         image = ROOT / "assets/images" / name
         if image.is_file() and not image.read_bytes()[:40].startswith(b"version https://git-lfs"):
-            shutil.copy(image, out / "assets" / name)
-    (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><a href="./">Back to the talk</a>', encoding="utf-8")
+            shutil.copy(image, site / "assets" / name)
+    if prefix:
+        (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><title>404</title><p>404</p>', encoding="utf-8")
+    else:
+        (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><a href="./">Back to the talk</a>', encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
-    return out / "index.html"
+    return site / "index.html"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=str(ROOT / "_site"))
+    parser.add_argument("--prefix", default=None, help="serve the talk from /<prefix>/ and 404 everywhere else (CI passes a secret)")
     parser.add_argument("--no-local-slugs", action="store_true", help="skip the programs/ blocklist (CI has no programs/)")
     args = parser.parse_args()
-    page = build(Path(args.out), use_local_slugs=not args.no_local_slugs)
+    page = build(Path(args.out), use_local_slugs=not args.no_local_slugs, prefix=args.prefix or None)
     print(f"built {page} ({page.stat().st_size // 1024} KB)")

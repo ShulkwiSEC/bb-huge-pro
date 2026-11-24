@@ -100,6 +100,20 @@ class TalkBuildTest(unittest.TestCase):
         self.assertEqual(len(set(re.findall(r'data-tracks="([^"]+)"', html)) - {"cs ai sec full", "cs ai full", "ai sec full", "cs sec full", "ai cs full", "cs full", "ai full", "sec full", "full"}), 0)
         self.assertEqual(html.count('data-comp="'), len(re.findall(r'data-comp="[HPRMEIG ]*"', html)))
 
+    def test_a_prefixed_build_hides_the_talk_behind_the_prefix(self):
+        prefix = "0123456789abcdef-0123456789abcdef"
+        with tempfile.TemporaryDirectory() as temp:
+            page = build_site.build(Path(temp) / "out", use_local_slugs=False, prefix=prefix)
+            out = Path(temp) / "out"
+            self.assertEqual(page, out / prefix / "index.html")
+            self.assertEqual(sorted(p.name for p in out.iterdir()), sorted([".nojekyll", "404.html", prefix]))
+            self.assertNotIn("index.html", [p.name for p in out.iterdir()])
+            html = page.read_text(encoding="utf-8")
+            self.assertIn('name="robots" content="noindex', html)
+            self.assertIn(f"/{prefix}/assets/social-preview.jpg", html)
+            self.assertNotIn(prefix, (out / "404.html").read_text(encoding="utf-8"))
+        with self.assertRaises(SystemExit):
+            build_site.build(Path("/tmp/never"), use_local_slugs=False, prefix="short")
 
 if __name__ == "__main__":
     unittest.main()
