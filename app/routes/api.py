@@ -4094,9 +4094,12 @@ def _parse_ts(ts_str):
 @api_bp.get("/programs/<int:pid>/graph")
 @api_key_required
 def query_recon_graph(pid):
-    """Traverse the recon graph: ?ref=&depth=&direction=out|in|both|lineage&relation=&kind=&format=text"""
-    from ..services.recon_graph import query_graph
+    """Traverse the fresh, program-scoped hunt graph."""
+    from ..services.recon_graph import graph_needs_rebuild, query_graph, rebuild_graph
     _require_program(pid)
+    program = Program.query.get_or_404(pid)
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
     a = request.args
     result = query_graph(pid, a.get("ref"), int(a.get("depth", 1)), a.get("direction", "out"),
                          a.get("relation"), a.get("kind"), int(a.get("limit", 200)))
@@ -4108,6 +4111,135 @@ def query_recon_graph(pid):
 def rebuild_recon_graph(pid):
     from ..services.recon_graph import rebuild_graph
     return jsonify(rebuild_graph(Program.query.get_or_404(pid)))
+
+
+@api_bp.post("/programs/<int:pid>/graph/events")
+@api_key_required
+def create_graph_learning_event(pid):
+    from ..services.recon_graph import create_learning_event
+    program = Program.query.get_or_404(pid)
+    data = request.get_json(force=True, silent=True) or {}
+    actor_type = data.get("actor_type", "agent")
+    if actor_type not in {"agent", "tool"}:
+        return jsonify({"error": "API learning events must identify an agent or tool"}), 400
+    try:
+        event = create_learning_event(program, data, actor_type)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"event": event.to_dict()}), 201
+
+
+@api_bp.get("/programs/<int:pid>/graph/learning")
+@api_key_required
+def graph_learning_context(pid):
+    from ..models import HuntLearningEvent
+    from sqlalchemy import and_, not_
+    _require_program(pid)
+    try:
+        limit = min(100, max(1, int(request.args.get("limit", 30))))
+    except ValueError:
+        return jsonify({"error": "limit must be an integer"}), 400
+    ledger = HuntLearningEvent.query.filter_by(program_id=pid)
+    low_signal_recall = and_(HuntLearningEvent.event_type == "knowledge_recall",
+                             HuntLearningEvent.outcome == "inconclusive")
+    omitted = ledger.filter(low_signal_recall).count()
+    feedback_counts = dict(
+        ledger.filter(not_(low_signal_recall))
+        .with_entities(HuntLearningEvent.event_type, db.func.count(HuntLearningEvent.id))
+        .group_by(HuntLearningEvent.event_type).all()
+    )
+    event_types = ("action_outcome", "relation_review", "hypothesis_outcome", "skill_recall",
+                   "knowledge_recall", "observation_review", "next_action", "learning_feedback")
+    buckets = {
+        event_type: (ledger.filter_by(event_type=event_type).filter(not_(low_signal_recall))
+                     .order_by(HuntLearningEvent.created_at.desc(), HuntLearningEvent.id.desc())
+                     .limit(limit).all())
+        for event_type in event_types
+    }
+    events = []
+    for index in range(limit):
+        for event_type in event_types:
+            if index < len(buckets[event_type]) and len(events) < limit:
+                events.append(buckets[event_type][index])
+    events.sort(key=lambda event: (event.created_at, event.id), reverse=True)
+    sampled_counts = {}
+    for event in events:
+        sampled_counts[event.event_type] = sampled_counts.get(event.event_type, 0) + 1
+    omitted_by_type = {event_type: count - sampled_counts.get(event_type, 0)
+                       for event_type, count in feedback_counts.items()
+                       if count > sampled_counts.get(event_type, 0)}
+    return jsonify({"program_id": pid, "events": [event.to_dict() for event in events],
+                    "omitted_unrated_knowledge_recalls": omitted,
+                    "feedback_counts": feedback_counts,
+                    "omitted_feedback_events": sum(omitted_by_type.values()),
+                    "omitted_feedback_by_type": omitted_by_type,
+                    "selection_policy": "recent feedback sampled across event types; action and review outcomes get priority"})
+
+
+@api_bp.get("/programs/<int:pid>/graph/source-records")
+@api_key_required
+def graph_source_records(pid):
+    from ..services.recon_graph import read_source_records
+    _require_program(pid)
+    program = Program.query.get_or_404(pid)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = int(request.args.get("limit", 50))
+        result = read_source_records(program, request.args.get("path", ""), offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@api_bp.get("/programs/<int:pid>/graph/review-queue")
+@api_key_required
+def graph_review_queue(pid):
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, relationship_review_queue
+    _require_program(pid)
+    program = Program.query.get_or_404(pid)
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = relationship_review_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@api_bp.get("/programs/<int:pid>/graph/unlinked-nodes")
+@api_key_required
+def graph_unlinked_nodes(pid):
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, unlinked_node_queue
+    _require_program(pid)
+    program = Program.query.get_or_404(pid)
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = unlinked_node_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@api_bp.get("/programs/<int:pid>/graph/contradictions")
+@api_key_required
+def graph_contradictions(pid):
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, relationship_conflict_queue
+    _require_program(pid)
+    program = Program.query.get_or_404(pid)
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = relationship_conflict_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
 
 @api_bp.get("/programs/<int:pid>/target-entities")

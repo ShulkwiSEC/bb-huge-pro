@@ -65,7 +65,7 @@
   button.pstat:hover { background: var(--bg3); }
   .pstat:last-child { border-right: none; }
   .pstat-val { font-family: var(--mono); font-size: 18px; font-weight: 700; line-height: 1; }
-  .pstat-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 3px; }
+  .pstat-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 3px; }
 
   /* ─── Tabs ───────────────────────────────────────────────── */
   .tabs { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:20px; overflow:auto;overflow-y: hidden; }
@@ -103,11 +103,29 @@
   .subtab-btn.active { color:var(--text); background:rgba(124,106,255,.16); }
   .subtab-btn .tab-count {
     margin-left:3px; background:rgba(255,255,255,.07); color:var(--muted);
-    padding:1px 6px; border-radius:999px; font-size:10px; font-family:var(--mono);
+    padding:1px 6px; border-radius:999px; font-size:11px; font-family:var(--mono);
   }
 
   /* Program-wide panels living in the asset inspector */
   .subtab-btn:focus-visible, .asset-tab:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; border-radius:6px; }
+  .hunt-graph-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:12px 0; }
+  .hunt-graph-toolbar label { display:grid; gap:4px; color:var(--muted); font-size:13px; }
+  .hunt-graph-toolbar input, .hunt-graph-toolbar select { min-width:150px; padding:8px 10px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:5px; }
+  .hunt-graph-legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin:8px 0; font-size:12px; color:var(--muted); }
+  .hunt-graph-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }
+  .hunt-graph-canvas { background:#0b0e16; min-height:420px; height:min(68vh,720px); overflow:hidden; position:relative; border:1px solid var(--border); border-radius:8px; }
+  .hunt-graph-canvas svg { display:block; min-width:100%; }
+  .hunt-graph-canvas .graph-edge { stroke:var(--border2); stroke-width:1.5; }
+  .hunt-graph-canvas .graph-edge.inferred { stroke-dasharray:5 4; stroke:#d9a441; }
+  .hunt-graph-canvas .graph-edge.structural { stroke-dasharray:2 5; opacity:.55; }
+  .hunt-graph-canvas .graph-node { cursor:pointer; }
+  .hunt-graph-canvas .graph-node circle { fill:var(--bg3); stroke:var(--accent2); stroke-width:2; }
+  .hunt-graph-canvas .graph-node.inferred circle { stroke:#d9a441; }
+  .hunt-graph-canvas .graph-node text { fill:var(--text); font:12px var(--sans); pointer-events:none; }
+  .hunt-graph-canvas .graph-edge-label { fill:var(--muted); font:12px var(--sans); }
+  .hunt-graph-details { margin-top:12px; padding:14px; background:var(--bg2); border:1px solid var(--border); border-radius:8px; }
+  .hunt-graph-details pre { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--muted); }
+  .hunt-graph-status { min-height:1.5em; color:var(--muted); }
   .asset-tab > b:empty { display:none; }
   .asset-tabs { overflow-x:auto; white-space:nowrap; }
   .asset-tabs-sep { width:1px; margin:8px 14px 8px 0; background:var(--border2); }
@@ -377,8 +395,8 @@
 
   .stack-list { display:grid; gap:10px; }
   .meta-line { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
-  .tiny { font-size:11px; color:var(--muted); }
-  .mono-tiny { font-size:11px; color:var(--muted); font-family:var(--mono); }
+  .tiny { font-size:12px; color:var(--muted); }
+  .mono-tiny { font-size:12px; color:var(--muted); font-family:var(--mono); }
   .muted-box {
     background:rgba(255,255,255,.02);
     border:1px dashed var(--border2);
@@ -480,7 +498,7 @@
   @media (max-width: 500px) { .hotspot-cols { grid-template-columns: 1fr; } }
 
   .hotspot-group-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 700;
     color: var(--muted);
     text-transform: uppercase;
@@ -548,7 +566,7 @@
   .sig-tab .sig-count {
     background: rgba(124,106,255,.15);
     color: var(--accent2);
-    font-size: 10px;
+    font-size: 11px;
     padding: 1px 5px;
     border-radius: 4px;
   }
@@ -591,7 +609,7 @@
   }
   .sig-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
   .sig-badge {
-    font-size: 10px;
+    font-size: 12px;
     padding: 2px 7px;
     border-radius: 4px;
     font-weight: 600;
@@ -605,7 +623,7 @@
   .sig-badge.cwe  { background: rgba(124,106,255,.12); color: var(--accent2); border: 1px solid rgba(124,106,255,.2); font-family: var(--mono); }
   .sig-agent {
     font-family: var(--mono);
-    font-size: 10px;
+    font-size: 12px;
     color: var(--muted);
     margin-left: auto;
     flex-shrink: 0;
@@ -957,7 +975,7 @@
     .prog-created { width: 100%; margin-top: 1px; }
 
     .prog-stats-strip {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .pstat {
@@ -967,7 +985,7 @@
     }
 
     .pstat-val { font-size: 19px; }
-    .pstat-label { min-height: 1.2em; padding: 0 1px; font-size: 7.5px; line-height: 1.2; letter-spacing: 0; white-space: nowrap; }
+    .pstat-label { min-height: 1.2em; padding: 0 1px; font-size: 12px; line-height: 1.2; letter-spacing: 0; white-space: normal; }
 
     .program-detail-page > .card {
       padding: 14px 12px;
@@ -1135,6 +1153,7 @@
       <button class="tab-btn main-tab-btn active" onclick="showMainTab('pipeline',this)" id="home-tab-btn">Pipeline</button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('target',this)" id="target-tab-btn">Target<span class="tab-count" id="program-assets-count">{{ assets|length }}</span></button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('findings',this)" id="findings-tab-btn">Findings<span class="tab-count" id="program-findings-count">{{ findings|length }}</span></button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('graph',this)" id="graph-tab-btn">Hunt Graph</button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('intel',this)" id="intel-tab-btn">Intelligence<span class="tab-count" id="program-intel-count">{{ observations|length + hypotheses|length + identities|length }}</span></button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('program-info',this)" id="overview-tab-btn">Program Info</button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs|length }}</span></button>
@@ -1159,6 +1178,72 @@
     ════════════════════════════════════════════════════════ -->
     <div id="main-tab-findings" class="tab-panel main-tab-panel">
       {% include "programs/tabs/_findings.html" %}
+    </div>
+
+    <div id="main-tab-graph" class="tab-panel main-tab-panel">
+      <section id="program-hunt-graph" data-graph-url="{{ url_for('programs.program_graph_view', pid=program.id) }}" data-rebuild-url="{{ url_for('programs.program_graph_rebuild', pid=program.id) }}" data-events-url="{{ url_for('programs.program_graph_learning_event', pid=program.id) }}" data-source-url="{{ url_for('programs.program_graph_source_records', pid=program.id) }}" data-review-queue-url="{{ url_for('programs.program_graph_review_queue', pid=program.id) }}" data-unlinked-nodes-url="{{ url_for('programs.program_graph_unlinked_nodes', pid=program.id) }}" data-contradictions-url="{{ url_for('programs.program_graph_contradictions', pid=program.id) }}" aria-labelledby="hunt-graph-title">
+        <header>
+          <h2 id="hunt-graph-title">Program evidence graph</h2>
+          <p>Follow recon signals, evidence, identities, hypotheses, findings, webhooks, and actions. Dashed amber links are inferred; dotted links only organize the view.</p>
+        </header>
+        <div class="hunt-graph-toolbar">
+          <label>Find a node<input id="hunt-graph-search" type="search" placeholder="Host, hypothesis, artifact…"></label>
+          <label>Node type<select id="hunt-graph-kind"><option value="">All types</option></select></label>
+          <label>Link review<select id="hunt-graph-review"><option value="">All links</option><option value="needs_review">Needs review</option><option value="confirmed_by_human">Confirmed by human</option><option value="rejected_by_human">Rejected by human</option><option value="corrected_by_human">Corrected by human</option><option value="structural">Navigation only</option></select></label>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-load">Explore</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-reset">Program overview</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-queue">Review inferred links</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-unlinked">Find unlinked nodes</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-contradictions">Review conflicting decisions</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-refresh">Rebuild graph</button>
+        </div>
+        <p id="hunt-graph-status" class="hunt-graph-status" role="status" aria-live="polite">Loading program graph…</p>
+        <div id="hunt-graph-canvas" class="hunt-graph-canvas" role="group" aria-label="Interactive graph."></div>
+        <section id="hunt-graph-review-queue" class="hunt-graph-details" hidden aria-labelledby="hunt-graph-queue-title">
+          <h3 id="hunt-graph-queue-title">Inferred links awaiting review</h3>
+          <p id="hunt-graph-queue-summary" class="hunt-graph-status" role="status" aria-live="polite"></p>
+          <ol id="hunt-graph-queue-list"></ol>
+          <div id="hunt-graph-queue-pagination" class="hunt-graph-toolbar"></div>
+        </section>
+        <section id="hunt-graph-details" class="hunt-graph-details" hidden aria-live="polite">
+          <h3 id="hunt-graph-node-title"></h3>
+          <p id="hunt-graph-node-meta"></p>
+          <div id="hunt-graph-node-edges"></div>
+        </section>
+        <form id="hunt-learning-form" class="hunt-graph-details">
+          <h3>Train the hunt workflow</h3>
+          <p>Record why a skill was recalled, whether a link is supported, or what happened after an action. The server attributes this to the current signed-in human session.</p>
+          <input id="hunt-learning-subject" type="hidden">
+          <div class="hunt-graph-toolbar">
+            <label>Learning event<select name="event_type" required>
+              <option value="skill_recall">Skill recall</option><option value="knowledge_recall">Knowledge recall</option>
+              <option value="relation_review">Relation review</option><option value="next_action">Next action</option>
+              <option value="action_outcome">Action outcome</option><option value="observation_review">Observation review</option>
+              <option value="hypothesis_outcome">Hypothesis outcome</option><option value="learning_feedback">Other feedback</option>
+            </select></label>
+            <label>Action owner<select name="owner"><option value="">Not set</option><option value="human">Human</option><option value="agent">Agent</option><option value="tool">Tool</option></select></label>
+            <label>Action status<select name="next_action_status"><option value="">Not set</option><option value="recommended">Recommended</option><option value="queued">Queued</option><option value="started">Started</option><option value="completed">Completed</option><option value="blocked">Blocked</option><option value="skipped">Skipped</option></select></label>
+            <label>Agent/run reference<input name="run_ref" maxlength="300" placeholder="Pipeline job or agent run ID"></label>
+            <label>Next action<input name="action" maxlength="1000" placeholder="Specific, bounded action to perform"></label>
+            <label>Outcome<select name="outcome" required>
+              <option value="used">Used</option><option value="recommended">Recommended</option><option value="not_used">Not used</option><option value="helpful">Helpful</option>
+              <option value="not_helpful">Not helpful</option><option value="correct">Correct</option>
+              <option value="incorrect">Incorrect</option><option value="corrected">Corrected</option>
+              <option value="confirmed">Confirmed</option><option value="inconclusive">Inconclusive</option>
+              <option value="completed">Completed</option><option value="blocked">Blocked</option>
+              <option value="false_positive">False positive</option>
+            </select></label>
+            <label>Skill or knowledge reference<input name="skill_ref" maxlength="300" placeholder="e.g. access-control skill or memory note"></label>
+            <label>Correct source node<select name="corrected_source_ref" id="hunt-learning-source"><option value="">Select a node</option></select></label>
+            <label>Correct relationship<input name="corrected_relation" maxlength="40" placeholder="e.g. supports"></label>
+            <label>Correct target node<select name="corrected_target_ref" id="hunt-learning-target"><option value="">Select a node</option></select></label>
+            <label>Evidence reference<input name="evidence_ref" maxlength="200" placeholder="Graph ref or recon/path:line"></label>
+          </div>
+          <label>Why, what evidence, or what should change<textarea name="rationale" required maxlength="4000" rows="3" style="width:100%" placeholder="Explain what was learned and cite the evidence or decision."></textarea></label>
+          <button type="submit" class="btn btn-primary">Record learning event</button>
+          <span id="hunt-learning-status" class="hunt-graph-status" role="status" aria-live="polite"></span>
+        </form>
+      </section>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1503,6 +1588,10 @@
 
 {% block extra_scripts %}
 <script src="{{ url_for('static', filename='js/data-table.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/graphology.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/sigma.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/graphology-layouts.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/program-graph.js') }}"></script>
 <script>
 (() => {
   const drawer = document.getElementById('asset-drawer');
@@ -1884,6 +1973,7 @@
       'pipeline': 'tab-home',
       'target': 'main-tab-target',
       'findings': 'main-tab-findings',
+      'graph': 'main-tab-graph',
       'intel': 'main-tab-intel',
       'program-info': 'main-tab-program-info',
       'logs': 'main-tab-logs'
@@ -1902,6 +1992,7 @@
         }
       }
     }
+    if (mainName === 'graph') window.loadHuntGraph?.();
   }
 
   // Target workspace sub-tab switcher
@@ -2001,6 +2092,7 @@
 
   const hashToTab = {
     '#home': 'home-tab-btn', '#pipeline': 'home-tab-btn',
+    '#graph': 'graph-tab-btn',
     '#brief': 'overview-tab-btn', '#overview': 'overview-tab-btn',
     '#target': 'target-tab-btn', '#sitemap': 'target-tab-btn',
     '#assets': 'assets-tab-btn', '#endpoints': 'endpoints-tab-btn',
@@ -2117,6 +2209,7 @@
   });
   updateToolSelection();
   window.refreshTargetList?.();
+  window.initHuntGraph?.();
 
 </script>
 

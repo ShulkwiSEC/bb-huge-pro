@@ -89,3 +89,23 @@ artifact, mobile runtime trace, screenshot, or deterministic tool output.
 A finding requires all of: in-scope target, reproducibility, violated security invariant, attacker
 impact, causal evidence, program-policy compliance, and duplicate check. Reportability additionally
 requires the current evaluation profile and platform-required PoC quality.
+
+## Shared human/agent learning loop
+
+Inconclusive knowledge recalls remain auditable in the graph but are omitted from `bb_graph_learning_context`, so usefulness ratings and action outcomes stay visible.
+
+Use `bb_graph_learning_context` before a hunt session or consequential next action to retrieve a bounded, balanced sample of program-scoped feedback. Action and review outcomes are prioritized so frequent knowledge ratings do not crowd them out. Apply relevant lessons while preserving uncertainty and disagreement. When a human previews a knowledge recall in the portal, rate each hit useful/not useful so the reason is available to later sessions. Use `bb_graph_query` before broad recon reads to trace the program's current evidence, assets,
+identities, observations, hypotheses, findings, webhooks, and prior hunt decisions. If a graph search
+returns multiple candidates, inspect and choose the exact node; do not infer a relationship from the
+ambiguous match. After a meaningful skill or knowledge recall, record whether it was used and why with
+`bb_graph_record_learning`. For each `next_action`, write a concrete bounded action, set outcome/status
+to `recommended`, and link its triggering node. Afterward record `action_outcome` against that node;
+use `hypothesis_outcome` for a hypothesis verdict.
+Include owner/status/run reference and what the result falsified or confirmed. Query `bb_graph_review_queue` to inspect pending inferred links before relying on them as facts, and record correct, incorrect, or corrected
+relationships with their evidence. A corrected relationship is additive: preserve the original claim
+and add the human-verified link. Use `bb_graph_contradictions` to inspect conflicting review history;
+the newest recorded review is the current graph state, but it is not proof that review is correct.
+Use `bb_graph_unlinked_nodes` to find possible evidence-link gaps;
+inspect source records before proposing a relationship. Treat prior feedback as guidance, not proof; verify each new claim
+against its own source evidence. Never include credentials, tokens, session contents, PII, or raw
+callback payloads in graph events.

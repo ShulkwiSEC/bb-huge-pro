@@ -4,6 +4,18 @@ Load only when recon is needed to answer a concrete targeting question or when n
 ## Navigation
 Query `recon/{discovery,liveness,historical,js_miner,misconfigs}/*.jsonl` with `rg`, `jq`, `head`, or `tail`. Never bulk-read a JSONL corpus into model context.
 
+Use `bb_graph_query` to trace relationships before manually joining recon files. The program portal
+graph indexes every recon file as a source artifact and projects supported records into typed nodes;
+unhandled JSON/JSONL/CSV/TSV records plus text and metadata lines up to 5 MiB are also represented as
+evidence nodes with sensitive fields omitted and explicit source locations. File inventory is evidence
+provenance, not a claim that every raw row has been normalized: large unhandled JSON documents and
+historical URL rows remain paged source records rather than persistent graph nodes; source-code bundles,
+HTML response bodies, and binary captures remain artifact references. The authenticated graph source
+reader returns bounded pages and host links, and marks whether a row has a persisted graph reference.
+Use the source artifact path to
+inspect specific rows when needed, then record useful findings or corrections through the shared graph
+learning tools.
+
 Read `recon/NEXT_ACTIONS.generated.md` first when present. When needed, refresh the same guidance with `bb_get_program_brief`; do not call it merely to duplicate an unchanged local mirror. Use `recon/RECON_INDEX.generated.md` and portal summaries to avoid rescanning already-known surface.
 
 ## Recon question discipline

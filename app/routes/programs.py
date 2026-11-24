@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from flask import (Blueprint, render_template, request, redirect, abort,
                    url_for, flash, current_app, jsonify)
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import selectinload
 from .. import db
 from ..services import mailclient
@@ -34,6 +34,7 @@ from ..models import (
     Artifact,
     Finding,
     Hypothesis,
+    HuntLearningEvent,
     InboxMessage,
     Observation,
     Program,
@@ -44,7 +45,7 @@ from ..models import (
     TargetContext,
 )
 from ..pipelines.recon.automatic_scripts import run_recon_job
-from .auth import login_required
+from .auth import human_actor, login_required
 from ..services.asset_detail import ENDPOINT_RENDER_CAP, sort_by_promise
 from ..ui_fragments import requested_fragment, fragment_response
 
@@ -468,6 +469,134 @@ def detail(pid):
         endpoint_protocols=ENDPOINT_PROTOCOLS,
         **knowledge,
     )
+
+
+@programs_bp.get("/programs/<int:pid>/graph/view")
+@login_required
+def program_graph_view(pid):
+    program = Program.query.get_or_404(pid)
+    from ..models import TargetEntity, TargetRelationship
+    from ..services.recon_graph import graph_entity_dict, graph_needs_rebuild, query_graph, rebuild_graph
+
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    requested_ref = (request.args.get("ref") or "").strip()
+    ref = requested_ref or f"program:{program.workspace_slug or program.id}"
+    try:
+        depth = min(3, max(1, int(request.args.get("depth", 2))))
+        limit = min(500, max(50, int(request.args.get("limit", 300))))
+    except ValueError:
+        return jsonify({"error": "depth and limit must be integers"}), 400
+    kind = (request.args.get("kind") or "").strip()
+    if kind and not requested_ref:
+        matched = TargetEntity.query.filter_by(program_id=pid, kind=kind).order_by(TargetEntity.label).limit(limit).all()
+        refs = [f"{node.kind}:{node.canonical_key}" for node in matched]
+        relations = []
+        if refs:
+            relations = TargetRelationship.query.filter(TargetRelationship.program_id == pid,
+                or_(TargetRelationship.source_ref.in_(refs), TargetRelationship.target_ref.in_(refs))).limit(limit * 4).all()
+        included_refs = {*refs, *(edge.source_ref for edge in relations), *(edge.target_ref for edge in relations)}
+        all_nodes = {f"{node.kind}:{node.canonical_key}": graph_entity_dict(node) for node in TargetEntity.query.filter_by(program_id=pid).all()}
+        result = {"start": refs[0] if refs else None,
+                  "nodes": [all_nodes[item] for item in included_refs if item in all_nodes],
+                  "edges": [edge.to_dict() for edge in relations], "text": "" , "kind_filter": kind}
+    else:
+        result = query_graph(pid, ref, depth, request.args.get("direction", "both"),
+                             request.args.get("relation"), kind or None, limit)
+    if "error" in result:
+        return jsonify(result), 400
+    latest_entity = TargetEntity.query.filter_by(program_id=pid).order_by(TargetEntity.created_at.desc()).first()
+    result["summary"] = {
+        "nodes": TargetEntity.query.filter_by(program_id=pid).count(),
+        "edges": TargetRelationship.query.filter_by(program_id=pid).count(),
+        "program_id": pid,
+        "built_at": latest_entity.created_at.isoformat() if latest_entity and latest_entity.created_at else None,
+        "kinds": dict(db.session.query(TargetEntity.kind, func.count(TargetEntity.id)).filter_by(program_id=pid).group_by(TargetEntity.kind).all()),
+    }
+    return jsonify(result)
+
+
+@programs_bp.post("/programs/<int:pid>/graph/rebuild")
+@login_required
+def program_graph_rebuild(pid):
+    from ..services.recon_graph import rebuild_graph
+    return jsonify(rebuild_graph(Program.query.get_or_404(pid), merge_shared=False))
+
+
+@programs_bp.post("/programs/<int:pid>/graph/events")
+@login_required
+def program_graph_learning_event(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.recon_graph import create_learning_event
+    data = request.get_json(force=True, silent=True) or {}
+    try:
+        data["actor"] = human_actor()
+        event = create_learning_event(program, data, "human")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"event": event.to_dict()}), 201
+
+
+@programs_bp.get("/programs/<int:pid>/graph/source-records")
+@login_required
+def program_graph_source_records(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.recon_graph import read_source_records
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = int(request.args.get("limit", 50))
+        result = read_source_records(program, request.args.get("path", ""), offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@programs_bp.get("/programs/<int:pid>/graph/review-queue")
+@login_required
+def program_graph_review_queue(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, relationship_review_queue
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = relationship_review_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@programs_bp.get("/programs/<int:pid>/graph/unlinked-nodes")
+@login_required
+def program_graph_unlinked_nodes(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, unlinked_node_queue
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = unlinked_node_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@programs_bp.get("/programs/<int:pid>/graph/contradictions")
+@login_required
+def program_graph_contradictions(pid):
+    program = Program.query.get_or_404(pid)
+    from ..services.recon_graph import graph_needs_rebuild, rebuild_graph, relationship_conflict_queue
+    if graph_needs_rebuild(program):
+        rebuild_graph(program, merge_shared=False)
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = min(200, int(request.args.get("limit", 100)))
+        result = relationship_conflict_queue(pid, offset, limit)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
 
 @programs_bp.get("/programs/<int:pid>/webhook-callbacks/<int:cid>")
@@ -1154,7 +1283,7 @@ def _clean_lesson_field(value, limit, collapse=False):
 @programs_bp.post("/programs/<int:pid>/knowledge/recall")
 @login_required
 def knowledge_recall_preview(pid):
-    # Read-only preview of what a specialist would be told for this task.
+    # Preview what a specialist would be told and retain attributed recall feedback.
     program = Program.query.get_or_404(pid)
     data = request.get_json(force=True, silent=True) or {}
     task = (data.get("task") or "").strip()
@@ -1171,7 +1300,47 @@ def knowledge_recall_preview(pid):
     except Exception as exc:  # noqa: BLE001 - a vault problem must never break the tab
         notice = f"Vault recall unavailable: {exc}"[:200]
 
-    payload = {"task": task, "hits": hits, "count": len(hits)}
+    recorded = 0
+    learning_log_failed = False
+    if not notice:
+        ratings = {}
+        for event in (HuntLearningEvent.query.filter_by(program_id=program.id, event_type="knowledge_recall")
+                      .filter(HuntLearningEvent.outcome.in_(["helpful", "not_helpful"]))
+                      .order_by(HuntLearningEvent.created_at.desc()).limit(500)):
+            skill_ref = (event.details or {}).get("skill_ref")
+            if not skill_ref:
+                continue
+            summary = ratings.setdefault(skill_ref, {"helpful": 0, "not_helpful": 0, "latest": None})
+            summary[event.outcome] += 1
+            if summary["latest"] is None:
+                summary["latest"] = event.outcome
+        for hit in hits:
+            key = f"{hit.get('path') or ''}:{hit.get('line', 0)}"
+            prior = ratings.get(key)
+            if prior:
+                hit["prior_feedback"] = {**prior, "total": prior["helpful"] + prior["not_helpful"]}
+
+        from ..services.recon_graph import create_learning_event
+        recalls = hits or [{"label": "No knowledge note matched", "path": "", "line": 0}]
+        for hit in recalls:
+            path = str(hit.get("path") or "")
+            skill_ref = f"{path}:{hit.get('line', 0)}" if path else "knowledge:no_match"
+            try:
+                create_learning_event(program, {
+                    "event_type": "knowledge_recall", "actor": human_actor(),
+                    "subject_label": hit.get("label") or "Knowledge recall",
+                    "skill_ref": skill_ref, "evidence_ref": path or None,
+                    "consumer": agent or "human", "outcome": "inconclusive",
+                    "rationale": f"Knowledge recall query for this program: {task[:3500]}",
+                }, "human")
+                recorded += 1
+            except Exception:  # noqa: BLE001 - showing recall must survive a learning-ledger failure
+                db.session.rollback()
+                learning_log_failed = True
+                current_app.logger.exception("Could not record program knowledge recall")
+
+    payload = {"task": task, "hits": hits, "count": len(hits), "learning_events_recorded": recorded,
+               "learning_log_failed": learning_log_failed}
     if notice:
         payload["notice"] = notice
     return jsonify(payload)

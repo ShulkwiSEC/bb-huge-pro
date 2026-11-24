@@ -1985,7 +1985,7 @@ TOOLS = [
     },
     {
         "name": "bb_graph_query",
-        "description": "Traverse the program's linked recon graph (host/ip/port/tech/endpoint/js_bundle/secret/cve/observation/hypothesis/finding nodes, edges point away from the program root). Give `ref` (e.g. 'host:api.example.com', or a unique substring) with direction out|in|both for neighbours, or 'lineage' for the path back to the root. Omit `ref` and pass `kind` to list nodes. Set rebuild=true to regenerate the graph from workspace files + portal first. Prefer this over grepping recon/*.jsonl to correlate entities.",
+        "description": "Traverse a program-scoped hunt graph linking recon, observations, hypotheses, findings, identities, artifacts, webhooks, pipeline runs, recommended actions, and learning events. Give `ref` (e.g. 'host:api.example.com', or a unique substring) with direction out|in|both for neighbours, or 'lineage' for the path back to the root. Ambiguous substring queries return candidates without choosing one; select a candidate explicitly before continuing. Set rebuild=true to regenerate from workspace files + portal first. Prefer this over grepping recon/*.jsonl to correlate entities.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
@@ -1999,6 +1999,78 @@ TOOLS = [
                 "rebuild": {"type": "boolean"},
             },
         },
+    },
+    {
+        "name": "bb_graph_source_records",
+        "description": "Read a bounded page of redacted rows/lines from one recon artifact in the specified program. Use this when bb_graph_query points to a source artifact or recon_record, especially for large historical URL exports. A record ref is returned only when that row is persisted in the graph; otherwise cite its source location. Raw HTTP bodies, JavaScript bundle files, and binary captures are not previewed. Offsets are zero-based source lines/records; limit is capped at 100.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "path"],
+            "properties": {"program_id": {"type": "integer"}, "path": {"type": "string"}, "offset": {"type": "integer"}, "limit": {"type": "integer"}},
+        },
+    },
+    {
+        "name": "bb_graph_review_queue",
+        "description": "List a bounded page of program-scoped inferred graph relationships that still have review_status=needs_review. Inspect the reason/evidence, compare both endpoint nodes with bb_graph_query or bb_graph_source_records, then record correct/incorrect/corrected feedback with bb_graph_record_learning. Human review never rewrites the original source claim.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}, "offset": {"type": "integer"}, "limit": {"type": "integer", "description": "Default 100, maximum 200."}},
+        },
+    },
+    {
+        "name": "bb_graph_unlinked_nodes",
+        "description": "List program-scoped graph nodes without any non-structural relationship. Treat these as possible linkage gaps, not errors or proof that two records are related. Inspect the source with bb_graph_query/bb_graph_source_records and add a link only when its evidence supports it. Pagination defaults to 100 and caps at 200.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}, "offset": {"type": "integer"}, "limit": {"type": "integer", "description": "Default 100, maximum 200."}},
+        },
+    },
+    {
+        "name": "bb_graph_contradictions",
+        "description": "List program-scoped relationships whose explicit review history contains opposing verdicts or multiple different corrections. This is historical disagreement, not proof of which side is right; inspect every cited source and preserve the full review history when adding a new decision. Pagination defaults to 100 and caps at 200.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}, "offset": {"type": "integer"}, "limit": {"type": "integer", "description": "Default 100, maximum 200."}},
+        },
+    },
+    {
+        "name": "bb_graph_learning_context",
+        "description": "Before a hunt session or related next action, retrieve program-scoped human/agent/tool feedback, accepted or rejected links, skill/knowledge usefulness, and action outcomes. Results are sampled across event types, prioritizing action and review outcomes so frequent recalls cannot crowd them out. Apply relevant lessons and preserve disagreement; inconclusive knowledge-recall records remain in the graph but are omitted here. This is a feedback ledger, not automatic model training. Limit defaults to 30 and caps at 100.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id"],
+            "properties": {"program_id": {"type": "integer"}, "limit": {"type": "integer"}},
+        },
+    },
+    {
+        "name": "bb_graph_record_learning",
+        "description": "Record why a skill/knowledge source was recalled, whether a relation is correct, or how a next action/hypothesis turned out. For event_type=next_action, provide a concrete `action` description, set outcome=recommended, and link its subject when known; the response returns details.action_ref. For action_outcome, set subject_ref to that next_action ref or one from bb_graph_query. For relation_review, subject_ref must be relationship:<id> from bb_graph_query or bb_graph_review_queue. Use this after meaningful human/agent review so later hunt decisions can learn from attributed feedback. Never include credentials, tokens, session material, or raw callback contents.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["program_id", "event_type", "actor", "outcome", "rationale"],
+            "properties": {
+                "program_id": {"type": "integer"},
+                "event_type": {"type": "string", "enum": ["skill_recall", "knowledge_recall", "relation_review", "next_action", "action_outcome", "observation_review", "hypothesis_outcome", "learning_feedback"]},
+                "actor": {"type": "string"},
+                "subject_ref": {"type": "string", "description": "A program graph node ref or relationship:<id> obtained from bb_graph_query/bb_graph_review_queue."},
+                "subject_label": {"type": "string"},
+                "evidence_ref": {"type": "string", "description": "A graph node ref, recon/path:line, or program-scoped portal:<record-kind>:<id> source."},
+                "skill_ref": {"type": "string"},
+                "action": {"type": "string", "description": "Required for event_type=next_action; a concrete bounded action to perform."},
+                "consumer": {"type": "string", "description": "Agent or human lane that received recalled knowledge."},
+                "owner": {"type": "string", "enum": ["human", "agent", "tool"]},
+                "next_action_status": {"type": "string", "enum": ["recommended", "queued", "started", "completed", "blocked", "skipped"]},
+                "run_ref": {"type": "string"},
+                "corrected_source_ref": {"type": "string", "description": "Required with outcome=corrected; a graph node ref."},
+                "corrected_relation": {"type": "string", "description": "Required with outcome=corrected; a lowercase relation name."},
+                "corrected_target_ref": {"type": "string", "description": "Required with outcome=corrected; a graph node ref."},
+                "outcome": {"type": "string", "enum": ["used", "recommended", "not_used", "helpful", "not_helpful", "correct", "incorrect", "corrected", "confirmed", "inconclusive", "completed", "blocked", "false_positive"]},
+                "rationale": {"type": "string"}
+            }
+        }
     },
     {
         "name": "bb_recon_cve_lookup",
@@ -2687,6 +2759,36 @@ def dispatch(name: str, args: dict) -> Any:
             api_post(f"/programs/{pid}/graph/rebuild", {})
         qs = _qs(args)
         return api_get(f"/programs/{pid}/graph{'?' + qs if qs else ''}")
+
+    elif name == "bb_graph_record_learning":
+        pid = args.pop("program_id")
+        args["actor_type"] = "agent"
+        return api_post(f"/programs/{pid}/graph/events", args)
+
+    elif name == "bb_graph_learning_context":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph/learning{'?' + qs if qs else ''}")
+
+    elif name == "bb_graph_source_records":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph/source-records?{qs}")
+
+    elif name == "bb_graph_review_queue":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph/review-queue{'?' + qs if qs else ''}")
+
+    elif name == "bb_graph_unlinked_nodes":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph/unlinked-nodes{'?' + qs if qs else ''}")
+
+    elif name == "bb_graph_contradictions":
+        pid = args.pop("program_id")
+        qs = _qs(args)
+        return api_get(f"/programs/{pid}/graph/contradictions{'?' + qs if qs else ''}")
 
     elif name == "bb_recon_cve_lookup":
         pid = args.pop("program_id")
