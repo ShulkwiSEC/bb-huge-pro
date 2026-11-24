@@ -38,6 +38,9 @@ STAGE_LABELS = {
     "cve_verify": "CVE verify",
     "misconfig_scan": "Vulnerability scan",
     "fuzz_bypass": "403 bypass probing",
+    "takeover_scan": "Subdomain takeover", "asset_intel": "Asset intel (WAF, TLS, ASN)", "cloud_assets": "Cloud storage",
+    "content_fuzz": "Content and vhost fuzzing", "source_leaks": "Exposed source and secrets", "api_discovery": "API discovery",
+    "js_endpoints": "JS endpoints", "js_deep": "JS deep analysis", "static_files": "Sensitive static files", "vuln_probes": "Parameter probes", "change_monitor": "Change monitor",
 }
 _DONE = {"completed", "completed_with_errors"}
 

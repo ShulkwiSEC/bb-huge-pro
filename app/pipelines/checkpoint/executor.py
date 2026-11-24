@@ -18,8 +18,9 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import urlparse
 
-from ..recon import (cve_match, cve_verify, dir_bruteforce, discovery, fuzz_bypass, historical, js_discovery, js_miner, liveness, misconfig,
-                     param_mining, ports, tech_fingerprint)
+from ..recon import (api_discovery, asset_intel, change_monitor, cloud_assets, content_fuzz, cve_match, cve_verify, dir_bruteforce, discovery, fuzz_bypass,
+                     historical, js_deep, js_discovery, js_endpoints, js_miner, liveness, misconfig, param_mining, ports, source_leaks, static_files, takeover_scan,
+                     tech_fingerprint, vuln_probes)
 from .policy import stage_rate, stage_verdict, unit_verdict
 from .state import (
     OUTPUT_FILES,
@@ -59,6 +60,17 @@ STAGE_BUILDERS = {
     "js_secret_mining": js_miner.build_input,
     "misconfig_scan": misconfig.build_input,
     "fuzz_bypass": fuzz_bypass.build_input,
+    "js_deep": js_deep.build_input,
+    "static_files": static_files.build_input,
+    "takeover_scan": takeover_scan.build_input,
+    "asset_intel": asset_intel.build_input,
+    "cloud_assets": cloud_assets.build_input,
+    "content_fuzz": content_fuzz.build_input,
+    "source_leaks": source_leaks.build_input,
+    "api_discovery": api_discovery.build_input,
+    "js_endpoints": js_endpoints.build_input,
+    "vuln_probes": vuln_probes.build_input,
+    "change_monitor": change_monitor.build_input,
 }
 STAGE_EXECUTE = {
     "discovery": discovery.execute,
@@ -74,6 +86,17 @@ STAGE_EXECUTE = {
     "js_secret_mining": js_miner.execute,
     "misconfig_scan": misconfig.execute,
     "fuzz_bypass": fuzz_bypass.execute,
+    "js_deep": js_deep.execute,
+    "static_files": static_files.execute,
+    "takeover_scan": takeover_scan.execute,
+    "asset_intel": asset_intel.execute,
+    "cloud_assets": cloud_assets.execute,
+    "content_fuzz": content_fuzz.execute,
+    "source_leaks": source_leaks.execute,
+    "api_discovery": api_discovery.execute,
+    "js_endpoints": js_endpoints.execute,
+    "vuln_probes": vuln_probes.execute,
+    "change_monitor": change_monitor.execute,
 }
 STAGE_TOOLS = {
     "discovery": discovery.TOOLS,
@@ -89,6 +112,17 @@ STAGE_TOOLS = {
     "js_secret_mining": js_miner.TOOLS,
     "misconfig_scan": misconfig.TOOLS,
     "fuzz_bypass": fuzz_bypass.TOOLS,
+    "js_deep": js_deep.TOOLS,
+    "static_files": static_files.TOOLS,
+    "takeover_scan": takeover_scan.TOOLS,
+    "asset_intel": asset_intel.TOOLS,
+    "cloud_assets": cloud_assets.TOOLS,
+    "content_fuzz": content_fuzz.TOOLS,
+    "source_leaks": source_leaks.TOOLS,
+    "api_discovery": api_discovery.TOOLS,
+    "js_endpoints": js_endpoints.TOOLS,
+    "vuln_probes": vuln_probes.TOOLS,
+    "change_monitor": change_monitor.TOOLS,
 }
 RUNNABLE_TOOLS = {
     **STAGE_TOOLS,

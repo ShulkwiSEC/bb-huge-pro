@@ -107,6 +107,25 @@ TOOL_CLASSES = {
     "theharvester": "passive_discovery",  # OSINT sources only
     "subjs": "fingerprint",              # one GET per page to list its <script src>
     "fuzzhttpbypass": "injection",       # active 403/401 access-control bypass attempts (carlospolop/fuzzhttpbypass)
+    # added with the 2026-11 recon expansion
+    "puredns": "passive_discovery",      # DNS brute force: queries public resolvers, never the target's servers
+    "alterx": "passive_discovery",       # local permutation generator
+    "asnmap": "passive_discovery",       # ASN/CIDR lookup against ProjectDiscovery's API
+    "shodan": "passive_discovery",       # Shodan API, never contacts the target
+    "s3scanner": "passive_discovery",    # cloud-provider storage APIs only
+    "cloud_enum": "passive_discovery",   # cloud-provider storage APIs only
+    "gitleaks": "passive_discovery",     # local scan of an already dumped repository
+    "gospider": "passive_discovery",     # crawler: follows links like katana, paced by the program rate ceiling
+    "hakrawler": "passive_discovery",    # crawler: follows links; skipped when the program states a rate ceiling (no rate flag)
+    "retire": "fingerprint",             # local scan of JS files already downloaded
+    "sourcemapper": "fingerprint",       # downloads one exposed .map file and unpacks it locally
+    "staticprobe": "content_discovery",  # one GET per backup/dump/archive candidate (pipeline static_files stage)
+    "tlsx": "fingerprint",               # one TLS handshake per host
+    "jsluice": "fingerprint",            # local parse of JS files already fetched
+    "graphw00f": "fingerprint",          # GraphQL engine fingerprint on an endpoint already found
+    "subzy": "template_scan",            # one GET per CNAME-to-third-party host
+    "git-dumper": "content_discovery",   # downloads an exposed .git directory
+    "apiprobe": "content_discovery",     # fixed short list of API-doc/GraphQL paths (pipeline api_discovery stage)
 }
 PASSIVE_CLASSES = {"passive_discovery", "fingerprint"}
 

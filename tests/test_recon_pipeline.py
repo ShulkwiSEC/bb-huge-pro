@@ -27,6 +27,7 @@ from app.pipelines.checkpoint.state import _binary, _TOOL_DIRS
 
 
 ALL_CHUNKS = {name: 1 for name in STAGES}
+NEW_STAGES = {"takeover_scan", "asset_intel", "cloud_assets", "content_fuzz", "source_leaks", "api_discovery", "js_endpoints", "js_deep", "static_files", "vuln_probes", "change_monitor"}
 
 
 class FakeExecutor:
@@ -61,7 +62,7 @@ class FakeExecutor:
                 # count (and so the same seq==2 crash-recovery coverage) as every other active stage.
                 {"identifier": str(item), "url": f"https://{item}", "status_code": 403,
                  "title": "Local", "tech": ["nginx"], "server": "nginx/1.18.0", "kind": "subdomain", "checked_at": now,
-                 "live": True, "resolved": True, "ips": ["192.0.2.1"], "flags": []}
+                 "live": True, "resolved": True, "ips": ["192.0.2.1"], "cname": ["fake.herokuapp.com"], "flags": []}
                 for item in items
             ])
         if stage == "cve_match":
@@ -105,6 +106,8 @@ class FakeExecutor:
                                 "classification": "candidate", "category": "paths", "name": "trailing slash",
                                 "status_code": 200, "response_length": 128, "response_digest": "fake", "baseline_status": 403,
                                 "screenshot": None, "flags": ["candidate:paths"], "discovered_at": now} for item in items])
+        if stage in NEW_STAGES:  # takeover/intel/cloud/fuzz/leaks/api/js-endpoint/probe/monitor: one marker row per input item
+            return UnitResult([{"identifier": item["identifier"], "kind": "fake", "source": unit.get("source"), "flags": [], "checked_at": now} for item in items])
         return UnitResult([json.dumps({"template-id": "local-misconfig", "host": item["identifier"]}, separators=(",", ":")) for item in items])
 
 
@@ -142,6 +145,8 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         state_path = self.new_run()
         executor = FakeExecutor()
         for stage in DEFAULT_STAGES:
+            if stage == "change_monitor":
+                continue  # a single diff unit by design: there is no second unit to crash on
             executor.arm(stage)
             with self.assertRaises(SimulatedInterruption):
                 execute_run(state_path, self.scope, executor=executor)
@@ -159,7 +164,7 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
         run_dir = _run_dir(state_path, state)
         discovery = [json.loads(line) for line in (run_dir / "discovery.jsonl").read_text().splitlines()]
         self.assertEqual({row["value"] for row in discovery}, {"api.example.test", "static.example.test"})
-        self.assertTrue(all(row["sources"] == ["amass", "assetfinder", "subfinder"] for row in discovery))
+        self.assertTrue(all(set(row["sources"]) >= {"amass", "assetfinder", "subfinder", "crtsh"} for row in discovery))
         urls = [json.loads(line) for line in (run_dir / "urls.jsonl").read_text().splitlines()]
         self.assertEqual(len({(row["identifier"], row["path"], row["protocol"]) for row in urls}), len(urls))
         self.assertTrue(any(row["discovered_by"] == "js-mining" for row in urls))
@@ -170,8 +175,9 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
 
     def test_default_flow_is_the_documented_one(self):
         self.assertEqual(list(DEFAULT_STAGES), [
-            "discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match", "historical_urls", "dir_bruteforce",
-            "js_discovery", "js_secret_mining", "param_mining", "cve_verify", "misconfig_scan", "fuzz_bypass"])
+            "discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match", "takeover_scan", "asset_intel", "cloud_assets",
+            "historical_urls", "dir_bruteforce", "content_fuzz", "source_leaks", "api_discovery", "js_discovery", "js_secret_mining",
+            "js_endpoints", "js_deep", "static_files", "param_mining", "vuln_probes", "cve_verify", "misconfig_scan", "fuzz_bypass", "change_monitor"])
         self.assertEqual(set(DEFAULT_STAGES), set(STAGES))
 
     def test_legacy_five_stage_run_still_loads_and_default_start_attaches_to_it(self):
