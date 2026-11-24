@@ -1,0 +1,191 @@
+{
+ "checked": "2026-11-24",
+ "tools": {
+  "subfinder": {
+   "repo": "projectdiscovery/subfinder",
+   "version": "v2.17.0"
+  },
+  "httpx": {
+   "repo": "projectdiscovery/httpx",
+   "version": "v1.12.0"
+  },
+  "dnsx": {
+   "repo": "projectdiscovery/dnsx",
+   "version": "v1.3.1"
+  },
+  "naabu": {
+   "repo": "projectdiscovery/naabu",
+   "version": "v2.7.0"
+  },
+  "katana": {
+   "repo": "projectdiscovery/katana",
+   "version": "v1.8.0"
+  },
+  "nuclei": {
+   "repo": "projectdiscovery/nuclei",
+   "version": "v3.11.1"
+  },
+  "tlsx": {
+   "repo": "projectdiscovery/tlsx",
+   "version": "v1.5.0"
+  },
+  "asnmap": {
+   "repo": "projectdiscovery/asnmap",
+   "version": "v1.2.0"
+  },
+  "alterx": {
+   "repo": "projectdiscovery/alterx",
+   "version": "v0.1.0"
+  },
+  "mapcidr": {
+   "repo": "projectdiscovery/mapcidr",
+   "version": "v1.1.97"
+  },
+  "interactsh": {
+   "repo": "projectdiscovery/interactsh",
+   "version": "v1.4.1"
+  },
+  "puredns": {
+   "repo": "d3mondev/puredns",
+   "version": "v2.1.1"
+  },
+  "massdns": {
+   "repo": "blechschmidt/massdns",
+   "version": "v1.1.0"
+  },
+  "amass": {
+   "repo": "owasp-amass/amass",
+   "version": "v5.1.3"
+  },
+  "assetfinder": {
+   "repo": "tomnomnom/assetfinder",
+   "version": "v0.1.1"
+  },
+  "waybackurls": {
+   "repo": "tomnomnom/waybackurls",
+   "version": "v0.1.0"
+  },
+  "gau": {
+   "repo": "lc/gau",
+   "version": "v2.2.4"
+  },
+  "subjs": {
+   "repo": "lc/subjs",
+   "version": "v1.0.1"
+  },
+  "ffuf": {
+   "repo": "ffuf/ffuf",
+   "version": "v2.3.0"
+  },
+  "gospider": {
+   "repo": "jaeles-project/gospider",
+   "version": "v1.1.6"
+  },
+  "hakrawler": {
+   "repo": "hakluke/hakrawler",
+   "version": "2.1"
+  },
+  "jsluice": {
+   "repo": "BishopFox/jsluice",
+   "version": "0ddfab153e"
+  },
+  "sourcemapper": {
+   "repo": "denandz/sourcemapper",
+   "version": "f739bd5dd2"
+  },
+  "subzy": {
+   "repo": "PentestPad/subzy",
+   "version": "v1.2.1"
+  },
+  "dalfox": {
+   "repo": "hahwul/dalfox",
+   "version": "v3.3.0"
+  },
+  "gitleaks": {
+   "repo": "gitleaks/gitleaks",
+   "version": "v8.30.1"
+  },
+  "retire.js": {
+   "repo": "RetireJS/retire.js",
+   "version": "6.1.1"
+  },
+  "graphw00f": {
+   "repo": "dolevf/graphw00f",
+   "version": "1.2.1"
+  },
+  "wafw00f": {
+   "repo": "EnableSecurity/wafw00f",
+   "version": "v2.4.2"
+  },
+  "arjun": {
+   "repo": "s0md3v/Arjun",
+   "version": "2.2.7"
+  },
+  "paramspider": {
+   "repo": "devanshbatham/ParamSpider",
+   "version": "v1.0.1"
+  },
+  "s3scanner": {
+   "repo": "sa7mon/S3Scanner",
+   "version": "v3.1.1"
+  },
+  "cloud_enum": {
+   "repo": "initstring/cloud_enum",
+   "version": "0.9"
+  },
+  "git-dumper": {
+   "repo": "arthaud/git-dumper",
+   "version": "1.0.9"
+  },
+  "theHarvester": {
+   "repo": "laramies/theHarvester",
+   "version": "4.11.1"
+  },
+  "whatweb": {
+   "repo": "urbanadventurer/WhatWeb",
+   "version": "v0.6.4"
+  },
+  "trufflehog3": {
+   "repo": "feeltheajf/trufflehog3",
+   "version": "e5fd891218"
+  }
+ },
+ "skill_sources": {
+  "1sadjlk/bounty-hunter-skill": {
+   "head": "83236787b3"
+  },
+  "aaaaqwq/agi-super-team": {
+   "head": "b726dc0540"
+  },
+  "affaan-m/ecc": {
+   "head": "4adeee6732"
+  },
+  "am-will/swarms": {
+   "head": "110268148a"
+  },
+  "amelnagdy/delegate-skills": {
+   "head": "48b53d33b5"
+  },
+  "blader/humanizer": {
+   "head": "a32f244073"
+  },
+  "briiirussell/cybersecurity-skills": {
+   "head": "b19875422c"
+  },
+  "elementalsouls/opencode-bughunter": {
+   "head": null
+  },
+  "hackenproof-public/skills": {
+   "head": "6b7bed4851"
+  },
+  "hardikpandya/stop-slop": {
+   "head": "8da1f03018"
+  },
+  "mikacr1138/opencode-bug-bounty": {
+   "head": null
+  },
+  "zebbern/opencode-guide": {
+   "head": null
+  }
+ }
+}

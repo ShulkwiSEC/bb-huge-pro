@@ -1,0 +1,4 @@
+# Words that must never appear on the public site (case-insensitive, whole word).
+# One per line. The build fails if a published page contains one, so a private program name can't leak by accident.
+# Real program workspaces under programs/ are added automatically when that folder exists.
+ezviz

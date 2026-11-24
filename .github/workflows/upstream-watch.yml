@@ -1,0 +1,43 @@
+name: Upstream watch
+
+# Once a week, checks the recon tools and the skill sources bb-huge depends on, and keeps ONE issue up to date
+# with what moved. It never opens branches or pull requests and never pulls anything into the repository:
+# skills are prompts your agents will follow, so a human reads the diff first, then runs
+#   python scripts/watch_upstream.py --accept
+# and commits upstream.lock.json.
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Compare with the baseline
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/watch_upstream.py --report report.md
+      - name: Update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Upstream updates available"
+          existing="$(gh issue list --label upstream-updates --state open --json number --jq '.[0].number // empty')"
+          if [ -s report.md ]; then
+            if [ -n "$existing" ]; then gh issue edit "$existing" --body-file report.md
+            else gh issue create --title "$title" --label upstream-updates --body-file report.md; fi
+          elif [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Everything matches the baseline again."
+          fi

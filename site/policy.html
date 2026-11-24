@@ -1,0 +1,78 @@
+<h1>Policy checker</h1>
+<p>Paste a program's policy and see which of bb-huge's 24 recon stages would run. This is the real <code>scripts/tool_policy.py</code> from the repository, running in your browser through <a href="https://pyodide.org">Pyodide</a>. Nothing you paste leaves this page.</p>
+<div class="pc">
+<div class="presets" id="presets">
+<button type="button" data-text="Automated scanners and brute forcing are not allowed on this program. Please test manually.">Bans automation</button>
+<button type="button" data-text="Automated scanning is allowed, but please keep it under 5 requests per second.">Allows, with a limit</button>
+<button type="button" data-text="Please do not exceed 2 requests per second.">Only a rate limit</button>
+<button type="button" data-text="Please be respectful and do not access other users' data.">Says nothing about scanning</button>
+</div>
+<textarea id="policy" spellcheck="false" aria-label="Program policy text" placeholder="Paste the program's policy here. Private programs: your text stays in this tab, but don't share a screenshot of it."></textarea>
+<p><button type="button" class="run" id="run" disabled>Check</button> <span class="status" id="status">Loading the parser…</span></p>
+<div id="summary"></div>
+<table class="verdicts" id="out" hidden><thead><tr><th>Stage</th><th>Verdict</th><th>Why</th></tr></thead><tbody></tbody></table>
+<p><button type="button" class="presets" id="copy" hidden style="background:var(--bg3);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:7px 12px;cursor:pointer">Copy the verdict as text</button></p>
+<p class="muted">The gate fails closed: when the policy doesn't clearly permit scanning, gated stages are skipped. If you've confirmed authorization yourself, a program can set <code>scan_policy_override</code> in its <code>scope.yaml</code>. See <a href="docs/hunter-guide.html">the hunter guide</a>.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/pyodide/v{{pyodide}}/full/pyodide.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let py, stages, last = '';
+  try {
+    stages = await (await fetch('stages.json')).json();
+    py = await loadPyodide();
+    await py.loadPackage('pyyaml');
+    py.FS.mkdirTree('/app/scripts');
+    py.FS.writeFile('/app/scripts/tool_policy.py', await (await fetch('tool_policy.py')).text());
+    $('status').textContent = 'Ready.'; $('run').disabled = false;
+  } catch (e) { $('status').textContent = 'Could not load the parser: ' + e; return; }
+
+  function check(text) {
+    py.FS.mkdirTree('/app/programs/demo');
+    py.FS.writeFile('/app/programs/demo/Policy.txt', text);
+    py.globals.set('stages_json', JSON.stringify(stages));
+    return JSON.parse(py.runPython(`
+import sys, json, pathlib
+sys.path.insert(0, '/app/scripts')
+import tool_policy
+tool_policy.ROOT = pathlib.Path('/app')
+out = []
+for s in json.loads(stages_json):
+    if s['tool'] is None:
+        out.append({'stage': s['stage'], 'state': 'run', 'why': 'passive, no gate'}); continue
+    v = tool_policy.evaluate('demo', tool=s['tool'], rate=s['rate'] or 1.0)[0]
+    quote = v.get('deciding_quote')
+    if s['kind'] == 'gated':
+        if v['verdict'] == 'DENY':
+            out.append({'stage': s['stage'], 'state': 'skip', 'why': v['reason'], 'quote': quote})
+        else:
+            out.append({'stage': s['stage'], 'state': 'limit', 'rate': v.get('rate_ceiling'), 'why': v['reason'], 'quote': quote})
+    elif s['kind'] == 'partly':
+        out.append({'stage': s['stage'], 'state': 'run' if v['verdict'] == 'DENY' else 'limit', 'why': ('runs without ' if v['verdict'] == 'DENY' else 'runs, ') + s['tool'] + (' (not allowed)' if v['verdict'] == 'DENY' else ' too')})
+    else:
+        capped = 'explicit rate ceiling' in v['reason']
+        out.append({'stage': s['stage'], 'state': 'limit' if capped else 'run', 'rate': v.get('rate_ceiling') if capped else None, 'why': 'passive; capped by the stated rate limit' if capped else 'passive, no limit stated'})
+json.dumps(out)
+`));
+  }
+
+  function render(rows) {
+    const skipped = rows.filter(r => r.state === 'skip'), runs = rows.length - skipped.length;
+    $('summary').innerHTML = `<p><b>${runs} of ${rows.length}</b> stages would run, <b>${skipped.length}</b> would be skipped.</p>`;
+    const label = {run: 'runs', skip: 'skipped', limit: 'runs, limited'};
+    $('out').querySelector('tbody').innerHTML = rows.map(r => {
+      const rate = r.rate ? ` (up to ${r.rate} rps)` : '';
+      const why = esc(String(r.why).replace(/;?\s*missing policy files:.*$/, '')) + (r.quote ? `<br><span class="muted">“${esc(r.quote)}”</span>` : '');
+      return `<tr><td><code>${esc(r.stage)}</code></td><td><span class="chip ${r.state}">${label[r.state]}</span>${esc(rate)}</td><td>${why}</td></tr>`;
+    }).join('');
+    $('out').hidden = false; $('copy').hidden = false;
+    last = `bb-huge policy check: ${runs} of ${rows.length} recon stages would run; skipped: ${skipped.map(r => r.stage).join(', ') || 'none'}.`;
+  }
+
+  $('run').onclick = () => { const t = $('policy').value.trim(); if (!t) { $('status').textContent = 'Paste a policy first, or pick an example.'; return; } $('status').textContent = ''; render(check(t)); };
+  $('presets').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('policy').value = b.dataset.text; $('run').click(); };
+  $('copy').onclick = async () => { await navigator.clipboard.writeText(last); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy the verdict as text', 1500); };
+})();
+</script>
