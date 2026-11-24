@@ -30,6 +30,13 @@ BB_HUGE_IGNORE_PROGRAM_POLICY=false python -m pytest tests -q
 
 Tests must not need the network, scanner binaries or an AI provider. Mock the tool call and test the parser.
 
+## Writing docs
+
+Write the way the original README did: short, plain, specific. Say what a thing does and what you saw. A few habits make
+text read as machine-written, so avoid them: bold labels at the start of every bullet, three-part lists for the sake of
+rhythm, "not X but Y" setups, slogans, and a closing line that repeats the paragraph. Use sentence-case headings. If a
+sentence adds nothing the reader doesn't already have, cut it.
+
 ## Add a recon stage
 
 A stage is one package under `app/pipelines/recon/<name>/` with three things:

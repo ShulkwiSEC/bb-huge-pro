@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="372" viewBox="0 0 900 372" role="img" aria-label="A recon run on a demo program: two stages finish, two are skipped because the program's policy forbids scanning, and the run ends with three leads.">
+<style>
+  .m { font: 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .l { opacity: 0; animation: show .01s forwards; }
+  @keyframes show { to { opacity: 1; } }
+  .cur { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .l { opacity: 1; animation: none; } .cur { animation: none; } }
+</style>
+<rect width="900" height="372" rx="12" fill="#0d0d18"/>
+<rect x=".5" y=".5" width="899" height="371" rx="12" fill="none" stroke="#282838"/>
+<circle cx="26" cy="24" r="6" fill="#ff5f56"/><circle cx="46" cy="24" r="6" fill="#ffbd2e"/><circle cx="66" cy="24" r="6" fill="#27c93f"/>
+<text x="450" y="29" text-anchor="middle" class="m" fill="#6b6b8a">demo-program  ·  pipeline</text>
+<line x1="0" y1="46" x2="900" y2="46" stroke="#1c1c2b"/>
+<text x="32" y="72" class="m" fill="#6b6b8a">stage</text><text x="236" y="72" class="m" fill="#6b6b8a">status</text><text x="330" y="72" class="m" fill="#6b6b8a">result</text>
+<g class="l" style="animation-delay:0.90s"><text x="32" y="98" class="m" fill="#e8e8f2">discovery</text><text x="236" y="98" class="m" fill="#06d6a0">done</text><text x="330" y="98" class="m" fill="#9a9ab5">212 hosts</text></g>
+<g class="l" style="animation-delay:1.75s"><text x="32" y="130" class="m" fill="#e8e8f2">liveness</text><text x="236" y="130" class="m" fill="#06d6a0">done</text><text x="330" y="130" class="m" fill="#9a9ab5">87 live</text></g>
+<g class="l" style="animation-delay:2.60s"><text x="32" y="162" class="m" fill="#e8e8f2">port_scan</text><text x="236" y="162" class="m" fill="#ffc942">skipped</text><text x="330" y="162" class="m" fill="#ffc942">policy: &quot;Automated scanners and brute forcing are not allowed&quot;</text></g>
+<g class="l" style="animation-delay:3.45s"><text x="32" y="194" class="m" fill="#e8e8f2">takeover_scan</text><text x="236" y="194" class="m" fill="#ffc942">skipped</text><text x="330" y="194" class="m" fill="#ffc942">no explicit permission to scan, failing closed</text></g>
+<g class="l" style="animation-delay:4.30s"><text x="32" y="226" class="m" fill="#e8e8f2">historical_urls</text><text x="236" y="226" class="m" fill="#06d6a0">done</text><text x="330" y="226" class="m" fill="#9a9ab5">4,310 urls</text></g>
+<g class="l" style="animation-delay:5.15s"><text x="32" y="258" class="m" fill="#e8e8f2">js_deep</text><text x="236" y="258" class="m" fill="#06d6a0">done</text><text x="330" y="258" class="m" fill="#9a9ab5">3 leads, 1 high</text></g>
+<g class="l" style="animation-delay:6.40s">
+  <line x1="32" y1="282" x2="868" y2="282" stroke="#1c1c2b"/>
+  <text x="32" y="308" class="m" fill="#a898ff">2 gated stages skipped by program policy. 3 leads, strongest first.</text>
+  <rect class="cur" x="32" y="320" width="9" height="17" fill="#a898ff"/>
+</g>
+</svg>
