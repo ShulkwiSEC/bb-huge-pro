@@ -1,26 +1,9 @@
 # bb-huge
 
-**Hunt with AI. Stay in scope. Keep every lead.**
+bb-huge is an open-source workbench for hunting bugs with AI agents. It reads a program's policy before it sends a request, and it keeps your recon, evidence and notes from one session to the next.
 
-bb-huge is an open-source, self-hosted workbench for AI-assisted bug bounty hunting. Point your AI agent at a program;
-bb-huge keeps it inside the rules, remembers every hunt, and turns recon into evidence-backed reports.
+If you're new, read [[Why bb-huge]] and then [[Getting Started]]. If you want to know how it works, there's [[How It Works]] and [[The Recon Engine]]. Worried about scope? [[Safety and Policy]] explains what's enforced in code. Common questions are in the [[FAQ]], and [[Contributing]] and [[Roadmap and Ideas]] are for people who want to help.
 
-## Start here
+You can also try the policy gate without installing anything: paste a program's policy into the [policy checker](https://shulkwisec.github.io/bb-huge-pro/policy.html).
 
-| If you are... | Read |
-|---|---|
-| New and curious | [[Why bb-huge]] |
-| Ready to try it | [[Getting Started]] |
-| Wondering how it works | [[How It Works]] |
-| Worried about scope and safety | [[Safety and Policy]] |
-| Interested in the recon stages | [[The Recon Engine]] |
-| Looking for answers | [[FAQ]] |
-| Wanting to help | [[Contributing]] · [[Roadmap and Ideas]] |
-
-## The three promises
-
-1. **Stay in scope, by construction.** Program rules are parsed and enforced by code.
-2. **Never lose a hunt.** Recon resumes after a crash; the portal and memory keep the rest.
-3. **Reports that survive triage.** Evidence is required before a claim.
-
-bb-huge is for **authorized testing only**. You are responsible for what you test.
+bb-huge is for authorized testing. What you test is on you.

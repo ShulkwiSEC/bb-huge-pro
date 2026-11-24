@@ -9,6 +9,16 @@ draft posts below is either true today (see "Proof" in the positioning doc) or m
 Work through this list in order. Items 1–3 are one-way doors: once a repo is public, anything in its history is
 copied within minutes and cannot be taken back.
 
+- [ ] **0. A live-looking token is in the tree right now.** `.opencode/opencode.json` has a `BUGBOUNTY_SA_TOKEN` value
+      (48 random characters) in its `env` block, tracked since 2026-11-22 and pushed to `main`. Rotate it on bugbounty.sa
+      first, then move the new value to `.env` and reference it from the config instead of inlining it. The weekly secret
+      scan in `.github/workflows/security.yml` is deliberately not allowlisted for this file, so it stays red until the
+      line is fixed.
+- [ ] **0b. A real program is shown or named in four places.** `assets/images/target-leads.png` (the README hero) is a
+      capture of a real public program with real hostnames, your browser chrome and a sidebar listing other programs
+      you hunt. `documentations/system/22-hunt-retro-*.md` is a retro of a real hunt, and three other system docs
+      name the same program. The public site already excludes them (`site/blocklist.txt`); the repository itself
+      does not. Replace the README image with `assets/images/target-leads.jpg` (demo data), and rename or remove the retro.
 - [ ] **1. Secrets in history.** A scan of the full history (`gitleaks git --redact`) found about 2,400 hits. Almost all are
       example keys in docs and public reports, but **one `github-pat` hit sits in `main`'s history** (a committed Codex
       session file, Oct 2026), and agent session files were committed in the past (`.codex/sessions/`, `.omc/state/`,
@@ -29,9 +39,11 @@ copied within minutes and cannot be taken back.
       the package indexes first. Update the clone URL in the README, `.github/ISSUE_TEMPLATE/config.yml` and CONTRIBUTING.
 - [ ] **6. Fresh-clone test.** On a clean machine: clone, `./setup.sh`, `python run.py`, add a program, run a pipeline.
       Fix whatever breaks. The first hour of strangers' experience is your launch.
-- [ ] **7. GitHub settings.** Enable Discussions and create categories (Announcements, Q&A, Show your hunt, Ideas).
-      Turn on private vulnerability reporting, secret scanning and push protection. Upload a social preview image
-      (Settings → Social preview, 1280×640, JPEG or PNG). Create the first wiki page so the wiki can be published
+- [ ] **7. GitHub settings.** Discussions is on, with the default categories (Announcements, General, Ideas, Polls, Q&A,
+      Show and tell). Turn on private vulnerability reporting, secret scanning and push protection once the repository is
+      public. Upload `assets/images/social-preview.jpg` (Settings → Social preview, 1280×640). To publish the site, set the
+      repository variable `PAGES_ENABLED=true`: **a Pages site is public even when the repository is private**, so do it on
+      launch day, not before. Create the first wiki page so the wiki can be published
       (`scripts/publish_wiki.sh`).
 - [ ] **8. Proof.** Record the 60-second demo (section 6). Collect 2–3 real quotes. Publish one real result (with permission).
 - [ ] **9. Seed the issues.** Open 8–10 `good first issue` items (section 8) so the first visitors have somewhere to start.
@@ -139,7 +151,7 @@ long version as a GitHub attachment.
 4. **Leads, not findings**: why the pipeline never writes a finding.
 5. **What 400 skills taught us about routing**: loading the right skill at the right time.
 6. **Gym results**: how well do agents find seeded bugs, with the method published.
-7. **A hunt retro** ([example](../system/22-hunt-retro-ezviz-2026-11-03.md)): what worked, what did not, with the program's permission.
+7. **A hunt retro**: what worked, what did not. Only for a program that allows public write-ups, and only with its permission.
 
 ## 8. Good first issues to seed (open these before launch)
 
@@ -168,7 +180,7 @@ Each should link to the right file and say how to test it.
 
 ## 10. Community loops
 
-- **Hunter showcase** (a Discussions category): "show your hunt" posts, with the program's permission.
+- **Hunter showcase** (the "Show and tell" category): hunt cards and setups, with the program's permission. The mechanics are in [referral-campaign.md](referral-campaign.md); the announcement draft is [announcement-recon-leads.md](announcement-recon-leads.md).
 - **Recon stage of the month:** a poll for the next tool to add; the winner gets a `good first issue` and a mention.
 - **Contributors wall** in the README, updated each release.
 - **Office hours:** one 30-minute call a month; post notes.
