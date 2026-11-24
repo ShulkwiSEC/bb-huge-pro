@@ -1,5 +1,11 @@
 {# Primary surface tabs share the program navigation bar. Inspired by Burp Suite Target & OWASP ZAP Sites workbench. #}
 {% from "programs/tabs/_category_table.html" import category_table %}
+{% from "programs/tabs/_leads.html" import lead_card %}
+{% set all_leads = (pf.leads if pf else [])|rejectattr('sev', 'equalto', 'info')|list %}
+{% set sev_totals = {} %}{% for l in all_leads %}{% if sev_totals.update({l.sev: sev_totals.get(l.sev, 0) + 1}) %}{% endif %}{% endfor %}
+{% set intel = pf.intel if pf else {'cloud': [], 'asn': [], 'cert_names': {}, 'favicon': {}, 'waf': {}} %}
+{% set changes = pf.changes if pf else [] %}
+{% set new_cert_names = [] %}{% for name, hosts in intel.cert_names.items() %}{% if name not in (known_hosts or []) and new_cert_names.append(name) %}{% endif %}{% endfor %}
 
 {% macro _endpoint_row(e) -%}
 <tr>
@@ -41,6 +47,25 @@
 </tr>
 {%- endmacro %}
 
+{% macro _intel_row_cloud(b) -%}
+<tr><td>{{ b.provider }}</td><td class="truncate-value mono-tiny" title="{{ b.bucket }}">{{ b.bucket }}</td><td>{{ b.access }}</td><td><span class="probe-chip probe-chip-warn">{{ b.ownership }}</span></td></tr>
+{%- endmacro %}
+{% macro _intel_row_asn(a) -%}
+<tr><td class="mono-tiny">{{ a.asn }}</td><td>{{ a.org or '—' }}</td><td class="mono-tiny">{{ a.cidrs|join(', ') or '—' }}</td><td class="mono-tiny">{{ a.hosts|length }}</td></tr>
+{%- endmacro %}
+{% macro _intel_row_cert(item) -%}
+<tr><td class="truncate-value mono-tiny">{{ item[0] }}</td><td class="mono-tiny">{{ item[1]|join(', ') }}</td><td>{% if item[0] in (known_hosts or []) %}<span class="mono-tiny">known target</span>{% else %}<span class="probe-chip probe-chip-warn">new candidate</span>{% endif %}</td></tr>
+{%- endmacro %}
+{% macro _intel_row_favicon(item) -%}
+<tr><td class="mono-tiny">{{ item[0] }}</td><td class="mono-tiny">{{ item[1]|join(', ') }}</td></tr>
+{%- endmacro %}
+{% macro _intel_row_waf(item) -%}
+<tr><td class="mono-tiny">{{ item[0] }}</td><td>{{ item[1] }}</td></tr>
+{%- endmacro %}
+{% macro _change_row(c) -%}
+<tr><td><span class="probe-chip probe-chip-warn">{{ c.kind.replace('_', ' ') }}</span></td><td class="truncate-value mono-tiny" title="{{ c.value }}">{{ c.value }}</td><td><a href="#" class="lead-host" data-asset-view="{{ c.host }}">{{ c.host }}</a></td><td class="mono-tiny">{{ (c.at or '')[:16]|replace('T', ' ') }}</td></tr>
+{%- endmacro %}
+
 <div id="program-surface" data-program-id="{{ program.id }}" data-bb-fragment="program-surface" data-bb-visible data-cve-lookup-url="{{ url_for('programs.recon_cve_lookup', pid=program.id) }}">
   <!-- ═══════════════════════════════════════════════════════
        ASSETS & SITE MAP (BURP SUITE / OWASP ZAP WORKBENCH)
@@ -53,6 +78,7 @@
         <span class="target-metric text-live"><strong>{{ facets.live }}</strong> live</span>
         <span class="target-metric text-preview"><strong>{{ facets.previews }}</strong> previews</span>
         {% if facets.cve %}<span class="target-metric text-danger"><strong>{{ facets.cve }}</strong> with CVEs</span>{% endif %}
+        {% if facets.leads %}<span class="target-metric text-danger"><strong>{{ facets.leads }}</strong> hosts with leads</span>{% endif %}
       </div>
     </div>
 
@@ -69,6 +95,7 @@
             <button type="button" class="target-tag-filter active" data-filter="all">All ({{ facets.all }})</button>
             <button type="button" class="target-tag-filter" data-filter="live">Live ({{ facets.live }})</button>
             {% if facets.cve %}<button type="button" class="target-tag-filter is-cve" data-filter="cve">CVEs ({{ facets.cve }})</button>{% endif %}
+            {% if facets.leads %}<button type="button" class="target-tag-filter is-cve" data-filter="leads" title="Hosts where a pipeline found something to test: takeovers, exposed files, XSS, API docs, vulnerable libraries...">Leads ({{ facets.leads }})</button>{% endif %}
             <button type="button" class="target-tag-filter" data-filter="flagged">Flagged</button>
             <button type="button" class="target-tag-filter" data-filter="auth">Auth-gated</button>
             <button type="button" class="target-tag-filter" data-filter="ports">Odd ports</button>
@@ -84,6 +111,7 @@
                 <option value="status">Status code</option>
                 <option value="ports">Most open ports</option>
                 <option value="cves">Most CVEs</option>
+                <option value="leads">Most leads</option>
                 <option value="newest">Newest first</option>
               </select>
             </label>
@@ -126,6 +154,82 @@
             </div>
           {% endif %}
         </div>
+  <!-- ═══════════════════════════════════════════════════════
+       LEADS TAB: every pipeline lead of the program, strongest first
+  ════════════════════════════════════════════════════════ -->
+  <div id="tab-leads" class="asset-global-panel" data-count="{{ all_leads|length }}" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div class="tiny" style="color:var(--muted);flex:1 1 360px">Things worth testing, from every pipeline, strongest first. A lead is a candidate with its evidence, not a confirmed bug: reproduce it before you report.</div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('programs.leads_json', pid=program.id) }}" target="_blank" rel="noopener" title="Leads, surface, intel and changes as JSON, for scripts and AI agents">JSON</a>
+    </div>
+    {% if all_leads %}
+      <div class="lead-sevbar" role="group" aria-label="Filter leads by severity">
+        {% for s in ['critical', 'high', 'medium', 'low'] if sev_totals.get(s) %}<button type="button" class="sev sev-{{ s }}" data-lead-sev="{{ s }}" aria-pressed="false"><span>{{ s }} · {{ sev_totals[s] }}</span></button>{% endfor %}
+        <button type="button" class="btn btn-ghost btn-sm" data-lead-sev="" style="margin-left:auto">Show all</button>
+      </div>
+      <div class="data-table" data-table id="leads-table">
+        <div class="data-table-controls">
+          <input type="search" class="data-table-search" placeholder="Filter leads: severity, type, host, evidence…" aria-label="Filter leads">
+          <span class="data-table-count" aria-live="polite"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="recon-table">
+            <thead><tr>{% for c in ['Severity', 'Lead', 'Host', 'Evidence', 'Type', 'Found'] %}<th data-sort="{{ loop.index0 }}" tabindex="0" role="button">{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for l in all_leads[:500] %}
+              <tr>
+                <td data-sort-value="{{ ['critical','high','medium','low','info'].index(l.sev) }}"><span class="sev sev-{{ l.sev }}">{{ l.sev }}</span></td>
+                <td class="truncate-value" title="{{ l.title }} — Next: {{ l.next }}">{{ l.title }}</td>
+                <td><a href="#" class="lead-host" data-asset-view="{{ l.host }}">{{ l.host }}</a></td>
+                <td class="truncate-value mono-tiny" title="{{ l.evidence }} {{ l.url }}">{% if l.url and l.url.startswith(('http://', 'https://')) %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.evidence or l.url }}</a>{% else %}{{ l.evidence or l.url }}{% endif %}</td>
+                <td class="mono-tiny">{{ l.kind.replace('_', ' ') }}</td>
+                <td class="mono-tiny">{{ (l.at or '')[:16]|replace('T', ' ') }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if all_leads|length > 500 %}<p class="data-table-cap">Showing the first 500 of {{ all_leads|length }} leads (strongest first). The rest are in the JSON.</p>{% endif %}
+        <div class="data-table-pager">
+          <button type="button" class="btn btn-ghost btn-sm data-table-prev" aria-label="Previous page">‹ Prev</button>
+          <span class="data-table-pageinfo"></span>
+          <button type="button" class="btn btn-ghost btn-sm data-table-next" aria-label="Next page">Next ›</button>
+        </div>
+      </div>
+    {% else %}
+      <div class="muted-box">No leads yet. Run the pipeline: takeover, exposed files, API docs, JavaScript analysis and parameter probes all land here.</div>
+    {% endif %}
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       INTEL TAB: program-wide context
+  ════════════════════════════════════════════════════════ -->
+  <div id="tab-intel" class="asset-global-panel" data-count="{{ intel.cloud|length + intel.asn|length + new_cert_names|length + intel.favicon|length }}" hidden>
+    <div class="intel-block"><h4>Cloud storage <span class="surface-count">{{ intel.cloud|length }}</span></h4>
+      <p>Buckets that answer anonymously and carry the program's name. The name can belong to someone else, so confirm ownership before you report.</p>
+      {{ category_table(['Provider', 'Bucket', 'Access', 'Ownership'], intel.cloud, _intel_row_cloud, 'No open buckets found.') }}</div>
+    <div class="intel-block"><h4>Networks (ASN / CIDR) <span class="surface-count">{{ intel.asn|length }}</span></h4>
+      <p>Who owns the address space your hosts live in. Use it to find more of the program's assets, and check scope before you scan any of it.</p>
+      {{ category_table(['ASN', 'Organisation', 'Ranges', 'Hosts'], intel.asn, _intel_row_asn, 'No ASN data yet.') }}</div>
+    <div class="intel-block"><h4>Certificate names <span class="surface-count">{{ new_cert_names|length }} not yet in your targets</span></h4>
+      <p>Names on the TLS certificates of live hosts. A name that is not a target yet is a lead for a host nobody has probed.</p>
+      {{ category_table(['Name', 'Seen on', 'Status'], intel.cert_names.items()|list, _intel_row_cert, 'No certificate names yet.') }}</div>
+    <div class="intel-block"><h4>Shared favicons <span class="surface-count">{{ intel.favicon|length }}</span></h4>
+      <p>Hosts showing the same icon run the same product or belong to the same owner, even under unrelated names.</p>
+      {{ category_table(['Favicon hash', 'Hosts'], intel.favicon.items()|list, _intel_row_favicon, 'No clusters yet.') }}</div>
+    <div class="intel-block"><h4>WAF / CDN <span class="surface-count">{{ intel.waf|length }}</span></h4>
+      <p>What protects each host. Expect rate limits and blocks on the protected ones; the unprotected siblings are easier to test.</p>
+      {{ category_table(['Host', 'Protection'], intel.waf.items()|list, _intel_row_waf, 'No WAF detected.') }}</div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════
+       CHANGES TAB: new since the previous run
+  ════════════════════════════════════════════════════════ -->
+  <div id="tab-changes" class="asset-global-panel" data-count="{{ changes|length }}" hidden>
+    <div class="tiny" style="color:var(--muted);margin-bottom:12px">What is new compared with the previous finished run of the same target. New assets have had the fewest eyes on them, so start here after every run.</div>
+    {{ category_table(['Change', 'What', 'Host', 'When'], changes, _change_row, 'Nothing new yet: the first run only records a baseline.') }}
+  </div>
+
   <!-- ═══════════════════════════════════════════════════════
        ENDPOINTS TAB
   ════════════════════════════════════════════════════════ -->

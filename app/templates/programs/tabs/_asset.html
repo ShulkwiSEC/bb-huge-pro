@@ -1,7 +1,10 @@
 {# One host's own screen: Overview (identity/stat cards) + Activity — a ZAP-style Sites tree of every
    captured path (recon rows + portal endpoints, unified), a Request/Response detail pane, and a
    sortable/filterable history table underneath. Two ways to reach the same detail: tree or table. #}
+{% from "programs/tabs/_leads.html" import lead_card %}
 {% set d = detail.dossier or {} %}
+{% set leads = (detail.leads or [])|rejectattr('sev', 'equalto', 'info')|list %}
+{% set surf = detail.surface or {} %}
 <div class="surface-group">
   {% set live_cls = 'is-live' if d.live is sameas true else ('is-down' if d.live is sameas false else 'is-unknown') %}
   <header class="pf">
@@ -47,6 +50,9 @@
     <button type="button" class="asset-tab is-active" data-asset-tab="overview">Overview</button>
     <button type="button" class="asset-tab" data-asset-tab="activity">Activity <b>{{ detail.rows|length }}</b></button>
     <span class="asset-tabs-sep" aria-hidden="true"></span>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="leads">Leads <b></b></button>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="intel">Intel <b></b></button>
+    <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="changes">Changes <b></b></button>
     <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="endpoints">Endpoints <b></b></button>
     <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="technologies">Technologies <b></b></button>
     <button type="button" class="asset-tab" aria-pressed="false" data-asset-global="domains">Domains &amp; Recon <b></b></button>
@@ -59,6 +65,7 @@
       <div class="ov-vitals">
         <div class="ov-vital{{ ' is-warn' if d.ports }}"><b>{{ (d.ports or [])|length }}</b><span>open ports{% if web_ports %} · {{ web_ports|length }} web{% endif %}</span></div>
         <div class="ov-vital{{ ' is-danger' if d.cves }}"><b>{{ (d.cves or [])|length }}</b><span>CVEs{% if verified %} · {{ verified|length }} verified{% endif %}</span></div>
+        <div class="ov-vital{{ ' is-danger' if (detail.lead_counts or {}).get('critical') or (detail.lead_counts or {}).get('high') else (' is-warn' if leads) }}"><b>{{ leads|length }}</b><span>leads{% if (detail.lead_counts or {}).get('critical') or (detail.lead_counts or {}).get('high') %} · {{ (detail.lead_counts.critical or 0) + (detail.lead_counts.high or 0) }} high+{% endif %}</span></div>
         <div class="ov-vital"><b>{{ (d.tech or [])|length }}</b><span>technologies</span></div>
         <div class="ov-vital"><b>{{ detail.rows|length }}</b><span>captured requests</span></div>
       </div>
@@ -89,6 +96,33 @@
           </dl>
         </section>
       </div>
+
+      {% if leads %}
+      <section class="ov-leads">
+        <h4>Leads from the pipelines <span class="surface-count">{{ leads|length }} · strongest first. Each is a thing to test, with the evidence and the usual next step.</span></h4>
+        {% for l in leads %}{{ lead_card(l) }}{% endfor %}
+      </section>
+      {% endif %}
+
+      {% if surf or detail.changes %}
+      <section class="ov-surface">
+        <h4>Attack surface and intel</h4>
+        <div class="surf-grid">
+          {% if surf.api %}<div><h5>API</h5><div class="surf-list">{% for a in surf.api %}<a href="{{ a.url }}" target="_blank" rel="noopener noreferrer">{{ a.kind.replace('_', ' ') }} · {{ a.url }}{% if a.engine %} · {{ a.engine }}{% endif %}{% if a.introspection %} · introspection{% endif %}</a>{% endfor %}</div></div>{% endif %}
+          {% if surf.js_endpoints %}<div><h5>JavaScript routes · {{ surf.js_endpoints }}</h5><div class="ov-line">{% for p in surf.js_params %}<span class="probe-chip">{{ p }}</span>{% endfor %}</div><p class="mono-tiny" style="margin:8px 0 0">Parameter names seen in the code. Full list: js/js-endpoints.txt</p></div>{% endif %}
+          {% if surf.dirs %}<div><h5>Content found · {{ surf.dirs|length }}</h5><div class="surf-list">{% for x in surf.dirs[:8] %}<a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.status }} · {{ x.url }}</a>{% endfor %}{% if surf.dirs|length > 8 %}<span class="mono-tiny">+{{ surf.dirs|length - 8 }} more in History</span>{% endif %}</div></div>{% endif %}
+          {% if surf.vhosts %}<div><h5>Virtual hosts</h5><div class="surf-list">{% for x in surf.vhosts %}<span>{{ x.vhost }} · {{ x.status }}</span>{% endfor %}</div></div>{% endif %}
+          {% if surf.waf or surf.asn or surf.cert_names or surf.favicon_hosts %}<div><h5>Network and ownership</h5><div class="surf-list">
+            {% for w in surf.waf %}<span>WAF/CDN: {{ w }}</span>{% endfor %}
+            {% for a in surf.asn %}<span>{{ a.asn }} · {{ a.org or '' }} · {{ a.cidr or '' }}</span>{% endfor %}
+            {% if surf.cert_names %}<span>Cert names: {{ surf.cert_names|join(', ') }}</span>{% endif %}
+            {% if surf.favicon_hosts %}<span>Same favicon as: {{ surf.favicon_hosts|join(', ') }}</span>{% endif %}
+          </div></div>{% endif %}
+          {% if surf.shodan %}<div><h5>Shodan (passive)</h5><div class="surf-list">{% for line in surf.shodan[:8] %}<span>{{ line }}</span>{% endfor %}</div></div>{% endif %}
+          {% if detail.changes %}<div><h5>New since the previous run</h5><div class="ov-line">{% for c in detail.changes %}<span class="probe-chip probe-chip-warn">{{ c.kind.replace('_', ' ') }}: {{ c.value }}</span>{% endfor %}</div></div>{% endif %}
+        </div>
+      </section>
+      {% endif %}
     </div>
   </div>
 
