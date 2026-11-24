@@ -2,8 +2,8 @@ https://github.com/user-attachments/assets/5df00389-dd43-4966-a333-179cd6c8a90c
 
 <h1 align="center">bb-huge</h1>
 
-<p align="center"><b>The open-source hunting workbench for AI bug bounty agents.</b><br>
-Hunt with AI. Stay in scope. Keep every lead.</p>
+<p align="center"><img src="assets/images/target-leads.png" alt="The Target tab: hosts ranked by what is worth testing, each lead with its evidence and the usual next step" width="900"></p>
+
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
@@ -12,14 +12,6 @@ Hunt with AI. Stay in scope. Keep every lead.</p>
   <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-your%20data%20stays%20yours-06d6a0.svg">
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
 </p>
-
-Point your AI agent at a bug bounty program. bb-huge keeps it **inside the rules**, **remembers every hunt**, and turns
-recon into **evidence-backed reports**. It is a self-hosted portal, an MCP server, a library of hunting agents and skills,
-and a recon engine that reads the program's policy before it sends a single packet.
-
-<p align="center"><img src="assets/images/target-leads.jpg" alt="The Target tab: hosts ranked by what is worth testing, each lead with its evidence and the usual next step" width="900"></p>
-
-<p align="center"><sub>The Target tab. Hosts are ranked by what is worth testing. Every lead shows its evidence and the usual next step. (Demo data on reserved <code>.test</code> domains.)</sub></p>
 
 ## Why bb-huge
 
