@@ -1,9 +1,16 @@
 version: 2
 updates:
+  # Python: only security updates. requirements.txt uses open ranges (>=), so routine version PRs would only raise floors
+  # and fill the branch list. A limit of 0 turns off version updates; security updates still arrive.
   - package-ecosystem: pip
     directory: "/"
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 5
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 0
+  # GitHub Actions: one grouped PR a month.
   - package-ecosystem: github-actions
     directory: "/"
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]
