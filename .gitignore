@@ -82,3 +82,7 @@ app/static/logos/
 
 # tool-runner run outputs (generated)
 .opencode/skills/bb-huge/references/tools/runs/
+
+# build outputs
+_site/
+index.html

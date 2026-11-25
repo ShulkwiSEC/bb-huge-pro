@@ -237,6 +237,10 @@ def build(out: Path, use_local_slugs: bool = True, prefix: str | None = None) ->
         image = ROOT / "assets/images" / name
         if image.is_file() and not image.read_bytes()[:40].startswith(b"version https://git-lfs"):
             shutil.copy(image, site / "assets" / name)
+    if (ROOT / "assets/hunt-graph.jpg").is_file():
+        shutil.copy(ROOT / "assets/hunt-graph.jpg", site / "assets/hunt-graph.jpg")
+    if (ROOT / "assets/ui").is_dir():
+        shutil.copytree(ROOT / "assets/ui", site / "assets/ui", dirs_exist_ok=True)
     if prefix:
         (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><title>404</title><p>404</p>', encoding="utf-8")
     else:
