@@ -13,17 +13,17 @@
 <meta name="color-scheme" content="dark light">
 <style>
 :root{--bg:#07070d;--panel:#0f0f1c;--panel2:#171728;--line:#2a2a42;--text:#f0effa;--muted:#a3a3c2;--accent:#8b7bff;--accent2:#bbb1ff;--run:#06d6a0;--skip:#ffc942;--bad:#ff5d7a;
- --cH:#8b7bff;--cP:#5ac8fa;--cR:#06d6a0;--cM:#ff7eb6;--cE:#ffc942;--cI:#ff9f68;--cG:#b5e853;
+ --cH:#8b7bff;--cP:#5ac8fa;--cR:#06d6a0;--cM:#ff7eb6;--cE:#ffc942;--cI:#ff9f68;--cG:#b5e853;--cT:#4fe3d8;
  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;--sans:-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 [data-theme=paper]{--bg:#faf8f3;--panel:#ffffff;--panel2:#f1eee5;--line:#d9d4c6;--text:#1b1a22;--muted:#5f5b73;--accent:#4b3bd6;--accent2:#4b3bd6;--run:#0a8a67;--skip:#a8680f;--bad:#c0264a;
- --cH:#4b3bd6;--cP:#0b7bb5;--cR:#0a8a67;--cM:#c23d82;--cE:#a8680f;--cI:#c0602a;--cG:#5d8a0a}
+ --cH:#4b3bd6;--cP:#0b7bb5;--cR:#0a8a67;--cM:#c23d82;--cE:#a8680f;--cI:#c0602a;--cG:#5d8a0a;--cT:#0e8f88}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;font-family:var(--sans)}
 #viewport{position:fixed;inset:0;overflow:hidden}
 #stage{position:absolute;width:1600px;height:900px;transform-origin:0 0;background:var(--bg);overflow:hidden}
 #stage::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 90% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 62%);pointer-events:none}
 .slide{position:absolute;inset:0;padding:150px 110px 118px;display:none;flex-direction:column}.slide.on{display:flex}
 .hdr{position:absolute;top:36px;left:110px;right:110px;display:flex;justify-content:space-between;align-items:center;font:500 21px var(--mono);color:var(--muted);letter-spacing:.04em;z-index:2}.hdr b{color:var(--accent2);font-weight:600}
-.map{display:flex;gap:8px}.map i{font:700 19px var(--mono);font-style:normal;width:36px;height:36px;border-radius:9px;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--c) 45%,var(--line));color:color-mix(in srgb,var(--c) 70%,var(--muted));opacity:.45;transition:all .25s}.map i.on{opacity:1;background:color-mix(in srgb,var(--c) 24%,transparent);border-color:var(--c);color:var(--c);transform:scale(1.12)}.map.off{visibility:hidden}
+.map{display:flex;gap:7px}.map i{font:700 19px var(--mono);font-style:normal;width:36px;height:36px;border-radius:9px;display:grid;place-items:center;border:2px solid color-mix(in srgb,var(--c) 45%,var(--line));color:color-mix(in srgb,var(--c) 70%,var(--muted));opacity:.45;transition:all .25s}.map i.on{opacity:1;background:color-mix(in srgb,var(--c) 24%,transparent);border-color:var(--c);color:var(--c);transform:scale(1.12)}.map.off{visibility:hidden}
 .ftr{position:absolute;left:110px;right:110px;bottom:34px;z-index:2}
 .rail{display:flex;gap:5px;align-items:center;height:14px}.rail i{flex:1;height:5px;border-radius:3px;background:var(--line);cursor:pointer;transition:background .2s,height .2s}.rail i.sec{margin-left:10px}.rail i.done{background:color-mix(in srgb,var(--accent) 55%,var(--line))}.rail i.now{background:var(--accent2);height:9px}.rail i:hover{background:var(--accent2)}
 .kick{font:600 22px var(--mono);color:var(--accent2);letter-spacing:.06em;text-transform:uppercase;margin:0 0 14px}
@@ -50,7 +50,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 .markcap{position:absolute;right:110px;top:690px;width:520px;font:21px/1.5 var(--mono);color:var(--muted);text-align:right}
 .tree{position:relative;padding-left:44px}.tree::before{content:"";position:absolute;left:16px;top:50px;bottom:22px;width:3px;background:var(--line)}
 .root{font:800 34px var(--mono);color:var(--accent2);margin:0 0 10px -44px}
-.branch{position:relative;display:grid;grid-template-columns:52px 270px 1fr 130px;align-items:center;gap:14px;padding:6px 0}.branch::before{content:"";position:absolute;left:-28px;top:50%;width:26px;height:3px;background:var(--line)}
+.branch{position:relative;display:grid;grid-template-columns:52px 270px 1fr 130px;align-items:center;gap:14px;padding:3px 0}.branch::before{content:"";position:absolute;left:-28px;top:50%;width:26px;height:3px;background:var(--line)}
 .branch .node{width:52px;height:52px;border-radius:13px;border:2.5px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);display:grid;place-items:center;font:800 26px var(--mono)}
 .branch h3{font:700 31px var(--serif);margin:0}.branch p{font-size:25px;line-height:1.3;margin:0;color:var(--muted)}.branch .layer{font:600 18px var(--mono);color:var(--c);text-align:right;text-transform:uppercase;letter-spacing:.05em}
 .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:22px 34px}.fs{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:16px 18px;min-height:128px}.fs b{display:block;font:700 27px var(--serif);margin-bottom:4px}.fs span.d{font-size:22px;line-height:1.3;color:var(--muted)}.fs .cc{position:absolute;right:12px;top:-14px;display:flex;gap:5px}.fs .cc i{font:700 16px var(--mono);font-style:normal;padding:1px 8px;border-radius:7px;background:var(--bg);border:2px solid var(--c);color:var(--c)}.fs .n{position:absolute;left:14px;top:-15px;font:700 19px var(--mono);background:var(--bg);color:var(--accent2);padding:0 8px}
@@ -75,7 +75,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 #laser{position:fixed;inset:0;z-index:25;pointer-events:none;display:none;background:radial-gradient(circle 150px at var(--x,50%) var(--y,50%),transparent 0,transparent 120px,rgba(0,0,0,.62) 150px)}body.laser #laser{display:block}body.laser,body.laser *{cursor:none!important}
 .sr{position:absolute;left:-9999px}.notes{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#mark i{opacity:1}}
-@media print{@page{size:1600px 900px;margin:0}html,body{overflow:visible;height:auto}:root{--bg:#fff;--panel:#fff;--panel2:#f3f1ea;--line:#d9d4c6;--text:#1b1a22;--muted:#5f5b73;--accent:#4b3bd6;--accent2:#4b3bd6;--run:#0a8a67;--skip:#a8680f;--cH:#4b3bd6;--cP:#0b7bb5;--cR:#0a8a67;--cM:#c23d82;--cE:#a8680f;--cI:#c0602a;--cG:#5d8a0a}#viewport{position:static;overflow:visible}#stage{position:static;transform:none!important;width:auto;height:auto;overflow:visible}#stage::before{display:none}.slide{position:relative;display:flex!important;width:1600px;height:900px;page-break-after:always;break-after:page}.hid{opacity:1!important;transform:none!important}.rail,#overview,#notes,#help,#laser,.hint,.lens{display:none!important}.track i{width:var(--w)!important}[data-at]{display:none}[data-at="1"]{display:block}}
+@media print{@page{size:1600px 900px;margin:0}html,body{overflow:visible;height:auto}:root{--bg:#fff;--panel:#fff;--panel2:#f3f1ea;--line:#d9d4c6;--text:#1b1a22;--muted:#5f5b73;--accent:#4b3bd6;--accent2:#4b3bd6;--run:#0a8a67;--skip:#a8680f;--cH:#4b3bd6;--cP:#0b7bb5;--cR:#0a8a67;--cM:#c23d82;--cE:#a8680f;--cI:#c0602a;--cG:#5d8a0a;--cT:#0e8f88}#viewport{position:static;overflow:visible}#stage{position:static;transform:none!important;width:auto;height:auto;overflow:visible}#stage::before{display:none}.slide{position:relative;display:flex!important;width:1600px;height:900px;page-break-after:always;break-after:page}.hid{opacity:1!important;transform:none!important}.rail,#overview,#notes,#help,#laser,.hint,.lens{display:none!important}.track i{width:var(--w)!important}[data-at]{display:none}[data-at="1"]{display:block}}
 </style>
 </head>
 <body>
@@ -93,9 +93,9 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
     <button data-track="full"><b>0</b>Full talk<small>everything</small></button>
   </div>
   <div id="mark" aria-hidden="true"></div>
-  <div class="markcap">seven components, one hunt</div>
+  <div class="markcap">eight components, one hunt</div>
   <div class="meta">The BB-Huge🤗 project · open source (MIT) · {{GENERATED}}</div>
-  <aside class="notes"><p>Choose the lens that fits the room. Computing covers the systems and data side: the pipeline, crash consistency, the ranking function. AI covers the agent harness, context, memory and how we measure it. Security covers how vulnerabilities are found, proven and kept inside the rules. The seven colored tiles are the components of bb-huge. They come back as a small strip at the top of every slide so the audience always knows which part we are in.</p></aside>
+  <aside class="notes"><p>Choose the lens that fits the room. Computing covers the systems and data side: the pipeline, crash consistency, the ranking function. AI covers the agent harness, context, memory and how we measure it. Security covers how vulnerabilities are found, proven and kept inside the rules. The eight colored tiles are the components of BB-Huge🤗. They come back as a small strip at the top of every slide so the audience always knows which part we are in.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Abstract" data-title="Abstract">
@@ -136,7 +136,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="Component map">
   <p class="kick">2.1 · Map</p>
-  <h2 style="margin-bottom:16px">BB-Huge🤗 in seven components</h2>
+  <h2 style="margin-bottom:16px">BB-Huge🤗 in eight components</h2>
   <div class="tree">
     <div class="root">BB-Huge🤗</div>
     <div class="branch" data-step="1" style="--c:var(--cH)"><b class="node">H</b><h3>Harness</h3><p>lead orchestrator · {{N_AGENTS}} specialist roles · {{N_SKILLS}} skills and a router · {{N_RULES}} rules</p><span class="layer">AI</span></div>
@@ -146,11 +146,12 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
     <div class="branch" data-step="5" style="--c:var(--cE)"><b class="node">E</b><h3>Evidence</h3><p>observation to draft · pre-submission evaluation · {{N_REPORT_STYLES}} report styles</p><span class="layer">Truth</span></div>
     <div class="branch" data-step="6" style="--c:var(--cI)"><b class="node">I</b><h3>Identities</h3><p>provisioned test accounts · captured sessions for access-control tests</p><span class="layer">Access</span></div>
     <div class="branch" data-step="7" style="--c:var(--cG)"><b class="node">G</b><h3>Gym</h3><p>seeded vulnerable range · scorer · {{N_HARNESS_CASES}} deterministic harness checks</p><span class="layer">Measure</span></div>
+    <div class="branch" data-step="8" style="--c:var(--cT)"><b class="node">T</b><h3>BB-toolkits pack</h3><p>webhooks · {{N_TOOLS_PROFILED}} tools · {{N_TOOLKIT_SCRIPTS}} scripts · {{N_KB_FILES}} knowledge files · playbooks</p><span class="layer">Toolbox</span></div>
   </div>
-  <aside class="notes"><p>This is the map, so give it time. Seven components. H is the harness: the agents, skills and rules, which is the part around the model. P is the portal and the MCP tools that give every agent the same state. R is the recon engine, the deterministic backbone. M is memory. E is evidence and evaluation. I is identities for testing access control. G is the gym that measures the rest. From here on, the colored strip at the top of each slide lights up the components that slide is about.</p></aside>
+  <aside class="notes"><p>This is the map, so give it time. Eight components. H is the harness: the agents, skills and rules, which is the part around the model. P is the portal and the MCP tools that give every agent the same state. R is the recon engine, the deterministic backbone. M is memory. E is evidence and evaluation. I is identities for testing access control. G is the gym that measures the rest. T is the BB-toolkits pack: the tools, webhooks and bug bounty knowledge that the agents use. From here on, the colored strip at the top of each slide lights up the components that slide is about.</p></aside>
 </section>
 
-<section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="One hunt end to end" data-comp="H P R M E I G">
+<section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="One hunt end to end" data-comp="H P R M E I G T">
   <p class="kick">2.2 · Flow</p>
   <h2 style="margin-bottom:34px">One hunt, through the components</h2>
   <div class="flow">
@@ -158,7 +159,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
     <div class="fs" data-step="2"><span class="n">2</span><span class="cc"><i style="--c:var(--cR)">R</i></span><b>Recon</b><span class="d">{{N_STAGES}} stages, no model</span></div>
     <div class="fs" data-step="3"><span class="n">3</span><span class="cc"><i style="--c:var(--cR)">R</i><i style="--c:var(--cP)">P</i></span><b>Leads</b><span class="d">ranked, with evidence</span></div>
     <div class="fs" data-step="4"><span class="n">4</span><span class="cc"><i style="--c:var(--cH)">H</i><i style="--c:var(--cE)">E</i></span><b>Hypotheses</b><span class="d">at most three active</span></div>
-    <div class="fs" data-step="5"><span class="n">5</span><span class="cc"><i style="--c:var(--cH)">H</i><i style="--c:var(--cI)">I</i></span><b>Tests</b><span class="d">bounded, by specialists</span></div>
+    <div class="fs" data-step="5"><span class="n">5</span><span class="cc"><i style="--c:var(--cH)">H</i><i style="--c:var(--cI)">I</i><i style="--c:var(--cT)">T</i></span><b>Tests</b><span class="d">bounded, by specialists</span></div>
     <div class="fs" data-step="6"><span class="n">6</span><span class="cc"><i style="--c:var(--cE)">E</i></span><b>Evidence</b><span class="d">the four rungs</span></div>
     <div class="fs" data-step="7"><span class="n">7</span><span class="cc"><i style="--c:var(--cE)">E</i></span><b>Evaluation</b><span class="d">submit or not</span></div>
     <div class="fs" data-step="8"><span class="n">8</span><span class="cc"><i style="--c:var(--cE)">E</i></span><b>Report</b><span class="d">platform style, human submits</span></div>
@@ -168,8 +169,21 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <aside class="notes"><p>Follow one hunt across the components. The program is taken in through the portal. The recon engine produces ranked leads. The harness turns leads into at most three hypotheses and dispatches specialists to test them, using identities when access control is involved. Results climb the evidence ladder, get an evaluation, and become a report that a human submits. The last step feeds memory and the gym. It is a loop, since a new asset found during testing goes back to recon.</p></aside>
 </section>
 
+<section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The BB-toolkits pack" data-comp="T P">
+  <p class="kick">2.3 · BB-toolkits pack</p>
+  <h2 style="margin-bottom:16px;font-size:50px">What the agents reach for</h2>
+  <div class="cols c2" style="gap:16px">
+    <div class="card" data-step="1" style="border-color:var(--cT)"><div class="mono" style="font-size:20px;color:var(--cT)">BLIND BUGS</div><h3>Webhooks and OOB</h3><p>A callback address per program. Every hit is recorded, so blind SSRF, XXE and XSS get proof. {{N_WEBHOOK_TOOLS}} MCP tools, including an OOB payload generator.</p></div>
+    <div class="card" data-step="2" style="border-color:var(--cT)"><div class="mono" style="font-size:20px;color:var(--cT)">TOOLS</div><h3>The usual suspects, wired in</h3><p><b>{{N_TOOLS_PROFILED}}</b> installed and profiled (nuclei, sqlmap, ffuf, dirb, arjun, dalfox, katana…), <b>{{N_TOOLKIT_SCRIPTS}}</b> toolkit scripts and a catalog of <b>{{N_TOOLS_CATALOG}}</b> more.</p></div>
+    <div class="card" data-step="3" style="border-color:var(--cT)"><div class="mono" style="font-size:20px;color:var(--cT)">KNOWLEDGE</div><h3>References on tap</h3><p><b>{{N_KB_FILES}}</b> files from <b>{{N_KB_SOURCES}}</b> sources, among them PayloadsAllTheThings, Sec-88 and HowToHunt, and a payloads rulebook of <b>{{N_PAYLOAD_SECTIONS}}</b> sections.</p></div>
+    <div class="card" data-step="4" style="border-color:var(--cT)"><div class="mono" style="font-size:20px;color:var(--cT)">METHOD</div><h3>Playbooks and recipes</h3><p>{{N_PLAYBOOKS}} playbooks, hypothesis recipes, a lifecycle curriculum, and {{N_SKILLS}} skills that route to the right one.</p></div>
+  </div>
+  <p class="muted" data-step="5" style="margin-top:14px;font-size:25px">Scanner output is a lead, never a finding. Every tool run goes through the policy gate first.</p>
+  <aside class="notes"><p>This is the eighth component, the BB-toolkits pack, and it is what most bug bounty hunters expect to see. It has four parts. Webhooks give blind bugs a place to call back to, with every hit recorded. The tools are the ones hunters already use, installed and profiled, plus a catalog of hundreds more. The knowledge is imported reference material and a payload rulebook. The playbooks and skills tell an agent which of these to reach for. The counts are measured from the repository when the deck is built.</p></aside>
+</section>
+
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The blind spot" data-comp="P M E">
-  <p class="kick">2.3 · The blind spot</p>
+  <p class="kick">2.4 · The blind spot</p>
   <h2>Two leads on two hosts, and nothing connects them</h2>
   <div style="display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:stretch">
     <div class="card" data-step="1" style="border-color:var(--cP)"><span class="tag" style="color:var(--cP)">api.acme-demo.test</span><h3>A lookup that leaks an id</h3><p class="mono" style="font-size:22px;margin-bottom:10px">GET /v2/profile/lookup?username=</p><p>Returns the profile, including the user's <b>uuid</b>. On its own: a minor information leak.</p></div>
@@ -182,7 +196,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 </section>
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The Hunt Graph" data-comp="P M E">
-  <p class="kick">2.4 · The Hunt Graph</p>
+  <p class="kick">2.5 · The Hunt Graph</p>
   <h2 style="margin-bottom:14px;font-size:50px">One structure for every lead</h2>
   <div style="display:grid;grid-template-columns:500px 1fr;gap:40px;align-items:start">
     <div class="fig" style="padding:8px"><img src="assets/hunt-graph.jpg" alt="The Hunt Graph of the demo program as shown in the portal: a green observation node linked by amber inferred edges to the api host and the account host, with a blue hypothesis node attached to it." style="display:block;width:100%;height:auto;border-radius:12px"></div>
@@ -201,7 +215,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 </section>
 
 <section class="slide" data-tracks="cs ai full" data-sec="Method" data-title="Algorithm 2: building the graph" data-comp="P M">
-  <p class="kick">2.5 · The data structure</p>
+  <p class="kick">2.6 · The data structure</p>
   <h2 style="margin-bottom:18px;font-size:50px">Typed nodes, directed edges, one root</h2>
   <div class="algo">
     <div class="t">Algorithm 2 &nbsp; BuildHuntGraph(program)</div>
@@ -228,7 +242,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <table>
     <tr data-step="1"><td style="width:300px"><b>Loop</b></td><td>the hunt cycle: observe, orient, decide, act</td></tr>
     <tr data-step="2"><td><b>Context</b></td><td>a map of rules, lazy references, token-budgeted packets</td></tr>
-    <tr data-step="3"><td><b>Tools</b></td><td>{{N_MCP_TOOLS}} MCP tools and {{N_SKILLS}} skills</td></tr>
+    <tr data-step="3"><td><b>Tools</b></td><td>{{N_MCP_TOOLS}} MCP tools, {{N_SKILLS}} skills and the BB-toolkits pack</td></tr>
     <tr data-step="4"><td><b>Orchestration</b></td><td>a lead, {{N_AGENTS}} specialist roles, work claims</td></tr>
     <tr data-step="5"><td><b>Persistence</b></td><td>portal, memory graph, work-state file</td></tr>
     <tr data-step="6"><td><b>Permissions</b></td><td>hooks, rules, policy gate, scope guard</td></tr>
@@ -537,7 +551,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
   <aside class="notes"><p>Four problems, each a good project on its own. The first is the most useful to outsiders: send real policy wording where the gate got it wrong. The third would close the biggest gap in the threat model. The fourth is the honest answer to the question we cannot yet answer: does the harness design help? That needs held-out scenarios in the gym and ablations that remove one design choice at a time.</p></aside>
 </section>
 
-<section class="slide" data-tracks="cs ai sec full" data-sec="Discussion" data-title="Contributions" data-comp="H P R M E I G">
+<section class="slide" data-tracks="cs ai sec full" data-sec="Discussion" data-title="Contributions" data-comp="H P R M E I G T">
   <p class="kick">8.4 · Contributions</p>
   <h2>What this adds</h2>
   <table style="font-size:27px">
@@ -663,7 +677,7 @@ kbd{font:600 .78em var(--mono);border:1.5px solid var(--line);border-bottom-widt
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const D = JSON.parse($('#data').textContent), stage = $('#stage'), all = $$('.slide', stage);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const COMPS = [['H', 'Harness', 'cH'], ['P', 'Portal and MCP', 'cP'], ['R', 'Recon engine', 'cR'], ['M', 'Memory', 'cM'], ['E', 'Evidence', 'cE'], ['I', 'Identities', 'cI'], ['G', 'Gym', 'cG']];
+const COMPS = [['H', 'Harness', 'cH'], ['P', 'Portal and MCP', 'cP'], ['R', 'Recon engine', 'cR'], ['M', 'Memory', 'cM'], ['E', 'Evidence', 'cE'], ['I', 'Identities', 'cI'], ['G', 'Gym', 'cG'], ['T', 'BB-toolkits pack', 'cT']];
 const TRACKS = { cs: 'Computing', ai: 'AI', sec: 'Security', full: 'Full talk' };
 let track = 'full', slides = all, cur = 0, step = 0, blank = false, t0 = null;
 

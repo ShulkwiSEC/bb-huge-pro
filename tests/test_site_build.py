@@ -98,7 +98,7 @@ class TalkBuildTest(unittest.TestCase):
             self.assertIn(needed, titles)  # the gate demo's key handler matches on its title; docs name it
         html = (build_site.SITE / "slides.html").read_text(encoding="utf-8")
         self.assertEqual(len(set(re.findall(r'data-tracks="([^"]+)"', html)) - {"cs ai sec full", "cs ai full", "ai sec full", "cs sec full", "ai cs full", "cs full", "ai full", "sec full", "full"}), 0)
-        self.assertEqual(html.count('data-comp="'), len(re.findall(r'data-comp="[HPRMEIG ]*"', html)))
+        self.assertEqual(html.count('data-comp="'), len(re.findall(r'data-comp="[HPRMEIGT ]*"', html)))
 
     def test_a_prefixed_build_hides_the_talk_behind_the_prefix(self):
         prefix = "0123456789abcdef-0123456789abcdef"

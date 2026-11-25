@@ -165,7 +165,22 @@ def repo_counts() -> dict[str, int]:
     import harness_eval
 
     tools = set(re.findall(r'"name":\s*"(bb_\w+)"', (ROOT / "mcp_server.py").read_text(encoding="utf-8")))
+    refs = ROOT / ".opencode/skills/bb-huge/references"
+    arsenal = (refs / "tool-arsenal.md").read_text(encoding="utf-8")
+    installed_line = arsenal.split("## Installed (this box)", 1)[1].strip().split("\n\n", 1)[0]
+    installed = {t for t in re.findall(r"[a-z][a-z0-9-]+", installed_line.replace('"$HOME/.go/bin/httpx"', "httpx")) if t not in {"curl", "jq", "home", "go", "bin"}}
+    profiled = {f.stem for f in (refs / "tools/profiles").glob("*.json")}
+    kb = json.loads((ROOT / "memory/kb/manifest.json").read_text(encoding="utf-8"))
+    payload_rules = (ROOT / ".opencode/rules/payloads.md").read_text(encoding="utf-8")
     return {
+        "N_TOOLS_PROFILED": len(installed | profiled),
+        "N_TOOLS_CATALOG": len(re.findall(r"^\s*[-*] \[", (refs / "awesome-bugbounty-tools.md").read_text(encoding="utf-8"), re.M)),
+        "N_TOOLKIT_SCRIPTS": sum(1 for f in (refs / "tools/bug-hunter-toolkit").rglob("*") if f.suffix in {".sh", ".py"}),
+        "N_KB_FILES": sum(v["file_count"] for v in kb.values()),
+        "N_KB_SOURCES": len(kb),
+        "N_PAYLOAD_SECTIONS": len(re.findall(r"^## ", payload_rules, re.M)),
+        "N_PLAYBOOKS": len(list((refs / "playbooks").iterdir())),
+        "N_WEBHOOK_TOOLS": sum(1 for t in tools if "webhook" in t or "oob" in t),
         "N_AGENTS": len(json.loads((ROOT / ".opencode/coordinators.json").read_text(encoding="utf-8"))["coordinators"]),
         "N_SKILLS": len(list((ROOT / ".opencode/skills").glob("*/SKILL.md"))),
         "N_RULES": len(list((ROOT / ".opencode/rules").glob("*.md"))),
