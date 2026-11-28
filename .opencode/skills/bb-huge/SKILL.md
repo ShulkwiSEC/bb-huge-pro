@@ -45,11 +45,24 @@ before active target execution.
 
 The program graph (`bb_graph_query` / Portal **Graph** tab) is a program-scoped join of automated
 recon, prior agent/human observations, hypotheses, identities, pipeline jobs, and learning events,
-each edge marked `observed`, `asserted`, `inferred`, or `structural` with its source record and
-review state. A human explores it by eye — pan to a node, glance at its neighbors, click one, repeat.
+each edge a typed, directional fact (a registered predicate such as `LEAKS_FIELD_FROM_INPUT` or
+`SATISFIES_REQUIRED_PARAM`, with props and a numeric confidence) marked `observed`, `inferred`,
+`structural`, or `human` with its source record and review state. A human explores it by eye — pan to a node, glance at its neighbors, click one, repeat.
 `bb_graph_query` defaults to `depth=1, direction=out`: one call shows one hop. You get the same
 exploration by **walking it in repeated calls**, not by expecting one call to return the map:
 
+0. **For attack paths start with chains.** `bb_graph_query(program_id, mode="chains")` returns
+   cross-endpoint and cross-host data-flow chains (what one endpoint leaks that the next requires), best
+   first, as compact text ending in an outcome. Narrow with `outcome=`, `host=`, `from_ref=` or
+   `min_confidence=` (compared to the chain score). A `~inf` hop is dashed amber (`inferred`): a guess
+   built from observed premises, capped at 0.70. Before you report it, replay the cited HTTP pair (each chain ends with a `NEXT verify hop N` line naming the request to
+   replay and the exact `relationship:<id>` to review) and check the leaked value really satisfies the
+   next request. Record the verdict with `bb_graph_record_learning(event_type="relation_review",
+   outcome="correct"|"incorrect"|"inconclusive", subject_ref="relationship:<id>", evidence_ref=..., actor=...,
+   rationale=...)`; the review survives rebuilds. A chain with
+   `outcome: null` is open-ended: no stated impact, do not invent one. Chains appear only from attached HTTP
+   pairs (`bb_attach_http_pair`) whose host is already a graph asset. `mode="ontology"` lists every predicate
+   with its domain, range and props; `typed_only=true` drops wiki-style links.
 1. **Start broad.** `bb_graph_query(program_id)` with no `ref` lists the program's top nodes ranked
    by tier/signal strength — the rough equivalent of the portal's "Program overview" reset. Use this
    to pick a first node worth centering on, or jump straight to a known asset (`ref="host:api.target.com"`).
@@ -83,6 +96,10 @@ exploration by **walking it in repeated calls**, not by expecting one call to re
    evidence to decide the hypothesis — not after a fixed number of hops.
 7. A `structural` edge (e.g. root `contains`) only organizes navigation — it is never evidence that
    two facts are related; do not cite it as support for a hypothesis.
+   Provenance edges (`supports`, `mentions_host`, `produced`) are likewise not semantic links. Derivations
+   are exactly `observed | inferred | structural | human`; `human` is a durable assertion you or a person
+   recorded by a person with `outcome="corrected"` and a registered predicate (`corrected_props` for edge props; agents
+   are refused, and an agent's `correct`/`incorrect` verdict is only `agent_reviewed`).
 8. After an exploratory pass, write what you learned back with `bb_graph_record_learning` (recall
    usefulness, a correction, or an action outcome) so the next agent or human session starts its own
    walk already knowing what you found, instead of re-deriving it.

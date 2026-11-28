@@ -2018,16 +2018,39 @@ class TargetRelationship(db.Model):
     evidence_ref = db.Column(db.String(200), nullable=True)
     _details = db.Column("details_json", db.Text, nullable=False, default="{}")
     created_at = db.Column(db.DateTime, default=_now)
+    # Hunt-graph v5 typed/temporal columns (migration _migration_graph_kg_v5). All nullable so rows
+    # written before v5 stay valid: NULL valid_at/invalid_at/expired_at means "always live".
+    valid_at = db.Column(db.DateTime, nullable=True)       # world time the fact began to hold
+    invalid_at = db.Column(db.DateTime, nullable=True)     # world time it stopped holding
+    expired_at = db.Column(db.DateTime, nullable=True)     # system time we retired it
+    confidence_score = db.Column(db.Float, nullable=True)  # calibrated 0..1 (legacy rows: NULL)
+    _props = db.Column("props_json", db.Text, nullable=False, default="{}")  # registry-declared props only
 
     details = property(lambda self: _load_json(self._details, {}),
                        lambda self, value: setattr(self, "_details", _dump_json(value, {})))
+    props = property(lambda self: _load_json(self._props, {}),
+                     lambda self, value: setattr(self, "_props", _dump_json(value, {})))
 
     def to_dict(self):
+        """Serialise the edge. Every pre-v5 key is kept; v5 adds the typed-fact view.
+
+        `fact` is rendered at read time from props + ref display names so it can never be stale;
+        `confidence` is the numeric score (None for legacy rows not yet rebuilt under v5).
+        """
+        from .services.graph_ontology import canonical_predicate, render_fact
+        details, props = self.details, self.props
+        iso = lambda value: value.isoformat() if value else None  # noqa: E731
         return {"id": self.id, "program_id": self.program_id, "source_ref": self.source_ref,
                 "relation": self.relation, "target_ref": self.target_ref,
                 "assertion": self.assertion, "evidence_ref": self.evidence_ref,
-                "details": self.details,
-                "created_at": self.created_at.isoformat() if self.created_at else None}
+                "details": details,
+                "created_at": iso(self.created_at),
+                "predicate": canonical_predicate(self.relation) or self.relation,
+                "derivation": details.get("derivation") or self.assertion,
+                "props": props, "confidence": self.confidence_score,
+                "valid_at": iso(self.valid_at), "invalid_at": iso(self.invalid_at),
+                "expired_at": iso(self.expired_at),
+                "fact": render_fact(self.relation, self.source_ref, self.target_ref, props)}
 
 
 class HuntLearningEvent(db.Model):

@@ -50,3 +50,12 @@ If the harness causes a reproducible issue, recurring friction, or a concrete im
 
 ## Inbox
 At session start/resume, check answered program Inbox items when the harness exposes them. Treat answered operator messages as current constraints/inputs and fold them into the active hypothesis or next action.
+
+## Hunt graph facts
+`bb_graph_record_learning` with `outcome=corrected` writes a durable human edge, so only a HUMAN may record it (the
+portal form; agents and tools are refused and should record `incorrect`/`inconclusive` with evidence; their `correct`/
+`incorrect` verdicts are stored as `agent_reviewed` and never raise confidence): `corrected_relation` must be a
+registered predicate (see `bb_graph_query mode=ontology`), both nodes must exist, and `corrected_props` carries the
+edge properties (flat scalars, no secrets or values). Attach `bb_attach_http_pair` exchanges for hosts that are
+already portal assets; the graph reads their field names (never values) to build typed data-flow edges.
+Review inferred hops with `relation_review` against `relationship:<id>`; reviews survive graph rebuilds.

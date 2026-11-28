@@ -427,3 +427,417 @@ Deliberately slow and narrow, never a template sweep.
 - The **dossier** carries `cves` per host (confirmed first, then by CVSS; `verified` is `null` for
   unverified candidates) and the diff adds `new_cves` / `newly_verified`; the Assets subdomain table
   shows them as chips (red + tick = confirmed, amber = version match only).
+
+## Hunt knowledge graph (recon_graph)
+
+`app/services/recon_graph.py` (schema v9, `GRAPH_SCHEMA_VERSION`) builds one per-program graph in the
+existing `TargetEntity` / `TargetRelationship` tables. It used to be a wiki: edges said "these two things
+are related" (`contains`, `mentions_host`, `supports`). It is now a typed knowledge graph: every edge is a
+directional fact with a registered predicate, properties, provenance, a numeric confidence, a derivation
+and a validity window. The vocabulary lives in `app/services/graph_ontology.py` (pure Python, no Flask, no
+DB); `graph_ingest.py` holds the HTTP-pair adapter and `graph_infer.py` holds the inference rules and the
+chain walker. The principles (Graphiti/Zep: episodes with provenance, bi-temporal edges, deterministic
+entity resolution, a custom typed ontology; MulVAL: inferred facts cite their premises) are applied to the
+SQLite/JSONL design. No graph database was added.
+
+Example facts the graph states (acme-demo fixture, see the worked example below):
+
+```
+GET api.acme-demo.test/v2/profile/lookup  -LEAKS_FIELD_FROM_INPUT{input: username, leaks: uuid}->  data_field:uuid
+data_field:uuid  -SATISFIES_REQUIRED_PARAM{target_param: uuid, impact: bypasses_guessability}->  POST account.acme-demo.test/api/account/recover/confirm
+lookup  -ENABLES_CROSS_HOST_CHAIN{from_host: api.acme-demo.test, to_host: account.acme-demo.test}->  confirm
+confirm  -COMPLETES_ATTACK_CHAIN{technique: recovery_identifier_abuse, outcome: 0-Click ATO}->  outcome:0-click-ato
+host:api.acme-demo.test  -BACKS{role: api_backend}->  host:account.acme-demo.test
+```
+
+### Two graphs, do not confuse them
+
+| | hunt graph (this section) | graphify |
+|---|---|---|
+| store | SQLite `target_entities` / `target_relationships`, mirrored to `recon/GRAPH.generated.{jsonl,md}` | `graphify-out/graph.json` (vault + code) |
+| scope | one program, typed facts | repo-wide wiki/code graph |
+| query | `bb_graph_query`, `bb hunt-graph`, Portal Graph tab | `graphify query`, `bb graph`, `bb recon query` |
+
+`rebuild_graph` also merges a copy of the hunt graph into the shared graphify graph (`merge_into_shared`,
+skipped with `merge_shared=False`). Nothing else crosses between the two.
+
+### Node classes
+
+`KIND_CLASS` maps a node kind to a class. A predicate's domain or range may name a kind, a class or `*`.
+Kinds not in the table (ReconEntry categories `credential`, `other`) get class `other` and are only accepted
+by `*` ranges.
+
+Recon signals are joined to the hunt, not left on their bookkeeping `recon_entry` node (`_link_recon_signal`): a
+`technology` entry is the `tech:<name>` node (the same entity asset probes create) with `host -runs-> tech` for each
+host its notes/source name; an `endpoint` entry (`[METHOD] [https://host]/path`) becomes `endpoint:METHOD host/path`
+with `host -serves-> endpoint` (GET is assumed and flagged `method_assumed` when no method is given and no single
+existing endpoint matches); `parameter` / `credential` / `other` entries get `OBSERVED_ON` to each named host.
+All are `inferred` (host taken from free text). No resolvable host means no semantic edge, so the node shows in the
+unlinked queue. In that queue an edge counts as linkage only when neither end is a provenance/meta node, so
+`recon_entry -identifies->` and `learning_event -records_action->` no longer hide an unconnected signal or action.
+A technique cited by a hypothesis resolves to one node per weakness: a CWE-looking `weakness_hint` uses
+`technique:cwe-<n>` like `Hypothesis.cwe`, and the chain technique links to its CWE node with `IMPLEMENTS_WEAKNESS`.
+
+| class | kinds | canonical key |
+|---|---|---|
+| host | host, asset | `norm_host()` (file-extension denylist: `main.js`, `robots.txt` are not hosts) |
+| endpoint | endpoint | `METHOD host/path`; pair-derived paths are templated (digits, UUID, hex>=16 become `{id}`), the query string never enters the key |
+| data_field | data_field | `field_key(name)`, see below. Names only, never values |
+| technique | technique | slug (`recovery_identifier_abuse`, `cwe-640`) |
+| outcome | outcome | `slug(label)` (`0-click-ato`), metadata `label`, `severity` 1-10 |
+| claim | hypothesis, finding | id |
+| identity | identity, auth_session | id |
+| evidence | artifact, webhook_callback, observation | id |
+| webhook / action | webhook / next_action | id |
+| signal | cve, takeover, vuln, secret, port, tech, ip, js_bundle, parameter | as before |
+| provenance | recon_record, source_artifact, collection, recon_entry, pipeline_job, pipeline_artifact | exempt from the unlinked queue |
+| meta | program, learning_event, actor, knowledge_source, relationship | exempt from the unlinked queue |
+
+Chains are NOT nodes. A chain is a query-time path over `ENABLES_*` and `COMPLETES_ATTACK_CHAIN` edges with
+a stable `chain_id = "c_" + sha1(ordered edge ids)[:10]`.
+
+### Field classes and the key rule (entity resolution)
+
+Entity resolution is deterministic key equality; near matches are never merged. `field_key(name)` returns
+`(key, semantic_class)`:
+
+1. Normalise camelCase, kebab and spaces to lower snake case.
+2. If the whole name is an alias of a class, the key IS the class (`userUuid`, `user_uuid`, `uuid`, `GUID`
+   all become `data_field:uuid`).
+3. Else strip ONE leading `user_|account_|profile_|member_|customer_` prefix and retry the alias lookup.
+4. Else try the class regexes; the key is the FULL normalised name (`order_uuid` is `data_field:order_uuid`
+   with class `uuid` and is NOT merged into `uuid`).
+5. Else `(name, None)`: no node. A bare `id` or `page` never becomes a field. Password-like names create
+   no node.
+
+Classes: `uuid`, `user_id`, `account_id`, `email`, `username`, `phone`, `token`, `object_id`
+(`python -c "from app.services import graph_ontology as o; print(o.ontology_dict()['field_classes'])"`
+lists aliases and regexes). Joins use the data_field node identity only, never the bare class. The raw
+spellings go to node metadata `names` (cap 8).
+
+### Derivation and the amber semantics
+
+The `assertion` column carries one of four derivations, never overloaded:
+
+| derivation | meaning | default confidence | cap |
+|---|---|---|---|
+| structural | membership/navigation (`contains`) | 1.0 | 1.0 |
+| observed | read directly from a source record | 0.8 | 0.95 |
+| inferred | a join or a guess; carries `rule` and `because` | 0.5 | 0.70 |
+| human | asserted through a learning event | 0.95 | 1.0 |
+
+When two builders emit the same key the higher rank wins: human 3 > observed 2 > inferred 1 > structural 0.
+
+UI contract: **dashed amber = inferred** (an unproven join: replay the cited HTTP pair before relying on it),
+solid = observed, green solid = human, faint dotted = structural or provenance, struck-through grey =
+rejected by a human. A human-confirmed inferred edge renders solid amber with a "confirmed" badge.
+
+### Confidence
+
+- Numeric 0..1, clamped to the derivation cap; the clamp is recorded in `details.confidence_reason`.
+- A legacy string `confidence=` argument (the producer's own rating) moves to `details.producer_confidence`
+  and no longer becomes the edge confidence (a regex-guessed host mention used to read "high").
+- Corroboration is noisy-OR, `1 - prod(1 - c_i)`, over DISTINCT contributions keyed `(extractor or rule id,
+  evidence ref)`, recorded in `details.contrib` (cap 20). The same rule on the same evidence changes nothing;
+  independent evidence raises confidence, still capped by the derivation. Only semantic families do this;
+  structural and provenance edges keep first-wins merging so 100k+ wiki edges stay cheap.
+- Only a `confirmed_by_human` review floors confidence at 0.95; that is the one way an inferred edge exceeds 0.70.
+  The verdict counts only when the learning event's `actor_type` is `human`; an agent/tool verdict is stored as
+  `review_status=agent_reviewed` (stays in the review queue, no confidence change, never "proven").
+- `valid_at` of a merged edge is the EARLIEST non-null source time, independent of the order sources are read.
+- `details.confidence` keeps a label: >= 0.8 high, >= 0.5 medium, else low.
+
+### Predicate registry
+
+`PREDICATES[name]` declares `family`, `domain`, `range`, `props`, `required`, `multi`, `derivation`, `cap`,
+`temporal`, `symmetric`, `lineage` and a sentence `template` (`render_fact`). New typed predicates are
+UPPER_SNAKE; legacy wiki predicates keep their lower_snake names so stored ids stay valid.
+`canonical_predicate(name)` resolves any case. Families: `structural` and `provenance` are not semantic (never
+count as "linked", never walked by chains); `fact`, `epistemic`, `dataflow`, `chain` and `topology` are semantic.
+`lineage=false` (chain, topology, SATISFIES) keeps directional facts out of `orphans_to_root` and
+`direction=lineage`. `temporal=true` only for new typed predicates; legacy ones are not tombstoned.
+Vague predicates (`related_to`, `mentions`, `linked_to`, `associated_with`, `has`, `is`) can never be registered.
+No prop may be named with a `SENSITIVE_FIELD` word (pass, token, secret, cookie, session, email, phone, body,
+payload, value); a lint test enforces it.
+
+The table below is generated; do not edit it by hand. Regenerate with
+`python -m app.services.graph_ontology` (`tests/test_graph_ontology.py::DocsDriftTests` fails when it drifts).
+
+<!-- BEGIN predicate-table (generated by python -m app.services.graph_ontology) -->
+| predicate | family | domain -> range | required props | props | derivation |
+|---|---|---|---|---|---|
+| `contains` | structural | * -> * | - | - | structural |
+| `organizes` | structural | collection -> * | - | - | structural |
+| `source_node` | structural | relationship -> * | - | - | structural |
+| `target_node` | structural | relationship -> * | - | - | structural |
+| `supports` | provenance | source_artifact -> * | - | - | observed |
+| `produced` | provenance | pipeline_job -> * | - | - | observed |
+| `generated` | provenance | pipeline_job -> pipeline_artifact | - | - | observed |
+| `mentions_host` | provenance | recon_record -> host | - | - | inferred |
+| `documents_host` | provenance | recon_record -> host | - | - | observed |
+| `url_host` | provenance | recon_record -> host | - | - | observed |
+| `performed` | provenance | actor -> learning_event | - | - | observed |
+| `about` | provenance | learning_event -> * | - | - | observed |
+| `cites` | provenance | learning_event -> * | - | - | observed |
+| `recalled` | provenance | learning_event -> knowledge_source | - | - | observed |
+| `reviews` | provenance | learning_event -> relationship | - | - | observed |
+| `resolves_to` | fact | host -> ip | - | - | observed |
+| `cname_to` | fact | host -> host | - | - | observed |
+| `runs` | fact | asset,host -> tech | - | - | observed |
+| `exposes` | fact | host -> port | - | - | observed |
+| `takeover_candidate` | fact | host -> takeover | - | - | inferred |
+| `has_lead` | fact | host -> vuln | - | - | observed |
+| `serves` | fact | asset,host -> endpoint | - | - | observed |
+| `hosts` | fact | host -> js_bundle | - | - | observed |
+| `leaks` | fact | js_bundle -> secret | - | - | observed |
+| `references` | fact | js_bundle,observation -> cve,endpoint | - | - | observed |
+| `identifies` | fact | recon_entry -> * | - | - | observed |
+| `recommends` | fact | * -> next_action | - | - | inferred |
+| `records_action` | fact | learning_event -> next_action | - | - | observed |
+| `has_observation` | fact | host,program -> observation | - | - | observed |
+| `affected_by` | fact | asset,endpoint,host,program -> cve,finding | - | - | inferred |
+| `suggests` | epistemic | observation -> hypothesis | - | - | observed |
+| `targeted_by` | epistemic | asset,endpoint,host,program -> hypothesis | - | - | observed |
+| `confirmed_by` | epistemic | hypothesis -> finding | - | - | observed |
+| `supported_by` | epistemic | finding,hypothesis,observation -> artifact | - | - | observed |
+| `has_session` | epistemic | identity -> auth_session | - | - | observed |
+| `uses_webhook` | epistemic | finding -> webhook | - | - | observed |
+| `received` | epistemic | webhook -> webhook_callback | - | - | observed |
+| `ACCEPTS_PARAM` | dataflow | endpoint -> data_field | param, location | param, location, authenticated | observed |
+| `RETURNS_FIELD` | dataflow | endpoint -> data_field | field, path | field, path, status, shape | observed |
+| `REQUIRES_PARAM` | dataflow | endpoint -> data_field | param, basis | param, basis | inferred |
+| `LEAKS_FIELD_FROM_INPUT` | dataflow | endpoint -> data_field | input, leaks | input, inputs, leaks, response_path, shape, status, auth | observed |
+| `SATISFIES_REQUIRED_PARAM` | dataflow | data_field -> endpoint | target, target_param, impact | target, target_param, impact, via_endpoints | inferred |
+| `ENABLES_CROSS_HOST_CHAIN` | chain | endpoint -> endpoint | from_host, to_host, via_field | from_host, to_host, via_field, impact | inferred |
+| `ENABLES_CHAIN_STEP` | chain | endpoint -> endpoint | host, via_field | host, via_field, impact | inferred |
+| `COMPLETES_ATTACK_CHAIN` | chain | endpoint -> outcome | technique, outcome | technique, outcome, via_field, basis | inferred |
+| `USES_TECHNIQUE` | epistemic | endpoint,finding,hypothesis -> technique | basis | basis | observed |
+| `HAS_IMPACT` | epistemic | finding,hypothesis -> outcome | basis | basis | observed |
+| `IMPLEMENTS_WEAKNESS` | epistemic | technique -> technique | - | basis | inferred |
+| `RAISES_HYPOTHESIS` | epistemic | cve -> hypothesis | - | basis | inferred |
+| `BACKS` | topology | host -> host | role | role, via_fields, endpoints | inferred |
+| `SHARES_MECHANISM_WITH` | topology | host -> host | field | field, mechanism | inferred |
+| `EVIDENCES` | fact | artifact,webhook_callback -> endpoint,finding | kind | kind, status, occurred_at | observed |
+| `EXERCISED` | fact | identity -> endpoint | via | via, vulnerability_class, vulnerability_classes, status | observed |
+| `AUTHENTICATES_TO` | fact | identity -> host | basis | basis | observed |
+| `CHAINS_WITH` | fact | finding -> finding | - | basis | observed |
+| `OBSERVED_ON` | fact | * -> endpoint,host | - | - | inferred |
+| `ORIGINATED_FROM` | fact | webhook_callback -> ip | - | - | observed |
+<!-- END predicate-table -->
+
+### Quarantine rule
+
+`_Graph.edge` is the single choke point; it calls `validate_edge` (unregistered predicate, domain, range,
+missing required prop). Behaviour depends on the path:
+
+- Derived path (adapters and rules): soft-fail. The edge is stored with `details.schema_violation`,
+  `review_status = needs_review`, `assertion` forced to `inferred` and confidence at most 0.30. It appears in
+  `relationship_review_queue`, is never walked by chains and never counts as linkage. The rebuild result
+  reports `schema_violations`.
+- Human path (`create_learning_event` with `outcome=corrected`): strict. A `ValueError` names the
+  problem and lists the registered predicates. Optional `corrected_props` (flat scalars, at most 200 chars)
+  are validated and redacted. An `agent`/`tool` actor is refused (a correction is a durable `human` fact).
+- Stored human rows are never downgraded: `replay_human` keeps `assertion=human`, the stored confidence and
+  `review_status` for a v4 free-form relation that fails the registry, flags it with `schema_violation`, and
+  counts it as linkage. Relation names are canonicalised (`chains_with` -> `CHAINS_WITH`) when matching human
+  rows, so a rebuild never mints a second human row for a case variant.
+- Extension predicates must be named `x_<ns>_<name>` (`^x_[a-z][a-z0-9_]{2,37}$`) and registered with
+  `register_predicate(...)`, domain and range mandatory.
+
+### Edge storage
+
+The unique key is unchanged: `(program_id, source_ref, relation, target_ref)`. Columns added by
+`_migration_graph_kg_v5` (all nullable except `props_json`, which defaults to `'{}'`): `valid_at`,
+`invalid_at`, `expired_at`, `confidence_score`, `props_json`. `details_json` keeps provenance: derivation,
+`review_status`, `evidence_refs`, `extractor` (`adapter:<name>` or `rule:<id>@<version>`), `rule`,
+`because` (premise edge ids), `confidence_reason`, `contrib`, `producer_confidence`, `schema_violation`,
+`history`. Parallel facts that differ in one prop merge through the registry `multi` map (`input` ->
+`inputs`, `vulnerability_class` -> `vulnerability_classes`); two independent stories on one pair are a
+documented limitation. The edge id formula is frozen: `rel_` + sha1(program_id + src + rel + dst)[:32];
+stored `relationship:<id>` review refs depend on it (a test pins it). Old rows load with NULL new columns
+and count as live.
+
+### Bi-temporal rules and the detection-time caveat
+
+Only temporal predicates are invalidated rather than deleted. `valid_at` is world time supplied by the
+adapter (pair `Occurred at:`, else `Artifact.uploaded_at`); `invalid_at` / `expired_at` are set when a
+rebuild no longer supports the fact. On rebuild: derived rows of live edges are replaced; a live key that
+vanished is re-inserted as a tombstone (`invalid_at = expired_at = now`, `invalidated_reason =
+source_no_longer_supports`); a tombstoned key that reappears is reinserted live with the old `valid_at` and a
+`history` entry; tombstones beyond 5000 per program are pruned oldest first. Cascading invalidation is free:
+inferred edges are re-derived from live premises only, so retiring a LEAKS edge retires the SATISFIES,
+ENABLES and COMPLETES edges built on it in the same rebuild. Human rows are never deleted or tombstoned.
+
+Caveat: for rebuild-retired edges `invalid_at` is DETECTION time, a proxy for world time. A real world-time
+invalidation (a retest says patched) needs RetestRecord ingestion, which is deferred. `graph_needs_rebuild`
+cannot see row deletions, so a deleted artifact retires its facts only on the next rebuild triggered by any
+other change or `rebuild=true`. Read semantics (`edge_live`): default live; `as_of=T` keeps
+`valid_at <= T < invalid_at`; `include_invalid` shows everything.
+
+### Review overlay
+
+`_apply_reviews` reads the latest decisive `relation_review` per `relationship:<id>`, resolves the id to a
+prior row (tombstones included) and sets `review_status` / `review_event` / `reviewed_by` on the in-memory
+edge; `confirmed_by_human` floors confidence at 0.95, `rejected_by_human` keeps the stored confidence but
+removes the edge from premises and chains. Both need a `human` actor_type; agent/tool verdicts become
+`agent_reviewed` and change nothing else. Because ids are deterministic, a review survives re-derivation. It
+runs after human replay and again after inference (so rule-emitted edges are marked). Limitation: a premise
+rejection does not suppress S3 reconnection edges emitted at ingest (only a review of the inferred edge sticks).
+
+### Rebuild order
+
+`rebuild_graph(program, merge_shared=True)` holds a per-program lock (process-local) and runs, in order:
+
+1. ingest adapters in registration order: `files`, `portal`, `http_pairs`, then extensions;
+2. `replay_human`, then `_apply_reviews`;
+3. inference `graph_infer.RULES` R0..R4 (reviews re-applied after each rule that added edges);
+4. `_apply_reviews` again;
+5. `link_hosts`, `prioritize`, `orphans_to_root`;
+6. persist (carry/retire/reopen temporal edges, tombstone prune; one transaction, one commit) then write
+   `recon/GRAPH.generated.*`, the graphify mirror and the shared merge.
+
+Result keys: `root`, `nodes`, `edges` (live only), `merged_into_shared`, `schema_violations`, `invalidated`
+(retired this build), `adapter_errors` (`{adapter: error}` for failed non-builtin adapters), `truncated`
+(`{rule: items cut by fan-out caps}`), `ingest_stats` (counts of rows skipped on purpose, e.g.
+`http_pairs_skipped_host_not_in_graph`). A builtin adapter failure raises before anything is written.
+
+### Inference rules and chains
+
+Rules are plain functions in `graph_infer.RULES`, each emitting only inferred edges with `rule=<id>@<version>`
+and `because=[premise ids]`; they skip rejected, quarantined and retired premises. Fan-out caps:
+20 leakers and 20 requirers per field, 100 outcome chains; cuts are reported in `truncated`.
+
+- Observed data flow (adapter `http_pairs`, newest 1000 `message/http` artifacts, 256 KB each):
+  `ACCEPTS_PARAM`, `RETURNS_FIELD`, `EVIDENCES`, `EXERCISED`, and `LEAKS_FIELD_FROM_INPUT` when a 2xx
+  response returns an identifier-class field (uuid, user_id, account_id, email, phone, token) for a different
+  identifier-class input (username, email, phone, ids) that is not an echo of any input value. Observed 0.85
+  anonymous, 0.70 credentialed (`Authorization`/`Cookie` header name or an `Auth:` trailer). No single-input
+  fallback. The claim is only "this response contained that identifier given that input". Values are never
+  stored. A pair whose host is not already a host node is skipped (`pair_skipped=host_not_in_graph` on the
+  artifact node); unparseable and missing files are counted too.
+- R0 `requires_action_request@1`: `ACCEPTS_PARAM` of an identifier-class field on a POST/PUT/PATCH/DELETE
+  whose path matches `ACTION_PATH_RE` (recover, reset, forgot, confirm, verify, activate, change-password,
+  login, token, otp, 2fa, invite, unlock, delete) becomes `REQUIRES_PARAM {basis: identifier_in_action_request}`
+  at 0.50. A pair shows a param was SENT, not that it is mandatory, so requiredness is never claimed higher.
+- R0b `requires_attack_path@1`: a hypothesis `attack_path` such as `username -> uuid -> recover/confirm`
+  whose last token is a path suffix of a known endpoint and whose previous token is a known field adds
+  `REQUIRES_PARAM {basis: hypothesis_attack_path}` at 0.45. R0 + R0b noisy-OR to 0.725, capped to 0.70.
+- R1 `leak_satisfies_requirement@1`: for a field with leakers and requirers, `data_field -SATISFIES_REQUIRED_PARAM->
+  requirer {target, target_param, impact, via_endpoints}`; confidence `min(0.70, round(min(leak, requires) * 0.9, 2))`.
+- R2 `satisfy_enables_step@1`: leaker `-ENABLES_CROSS_HOST_CHAIN->` requirer when hosts differ, else
+  `ENABLES_CHAIN_STEP`; same confidence formula.
+- R3 `chain_complete_outcome@1`: technique from path + field class (`recovery_identifier_abuse`,
+  `idor_id_chaining`, `token_chaining`), outcome from a hypothesis/finding `impact_hypothesis` at 0.60, else the
+  technique default at 0.40. No technique and no hypothesis: no COMPLETES edge, the chain stays open
+  (`outcome: null`); the system never invents impact.
+- R4 `host_topology@1`: `host -BACKS{role: api_backend|data_supplier}-> host` and
+  `SHARES_MECHANISM_WITH` (stored once, src < dst, e.g. `user-uuid`) at 0.55.
+
+Chain walker (`graph_infer.find_chains`, query time): DFS over live, non-rejected, non-quarantined `chain`
+family edges only, at most 6 ENABLES hops (`max_depth`), 25 out-edges per node, 50 chains. A path ends at an
+endpoint with COMPLETES edges (one chain per outcome) or where it cannot extend (open chain). `score =
+prod(hop confidences) * severity/10` (severity 5 for an open chain). `proven` is true only when every hop is
+observed, human or human-confirmed. Hops expand `because` into premise facts.
+
+Worked example, acme-demo (asserted exactly by `tests/test_graph_infer.py`): assets `api.acme-demo.test` and
+`account.acme-demo.test`; pair 1 `GET /v2/profile/lookup?username=alice` returns `{username, uuid,
+display_name}`; pair 2 `POST /api/account/recover/confirm` sends `{uuid, code, new_password}` (400);
+hypothesis with `attack_path = "username -> uuid -> recover/confirm"`, `impact_hypothesis = "0-Click ATO"`.
+
+| # | edge | confidence |
+|---|---|---|
+| 1 | lookup `LEAKS_FIELD_FROM_INPUT {input: username, leaks: uuid, response_path: $.uuid, status: 200, auth: none}` -> data_field:uuid | observed 0.85 |
+| 2 | confirm `REQUIRES_PARAM {param: uuid}` -> data_field:uuid | inferred 0.70 |
+| 3 | data_field:uuid `SATISFIES_REQUIRED_PARAM {impact: bypasses_guessability}` -> confirm | inferred 0.63 |
+| 4 | lookup `ENABLES_CROSS_HOST_CHAIN {from_host: api..., to_host: account..., via_field: uuid}` -> confirm | inferred 0.57 |
+| 5 | confirm `COMPLETES_ATTACK_CHAIN {technique: recovery_identifier_abuse, outcome: 0-Click ATO}` -> outcome:0-click-ato | inferred 0.60 |
+| 6 | host api `BACKS {role: api_backend}` -> host account | inferred 0.55 |
+| 7 | host account `SHARES_MECHANISM_WITH {field: uuid, mechanism: user-uuid}` -> host api | inferred 0.55 |
+
+One chain: outcome "0-Click ATO", technique `recovery_identifier_abuse`, cross-host, `proven 0/1`, score
+`0.57 * 0.60 * 10/10 = 0.342`. Without the hypothesis the chain still forms but the outcome becomes "Account
+Takeover" at 0.40 (`technique_default`); a confirm path `/api/ping` yields no COMPLETES at all.
+
+### Ingest-adapter contract (extensibility seam)
+
+An adapter is `fn(g, program, recon) -> None` registered with `register_adapter(name, fn, builtin=False)`.
+It may only call `g.node(ref, kind, key, label, assertion, source, **meta)` and `g.edge(src, predicate, dst,
+assertion, evidence, props=..., confidence=..., valid_at=..., rule=..., because=...)`. For a NON-builtin adapter the core enforces the points below in `_Graph.node` / `_Graph.edge` (builtin
+adapters are trusted code and skip points 2 and 3's node/evidence checks):
+
+1. Registry only: kinds and predicates are registered or `x_`-namespaced. An unregistered predicate or a domain,
+   range or required-prop violation is quarantined (inferred, <= 0.30, needs_review), not dropped; an unregistered
+   node kind is refused (the node is not created, `ingest_stats.adapter_nodes_rejected` counts it).
+2. Derivation honesty: `observed` only for a fact read from a source record; `inferred` for any join or guess
+   (with `because` and `rule`); `structural` for membership; `human` is reserved for the learning-event path
+   (any adapter writing `human` is quarantined as `human_reserved`).
+3. Provenance: every semantic edge supplies an `evidence` ref and both endpoint nodes already exist, else it is
+   quarantined (`missing_evidence`, `missing_node:<ref>`) (`portal:<model>:<id>`, `recon/<path>:<line>`,
+   `learning_event:<id>`; a new source documents its prefix, e.g. `skill:<id>`, `memory:<path>#<anchor>`,
+   `payload:<id>`). `valid_at` is the source's own timestamp. The runner stamps `details.extractor`.
+4. Redaction at the boundary: names, paths, shapes, counts, hashes and pointers only; text goes through
+   `_safe_text` / `_safe_record`; no prop named with a `SENSITIVE_FIELD` word.
+5. Deterministic and idempotent: identity only through `norm_host`, endpoint templating and `field_key`;
+   adapters never write SQL, never compute ids, edge keys or timestamps, and bound their own volume.
+6. Failure isolation: a non-builtin adapter that raises is recorded in `adapter_errors[name]` and the rebuild
+   continues; a builtin failure propagates.
+7. Read-only: adapters may query the DB but never write graph tables.
+
+LLMs never write the graph directly. A human records an edge in the portal correction form (or via
+`create_learning_event(..., "human")`): outcome `corrected`, a registered predicate, both nodes existing, an
+`evidence_ref` and optional `corrected_props`; this writes a durable `human` row (0.95, `valid_at=now`) that
+survives rebuilds. Agents and tools are refused for `corrected`; they record `incorrect`/`inconclusive` with
+evidence and the human decides.
+
+Planned adapters (seams only, none built):
+
+| source | would emit |
+|---|---|
+| `.opencode/skills/*`, `.opencode/rules/chain-table.md` | technique nodes (`attack_id`/`capec_id`), `x_skill_addresses_technique`; the chain table replaces rows of `TECHNIQUES` |
+| `memory/` vault notes | `x_memory_note` kind, `x_memory_cites` (hypothesis -> note), evidence ref `memory:<path>#<heading>` |
+| payload libraries | `x_payload_family` kind, `x_payload_suits_field_class` so a chain can suggest payloads |
+| Arjun / ParamSpider run rows | `ACCEPTS_PARAM` inferred 0.4 with `location` from the row |
+
+### Query modes and token budgets
+
+All additions are optional parameters; existing JSON keys are unchanged.
+
+- `bb_graph_query` (MCP), `GET /api/programs/<id>/graph` and the portal route share modes: `neighbors`
+  (default), `chains`, `ontology`. Filters: `predicate` (alias of `relation`, any case, comma list),
+  `derivation`, `min_confidence`, `as_of`, `include_invalid`, `typed_only`, `direction=lineage`. An invalid
+  `depth`, `limit` or `mode` is HTTP 400. `GET /api/programs/<id>/graph/ontology` returns the registry.
+- `mode=chains` takes `from_ref`, `outcome`, `host`, `min_confidence` (compared to the chain SCORE), `max_depth`,
+  `limit` and `fmt`. `fmt=compact` (the MCP default) returns only `{count, truncated, text, hint}` with
+  `budget_chars=3000` by default (500..8000) and an overflow line `...+N more; narrow with from_ref=/outcome=/min_confidence=`.
+  At most 6 lines per chain; `~` marks an inferred hop:
+
+```
+CHAIN c_7a1d90e2 score .34 proven 0/1 -> 0-Click ATO (recovery_identifier_abuse) cross-host api.acme-demo.test>account.acme-demo.test
+ 1 GET api.acme-demo.test/v2/profile/lookup leaks uuid from input username [obs .85]
+ 2 uuid satisfies required param uuid of POST account.acme-demo.test/api/account/recover/confirm (bypasses_guessability) [~inf .63]
+ 3 POST account.acme-demo.test/api/account/recover/confirm completes attack chain -> 0-Click ATO [~inf .60]
+ NEXT verify hop 2: replay the uuid returned by hop 1 ... record the verdict with bb_graph_record_learning relation_review relationship:<rel_id>
+```
+
+- CLI: `bb hunt-graph chains|query|ontology` (`bb graph` is the graphify memory command, a different graph).
+- Queues: review, unlinked and contradictions edges gain `fact` and `props`; the unlinked queue gains
+  `expected` predicates per node and counts only semantic, non-quarantined edges as linkage.
+
+### UI legend (Portal Graph tab)
+
+Style legend: solid = observed, dashed amber = inferred, green solid = human, faint dotted = structural or
+provenance, struck-through grey = rejected. WebGL has no dashes, so inferred edges are hidden in the WebGL
+layer and drawn on a 2D overlay (`setLineDash([7, 5])`, width `1.2 + 2 * confidence`; above 2000 inferred
+edges they fall back to solid amber). Predicate labels appear only for the hovered neighbourhood, the selected
+edge and chain edges. The edge inspector shows the fact sentence, props, derivation chip, confidence and
+reason, `valid_at` / `invalid_at`, evidence refs, premises and a "Review this hop" button. Extra filters:
+derivation, min confidence, "Typed facts only" and "show history". The "Attack chains" panel lists chains
+(outcome, technique, score, cross-host chip, `proven k/n`) and draws the selected chain left to right.
+
+### Deferrals (documented seams)
+
+A `target_episodes` table with content-hash idempotency; LLM extraction, embeddings, FTS5 and communities;
+`SAME_AS` entity merge and functional-predicate contradiction detection; a reified AttackChain node and
+human-authored nodes; an `as_of` UI; delete-aware freshness; RetestRecord ingestion for world-time
+invalidation; a multi-process rebuild lock (today process-local); ownership modelling (does a leaked id belong
+to someone else?). The precision of the leak and requirement heuristics on real traffic is unmeasured.

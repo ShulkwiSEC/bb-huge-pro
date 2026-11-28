@@ -1985,17 +1985,32 @@ TOOLS = [
     },
     {
         "name": "bb_graph_query",
-        "description": "Traverse a program-scoped hunt graph linking recon, observations, hypotheses, findings, identities, artifacts, webhooks, pipeline runs, recommended actions, and learning events. Give `ref` (e.g. 'host:api.example.com', or a unique substring) with direction out|in|both for neighbours, or 'lineage' for the path back to the root. Ambiguous substring queries return candidates without choosing one; select a candidate explicitly before continuing. Set rebuild=true to regenerate from workspace files + portal first. Prefer this over grepping recon/*.jsonl to correlate entities.",
+        "description": "Query the program hunt graph, a typed knowledge graph. Nodes are hosts, endpoints, data fields (uuid, username...), identities, techniques, outcomes, hypotheses, findings, webhooks and evidence. Edges are typed directional facts with props, confidence and derivation (observed, inferred, human, structural); inferred facts are drawn dashed amber in the UI. FOR ATTACK PATHS START WITH mode=chains: it returns cross-endpoint and cross-host data-flow chains (what one endpoint leaks that the next one requires), best first, as compact text ending in an outcome. Inferred hops are guesses: replay the cited HTTP pair before reporting, then record the verdict with bb_graph_record_learning relation_review on the hop's relationship id. mode=ontology lists every predicate with its domain, range and props. Default mode=neighbors: give ref (e.g. 'host:api.example.com' or a unique substring) with direction out|in|both for neighbours, or 'lineage' for the path back to the root; narrow with predicate (any case, comma list), derivation, min_confidence, typed_only (drop wiki links), as_of (ISO time) and include_invalid (retired facts). Typed predicates: `ACCEPTS_PARAM`, `RETURNS_FIELD`, `REQUIRES_PARAM`, `LEAKS_FIELD_FROM_INPUT`, `SATISFIES_REQUIRED_PARAM`, `ENABLES_CROSS_HOST_CHAIN`, `ENABLES_CHAIN_STEP`, `COMPLETES_ATTACK_CHAIN`, `USES_TECHNIQUE`, `HAS_IMPACT`, `BACKS`, `SHARES_MECHANISM_WITH`, `EVIDENCES`, `EXERCISED`, `AUTHENTICATES_TO`. Ambiguous substring queries return candidates without choosing one; select a candidate explicitly. Set rebuild=true to regenerate from workspace files + portal first. Prefer this over grepping recon/*.jsonl to correlate entities.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
             "properties": {
                 "program_id": {"type": "integer"},
+                "mode": {"type": "string", "enum": ["neighbors", "chains", "ontology"], "description": "chains = attack paths (start here); neighbors = traverse around ref (default); ontology = the predicate registry."},
                 "ref": {"type": "string"},
                 "direction": {"type": "string", "enum": ["out", "in", "both", "lineage"]},
                 "depth": {"type": "integer"},
+                "limit": {"type": "integer", "description": "neighbors: max nodes (default 200); chains: max chains (default 5, max 50)."},
                 "relation": {"type": "string"},
+                "predicate": {"type": "string", "description": "Registered predicate name(s), any case, comma separated (alias of relation)."},
+                "derivation": {"type": "string", "description": "Comma list of observed, inferred, structural, human."},
+                "min_confidence": {"type": "number", "description": "0..1. neighbors: edge confidence floor; chains: chain score floor."},
+                "typed_only": {"type": "boolean", "description": "Drop structural and provenance (wiki) edges."},
+                "as_of": {"type": "string", "description": "ISO-8601 time: show the graph as it was then."},
+                "include_invalid": {"type": "boolean", "description": "Also show retired (invalidated) facts."},
                 "kind": {"type": "string"},
+                "from_ref": {"type": "string", "description": "chains: start from this endpoint ref."},
+                "outcome": {"type": "string", "description": "chains: outcome label substring, e.g. ato, rce."},
+                "host": {"type": "string", "description": "chains: only chains touching this host."},
+                "include_inferred": {"type": "boolean", "description": "chains: false keeps only fully proven chains."},
+                "max_depth": {"type": "integer", "description": "chains: max ENABLES hops (default 6)."},
+                "fmt": {"type": "string", "enum": ["compact", "full"], "description": "chains: compact (default here) returns only count, truncated, text, hint; full adds per-hop props and premises."},
+                "budget_chars": {"type": "integer", "description": "chains compact: text size budget (default 3000, max 8000)."},
                 "rebuild": {"type": "boolean"},
             },
         },
@@ -2011,7 +2026,7 @@ TOOLS = [
     },
     {
         "name": "bb_graph_review_queue",
-        "description": "List a bounded page of program-scoped inferred graph relationships that still have review_status=needs_review. Inspect the reason/evidence, compare both endpoint nodes with bb_graph_query or bb_graph_source_records, then record correct/incorrect/corrected feedback with bb_graph_record_learning. Human review never rewrites the original source claim.",
+        "description": "List a bounded page of program-scoped inferred graph relationships that still have review_status=needs_review (this includes quarantined edges that violate the predicate registry; details.schema_violation says why). Each edge carries its typed predicate, props, confidence and a one-sentence fact. Inspect the reason/evidence, compare both endpoint nodes with bb_graph_query or bb_graph_source_records, then record correct/incorrect/corrected feedback with bb_graph_record_learning. Human review never rewrites the original source claim.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
@@ -2020,7 +2035,7 @@ TOOLS = [
     },
     {
         "name": "bb_graph_unlinked_nodes",
-        "description": "List program-scoped graph nodes without any non-structural relationship. Treat these as possible linkage gaps, not errors or proof that two records are related. Inspect the source with bb_graph_query/bb_graph_source_records and add a link only when its evidence supports it. Pagination defaults to 100 and caps at 200.",
+        "description": "List program-scoped graph nodes without any live semantic (typed) relationship; structural and provenance links such as contains, supports and mentions_host do not count. Each node lists `expected` predicates that would connect it. Treat these as possible linkage gaps, not errors or proof that two records are related. Inspect the source with bb_graph_query/bb_graph_source_records and add a link only when its evidence supports it. Pagination defaults to 100 and caps at 200.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
@@ -2047,7 +2062,7 @@ TOOLS = [
     },
     {
         "name": "bb_graph_record_learning",
-        "description": "Record why a skill/knowledge source was recalled, whether a relation is correct, or how a next action/hypothesis turned out. For event_type=next_action, provide a concrete `action` description, set outcome=recommended, and link its subject when known; the response returns details.action_ref. For action_outcome, set subject_ref to that next_action ref or one from bb_graph_query. For relation_review, subject_ref must be relationship:<id> from bb_graph_query or bb_graph_review_queue. Use this after meaningful human/agent review so later hunt decisions can learn from attributed feedback. Never include credentials, tokens, session material, or raw callback contents.",
+        "description": "Record why a skill/knowledge source was recalled, whether a relation is correct, or how a next action/hypothesis turned out. For event_type=next_action, provide a concrete `action` description, set outcome=recommended, and link its subject when known; the response returns details.action_ref. For action_outcome, set subject_ref to that next_action ref or one from bb_graph_query. For relation_review, subject_ref must be relationship:<id> from bb_graph_query or bb_graph_review_queue. Use this after meaningful human/agent review so later hunt decisions can learn from attributed feedback. Trust boundary: an agent/tool verdict (correct/incorrect) is stored as review_status=agent_reviewed and never raises confidence, proves a chain or hides an edge; only a human review does. outcome=corrected (a durable human edge) is refused for agents/tools: record `incorrect` or `inconclusive` with your evidence and let a human correct it in the portal. Never include credentials, tokens, session material, or raw callback contents.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "event_type", "actor", "outcome", "rationale"],
@@ -2065,8 +2080,9 @@ TOOLS = [
                 "next_action_status": {"type": "string", "enum": ["recommended", "queued", "started", "completed", "blocked", "skipped"]},
                 "run_ref": {"type": "string"},
                 "corrected_source_ref": {"type": "string", "description": "Required with outcome=corrected; a graph node ref."},
-                "corrected_relation": {"type": "string", "description": "Required with outcome=corrected; a lowercase relation name."},
+                "corrected_relation": {"type": "string", "description": "Human-only (refused for agents/tools). Required with outcome=corrected; a REGISTERED predicate name (any case; see bb_graph_query mode=ontology). Both nodes must already exist and fit the predicate's domain/range; unregistered or vague names are refused."},
                 "corrected_target_ref": {"type": "string", "description": "Required with outcome=corrected; a graph node ref."},
+                "corrected_props": {"type": "object", "description": "With outcome=corrected: flat scalar properties declared by the predicate (e.g. target, target_param, impact for SATISFIES_REQUIRED_PARAM); required ones must be present."},
                 "outcome": {"type": "string", "enum": ["used", "recommended", "not_used", "helpful", "not_helpful", "correct", "incorrect", "corrected", "confirmed", "inconclusive", "completed", "blocked", "false_positive"]},
                 "rationale": {"type": "string"}
             }
@@ -2757,6 +2773,8 @@ def dispatch(name: str, args: dict) -> Any:
         pid = args.pop("program_id")
         if args.pop("rebuild", False):
             api_post(f"/programs/{pid}/graph/rebuild", {})
+        if args.get("mode") == "chains":
+            args.setdefault("fmt", "compact")  # token-lean text by default for agents; fmt=full opts into the JSON
         qs = _qs(args)
         return api_get(f"/programs/{pid}/graph{'?' + qs if qs else ''}")
 

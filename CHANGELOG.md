@@ -4,6 +4,21 @@ All notable changes. The format follows [Keep a Changelog](https://keepachangelo
 
 ## [Unreleased]
 
+### Changed (hunt graph rework, schema v9)
+- **The hunt graph is now a typed knowledge graph, not a hyperlink graph.** Edges come from a predicate registry
+  (`app/services/graph_ontology.py`) with domain/range checks, properties, evidence, confidence, derivation
+  (`observed`, `inferred`, `structural`, `human`) and bi-temporal validity (`valid_at` / `invalid_at`). Nodes now
+  cover endpoints, parameters/data fields, identities, techniques, outcomes, hypotheses, findings, webhooks, actions,
+  signals and evidence, and every node is reconnected through a typed edge. Inferred links render dashed amber in the UI.
+- **Chain inference** (`app/services/graph_infer.py`): data-flow edges (`LEAKS_FIELD_FROM_INPUT`,
+  `SATISFIES_REQUIRED_PARAM`), cross-host hops (`ENABLES_CROSS_HOST_CHAIN`) and `COMPLETES_ATTACK_CHAIN` to an
+  outcome, queryable as attack-chain paths through `bb_graph_query`, `bb.py` and the graph tab.
+- **Ingest-adapter contract** (`app/services/graph_ingest.py`, documented in `documentations/system/20-recon-engine.md`):
+  skills, memory and payloads plug in by emitting episodes of entities and facts. Only the contract exists today.
+- Old graphs rebuild cleanly on the schema bump; manual/human assertions still survive rebuilds; `_safe_record`
+  redaction is unchanged.
+- New tests: `tests/test_graph_*.py` (ontology, ingest, infer, temporal, query, edge cases, review fixes, and the acme-demo chain end to end).
+
 ### Added
 - **Recon engine grows from 13 to 24 stages.** New: `takeover_scan`, `asset_intel`, `cloud_assets`, `content_fuzz`,
   `source_leaks`, `api_discovery`, `js_endpoints`, `js_deep`, `static_files`, `vuln_probes`, `change_monitor`.

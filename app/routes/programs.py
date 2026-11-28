@@ -552,41 +552,62 @@ def detail(pid):
 @programs_bp.get("/programs/<int:pid>/graph/view")
 @login_required
 def program_graph_view(pid):
+    """Graph data for the portal explorer: same modes and filters as the API route (neighbors | chains | ontology).
+
+    Neighbours: depth is clamped to 1..3 and limit to 50..500; without a `ref` and with a `kind` it lists
+    that kind's nodes and the live edges touching them, loading only the entities it shows (not the whole
+    program). Bad depth/limit/mode/as_of/min_confidence answer HTTP 400.
+    """
     program = Program.query.get_or_404(pid)
     from ..models import TargetEntity, TargetRelationship
-    from ..services.recon_graph import graph_entity_dict, graph_needs_rebuild, query_graph, rebuild_graph
+    from ..services import graph_ontology
+    from ..services.recon_graph import (chains_from_args, graph_mode, graph_needs_rebuild, load_entities, neighbor_filters,
+                                        query_graph, rebuild_graph)
 
-    if graph_needs_rebuild(program):
-        rebuild_graph(program, merge_shared=False)
-    requested_ref = (request.args.get("ref") or "").strip()
-    ref = requested_ref or f"program:{program.workspace_slug or program.id}"
     try:
+        mode = graph_mode(request.args)
         depth = min(3, max(1, int(request.args.get("depth", 2))))
         limit = min(500, max(50, int(request.args.get("limit", 300))))
-    except ValueError:
-        return jsonify({"error": "depth and limit must be integers"}), 400
-    kind = (request.args.get("kind") or "").strip()
-    if kind and not requested_ref:
-        matched = TargetEntity.query.filter_by(program_id=pid, kind=kind).order_by(TargetEntity.label).limit(limit).all()
-        refs = [f"{node.kind}:{node.canonical_key}" for node in matched]
-        relations = []
-        if refs:
-            relations = TargetRelationship.query.filter(TargetRelationship.program_id == pid,
-                or_(TargetRelationship.source_ref.in_(refs), TargetRelationship.target_ref.in_(refs))).limit(limit * 4).all()
-        included_refs = {*refs, *(edge.source_ref for edge in relations), *(edge.target_ref for edge in relations)}
-        all_nodes = {f"{node.kind}:{node.canonical_key}": graph_entity_dict(node) for node in TargetEntity.query.filter_by(program_id=pid).all()}
-        result = {"start": refs[0] if refs else None,
-                  "nodes": [all_nodes[item] for item in included_refs if item in all_nodes],
-                  "edges": [edge.to_dict() for edge in relations], "text": "" , "kind_filter": kind}
-    else:
-        result = query_graph(pid, ref, depth, request.args.get("direction", "both"),
-                             request.args.get("relation"), kind or None, limit)
+        if mode == "ontology":
+            return jsonify(graph_ontology.ontology_dict())
+        if graph_needs_rebuild(program):
+            rebuild_graph(program, merge_shared=False)
+        if mode == "chains":
+            return jsonify(chains_from_args(pid, request.args))
+        filters = neighbor_filters(request.args)
+        requested_ref = (request.args.get("ref") or "").strip()
+        ref = requested_ref or f"program:{program.workspace_slug or program.id}"
+        kind = (request.args.get("kind") or "").strip()
+        if kind and not requested_ref:
+            matched = TargetEntity.query.filter_by(program_id=pid, kind=kind).order_by(TargetEntity.label).limit(limit).all()
+            refs = [f"{node.kind}:{node.canonical_key}" for node in matched]
+            relations = []
+            if refs:
+                wanted = {graph_ontology.canonical_predicate(t.strip()) or t.strip()
+                          for t in ",".join(filter(None, [request.args.get("relation"), filters["predicate"]])).split(",") if t.strip()}
+                query = TargetRelationship.query.filter(TargetRelationship.program_id == pid,
+                    or_(TargetRelationship.source_ref.in_(refs), TargetRelationship.target_ref.in_(refs)))
+                if not filters["include_invalid"]:  # retired tombstones are history, not part of the live graph
+                    query = query.filter(TargetRelationship.invalid_at.is_(None), TargetRelationship.expired_at.is_(None))
+                if wanted:
+                    query = query.filter(TargetRelationship.relation.in_(wanted))
+                relations = query.limit(limit * 4).all()
+            included_refs = {*refs, *(edge.source_ref for edge in relations), *(edge.target_ref for edge in relations)}
+            shown = load_entities(pid, included_refs)
+            result = {"start": refs[0] if refs else None, "nodes": list(shown.values()),
+                      "edges": [edge.to_dict() for edge in relations], "text": "", "kind_filter": kind}
+        else:
+            result = query_graph(pid, ref, depth, request.args.get("direction", "both"),
+                                 request.args.get("relation"), kind or None, limit, **filters)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     if "error" in result:
         return jsonify(result), 400
+    live = (TargetRelationship.invalid_at.is_(None), TargetRelationship.expired_at.is_(None))
     latest_entity = TargetEntity.query.filter_by(program_id=pid).order_by(TargetEntity.created_at.desc()).first()
     result["summary"] = {
         "nodes": TargetEntity.query.filter_by(program_id=pid).count(),
-        "edges": TargetRelationship.query.filter_by(program_id=pid).count(),
+        "edges": TargetRelationship.query.filter_by(program_id=pid).filter(*live).count(),
         "program_id": pid,
         "built_at": latest_entity.created_at.isoformat() if latest_entity and latest_entity.created_at else None,
         "kinds": dict(db.session.query(TargetEntity.kind, func.count(TargetEntity.id)).filter_by(program_id=pid).group_by(TargetEntity.kind).all()),

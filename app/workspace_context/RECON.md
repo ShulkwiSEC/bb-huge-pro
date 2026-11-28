@@ -37,3 +37,11 @@ Prefer live fingerprinted hosts, authenticated workflows, state-changing endpoin
 Generic vulnerability scanning is prohibited when the program rules forbid scanner findings. Narrow automation is acceptable only when it implements a low-noise, concrete hypothesis and remains within program limits.
 
 For the full navigation table and 403/429 handling, load the active provider's `skills/bb-huge/references/bb-recon.md` only when the concise rules above are insufficient.
+
+## Typed hunt graph
+Recon rows and attached HTTP pairs become typed facts in the program graph: endpoints accept and return
+named data fields (`uuid`, `username`, ...), and `LEAKS_FIELD_FROM_INPUT` records "this response contained
+that identifier for that input". Query `bb_graph_query(mode="chains")` for cross-endpoint and cross-host
+paths before hand-joining recon files. Chains need real request/response pairs on in-graph hosts
+(`bb_attach_http_pair`), so attach the exchanges that show an identifier being returned or required.
+Dashed amber (`inferred`) links are guesses; replay the cited pair before you rely on them.

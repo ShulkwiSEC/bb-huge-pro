@@ -4094,16 +4094,45 @@ def _parse_ts(ts_str):
 @api_bp.get("/programs/<int:pid>/graph")
 @api_key_required
 def query_recon_graph(pid):
-    """Traverse the fresh, program-scoped hunt graph."""
-    from ..services.recon_graph import graph_needs_rebuild, query_graph, rebuild_graph
+    """Query the fresh, program-scoped hunt graph.
+
+    `mode=neighbors` (default): traverse around `ref` (depth/direction/relation|predicate/kind/limit plus the
+    typed filters derivation, min_confidence, as_of, include_invalid, typed_only). `mode=chains`: attack
+    chains (from_ref, outcome, host, min_confidence, include_inferred, max_depth, limit, as_of,
+    fmt=full|compact, budget_chars). `mode=ontology`: the predicate registry. Any unparseable number,
+    timestamp or mode answers HTTP 400 with `{"error": ...}` (it used to be an uncaught ValueError -> 500).
+    Validation runs before the (possibly slow) lazy rebuild.
+    """
+    from ..services import graph_ontology
+    from ..services.recon_graph import (chains_from_args, graph_mode, graph_needs_rebuild, neighbor_filters, query_graph,
+                                        rebuild_graph)
     _require_program(pid)
     program = Program.query.get_or_404(pid)
-    if graph_needs_rebuild(program):
-        rebuild_graph(program, merge_shared=False)
     a = request.args
-    result = query_graph(pid, a.get("ref"), int(a.get("depth", 1)), a.get("direction", "out"),
-                         a.get("relation"), a.get("kind"), int(a.get("limit", 200)))
+    try:
+        mode = graph_mode(a)
+        depth, limit = int(a.get("depth", 1)), int(a.get("limit", 200))
+        if mode == "ontology":
+            return jsonify(graph_ontology.ontology_dict())
+        if graph_needs_rebuild(program):
+            rebuild_graph(program, merge_shared=False)
+        if mode == "chains":
+            result = chains_from_args(pid, a)
+        else:
+            result = query_graph(pid, a.get("ref"), depth, a.get("direction", "out"), a.get("relation"), a.get("kind"),
+                                 limit, **neighbor_filters(a))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return (result["text"], 200, {"Content-Type": "text/plain"}) if a.get("format") == "text" and "error" not in result else jsonify(result)
+
+
+@api_bp.get("/programs/<int:pid>/graph/ontology")
+@api_key_required
+def graph_ontology_view(pid):
+    """The typed predicate registry (domain/range/props/templates), node-kind classes and field classes as JSON."""
+    from ..services import graph_ontology
+    _require_program(pid)
+    return jsonify(graph_ontology.ontology_dict())
 
 
 @api_bp.post("/programs/<int:pid>/graph/rebuild")
@@ -4253,6 +4282,16 @@ def list_target_entities(pid):
 @api_bp.get("/programs/<int:pid>/target-relationships")
 @api_key_required
 def list_target_relationships(pid):
+    """List the program's graph relationships, LIVE ones by default.
+
+    Why: since schema v5 a fact whose source vanished is retired as a tombstone (invalid_at/expired_at set)
+    instead of deleted, up to 5000 per program. Returning them as ordinary rows made this endpoint report
+    chain facts that `bb_graph_query` says no longer hold. `?include_invalid=1` returns the history too
+    (each row still carries invalid_at/expired_at so a consumer can tell them apart).
+    """
     from ..models import TargetRelationship
     _require_program(pid)
-    return jsonify({"relationships": [item.to_dict() for item in TargetRelationship.query.filter_by(program_id=pid).all()]})
+    query = TargetRelationship.query.filter_by(program_id=pid)
+    if str(request.args.get("include_invalid", "")).lower() not in {"1", "true", "yes"}:
+        query = query.filter(TargetRelationship.invalid_at.is_(None), TargetRelationship.expired_at.is_(None))
+    return jsonify({"relationships": [item.to_dict() for item in query.all()]})

@@ -332,6 +332,12 @@ CAPABILITIES = [
      "do_not_use_when": "A direct script query already answered it.",
      "effects": {"read_only": True, "destructive": False},
      "examples": ["bb graph retrieve-method \"SSRF against cloud metadata\" --json"]},
+    {"name": "hunt-graph", "purpose": "Query a program's typed hunt graph: attack chains, typed neighbours, the predicate ontology.",
+     "use_when": "Looking for cross-endpoint or cross-host attack paths, or the typed facts around a host/endpoint/field.",
+     "do_not_use_when": "You need cross-domain methods (use `bb graph`) or free-text recon search.",
+     "effects": {"read_only": True, "destructive": False},
+     "examples": ["bb hunt-graph chains --program-id 7 --outcome ato --json", "bb hunt-graph query host:api.example.com --program-id 7 --predicate LEAKS_FIELD_FROM_INPUT",
+                  "bb hunt-graph ontology --program-id 7"]},
     {"name": "evaluation", "purpose": "Run and read pre-submission evaluations.",
      "use_when": "A finding is ready for the vuln-eval gate.",
      "do_not_use_when": "Evidence is still incomplete.",
@@ -552,6 +558,36 @@ def cmd_graph(args):
     emit(data, args, data["result"], ["Open the cited source files; graph results are retrieval leads, not execution approval."])
 
 
+def cmd_hunt_graph(args):
+    """`bb hunt-graph chains|query|ontology`: read-only views of the program's typed hunt graph.
+
+    chains: GET /programs/N/graph?mode=chains (filters --outcome, --from-ref, --min-confidence, --host,
+    --max-depth, --limit); plain output prints the token-lean chain text, --json the full result.
+    query REF: neighbours of a node with --predicate/--direction/--depth/--derivation filters; an unknown
+    ref exits 3 (not found). ontology: the predicate registry (plain output is one line per predicate).
+    Why a separate group: `bb graph` and `bb pipeline query` talk to Graphify (shared methods memory), not
+    to this SQL graph. Edge case: only filters that were given are sent, so server defaults apply.
+    """
+    base = f"/programs/{args.program_id}/graph"
+    if args.action == "ontology":
+        data = req("GET", f"{base}/ontology")
+        lines = [f"{p['name']:<28} {p['family']:<10} {','.join(p['domain'])} -> {','.join(p['range'])}"
+                 f"{'  requires ' + ','.join(p['required']) if p['required'] else ''}" for p in data["predicates"]]
+        emit(data, args, "\n".join(lines))
+        return
+    if args.action == "chains":
+        params = {"mode": "chains", "outcome": args.outcome, "from_ref": args.from_ref, "min_confidence": args.min_confidence,
+                  "host": args.host, "max_depth": args.max_depth, "limit": args.limit}
+    else:
+        params = {"ref": args.ref, "predicate": args.predicate, "direction": args.direction, "depth": args.depth,
+                  "derivation": args.derivation}
+    query = urllib.parse.urlencode({key: value for key, value in params.items() if value is not None})
+    data = req("GET", f"{base}?{query}")
+    if isinstance(data, dict) and data.get("error"):
+        raise CliError("NOT_FOUND", data["error"], "Check the ref with: bb hunt-graph query <substring> --program-id N", 3)
+    emit(data, args, data.get("text") or "(empty)")
+
+
 def _emit_evaluation(data, args):
     if args.json:
         emit(data, args)
@@ -649,6 +685,8 @@ def build_parser():
   bb script rate authz-sweep --like --reason "found the missing role check"
   bb script score authz-sweep --json
   bb graph retrieve-method "SSRF against cloud metadata"
+  bb hunt-graph chains --program-id 7 --outcome ato
+  bb hunt-graph query host:api.example.com --program-id 7 --predicate LEAKS_FIELD_FROM_INPUT
 
  exit codes:
    0  success
@@ -734,6 +772,21 @@ def build_parser():
     retrieve.add_argument("question", help="method, target, or attack-path description")
     retrieve.add_argument("--budget", type=int, default=2000, help="maximum Graphify answer tokens")
     output_flags(retrieve)
+    hunt = sub.add_parser("hunt-graph", help="query the program's typed hunt graph (chains, neighbours, ontology)")
+    hunt_actions = hunt.add_subparsers(dest="action", required=True)
+    hunt_chains = hunt_actions.add_parser("chains", help="attack chains: leaked identifiers feeding the next endpoint's required params")
+    hunt_chains.add_argument("--outcome", help="outcome label substring, e.g. ato")
+    hunt_chains.add_argument("--from-ref", dest="from_ref", help="start from this endpoint ref")
+    hunt_chains.add_argument("--min-confidence", dest="min_confidence", type=float, help="minimum chain score 0..1")
+    hunt_chains.add_argument("--host"); hunt_chains.add_argument("--max-depth", dest="max_depth", type=int); hunt_chains.add_argument("--limit", type=int)
+    hunt_query = hunt_actions.add_parser("query", help="typed neighbours of a node")
+    hunt_query.add_argument("ref", help="node ref or unique substring, e.g. host:api.example.com")
+    hunt_query.add_argument("--predicate", help="registered predicate(s), comma separated, any case")
+    hunt_query.add_argument("--direction", choices=("out", "in", "both", "lineage"))
+    hunt_query.add_argument("--depth", type=int); hunt_query.add_argument("--derivation", help="observed,inferred,structural,human")
+    hunt_ontology = hunt_actions.add_parser("ontology", help="list registered predicates with domain/range/props")
+    for hunt_cmd in (hunt_chains, hunt_query, hunt_ontology):
+        hunt_cmd.add_argument("--program-id", "--program", dest="program_id", type=int, required=True); output_flags(hunt_cmd)
     evaluation = sub.add_parser("evaluation", help="run and read pre-submission evaluations")
     evaluation_actions = evaluation.add_subparsers(dest="action", required=True)
     run = evaluation_actions.add_parser("run", help="evaluate stored evidence and policy facts")
@@ -792,7 +845,7 @@ def main():
                 "programs": cmd_programs, "init": cmd_init, "doctor": cmd_doctor, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
                 "recon": cmd_pipeline, "pipeline": cmd_pipeline,
-                "script": cmd_script, "graph": cmd_graph,
+                "script": cmd_script, "graph": cmd_graph, "hunt-graph": cmd_hunt_graph,
                 "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:
         args.resource = args.cmd

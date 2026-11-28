@@ -111,18 +111,31 @@
   .hunt-graph-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:12px 0; }
   .hunt-graph-toolbar label { display:grid; gap:4px; color:var(--muted); font-size:13px; }
   .hunt-graph-toolbar input, .hunt-graph-toolbar select { min-width:150px; padding:8px 10px; color:var(--text); background:var(--bg2); border:1px solid var(--border); border-radius:5px; }
+  .hunt-graph-toolbar input[type=checkbox] { min-width:0; padding:0; }
   .hunt-graph-legend { display:flex; flex-wrap:wrap; gap:6px 14px; margin:8px 0; font-size:12px; color:var(--muted); }
   .hunt-graph-legend i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }
   .hunt-graph-canvas { background:#0b0e16; min-height:420px; height:min(68vh,720px); overflow:hidden; position:relative; border:1px solid var(--border); border-radius:8px; }
-  .hunt-graph-canvas svg { display:block; min-width:100%; }
-  .hunt-graph-canvas .graph-edge { stroke:var(--border2); stroke-width:1.5; }
-  .hunt-graph-canvas .graph-edge.inferred { stroke-dasharray:5 4; stroke:#d9a441; }
-  .hunt-graph-canvas .graph-edge.structural { stroke-dasharray:2 5; opacity:.55; }
-  .hunt-graph-canvas .graph-node { cursor:pointer; }
-  .hunt-graph-canvas .graph-node circle { fill:var(--bg3); stroke:var(--accent2); stroke-width:2; }
-  .hunt-graph-canvas .graph-node.inferred circle { stroke:#d9a441; }
-  .hunt-graph-canvas .graph-node text { fill:var(--text); font:12px var(--sans); pointer-events:none; }
-  .hunt-graph-canvas .graph-edge-label { fill:var(--muted); font:12px var(--sans); }
+  .hunt-graph-canvas .hunt-graph-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; }
+  .hunt-graph-styles { display:flex; flex-wrap:wrap; gap:6px 16px; margin:8px 0; font-size:12px; color:var(--muted); list-style:none; padding:0; }
+  .hunt-graph-styles li { display:inline-flex; align-items:center; gap:6px; }
+  .hunt-line { display:inline-block; width:28px; height:0; border-top:2px solid var(--muted); }
+  .hunt-line.observed { border-top-color:#aabee6; }
+  .hunt-line.inferred { border-top:2px dashed #f4b400; }
+  .hunt-line.human { border-top-color:#2ecc71; }
+  .hunt-line.structural { border-top:2px dotted rgba(170,180,200,.55); }
+  .hunt-line.rejected { border-top-color:#7b8497; }
+  .hunt-chip { display:inline-block; padding:1px 8px; border:1px solid var(--border2); border-radius:10px; font-size:12px; color:var(--text); background:var(--bg2); }
+  .hunt-chip-inferred, .hunt-chip-confirmed { border-color:#f4b400; color:#f4b400; }
+  .hunt-chip-human { border-color:#2ecc71; color:#2ecc71; }
+  .hunt-banner { padding:8px 10px; border:1px solid #e23636; border-radius:5px; color:#ff8a8a; }
+  .hunt-props { width:auto; border-collapse:collapse; margin:8px 0; font-size:13px; }
+  .hunt-props th, .hunt-props td { text-align:left; padding:3px 12px 3px 0; vertical-align:top; overflow-wrap:anywhere; }
+  .hunt-props th { width:1%; white-space:nowrap; color:var(--muted); font-weight:500; }
+  #hunt-graph-chains-list { list-style:none; padding:0; display:grid; gap:10px; }
+  .hunt-chain-card { display:flex; flex-wrap:wrap; gap:6px; align-items:center; width:100%; text-align:left; padding:10px 12px; color:var(--text); background:var(--bg3); border:1px solid var(--border2); border-radius:6px; cursor:pointer; }
+  .hunt-chain-card:hover, .hunt-chain-card[aria-pressed="true"] { border-color:#f4b400; }
+  .hunt-chain-card:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+  .hunt-chain-steps { margin:6px 0 0; padding-left:22px; font-size:13px; color:var(--muted); }
   .hunt-graph-details { margin-top:12px; padding:14px; background:var(--bg2); border:1px solid var(--border); border-radius:8px; }
   .hunt-graph-details pre { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--muted); }
   .hunt-graph-status { min-height:1.5em; color:var(--muted); }
@@ -1228,26 +1241,48 @@
       <section id="program-hunt-graph" data-graph-url="{{ url_for('programs.program_graph_view', pid=program.id) }}" data-rebuild-url="{{ url_for('programs.program_graph_rebuild', pid=program.id) }}" data-events-url="{{ url_for('programs.program_graph_learning_event', pid=program.id) }}" data-source-url="{{ url_for('programs.program_graph_source_records', pid=program.id) }}" data-review-queue-url="{{ url_for('programs.program_graph_review_queue', pid=program.id) }}" data-unlinked-nodes-url="{{ url_for('programs.program_graph_unlinked_nodes', pid=program.id) }}" data-contradictions-url="{{ url_for('programs.program_graph_contradictions', pid=program.id) }}" aria-labelledby="hunt-graph-title">
         <header>
           <h2 id="hunt-graph-title">Program evidence graph</h2>
-          <p>Follow recon signals, evidence, identities, hypotheses, findings, webhooks, and actions. Dashed amber links are inferred; dotted links only organize the view.</p>
+          <p>Follow recon signals, evidence, identities, hypotheses, findings, webhooks, and actions. Dashed amber links are inferred guesses to verify before reporting; solid links are observed, green links are human-asserted, and faint dotted links only organize the view.</p>
         </header>
         <div class="hunt-graph-toolbar">
           <label>Find a node<input id="hunt-graph-search" type="search" placeholder="Host, hypothesis, artifact…"></label>
           <label>Node type<select id="hunt-graph-kind"><option value="">All types</option></select></label>
-          <label>Link review<select id="hunt-graph-review"><option value="">All links</option><option value="needs_review">Needs review</option><option value="confirmed_by_human">Confirmed by human</option><option value="rejected_by_human">Rejected by human</option><option value="corrected_by_human">Corrected by human</option><option value="structural">Navigation only</option></select></label>
+          <label>Link review<select id="hunt-graph-review"><option value="">All links</option><option value="needs_review">Needs review</option><option value="confirmed_by_human">Confirmed by human</option><option value="rejected_by_human">Rejected by human</option><option value="agent_reviewed">Reviewed by agent only</option><option value="corrected_by_human">Corrected by human</option><option value="structural">Navigation only</option></select></label>
+          <label>Derivation<select id="hunt-graph-derivation"><option value="">Any</option><option value="observed">Observed</option><option value="inferred">Inferred</option><option value="human">Human</option><option value="structural">Structural</option></select></label>
+          <label>Min confidence<input id="hunt-graph-minconf" type="number" min="0" max="1" step="0.05" placeholder="0 to 1"></label>
+          <label><span><input id="hunt-graph-typed" type="checkbox"> Typed facts only</span></label>
+          <label><span><input id="hunt-graph-history" type="checkbox"> Show history (invalidated)</span></label>
           <button type="button" class="btn btn-secondary" id="hunt-graph-load">Explore</button>
+          <button type="button" class="btn btn-secondary" id="hunt-graph-chains" aria-controls="hunt-graph-chains-panel">Attack chains</button>
           <button type="button" class="btn btn-secondary" id="hunt-graph-reset">Program overview</button>
           <button type="button" class="btn btn-secondary" id="hunt-graph-queue">Review inferred links</button>
           <button type="button" class="btn btn-secondary" id="hunt-graph-unlinked">Find unlinked nodes</button>
           <button type="button" class="btn btn-secondary" id="hunt-graph-contradictions">Review conflicting decisions</button>
           <button type="button" class="btn btn-secondary" id="hunt-graph-refresh">Rebuild graph</button>
         </div>
+        <ul id="hunt-graph-style-legend" class="hunt-graph-styles" aria-label="Link styles">
+          <li><span class="hunt-line observed"></span>observed (seen in a record)</li>
+          <li><span class="hunt-line inferred"></span>inferred (guess, verify first)</li>
+          <li><span class="hunt-line human"></span>human-asserted</li>
+          <li><span class="hunt-line structural"></span>structural / provenance (navigation only)</li>
+          <li><span class="hunt-line rejected"></span>rejected by a human (hidden unless filtered)</li>
+        </ul>
         <p id="hunt-graph-status" class="hunt-graph-status" role="status" aria-live="polite">Loading program graph…</p>
+        <section id="hunt-graph-chains-panel" class="hunt-graph-details" hidden aria-labelledby="hunt-graph-chains-title">
+          <h3 id="hunt-graph-chains-title">Attack chains</h3>
+          <p id="hunt-graph-chains-summary" class="hunt-graph-status" role="status" aria-live="polite"></p>
+          <ol id="hunt-graph-chains-list"></ol>
+          <details><summary>Compact text version</summary><pre id="hunt-graph-chains-text"></pre></details>
+        </section>
         <div id="hunt-graph-canvas" class="hunt-graph-canvas" role="group" aria-label="Interactive graph."></div>
         <section id="hunt-graph-review-queue" class="hunt-graph-details" hidden aria-labelledby="hunt-graph-queue-title">
           <h3 id="hunt-graph-queue-title">Inferred links awaiting review</h3>
           <p id="hunt-graph-queue-summary" class="hunt-graph-status" role="status" aria-live="polite"></p>
           <ol id="hunt-graph-queue-list"></ol>
           <div id="hunt-graph-queue-pagination" class="hunt-graph-toolbar"></div>
+        </section>
+        <section id="hunt-graph-edge-details" class="hunt-graph-details" hidden aria-labelledby="hunt-graph-edge-title">
+          <h3 id="hunt-graph-edge-title"></h3>
+          <div id="hunt-graph-edge-body"></div>
         </section>
         <section id="hunt-graph-details" class="hunt-graph-details" hidden aria-live="polite">
           <h3 id="hunt-graph-node-title"></h3>
@@ -1279,7 +1314,9 @@
             </select></label>
             <label>Skill or knowledge reference<input name="skill_ref" maxlength="300" placeholder="e.g. access-control skill or memory note"></label>
             <label>Correct source node<select name="corrected_source_ref" id="hunt-learning-source"><option value="">Select a node</option></select></label>
-            <label>Correct relationship<input name="corrected_relation" maxlength="40" placeholder="e.g. supports"></label>
+            <label>Correct relationship<input name="corrected_relation" maxlength="40" list="hunt-predicate-list" placeholder="registered predicate, e.g. ACCEPTS_PARAM"></label>
+            <datalist id="hunt-predicate-list"></datalist>
+            <label>Relationship properties<input name="corrected_props" id="hunt-learning-props" maxlength="600" placeholder="key=value, key=value (or a JSON object); required ones show once a predicate is chosen"></label>
             <label>Correct target node<select name="corrected_target_ref" id="hunt-learning-target"><option value="">Select a node</option></select></label>
             <label>Evidence reference<input name="evidence_ref" maxlength="200" placeholder="Graph ref or recon/path:line"></label>
           </div>

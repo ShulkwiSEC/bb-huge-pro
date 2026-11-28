@@ -102,10 +102,19 @@ ambiguous match. After a meaningful skill or knowledge recall, record whether it
 to `recommended`, and link its triggering node. Afterward record `action_outcome` against that node;
 use `hypothesis_outcome` for a hypothesis verdict.
 Include owner/status/run reference and what the result falsified or confirmed. Query `bb_graph_review_queue` to inspect pending inferred links before relying on them as facts, and record correct, incorrect, or corrected
-relationships with their evidence. A corrected relationship is additive: preserve the original claim
+relationships with their evidence (a `corrected` relationship is human-only; agent verdicts are stored as `agent_reviewed`
+and never raise confidence). A corrected relationship is additive: preserve the original claim
 and add the human-verified link. Use `bb_graph_contradictions` to inspect conflicting review history;
 the newest recorded review is the current graph state, but it is not proof that review is correct.
 Use `bb_graph_unlinked_nodes` to find possible evidence-link gaps;
 inspect source records before proposing a relationship. Treat prior feedback as guidance, not proof; verify each new claim
 against its own source evidence. Never include credentials, tokens, session contents, PII, or raw
 callback payloads in graph events.
+
+## Chains from the graph
+Hypothesis shape `attacker capability -> broken boundary -> impact` maps onto the hunt graph: a leak that
+satisfies another endpoint's required parameter is a chain (`bb_graph_query mode=chains`). The graph never
+invents impact: a chain without an outcome is open-ended until a hypothesis states one (`impact_hypothesis`,
+`attack_path = "username -> uuid -> recover/confirm"` also raises the requirement's confidence). Inferred hops
+cap at 0.70 confidence; a chain is a lead, not a finding, until you replayed each inferred hop and recorded the
+verdict with `bb_graph_record_learning relation_review`.

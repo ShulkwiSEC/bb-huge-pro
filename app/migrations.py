@@ -47,6 +47,7 @@ MIGRATION_ASSET_PROBE = "20261117_asset_probe"
 MIGRATION_ENDPOINT_PROBE = "20261121_endpoint_probe"
 MIGRATION_GRAPH_EDGE_DETAILS = "20261123_graph_edge_details"
 MIGRATION_HUNT_LEARNING_EVENTS = "20261124_hunt_learning_events"
+MIGRATION_GRAPH_KG_V5 = "20261128_graph_kg_v5"
 
 
 def _migration_endpoint_probe(conn):
@@ -63,6 +64,24 @@ def _migration_graph_edge_details(conn):
     if "target_relationships" in inspect(conn).get_table_names():
         columns = {column["name"] for column in inspect(conn).get_columns("target_relationships")}
         _add_column_if_missing(conn, columns, "details_json", "ALTER TABLE target_relationships ADD COLUMN details_json TEXT NOT NULL DEFAULT '{}'")
+
+
+def _migration_graph_kg_v5(conn):
+    """Typed/temporal columns on target_relationships (hunt graph v5).
+
+    Additive and idempotent: every column is nullable (props_json defaults to '{}'), so existing
+    rows keep loading and mean "always live, props unknown" until the next rebuild rewrites them.
+    Safe on a fresh DB (create_all already made the columns; the helper skips present ones) and
+    when the table does not exist yet (older DBs create it in _migration_pattern_registry first).
+    """
+    if "target_relationships" not in inspect(conn).get_table_names():
+        return
+    columns = {column["name"] for column in inspect(conn).get_columns("target_relationships")}
+    for name, definition in {
+        "valid_at": "DATETIME", "invalid_at": "DATETIME", "expired_at": "DATETIME",
+        "confidence_score": "FLOAT", "props_json": "TEXT NOT NULL DEFAULT '{}'",
+    }.items():
+        _add_column_if_missing(conn, columns, name, f"ALTER TABLE target_relationships ADD COLUMN {name} {definition}")
 
 
 def _migration_hunt_learning_events(conn):
@@ -225,6 +244,7 @@ def _migrations():
         (MIGRATION_ENDPOINT_PROBE, _migration_endpoint_probe),
         (MIGRATION_GRAPH_EDGE_DETAILS, _migration_graph_edge_details),
         (MIGRATION_HUNT_LEARNING_EVENTS, _migration_hunt_learning_events),
+        (MIGRATION_GRAPH_KG_V5, _migration_graph_kg_v5),
     ]
 
 

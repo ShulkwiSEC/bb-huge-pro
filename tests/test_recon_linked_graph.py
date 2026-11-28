@@ -127,6 +127,14 @@ class ReconGraphTests(unittest.TestCase):
         self.assertIn("-resolves_to-> ip:9.9.9.9", r.get_data(as_text=True))
         listing = client.get(f"/api/v1/programs/{pid}/graph?kind=host", headers=h).get_json()
         self.assertEqual(listing["nodes"][0]["canonical_key"], "a.acme.example")
+        # S6: typed text lines, case-insensitive predicate, 400 on bad arguments, ontology and chains modes
+        typed = client.get(f"/api/v1/programs/{pid}/graph?ref=a.acme.example&predicate=RESOLVES_TO&format=text", headers=h)
+        self.assertEqual(typed.get_data(as_text=True), "host:a.acme.example -resolves_to-> ip:9.9.9.9 [obs .80]")
+        for bad in ("depth=abc", "limit=x", "mode=bogus"):
+            self.assertEqual(client.get(f"/api/v1/programs/{pid}/graph?ref=a.acme.example&{bad}", headers=h).status_code, 400, bad)
+        self.assertIn("LEAKS_FIELD_FROM_INPUT", {p["name"] for p in client.get(f"/api/v1/programs/{pid}/graph/ontology", headers=h).get_json()["predicates"]})
+        chains = client.get(f"/api/v1/programs/{pid}/graph?mode=chains", headers=h).get_json()
+        self.assertEqual((chains["count"], chains["chains"], chains["text"]), (0, [], "no attack chains found"))
 
 
 if __name__ == "__main__":
