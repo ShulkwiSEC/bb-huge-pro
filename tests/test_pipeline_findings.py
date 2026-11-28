@@ -101,6 +101,54 @@ class FindingsTest(unittest.TestCase):
         self.assertEqual(envs[0]["at"], "2026-11-25T00:00:00Z")
 
 
+class ProvenanceAndOrderTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.ws = Path(self.temp.name)
+
+    def state(self, run, started):
+        state_dir = self.ws / "pipelines" / ".state"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / f"{run}.json").write_text(json.dumps({"run_id": run, "started_at": started}), encoding="utf-8")
+
+    def test_newest_run_wins_by_started_at_not_by_run_id_and_the_lead_keeps_its_provenance(self):
+        row = {"identifier": "app.x.test", "kind": "exposed_env", "url": "https://app.x.test/.env"}
+        write(self.ws, "zzz-older-name-but-newer-run", **{"leaks.jsonl": [{**row, "checked_at": "2026-11-26T00:00:00Z"}]})
+        write(self.ws, "aaa-newer-name-but-older-run", **{"leaks.jsonl": [{**row, "checked_at": "2026-11-20T00:00:00Z"}]})
+        self.state("zzz-older-name-but-newer-run", "2026-11-26T00:00:00Z")
+        self.state("aaa-newer-name-but-older-run", "2026-11-20T00:00:00Z")
+        leads = pf.program_findings(self.ws)["leads"]
+        self.assertEqual(len(leads), 1)  # de-duplicated across runs
+        self.assertEqual((leads[0]["run_id"], leads[0]["stage"], leads[0]["at"]), ("zzz-older-name-but-newer-run", "source_leaks", "2026-11-26T00:00:00Z"))
+
+    def test_same_severity_sorts_newest_first_and_a_row_without_a_time_uses_its_run_start(self):
+        write(self.ws, "r1", **{"probes.jsonl": [{"identifier": "a.x.test", "kind": "open_redirect", "param": "n", "url": "https://a.x.test/1", "checked_at": "2026-11-01T00:00:00Z"},
+                                              {"identifier": "b.x.test", "kind": "open_redirect", "param": "n", "url": "https://b.x.test/1", "checked_at": "2026-11-03T00:00:00Z"}],
+                                "cloud.jsonl": [{"identifier": "x.test", "provider": "aws", "bucket": "b", "access": "r", "ownership": "unverified"}]})
+        self.state("r1", "2026-11-02T00:00:00Z")
+        leads = pf.program_findings(self.ws)["leads"]
+        self.assertEqual([l["sev"] for l in leads], ["high", "low", "low"])
+        self.assertEqual(leads[0]["at"], "2026-11-02T00:00:00Z")  # the bucket row has no timestamp: the run's start
+        self.assertEqual([l["host"] for l in leads[1:]], ["b.x.test", "a.x.test"])
+
+    def test_js_findings_and_verified_cves_are_leads_but_unverified_cves_are_not(self):
+        write(self.ws, "r1", **{"js-findings.jsonl": [{"identifier": "www.x.test", "kind": "secret_candidate", "bundle_url": "https://www.x.test/a.js", "pattern": "aws_key", "excerpt_redacted": "AKIA****"}],
+                                "cve-verified.jsonl": [{"identifier": "www.x.test", "cve": "CVE-2024-1", "verified": True, "severity": "critical", "name": "RCE"},
+                                                       {"identifier": "www.x.test", "cve": "CVE-2024-2", "verified": False, "tested": False}]})
+        titles = {l["title"]: (l["sev"], l["stage"]) for l in pf.program_findings(self.ws)["leads"]}
+        self.assertEqual(titles["Verified CVE-2024-1"], ("critical", "cve_verify"))
+        self.assertEqual(titles["Secret-like string in JavaScript: aws_key"], ("medium", "js_secret_mining"))
+        self.assertEqual(len(titles), 2)
+
+    def test_signature_moves_when_any_stage_file_is_written(self):
+        write(self.ws, "r1", **{"leaks.jsonl": []})
+        before = pf.pipeline_findings_signature(self.ws)
+        self.assertEqual(before, pf.pipeline_findings_signature(self.ws))
+        write(self.ws, "r1", **{"leaks.jsonl": [{"identifier": "a.x.test", "kind": "exposed_env", "url": "https://a.x.test/.env"}]})
+        self.assertNotEqual(before, pf.pipeline_findings_signature(self.ws))
+
+
 class PriorityTest(unittest.TestCase):
     def asset(self, host="a.x.test"):
         return SimpleNamespace(identifier=host, probe={}, live=True, last_status_code=200, technologies=[], kind="subdomain", last_title="", created_at=None)
@@ -177,6 +225,8 @@ class TargetTabRenderTest(unittest.TestCase):
         for panel in ('id="tab-leads"', 'id="tab-intel"', 'id="tab-changes"'):
             self.assertIn(panel, html)
         self.assertIn("Exposed .env file", html)
+        self.assertIn('data-open-run="run-1"', html)  # lead provenance links to that run's log
+        self.assertIn('id="leads-live"', html)
         self.assertIn("new candidate", html)  # hidden.x.test is on a certificate but is not a target yet
         self.assertIn("new subdomain", html)
 
@@ -187,6 +237,41 @@ class TargetTabRenderTest(unittest.TestCase):
         self.assertIn("Next", html)
         self.assertIn("Attack surface and intel", html)
         self.assertIn("internal.x.test", html)  # vhost
+
+    def test_logs_tab_renders_cards_with_controls_and_the_tail_endpoint_serves_run_logs(self):
+        from app import db
+        from app.models import PipelineJob
+        from app.pipelines.checkpoint import run_log_path
+        from app.workspaces import ensure_program_workspace
+
+        with self.app.app_context():
+            program = db.session.get(__import__("app.models", fromlist=["Program"]).Program, 1)
+            db.session.add_all([PipelineJob(program_id=1, status="queued", run_id="run-q", resumable=True), PipelineJob(program_id=1, status="killed", run_id="run-k", resumable=True)])
+            db.session.commit()
+            state_path = ensure_program_workspace(program) / "pipelines" / ".state" / "run-q.json"
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            state_path.write_text("{}", encoding="utf-8")  # the route locates a run's logs through its manifest
+            log = run_log_path(state_path)
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text("line one\nline two\n", encoding="utf-8")
+            job_id = PipelineJob.query.filter_by(run_id="run-q").one().id
+        html = self.client.get("/programs/1?fragment=program-logs", headers={"X-BB-Fragment": "program-logs"}).get_json()["html"]
+        self.assertNotIn("tab-panel", html.split("data-bb-visible")[0].split('id="tab-logs"')[1])  # root is not its own tab panel, so hidden-tab polling stops
+        self.assertNotIn("<script", html)  # fragments carry no scripts; detail.html loads pipeline-logs.js once
+        self.assertIn("js/pipeline-logs.js", self.client.get("/programs/1").get_data(as_text=True))
+        self.assertNotIn("function filterLogs", html)  # the script moved out of the fragment
+        card = html.split('data-live-key="job-%d"' % job_id)[1].split("</details>")[0]
+        self.assertIn('data-live="1"', card)
+        self.assertIn("/pipelines/run-q/kill", card)
+        self.assertNotRegex(card.split("/pipelines/run-q/kill")[1].split("</form>")[0], "disabled")  # a queued run is always killable
+        data = self.client.get(f"/programs/1/pipelines/jobs/{job_id}/log?source=run").get_json()
+        self.assertTrue(data["exists"])
+        self.assertEqual(data["chunk"], "line one\nline two\n")
+        self.assertIn("run", data["sources"])
+        self.assertFalse(self.client.get(f"/programs/1/pipelines/jobs/{job_id}/log?source=job").get_json()["exists"])
+        download = self.client.get(f"/programs/1/pipelines/jobs/{job_id}/log/download?source=run")
+        self.assertEqual(download.status_code, 200)
+        self.assertIn("attachment", download.headers["Content-Disposition"])
 
     def test_leads_json_and_host_filter(self):
         data = self.client.get("/programs/1/leads.json").get_json()

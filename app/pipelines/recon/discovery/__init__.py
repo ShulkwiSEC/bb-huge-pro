@@ -27,6 +27,7 @@ from ...checkpoint.state import (
     _utcnow,
     load_state,
 )
+from ..liveness.handoff import stop_check
 
 TOOLS = ("subfinder", "amass", "assetfinder", "puredns", "alterx")
 RESOLVERS = Path(__file__).with_name("resolvers.txt")  # a few well-known public resolvers; override with BB_RESOLVERS
@@ -73,6 +74,14 @@ def _committed_subdomains(state_path: Path) -> list[str]:
     return sorted(found)
 
 
+def _rows(values, source: str, target: str) -> list[dict]:
+    """subdomain rows for names under the target only (assetfinder & co. also print unrelated domains)."""
+    now = _utcnow()
+    names = {_normalize_host(v) for v in values}
+    return [{"category": "subdomain", "value": name, "source": source, "discovered_at": now}
+            for name in sorted(names) if name and (name == target or name.endswith("." + target))]
+
+
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     target = str(items[0])
     source = unit["source"]
@@ -85,26 +94,23 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
             else:
                 known = _committed_subdomains(state_path)
                 if not known:
-                    return UnitResult([])
+                    return UnitResult([], warnings=["permute skipped: no other discovery source committed any subdomain to permute"])
                 candidates = _run_command(state_path, "discovery", unit, [_binary("alterx"), "-silent", "-limit", str(PERMUTE_CAP)],
                                           input_text="\n".join(known) + "\n", timeout=600)
                 if not candidates:
                     return UnitResult([])
                 _resolve(state_path, unit, [_binary("puredns"), "resolve", "/dev/stdin", "-w", str(out)], 1800, input_text="\n".join(candidates) + "\n")
             values = out.read_text(encoding="utf-8", errors="replace").split() if out.exists() else []
-        now = _utcnow()
-        return UnitResult([{"category": "subdomain", "value": _normalize_host(v), "source": source, "discovered_at": now}
-                           for v in sorted(set(values)) if _normalize_host(v)])
+        return UnitResult(_rows(values, source, target))
     if source == "crtsh":
+        stop_check(state_path)
         text = _http_text(f"https://crt.sh/?q=%25.{quote(target)}&output=json", timeout=60)
         try:
             entries = json.loads(text)
         except json.JSONDecodeError as exc:
             raise UnitFailure("crt.sh returned a non-JSON page (overloaded)", retryable=True, retry_after=60) from exc
         names = {name.strip().lstrip("*.").lower() for entry in entries for name in str(entry.get("name_value", "")).splitlines()}
-        now = _utcnow()
-        return UnitResult([{"category": "subdomain", "value": name, "source": "crtsh", "discovered_at": now}
-                           for name in sorted(names) if name == target or name.endswith("." + target)])
+        return UnitResult(_rows(names, "crtsh", target))
     commands = {
         # both tools stop on their own after 8 min and print what they have, instead of hitting our 10 min kill
         "subfinder": [_binary("subfinder"), "-d", target, "-all", "-silent", "-max-time", "8"],
@@ -112,6 +118,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         "assetfinder": [_binary("assetfinder"), "--subs-only", target],
     }
     if source == "chaos":
+        stop_check(state_path)
         text = _http_text(
             f"https://dns.projectdiscovery.io/dns/{quote(target)}/subdomains",
             headers={"Authorization": os.environ["CHAOS_API_KEY"]},
@@ -120,8 +127,4 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         values = [f"{sub}.{target}" for sub in data.get("subdomains", [])]
     else:
         values = _run_command(state_path, "discovery", unit, commands[source], timeout=900)
-    now = _utcnow()
-    return UnitResult([
-        {"category": "subdomain", "value": _normalize_host(value), "source": source, "discovered_at": now}
-        for value in values if _normalize_host(value)
-    ])
+    return UnitResult(_rows(values, source, target))

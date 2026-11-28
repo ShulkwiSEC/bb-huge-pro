@@ -1,70 +1,144 @@
-<section class="tool-pipelines" aria-label="Pipelines by tool">
-  {% set n_running = tool_rows|selectattr('status', 'equalto', 'running')|list|length %}
-  {% set n_done = tool_rows|selectattr('status', 'equalto', 'completed')|list|length %}
-  {% set n_problem = tool_rows|selectattr('status', 'in', ['failed', 'killed'])|list|length %}
-  <div class="pipe-toolbar">
-    <div class="pipe-summary">
+{#- Pipeline tab. Operations: RUN / PAUSE / KILL (Resume is Run on a paused row) at three levels: tool row, phase header, global.
+    Every button's enabled state comes from the backend can_* flags; nothing is derived from a status string here.
+    Identity of a tool row is (stage, tool). Rows/phases/forms carry stable keys so the 4s fragment refresh patches in place. -#}
+{% set ICONS = {
+  'run': '<path d="m7 4 13 8-13 8z"/>',
+  'pause': '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  'kill': '<path d="M5 5l14 14M19 5 5 19"/>'} %}
+{% set n_targets = pipe.targets if pipe.targets is number else (pipe.targets|length if pipe.targets else 0) %}
+
+{#- One control button in its own form. kind: run|pause|kill. text: show the label next to the icon. -#}
+{% macro ctl(url, kind, label, on, why='', text=False, confirm='') -%}
+<form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url }}" class="pl-ctl"{% if confirm %} data-confirm="{{ confirm }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
+  <button type="submit" class="pl-btn pl-btn-{{ kind }}{{ ' pl-btn-text' if text else '' }}" aria-label="{{ label }}" title="{{ label if on else (why or label) }}"{{ ' disabled' if not on else '' }}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS[kind]|safe }}</svg>{% if text %}<span>{{ label }}</span>{% endif %}
+  </button>
+</form>
+{%- endmacro %}
+
+{% macro when(value) -%}
+{%- if not value -%}—{%- elif value is string -%}{{ value }}{%- else -%}<time datetime="{{ value.isoformat() }}">{{ value.strftime('%b %d, %H:%M') }}</time>{%- endif -%}
+{%- endmacro %}
+
+<section class="pl" aria-label="Pipelines">
+  {% if pipe.worker_down %}
+    <p class="pl-banner" role="status"><strong>Scan worker is not running.</strong>
+      {{ pipe.queued_n }} queued run{{ '' if pipe.queued_n == 1 else 's' }} will not start until it returns. You can still pause or kill them.</p>
+  {% endif %}
+
+  <div class="pl-top">
+    <div class="pipe-summary" aria-label="Pipeline summary">
       <span class="pipe-title">Pipelines</span>
-      <span class="pipe-chip">{{ tool_rows|length }} tools</span>
-      {% if n_running %}<span class="pipe-chip pipe-chip-run">{{ n_running }} running</span>{% endif %}
-      {% if n_done %}<span class="pipe-chip pipe-chip-ok">{{ n_done }} done</span>{% endif %}
-      {% if n_problem %}<span class="pipe-chip pipe-chip-bad">{{ n_problem }} need attention</span>{% endif %}
+      <span class="pipe-chip">{{ n_targets }} target{{ '' if n_targets == 1 else 's' }}</span>
+      {% if pipe.live %}<span class="pipe-chip pipe-chip-run"><span class="pl-dot live" aria-hidden="true"></span>{{ pipe.live }} live</span>{% endif %}
+      {% if pipe.queued %}<span class="pipe-chip">{{ pipe.queued }} queued</span>{% endif %}
+      {% if pipe.paused %}<span class="pipe-chip pl-chip-warn">{{ pipe.paused }} paused</span>{% endif %}
+      {% if pipe.done %}<span class="pipe-chip pipe-chip-ok">{{ pipe.done }} done</span>{% endif %}
+      {% if pipe.problem %}<span class="pipe-chip pipe-chip-bad">{{ pipe.problem }} need attention</span>{% endif %}
     </div>
-    <div class="pipe-controls">
-    <form data-bb-action="pipeline" data-bb-target="pipeline-panel" id="bulk-tool-control" data-scope-enabled="{{ 'true' if scoped_targets else 'false' }}" class="tool-bulk pipe-bulk" hidden method="POST" action="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='run') }}">
-    <span id="tool-selected-count" aria-live="polite">0 selected</span>
-    <div class="tool-bulk-actions" role="group" aria-label="Actions for selected pipelines">
-      <button type="submit" class="btn btn-primary pipeline-icon" data-bulk-action="run" title="Run selected pipelines" aria-label="Run selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button>
-      <button type="submit" class="btn btn-ghost pipeline-icon" data-bulk-action="skip" formaction="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='skip') }}" title="Skip selected pipelines" aria-label="Skip selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 9 7-9 7zM17 5v14"/></svg></button>
-      <button type="submit" class="btn btn-ghost pipeline-icon" data-bulk-action="stop" formaction="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='stop') }}" title="Stop selected pipelines after their current units" aria-label="Stop selected pipelines after their current units" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
-      <button type="submit" class="btn btn-danger pipeline-icon" data-bulk-action="kill" formaction="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='kill') }}" title="Kill selected pipelines now" aria-label="Kill selected pipelines now" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
-      <button type="submit" class="btn btn-ghost pipeline-icon" data-bulk-action="resume" formaction="{{ url_for('programs.control_pipeline_tools_bulk', pid=program.id, action='resume') }}" title="Resume selected pipelines" aria-label="Resume selected pipelines" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></svg></button>
+    <div class="pl-global" role="group" aria-label="All pipelines">
+      {{ ctl(url_for('programs.control_program_all', pid=program.id, action='run'), 'run', 'Run all', pipe.can_run_all, 'Nothing to run (no in-scope target, or runs are already active)', True) }}
+      {{ ctl(url_for('programs.control_program_all', pid=program.id, action='pause'), 'pause', 'Pause all', pipe.can_pause_all, 'Nothing is running or queued', True) }}
+      {{ ctl(url_for('programs.control_program_all', pid=program.id, action='kill'), 'kill', 'Kill all', pipe.can_kill_all or pipe.live or pipe.queued or pipe.paused, 'Nothing is queued, running or paused', True, 'Kill ALL queued, running and paused pipeline runs for this program? This cannot be undone.') }}
     </div>
-  </form>
-      <form data-bb-action="pipeline" data-bb-target="pipeline-panel" class="pipeline-runall" method="POST" action="{{ url_for('programs.start_pipeline', pid=program.id) }}">
-        <button type="submit" class="btn btn-primary btn-sm" {{ '' if scoped_targets else 'disabled' }}
-                title="Runs the whole flow in order for each in-scope target: subdomains, DNS and HTTP probe with screenshots, ports, technologies, CVE match, URLs, directory brute force, JS, parameters, nuclei. Continues paused runs. Anything the program rules forbid is skipped automatically.">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="m7 4 13 8-13 8z"/></svg>Run all
+  </div>
+
+  {% if not n_targets %}
+    <p class="tool-empty">Add an in-scope domain or URL in Program Info to enable pipeline runs.</p>
+  {% endif %}
+
+  <div class="pl-plans" role="group" aria-label="Scan plans">
+    {% for plan in plans %}
+      <form class="pl-plan" data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.start_plan_route', pid=program.id, plan_id=plan.id) }}">
+        <div class="pl-plan-head">
+          <strong>{{ plan.name }}</strong>
+          <span class="pipe-chip">{{ plan.stage_count }} stages</span>
+        </div>
+        <p class="pl-plan-desc">{{ plan.description }}</p>
+        <details class="pl-chain">
+          <summary>{{ plan.stages[:3]|join(' → ') }}{% if plan.stages|length > 4 %} → … → {{ plan.stages[-1] }}{% elif plan.stages|length > 3 %} → {{ plan.stages[-1] }}{% endif %}</summary>
+          <ol aria-label="Stage order for {{ plan.name }}">
+            {% for stage in plan.stages %}<li>{{ stage }}</li>{% endfor %}
+          </ol>
+        </details>
+        <button type="submit" class="pl-btn pl-btn-run pl-btn-text" aria-label="Run plan {{ plan.name }}"{{ ' disabled' if not n_targets else '' }} title="{{ 'Run ' ~ plan.name ~ ' on every in-scope target' if n_targets else 'No in-scope target' }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true">{{ ICONS['run']|safe }}</svg><span>Run plan</span>
         </button>
       </form>
-    </div>
+    {% endfor %}
   </div>
-  <div class="tool-table-wrap">
-    {% if pipeline_worker_down %}
-      <p class="tool-empty" role="status">Scan worker is not running — {{ pipeline_queued }} queued run{{ '' if pipeline_queued == 1 else 's' }} will start automatically when it returns.</p>
-    {% endif %}
-    <table class="tool-table">
-      <thead><tr><th scope="col" class="tool-select-cell"><input id="tool-select-all" type="checkbox" aria-label="Select all pipelines"></th><th scope="col">Phase</th><th scope="col">Pipeline</th><th scope="col">Status</th><th scope="col">Targets</th><th scope="col">Results</th><th scope="col">Last run</th><th scope="col" class="tool-actions-heading">Actions</th></tr></thead>
-      <tbody>
-        {% for row in tool_rows %}
-          <tr class="tool-row" data-live-key="tool-{{ row.name }}">
-            <td class="tool-select-cell"><input class="tool-select" type="checkbox" name="tools" value="{{ row.name }}" form="bulk-tool-control" aria-label="Select {{ row.name }} pipeline"></td>
-            <td><span class="tool-phase">{{ row.phase }}</span></td>
-            <th scope="row"><code>{{ row.name }}</code>{% if row.note %}<span class="tool-note">{{ row.note }}</span>{% endif %}</th>
-            <td><span class="tool-status status-{{ row.status }}"><span class="tool-status-dot" aria-hidden="true"></span>{{ row.status.replace('_', ' ') }}</span></td>
-            <td class="tool-number">{{ row.runs|length if row.runs else '—' }}</td>
-            <td class="tool-number">{{ row.count }}</td>
-            <td class="tool-time">{{ row.runs[0][0].started_at.strftime('%b %d, %H:%M') if row.runs and row.runs[0][0].started_at else '—' }}</td>
-            <td class="tool-actions">
-              {% for job, state in row.runs %}
-                <span data-live-key="run-{{ state.run_id }}" class="pipeline-run" data-state-seq="{{ state.state_seq }}" data-state-url="{{ url_for('programs.pipeline_state', pid=program.id, run_id=state.run_id) }}" hidden></span>
-              {% endfor %}
-              {% if row.status in ['not_started', 'completed', 'failed', 'killed', 'skipped'] %}
-                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='run') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Run {{ row.name }}" aria-label="Run {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button></form>
-                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='skip') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Skip {{ row.name }}" aria-label="Skip {{ row.name }}" {% if not scoped_targets %}disabled{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 9 7-9 7zM17 5v14"/></svg></button></form>
-              {% elif row.status == 'paused' %}
-                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='resume') }}"><button type="submit" class="btn btn-primary pipeline-icon" title="Resume {{ row.name }}" aria-label="Resume {{ row.name }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6"/><path d="M4 4v5h5"/></svg></button></form>
-              {% else %}
-                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='stop') }}"><button type="submit" class="btn btn-ghost pipeline-icon" title="Stop {{ row.name }} after the current unit" aria-label="Stop {{ row.name }} after the current unit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button></form>
-              {% endif %}
-              {% if row.status in ['running', 'paused'] %}
-                <form data-bb-action="pipeline" data-bb-target="pipeline-panel" method="POST" action="{{ url_for('programs.control_pipeline_tool', pid=program.id, tool=row.name, action='kill') }}"><button type="submit" class="btn btn-danger pipeline-icon" title="Kill {{ row.name }} now" aria-label="Kill {{ row.name }} now" onclick="return confirm('Kill active {{ row.name }} runs?')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
-              {% endif %}
-            </td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+
+  <div class="pl-phases">
+    {% for phase in structured_phases %}
+      {% set can_run = phase.tools|selectattr('can_run')|list|length > 0 or phase.tools|selectattr('can_resume')|list|length > 0 %}
+      {% set can_pause = phase.tools|selectattr('can_pause')|list|length > 0 %}
+      {% set can_kill = phase.tools|selectattr('can_kill')|list|length > 0 %}
+      {% set st = 'blocked' if phase.blocked and phase.status in ['not_started', 'queued'] else phase.status %}
+      <section class="pl-phase" data-live-key="phase-{{ phase.id }}" aria-label="{{ phase.name }}">
+        <header class="pl-phase-head">
+          <div class="pl-phase-title">
+            <span class="tool-status status-{{ st }}"><span class="pl-dot{{ ' live' if st == 'running' else '' }}" aria-hidden="true"></span>{{ st|replace('_', ' ') }}</span>
+            <strong>{{ phase.name }}</strong>
+            <span class="pipe-chip" title="Records produced by this phase">{{ phase.count }} results</span>
+          </div>
+          <div class="pl-phase-ctl" role="group" aria-label="{{ phase.short_name }} controls">
+            {{ ctl(url_for('programs.control_phase_route', pid=program.id, phase_id=phase.id, action='run'), 'run', 'Run ' ~ phase.short_name, can_run, 'Nothing to run in this phase') }}
+            {{ ctl(url_for('programs.control_phase_route', pid=program.id, phase_id=phase.id, action='pause'), 'pause', 'Pause ' ~ phase.short_name, can_pause, 'Nothing running or queued in this phase') }}
+            {{ ctl(url_for('programs.control_phase_route', pid=program.id, phase_id=phase.id, action='kill'), 'kill', 'Kill ' ~ phase.short_name, can_kill, 'Nothing active in this phase', False, 'Kill every active run in ' ~ phase.short_name ~ '? This cannot be undone.') }}
+          </div>
+        </header>
+        <p class="pl-phase-desc">{{ phase.description }}</p>
+        <div class="pl-progress">
+          <progress class="pl-bar" max="{{ phase.progress.total or 1 }}" value="{{ phase.progress.done }}" aria-label="{{ phase.short_name }} progress"></progress>
+          <span class="tool-number">{{ phase.progress.done }}/{{ phase.progress.total }}</span>
+        </div>
+
+        <details class="pl-tools" open data-live-key="tools-{{ phase.id }}">
+          <summary>{{ phase.tools|length }} tool{{ '' if phase.tools|length == 1 else 's' }}</summary>
+          {% if phase.tools %}
+          <div class="tool-table-wrap">
+            <table class="pl-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" class="pl-num">Results</th>
+                  <th scope="col">Last run</th>
+                  <th scope="col" class="pl-act">Controls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in phase.tools %}
+                  {% set label = row.name ~ ' (' ~ row.stage ~ ')' %}
+                  <tr class="pl-row" data-live-key="tool-{{ row.key }}">
+                    <th scope="row">
+                      <code>{{ row.name }}</code>
+                      {% if row.note %}<span class="tool-note{{ ' is-blocked' if row.status == 'blocked' else '' }}">{{ row.note }}</span>{% endif %}
+                    </th>
+                    <td class="tool-time">{{ row.stage }}</td>
+                    <td><span class="tool-status status-{{ row.status }}"><span class="pl-dot{{ ' live' if row.status == 'running' else '' }}" aria-hidden="true"></span>{{ row.status|replace('_', ' ') }}</span></td>
+                    <td class="tool-number pl-num">{{ row.count }}</td>
+                    <td class="tool-time">{{ when(row.last_run_at) }}</td>
+                    <td class="pl-act">
+                      {% if row.can_resume %}
+                        {{ ctl(url_for('programs.control_tool_route', pid=program.id, stage=row.stage, tool=row.name, action='resume'), 'run', 'Resume ' ~ label, True) }}
+                      {% else %}
+                        {{ ctl(url_for('programs.control_tool_route', pid=program.id, stage=row.stage, tool=row.name, action='run'), 'run', 'Run ' ~ label, row.can_run, ('Already ' ~ row.status) if row.status in ['running', 'queued'] else (row.note if row.status == 'blocked' and row.note else 'Cannot run now')) }}
+                      {% endif %}
+                      {{ ctl(url_for('programs.control_tool_route', pid=program.id, stage=row.stage, tool=row.name, action='pause'), 'pause', 'Pause ' ~ label, row.can_pause, 'Not running') }}
+                      {{ ctl(url_for('programs.control_tool_route', pid=program.id, stage=row.stage, tool=row.name, action='kill'), 'kill', 'Kill ' ~ label, row.can_kill, 'Nothing active to kill', False, 'Kill the active run using ' ~ row.name ~ ' in ' ~ row.stage ~ '? The whole run stops. This cannot be undone.') }}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+            <p class="tool-empty">No tools in this phase.</p>
+          {% endif %}
+        </details>
+      </section>
+    {% endfor %}
   </div>
-  {% if not scoped_targets %}<p class="tool-empty">Add an in-scope domain or URL to enable pipeline runs.</p>{% endif %}
 </section>

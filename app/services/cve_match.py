@@ -8,6 +8,7 @@ This never touches the target; it only reads NVD, slowly, and caches on disk.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
@@ -136,16 +137,34 @@ def _trim(vuln: dict, vendor: str, product: str) -> dict | None:
     return {"id": cve["id"], "score": score, "severity": severity, "summary": _summary(cve), "published": cve.get("published", ""), "matches": matches}
 
 
-_last_call = 0.0
-
-
 def _delay() -> float:
     return 0.7 if os.environ.get("NVD_API_KEY") else 6.5  # NVD allows 5 requests / 30 s without a key
 
 
-def fetch_product(vendor: str, product: str, *, cache_dir: Path | None = None, now: float | None = None) -> list[dict]:
-    """All HIGH/CRITICAL CVEs NVD lists for vendor:product (trimmed), cached on disk for 24 h."""
-    global _last_call
+def _pace(cache_dir: Path, check=None) -> None:
+    """Block until NVD's request spacing is honoured. The last-call time lives in a flock'd file, so parallel pipelines share ONE budget;
+    the wait is sliced so `check` (the stage's kill/pause poll) runs about once a second."""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    with open(cache_dir / ".nvd_pace", "a+") as pace:
+        fcntl.flock(pace, fcntl.LOCK_EX)
+        pace.seek(0)
+        try:
+            last = float(pace.read() or 0)
+        except ValueError:
+            last = 0.0
+        wait = _delay() - (time.time() - last)
+        while wait > 0:
+            if check:
+                check()
+            time.sleep(min(wait, 1.0))
+            wait -= 1.0
+        pace.seek(0)
+        pace.truncate()
+        pace.write(str(time.time()))
+
+
+def fetch_product(vendor: str, product: str, *, cache_dir: Path | None = None, now: float | None = None, check=None) -> list[dict]:
+    """All HIGH/CRITICAL CVEs NVD lists for vendor:product (trimmed), cached on disk for 24 h. `check()` is called between NVD requests."""
     cache_dir = Path(cache_dir or CACHE_DIR)
     path = cache_dir / f"{re.sub(r'[^a-z0-9_.-]', '_', f'{vendor}_{product}'.lower())}.json"
     clock = now if now is not None else time.time()
@@ -159,10 +178,9 @@ def fetch_product(vendor: str, product: str, *, cache_dir: Path | None = None, n
     kept: list[dict] = []
     start = 0
     while True:
-        wait = _delay() - (time.time() - _last_call)
-        if wait > 0:
-            time.sleep(wait)
-        _last_call = time.time()
+        _pace(cache_dir, check)
+        if check:
+            check()
         try:
             response = requests.get(NVD_API_URL, headers=headers, timeout=60, params={
                 "virtualMatchString": f"cpe:2.3:a:{vendor}:{product}:*:*:*:*:*:*:*:*", "resultsPerPage": 2000, "startIndex": start})
@@ -186,10 +204,10 @@ def fetch_product(vendor: str, product: str, *, cache_dir: Path | None = None, n
     return kept
 
 
-def match_version(vendor: str, product: str, version: str, *, cache_dir: Path | None = None) -> list[dict]:
+def match_version(vendor: str, product: str, version: str, *, cache_dir: Path | None = None, check=None) -> list[dict]:
     """CVEs whose published vulnerable ranges for vendor:product cover exactly this version, worst first."""
     hits = []
-    for cve in fetch_product(vendor, product, cache_dir=cache_dir):
+    for cve in fetch_product(vendor, product, cache_dir=cache_dir, check=check):
         if any(version_in_match(version, m) for m in cve["matches"]
                if (m.get("criteria") or "").lower().startswith(f"cpe:2.3:a:{vendor}:{product}:")):
             hits.append({"cve": cve["id"], "severity": cve["severity"], "score": cve["score"], "summary": cve["summary"],

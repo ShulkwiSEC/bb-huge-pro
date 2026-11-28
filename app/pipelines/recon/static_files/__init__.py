@@ -15,12 +15,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from ...checkpoint.state import UnitResult, _chunk_units, _utcnow
-from .._common import fetch, rate_of, rows_of
+from .._common import fetch, rate_of
+from ..param_mining.handoff import archive_url, balanced, keep_live, live_bases, own_rows, stop
 
 TOOLS: tuple = ()  # stdlib only
 SENSITIVE_EXT = (".bak", ".old", ".orig", ".save", ".sql", ".sqlite", ".sqlite3", ".db", ".zip", ".tar", ".tgz", ".tar.gz", ".gz", ".7z", ".rar",
                  ".log", ".swp", ".env", ".ini", ".conf", ".config", ".yml", ".yaml", ".pem", ".key", ".p12", ".pfx", ".htpasswd", ".dump", ".backup", ".map", ".csv", ".xlsx")
 CODE_EXT = (".php", ".asp", ".aspx", ".jsp", ".config", ".js", ".html", ".env")
+FRONT_EXT = (".js", ".html")  # backup variants of these are the lowest-value guesses: they go last
 BACKUP_SUFFIXES = (".bak", ".old", "~", ".orig", ".save")
 MAGIC = {".zip": "PK", ".tar.gz": "\x1f", ".tgz": "\x1f", ".gz": "\x1f", ".7z": "7z", ".rar": "Rar!", ".sqlite": "SQLite format 3", ".sqlite3": "SQLite format 3", ".db": "SQLite format 3"}
 _ENV = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]*\s*[=:]\s*\S+", re.M)
@@ -29,8 +31,9 @@ _LOG = re.compile(r"(?:Traceback \(most recent|Exception in thread|at [\w.$]+\([
 
 
 def candidates(urls, cap: int) -> list[str]:
-    """Risky-extension URLs plus backup variants of known code/config URLs; query strings dropped, capped and stable."""
-    found: dict[str, None] = {}
+    """Risky-extension URLs first, then backup variants of server-side code/config, then of JS/HTML; query strings dropped.
+    The cap is shared out host by host so one noisy host cannot starve the others."""
+    tiers: tuple[dict, dict, dict] = ({}, {}, {})
     for url in sorted(set(urls)):
         parsed = urlparse(url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
@@ -38,11 +41,14 @@ def candidates(urls, cap: int) -> list[str]:
         path = parsed.path.lower()
         base = f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
         if path.endswith(SENSITIVE_EXT):
-            found[base] = None
+            tiers[0][base] = None
         if path.endswith(CODE_EXT) and not path.endswith(BACKUP_SUFFIXES):
             for suffix in BACKUP_SUFFIXES:
-                found[base + suffix] = None
-    return list(found)[:cap]
+                tiers[2 if path.endswith(FRONT_EXT) else 1][base + suffix] = None
+    chosen: list[str] = []
+    for tier in tiers:  # a lower tier only gets what the higher ones left over
+        chosen += balanced([u for u in tier if u not in chosen], lambda url: urlparse(url).netloc, cap - len(chosen))
+    return chosen
 
 
 def proof(url: str, content_type: str, body: str) -> str | None:
@@ -72,9 +78,11 @@ def proof(url: str, content_type: str, body: str) -> str | None:
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    urls = [f"{r.get('protocol', 'https')}://{r['identifier']}{r.get('path') or '/'}" for stage in ("historical_urls",) for r in rows_of(run_dir, stage) if r.get("identifier")]
-    urls += [r["url"] for stage in ("dir_bruteforce", "content_fuzz", "js_discovery") for r in rows_of(run_dir, stage) if r.get("url")]
-    rows = [{"identifier": urlparse(u).hostname.lower(), "url": u} for u in candidates(urls, int(os.environ.get("BB_STATIC_MAX_URLS", "300")))
+    live = live_bases(run_dir)  # archive URLs are rebased onto the scheme/port liveness found; dead hosts are dropped
+    urls = [u for r in own_rows(run_dir, "historical_urls") if (u := archive_url(r, live))]
+    urls += [r["url"] for stage in ("dir_bruteforce", "content_fuzz", "js_discovery", "source_leaks", "api_discovery") for r in own_rows(run_dir, stage) if r.get("url")]
+    urls += [r["value"] for r in own_rows(run_dir, "js_endpoints") if r.get("kind") == "sourcemap" and r.get("value")]
+    rows = [{"identifier": urlparse(u).hostname.lower(), "url": u} for u in candidates((u for u in urls if keep_live(u, live)), int(os.environ.get("BB_STATIC_MAX_URLS", "300")))
             if snapshot_guard.allows(urlparse(u).hostname)]
     return "inputs/static_files.jsonl", rows, _chunk_units(rows, state["chunk_sizes"]["static_files"], source="staticprobe")
 
@@ -83,6 +91,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     rate = rate_of(state_path, "static_files", 3)
     rows = []
     for item in items:
+        stop(state_path)  # raw urllib loop: no subprocess to kill, so honour kill/pause between requests
         time.sleep(1 / rate)
         answer = fetch(item["url"], limit=65536, follow=False)  # a redirect to a login/404 page is not the file
         if not answer or answer[0] != 200:
@@ -90,5 +99,5 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         kind = proof(item["url"], answer[1].get("content-type", ""), answer[2])
         if kind:
             rows.append({"identifier": item["identifier"], "kind": "static_file", "url": item["url"], "proof": kind, "size": answer[1].get("content-length"),
-                         "content_type": answer[1].get("content-type"), "flags": [f"static-file:{kind}"], "checked_at": _utcnow()})
+                         "content_type": answer[1].get("content-type"), "status": answer[0], "flags": [f"static-file:{kind}"], "checked_at": _utcnow()})
     return UnitResult(rows)

@@ -27,12 +27,23 @@ def enqueue(job_id: int) -> bool:
     from app.models import PipelineJob
 
     job = db.session.get(PipelineJob, job_id)
-    if job is None or job.status in {"queued", "running"}:
+    if job is None or job.status == "queued" or (job.status == "running" and not _orphaned(job)):
         return False
     job.status, job.error = "queued", None
     db.session.commit()
     ensure_worker()
     return True
+
+
+def _orphaned(job) -> bool:
+    """DB says running but the manifest has no live owner and no child is booting: a dead run Run must not refuse to restart."""
+    from .checkpoint import lease_alive, load_state
+
+    try:
+        state = load_state(job_state_path(job))
+    except Exception:
+        return False
+    return not lease_alive(state.get("lease_owner")) and not booting(state)
 
 
 def enqueue_job(job) -> bool:
@@ -66,8 +77,12 @@ def ensure_worker() -> bool:
 
 
 def attempts(job) -> int:
+    """Crash count mirrored on the job row for display; the manifest's `crash_count` is the authority (reset on a committed unit)."""
     summary = job.summary or ""
-    return int(summary.split("attempts=")[1].split()[0]) if "attempts=" in summary else 0
+    try:
+        return int(summary.split("attempts=")[1].split()[0]) if "attempts=" in summary else 0
+    except (IndexError, ValueError):
+        return 0
 
 
 def queue_position(job_id: int) -> int:
@@ -77,66 +92,100 @@ def queue_position(job_id: int) -> int:
     return PipelineJob.query.filter(PipelineJob.status == "queued", PipelineJob.id <= job_id).count()
 
 
-def requeue_orphans(app) -> int:
-    """Runs marked running/waiting whose process is gone (restart, OOM kill) go back in the queue, at most MAX_ATTEMPTS times."""
-    import socket
+def job_state_path(job) -> Path:
+    """The manifest of a job's run (current layout, else the legacy recon/.pipeline one)."""
+    from app.workspaces import ensure_program_workspace
+
+    workspace = ensure_program_workspace(job.program)
+    current = workspace / "pipelines" / ".state" / f"{job.run_id}.json"
+    legacy = workspace / "recon" / ".pipeline" / f"{job.run_id}.json"
+    return legacy if not current.is_file() and legacy.is_file() else current
+
+
+def booting(state: dict, grace: float = 90) -> bool:
+    """The worker spawned a child for this run moments ago (manifest `spawned_at`) and it may not hold its lease yet."""
+    from datetime import datetime, timezone
+
+    try:
+        return (datetime.now(timezone.utc) - datetime.fromisoformat(state["spawned_at"].replace("Z", "+00:00"))).total_seconds() < grace
+    except (KeyError, AttributeError, ValueError):
+        return False
+
+
+def requeue_orphans(app, *, tracked=frozenset()) -> int:
+    """Start-up recovery (also adopts runs created but never queued)."""
+    with app.app_context():
+        return reconcile_jobs(tracked=tracked, include_pending=True)
+
+
+def reconcile_jobs(*, tracked=frozenset(), include_pending: bool = False) -> int:
+    """(inside an app context) Reconcile every run the DB calls running/waiting/pending with its manifest (the manifest is the truth).
+
+    - owner alive (or still booting, or a worker child in `tracked`): left alone
+    - manifest finished/parked/killed: the job row is brought in line (a lost final write, a resume racing it)
+    - owner dead while the run was working: crash. The count lives in the manifest and resets when a unit commits; the first
+      MAX_ATTEMPTS crashes requeue, the next parks the run for a human
+    - waiting_rate_limit whose retry time has passed: woken (resumed and queued)
+    """
+    from datetime import datetime, timezone
 
     from app import db
     from app.models import PipelineJob
-    from app.workspaces import ensure_program_workspace
 
-    from .checkpoint import load_state, mutate_state
+    from .checkpoint import control_run, lease_alive, load_state, mutate_state
+    from .control import sync_job
 
     fixed = 0
-    with app.app_context():
-        for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True), PipelineJob.status.in_({"running", "pending", "waiting_rate_limit"})).all():
-            try:
-                path = ensure_program_workspace(job.program) / "pipelines" / ".state" / f"{job.run_id}.json"
-                state = load_state(path)
-            except Exception as exc:  # state gone/unreadable or the workspace cannot be prepared: park it for a human
-                job.status, job.error = "paused", f"Scan cannot resume ({exc}); press Run to continue"
-                fixed += 1
-                continue
-            lease = state.get("lease_owner") or {}
-            if lease_alive(lease):
-                continue  # still running somewhere
-            if state["status"] in {"running", "pending", "waiting_rate_limit"}:
-                mutate_state(path, lambda s: s.update(status="pending", lease_owner=None, pause_requested=False))
-            if attempts(job) >= MAX_ATTEMPTS:
-                job.status, job.error = "paused", "Stopped twice unexpectedly; press Run to continue"
-            else:
-                job.status, job.error = "queued", None
-                job.summary = f"attempts={attempts(job) + 1}"
+    now = datetime.now(timezone.utc)
+    for job in PipelineJob.query.filter(PipelineJob.resumable.is_(True), PipelineJob.status.in_({"running", "waiting_rate_limit", *(("pending",) if include_pending else ())})).all():
+        if job.id in tracked:
+            continue
+        try:
+            path = job_state_path(job)
+            state = load_state(path)
+        except Exception as exc:  # state gone/unreadable or the workspace cannot be prepared: park it for a human
+            job.status, job.error = "paused", f"Scan cannot resume ({exc}); press Run to continue"
             fixed += 1
-        db.session.commit()
+            continue
+        if lease_alive(state.get("lease_owner")) or (job.status == "running" and state["status"] in {"pending", "running"} and booting(state)):
+            continue  # still running somewhere
+        status = state["status"]
+        if status == "waiting_rate_limit":
+            due = [unit["next_retry_at"] for detail in state["stages"].values() for unit in detail.get("units", []) if unit.get("status") == "waiting_rate_limit" and unit.get("next_retry_at")]
+            if due and datetime.fromisoformat(min(due).replace("Z", "+00:00")) > now:
+                sync_job(job, state)  # still waiting: show it as such
+                continue
+            try:
+                control_run(path, "resume", actor="scheduler")
+            except ValueError:
+                continue
+            job.status, job.error = "queued", None
+            fixed += 1
+            continue
+        if status in {"completed", "completed_with_errors", "failed", "killed", "paused", "waiting_input", "blocked_scope", "blocked_drift"}:
+            sync_job(job, state)  # the run already ended or parked; only the row lagged behind
+            fixed += 1
+            continue
+        crashes = state.get("crash_count", 0)
+        if state.get("kill_requested") or state.get("pause_requested"):  # the stop landed before the crash: honour it
+            state = mutate_state(path, lambda s: s.update(status="killed" if s.get("kill_requested") else "paused", lease_owner=None))
+            sync_job(job, state)
+        elif crashes >= MAX_ATTEMPTS:
+            mutate_state(path, lambda s: s.update(status="paused", lease_owner=None))
+            job.status, job.error = "paused", "Stopped twice unexpectedly; press Run to continue"
+        else:
+            mutate_state(path, lambda s: s.update(status="pending", lease_owner=None, crash_count=crashes + 1))
+            job.status, job.error, job.summary = "queued", None, f"attempts={crashes + 1}"
+        fixed += 1
+    db.session.commit()
     return fixed
 
 
-def _pid_alive(pid) -> bool:
-    try:
-        os.kill(int(pid), 0)
-    except (OSError, TypeError, ValueError):
-        return False
-    return True
-
-
 def lease_alive(lease) -> bool:
-    """True only if the lease's owner process is still running on this host.
+    """True only if the lease's owner is still that same process on this host (pid reuse cannot fake it)."""
+    from .checkpoint.state import lease_alive as alive
 
-    A bare pid check is fooled by pid reuse after a force-quit/reboot: some unrelated process now owns that pid, so a dead
-    scan looks "still scanning" and cannot be killed. A process started after the lease was taken cannot be its owner.
-    """
-    import socket
-    from datetime import datetime
-
-    lease = lease or {}
-    if not lease or lease.get("host") != socket.gethostname() or not _pid_alive(lease.get("pid")):
-        return False
-    try:
-        taken = datetime.fromisoformat(lease["started_at"].replace("Z", "+00:00")).timestamp()
-        return os.stat(f"/proc/{int(lease['pid'])}").st_mtime <= taken + 5  # /proc/<pid> mtime ~ process start; 5s slack
-    except (KeyError, AttributeError, ValueError, OSError):
-        return True  # no timestamp / no /proc: fall back to the plain pid check
+    return alive(lease)
 
 
 def recover_and_kick(app) -> int:
@@ -154,8 +203,8 @@ def recover_and_kick(app) -> int:
             job.status, job.error, job.finished_at = "failed", "Portal stopped while this was running; press Restart to run again", datetime.now(timezone.utc)
             fixed += 1
         db.session.commit()
-        if PipelineJob.query.filter_by(status="queued").first() is not None:
-            ensure_worker()
+        if PipelineJob.query.filter(PipelineJob.status.in_({"queued", "waiting_rate_limit"})).first() is not None:
+            ensure_worker()  # a waiting_rate_limit run needs a live worker to be woken when its retry time passes
     return fixed
 
 
@@ -177,7 +226,7 @@ def watch_worker(app, interval: float = 30.0) -> None:
                 with app.app_context():
                     from app.models import PipelineJob
 
-                    if PipelineJob.query.filter_by(status="queued").first() is not None:
+                    if PipelineJob.query.filter(PipelineJob.status.in_({"queued", "waiting_rate_limit"})).first() is not None:
                         ensure_worker()
             except Exception:
                 app.logger.exception("scan worker watchdog check failed")

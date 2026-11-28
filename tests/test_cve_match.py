@@ -83,7 +83,7 @@ class NvdFetchTest(unittest.TestCase):
             with patch("app.services.cve_match.requests.get", return_value=self._response([], status=status)):
                 with self.assertRaises(svc.NvdError):
                     svc.fetch_product("f5", "nginx", cache_dir=self.cache)
-        self.assertEqual(list(self.cache.iterdir()), [])  # failures are never cached as "clean"
+        self.assertEqual([p for p in self.cache.iterdir() if p.name != ".nvd_pace"], [])  # failures are never cached as "clean"
 
 
 class CveStagesTest(unittest.TestCase):
@@ -138,7 +138,8 @@ class CveStagesTest(unittest.TestCase):
         self.assertEqual(command[command.index("-c") + 1], "1")                       # one at a time
         self.assertLessEqual(int(command[command.index("-rl") + 1]), 5)                # gentle
         self.assertEqual([command[i + 1] for i, a in enumerate(command) if a == "-t"], ["/t/CVE-2021-23017.yaml", "/t/CVE-2022-41741.yaml"])
-        self.assertEqual({(r["cve"], r["verified"]) for r in out}, {("CVE-2021-23017", True), ("CVE-2022-41741", False)})
+        self.assertEqual({(r["cve"], r["verified"]) for r in out}, {("CVE-2021-23017", True), ("CVE-2022-41741", False), ("CVE-2023-44487", False)})
+        self.assertEqual({r["cve"] for r in out if not r["tested"]}, {"CVE-2023-44487"})  # no template: reported as untested, host never probed for it
 
     def test_verify_is_policy_gated_and_cve_match_is_not(self):
         workspace = Path(self.temp.name) / "prog"

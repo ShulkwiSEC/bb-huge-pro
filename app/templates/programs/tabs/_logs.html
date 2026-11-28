@@ -1,41 +1,174 @@
-<div id="tab-logs" data-bb-fragment="program-logs" data-bb-poll="{{ 4000 if pipeline_running else 20000 }}" data-bb-visible class="tab-panel active">
-  <div class="log-actions">
-    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">Restart scripts</button>
-    {% if active_pipeline_state %}
-      <form data-bb-action="program-logs" data-bb-target="tab-logs" method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=active_pipeline_state.run_id) }}">
-        <input type="hidden" name="direction" value="both">
-        <button class="btn btn-ghost btn-sm" type="submit">Force resync</button>
-      </form>
-    {% endif %}
-  </div>
-  {% if jobs %}
-    {% for job in jobs %}
-      {% set run = pipeline_states.get(job.run_id) if job.run_id else None %}
-      <details data-live-key="job-{{ job.id }}" class="log-card status-{{ job.status }}" {% if loop.first %}open{% endif %}>
-        <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <span>
-            <strong>{{ run.target if run else (job.triggered_by or 'automatic scripts') }}</strong>
-            {% if job.run_id %}<span class="mono-tiny" style="margin-left:8px" title="{{ job.run_id }}">{{ job.run_id }}</span>{% endif %}
-          </span>
-          <span style="display:flex;align-items:center;gap:8px">
-            <span class="tiny">{{ job.started_at.strftime('%Y-%m-%d %H:%M') if job.started_at }}</span>
-            <span class="log-status-badge {{ job.status }}">{{ job.status.replace('_',' ') }}</span>
-          </span>
-        </summary>
+{# Logs tab: one card per run. All behaviour lives in static/js/pipeline-logs.js and is delegated, so the 4s fragment patch cannot break it;
+   the view/search/raw state of every card is kept in a JS Map and re-applied on `bb:updated`. The root is NOT a .tab-panel, so data-bb-visible
+   resolves against #main-tab-logs and a hidden tab stops polling. #}
+{% set live_states = ['running', 'pending', 'queued'] %}
+{% set parked_states = ['paused', 'waiting_input', 'waiting_rate_limit', 'blocked_scope', 'blocked_drift'] %}
+{% set is_live = pipe.any_live if (pipe is defined and pipe) else pipeline_running %}
+<div id="tab-logs" data-bb-fragment="program-logs" data-bb-poll="{{ 4000 if is_live else 20000 }}" data-bb-visible data-program-id="{{ program.id }}">
+  <style>
+    #tab-logs .log-card[data-live="1"] > summary::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); animation: log-pulse 1.4s ease-in-out infinite; }
+    @keyframes log-pulse { 50% { opacity: .25; } }
+    #tab-logs .log-chain { display: flex; flex-wrap: wrap; gap: 4px; }
+    #tab-logs .log-stage { font: 11px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--bg3); color: var(--muted); border: 1px solid var(--border); }
+    #tab-logs .log-stage[data-st="running"] { color: var(--accent2); border-color: var(--accent2); }
+    #tab-logs .log-stage[data-st="completed"] { color: #3ddc97; }
+    #tab-logs .log-stage[data-st="completed_with_errors"], #tab-logs .log-stage[data-st="failed"], #tab-logs .log-stage[data-st="killed"] { color: #ff8ba0; border-color: rgba(255,139,160,.4); }
+    #tab-logs .log-stage[data-st^="blocked"], #tab-logs .log-stage[data-st="paused"], #tab-logs .log-stage[data-st^="waiting"] { color: #f5c26b; }
+    #tab-logs .log-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    #tab-logs .log-meta b { display: block; color: var(--text); font-weight: 500; font-family: var(--mono); word-break: break-all; }
+    #tab-logs [data-log-raw] .ln { display: block; }
+    #tab-logs [data-log-raw] .ln-err { color: #ff8ba0; background: rgba(255,139,160,.08); }
+    #tab-logs [data-log-raw] .ln-warn { color: #f5c26b; }
+    #tab-logs [data-log-raw] .ln-hdr { color: #6bbcff; margin-top: 6px; }
+    #tab-logs [data-log-raw] .ln-ok { color: #3ddc97; }
+    #tab-logs [data-log-raw] mark { background: rgba(245,194,107,.35); color: inherit; }
+    #tab-logs .pipeline-terminal [data-level="error"] { color: #ff8ba0; }
+    #tab-logs .pipeline-terminal [data-level="warn"] { color: #f5c26b; }
+  </style>
 
-        {% if run %}
-          <div class="pipeline-terminal" role="log" aria-label="Activity log for run {{ job.run_id }}">
-            {% if run.activity %}
-              {% for event in run.activity %}<div><time>{{ event.at[11:19] }}</time><span class="terminal-stage">{{ event.stage }}</span><span>{{ event.message }}</span></div>{% endfor %}
-            {% else %}<div><time>--:--:--</time><span class="terminal-stage">pipeline</span><span>No recorded activity for this run.</span></div>{% endif %}
+  <div class="log-actions" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <input type="search" id="log-search-input" data-log-filter placeholder="Filter runs: target, run ID, stage..." aria-label="Filter runs"
+             style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:12px;width:240px">
+      <div class="pipe-summary" style="display:inline-flex;gap:4px">
+        {% set r_count = jobs|selectattr('status', 'in', live_states)|list|length %}
+        {% set p_count = jobs|selectattr('status', 'in', parked_states)|list|length %}
+        {% set f_count = jobs|selectattr('status', 'in', ['failed', 'killed', 'completed_with_errors'])|list|length %}
+        <button type="button" class="pipe-chip" data-log-status="">All ({{ jobs_total }})</button>
+        {% if r_count %}<button type="button" class="pipe-chip pipe-chip-run" data-log-status="active">Active ({{ r_count }})</button>{% endif %}
+        {% if p_count %}<button type="button" class="pipe-chip" data-log-status="paused">Paused ({{ p_count }})</button>{% endif %}
+        {% if f_count %}<button type="button" class="pipe-chip pipe-chip-bad" data-log-status="failed">Failed/Killed ({{ f_count }})</button>{% endif %}
+      </div>
+    </div>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('restart-scripts-modal').style.display='flex'" aria-haspopup="dialog">Restart scripts</button>
+  </div>
+
+  {% if jobs %}
+    <div class="log-cards-container" style="display:flex;flex-direction:column;gap:10px">
+      {% for job in jobs %}
+        {% set run = pipeline_states.get(job.run_id) if job.run_id else None %}
+        {% set live = job.status in live_states %}
+        {% set parked = job.status in parked_states %}
+        {% set started = (run.started_at if run else None) or (job.started_at.isoformat() if job.started_at else '') %}
+        {% set ended = (run.completed_at if run else None) or (job.finished_at.isoformat() if job.finished_at else '') %}
+        <details data-live-key="job-{{ job.id }}" class="log-card status-{{ job.status }}" data-job-id="{{ job.id }}" data-run-id="{{ job.run_id or '' }}"
+                 data-target="{{ run.target if run else (job.triggered_by or '') }}" data-status="{{ job.status }}" data-live="{{ 1 if live else 0 }}"
+                 data-log-url="{{ url_for('programs.pipeline_log_tail', pid=program.id, job_id=job.id) }}"
+                 data-download-url="{{ url_for('programs.pipeline_log_download', pid=program.id, job_id=job.id) }}"
+                 data-default-source="{{ 'run' if job.run_id else 'job' }}"
+                 {% if loop.first %}open{% endif %}
+                 style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;overflow:hidden">
+          <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="color:var(--text);font-size:13px">{{ run.target if run else (job.triggered_by or 'automatic scripts') }}</strong>
+              {% if job.run_id %}<code class="mono-tiny" style="color:var(--accent2);background:var(--bg3);padding:2px 6px;border-radius:4px" title="{{ job.run_id }}">{{ job.run_id }}</code>{% endif %}
+              {% if run and run.selected_tool %}<span class="pipe-chip" title="Single tool run">tool: {{ run.selected_tool }}</span>
+              {% elif run and run.workflow %}<span class="pipe-chip" title="Workflow plan">{{ run.workflow|length }} stages</span>{% endif %}
+            </span>
+            <span style="display:flex;align-items:center;gap:8px">
+              <time class="tiny" style="color:var(--muted)" data-log-dur data-start="{{ started }}" data-end="{{ ended }}"></time>
+              <span class="log-status-badge {{ job.status }}">{{ job.status.replace('_', ' ') }}</span>
+            </span>
+          </summary>
+
+          <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px">
+            <div class="log-meta">
+              <span>Target<b>{{ run.target if run else (job.triggered_by or 'automatic scripts') }}</b></span>
+              <span>Run<b>{{ job.run_id or 'job ' ~ job.id }}</b></span>
+              <span>Plan<b>{% if run and run.selected_tool %}tool {{ run.selected_tool }}{% elif run %}{{ run.stage_order|length }} stage workflow{% else %}automatic scripts{% endif %}</b></span>
+              <span>Started<b>{{ started[:19]|replace('T', ' ') or '-' }}</b></span>
+              <span>Finished<b>{{ ended[:19]|replace('T', ' ') or ('running' if live else '-') }}</b></span>
+              <span>Duration<b><time data-log-dur data-start="{{ started }}" data-end="{{ ended }}"></time></b></span>
+            </div>
+
+            {% if run %}
+              <div class="log-chain" style="margin-bottom:10px" aria-label="Stage chain">
+                {% for name in run.stage_order %}<span class="log-stage" data-st="{{ run.stages[name].status }}" title="{{ name }}: {{ run.stages[name].status.replace('_', ' ') }}{% if run.stages[name].count %} ({{ run.stages[name].count }} rows){% endif %}">{{ name }}</span>{% endfor %}
+              </div>
+            {% endif %}
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px">
+              <div class="log-view-pills" role="tablist" style="display:inline-flex;gap:4px">
+                <button type="button" role="tab" class="btn btn-ghost btn-sm" data-log-view="activity" style="font-size:11px;padding:3px 8px">Activity</button>
+                <button type="button" role="tab" class="btn btn-ghost btn-sm" data-log-view="raw" style="font-size:11px;padding:3px 8px">Raw logs</button>
+                {% if job.error %}<button type="button" role="tab" class="btn btn-danger btn-sm" data-log-view="diag" style="font-size:11px;padding:3px 8px">Errors</button>{% endif %}
+              </div>
+
+              {% if job.run_id %}
+              <div class="log-controls" style="display:flex;gap:6px;flex-wrap:wrap">
+                {% for act, label, enabled in [('resume' if parked else 'run', 'Resume' if parked else 'Run', parked or job.status == 'killed'), ('pause', 'Pause', live), ('kill', 'Kill', live or parked)] %}
+                  <form data-bb-action="program-logs" data-bb-target="tab-logs" method="POST" action="{{ url_for('programs.control_run_route', pid=program.id, run_id=job.run_id, action=act) }}">
+                    <button class="btn {{ 'btn-danger' if act == 'kill' else 'btn-ghost' }} btn-sm" style="font-size:11px;padding:3px 8px" type="submit" {% if not enabled %}disabled{% endif %}>{{ label }}</button>
+                  </form>
+                {% endfor %}
+                <form data-bb-action="program-logs" data-bb-target="tab-logs" method="POST" action="{{ url_for('programs.sync_pipeline_run', pid=program.id, run_id=job.run_id) }}">
+                  <input type="hidden" name="direction" value="both">
+                  <button class="btn btn-ghost btn-sm" style="font-size:11px;padding:3px 8px" type="submit" title="Push and pull this run's results to the workspace again">Resync</button>
+                </form>
+              </div>
+              {% endif %}
+            </div>
+
+            <div class="log-view-panel" role="tabpanel" data-log-panel="activity">
+              {% if run %}
+                <div class="pipeline-terminal" role="log" aria-label="Activity log for run {{ job.run_id }}">
+                  {% for event in run.activity|reverse %}
+                    {% set msg = event.message|lower %}
+                    {% set level = 'error' if (event.status in ['failed', 'killed', 'blocked_scope', 'blocked_drift'] or 'error' in msg or 'failed' in msg) else 'warn' if ('warn' in msg or event.status in ['paused', 'waiting_rate_limit']) else '' %}
+                    <div data-level="{{ level }}">
+                      <time>{{ event.at[11:19] }}</time>
+                      <span class="terminal-stage">{{ event.stage }}</span>
+                      <span>{{ event.message }}{% if event.actor %} <em>({{ event.actor }})</em>{% endif %}</span>
+                    </div>
+                  {% else %}
+                    <div><time>--:--:--</time><span class="terminal-stage">pipeline</span><span>No recorded activity events for this run. See Raw logs.</span></div>
+                  {% endfor %}
+                </div>
+              {% elif job.summary %}
+                <div class="log-summary" style="font-family:var(--mono);font-size:11px;padding:8px;background:var(--bg3);border-radius:6px">{{ job.summary }}</div>
+              {% else %}
+                <div class="muted-box">No structured activity recorded. See Raw logs.</div>
+              {% endif %}
+            </div>
+
+            <div class="log-view-panel" role="tabpanel" data-log-panel="raw" hidden>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px">
+                <select data-log-source aria-label="Log file" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:3px 6px;color:var(--text);font-size:11px">
+                  {% if job.run_id %}<option value="run">run.log (all transitions)</option>{% endif %}
+                  <option value="job">worker job log</option>
+                </select>
+                <input type="search" data-log-find placeholder="Search in log..." aria-label="Search in log" style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:3px 8px;color:var(--text);font-size:11px;width:170px">
+                <label class="tiny" style="color:var(--muted);display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-log-follow checked> Follow</label>
+                <span class="tiny" data-log-info style="color:var(--muted)"></span>
+                <span style="margin-left:auto;display:flex;gap:6px">
+                  <button type="button" class="btn btn-ghost btn-sm" data-log-reload style="font-size:11px;padding:2px 8px">Reload</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-log-copy style="font-size:11px;padding:2px 8px">Copy</button>
+                  <a class="btn btn-ghost btn-sm" data-log-download href="#" download style="font-size:11px;padding:2px 8px">Download</a>
+                </span>
+              </div>
+              {# Filled by JS and kept in its Map: the fragment patch only ever sees this empty shell. #}
+              <pre class="raw-terminal-box" data-log-raw data-bb-keep tabindex="0" aria-label="Raw log" style="margin:0;min-height:160px;max-height:360px;overflow:auto;padding:10px;background:#09090d;border:1px solid #24242e;border-radius:7px;font:11px/1.6 var(--mono);color:#c7cad1;white-space:pre-wrap;word-break:break-all"></pre>
+            </div>
+
+            {% if job.error %}
+              <div class="log-view-panel" role="tabpanel" data-log-panel="diag" hidden>
+                <div class="log-error" style="color:#ff8ba0;background:rgba(255,139,160,.1);border:1px solid rgba(255,139,160,.25);border-radius:6px;padding:10px;font-family:var(--mono);font-size:11px">
+                  <strong>Pipeline error:</strong><br>{{ job.error }}
+                </div>
+              </div>
+            {% endif %}
           </div>
-        {% elif job.summary %}
-          <div class="log-summary">{{ job.summary }}</div>
-        {% endif %}
-        {% if job.error %}<div class="log-error">{{ job.error }}</div>{% endif %}
-      </details>
-    {% endfor %}
+        </details>
+      {% endfor %}
+    </div>
+    {% if jobs_pages > 1 %}
+      <nav class="pipe-summary" style="margin-top:10px;display:flex;gap:8px;align-items:center" aria-label="Run pages">
+        {% if jobs_page > 1 %}<a class="pipe-chip" href="?logs_page={{ jobs_page - 1 }}#logs">Newer</a>{% endif %}
+        <span class="tiny" style="color:var(--muted)">Page {{ jobs_page }} of {{ jobs_pages }}</span>
+        {% if jobs_page < jobs_pages %}<a class="pipe-chip" href="?logs_page={{ jobs_page + 1 }}#logs">Older</a>{% endif %}
+      </nav>
+    {% endif %}
   {% else %}
-    <div class="muted-box">No runs yet. Start a pipeline from Home or restart automatic scripts here.</div>
+    <div class="muted-box" style="margin-top:12px">No runs yet. Start a pipeline from the Pipeline tab.</div>
   {% endif %}
 </div>

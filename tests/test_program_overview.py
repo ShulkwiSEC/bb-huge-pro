@@ -274,7 +274,8 @@ class AssetTabAndPromiseOrderTest(ProgramOverviewTest):
         html = self.client.get(f"/programs/{pid}").get_data(as_text=True)
         for panel in ("tab-findings", "tab-logs"):
             tag = html[html.index(f'id="{panel}"'):].split(">", 1)[0]
-            self.assertIn("tab-panel active", tag, panel)
+            if "tab-panel" in tag:  # #tab-logs is a plain wrapper inside #main-tab-logs (which carries the .tab-panel)
+                self.assertIn("tab-panel active", tag, panel)
         findings = html[html.index('id="tab-findings"'):html.index('id="main-tab-intel"')]
         self.assertIn("<table", findings)
         self.assertIn("Reflected XSS", findings)

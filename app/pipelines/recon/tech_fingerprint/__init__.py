@@ -10,7 +10,8 @@ import json
 import tempfile
 from pathlib import Path
 
-from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _read_snapshot, _run_command, _utcnow, load_state
+from ...checkpoint.state import UnitResult, _binary, _chunk_units, _run_command, _utcnow, load_state
+from ..liveness.handoff import web_targets
 
 TOOLS = ("whatweb",)
 # plugins that describe the request/response rather than a technology
@@ -19,11 +20,9 @@ NOISE = {"Allow", "Cookies", "Country", "HTML5", "HTTPServer", "IP", "Script", "
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    path = run_dir / OUTPUT_FILES["liveness"]
-    liveness = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if path.exists() else []
-    rows = [{"identifier": r["identifier"], "url": r["url"]} for r in sorted(
-        (r for r in liveness if isinstance(r, dict) and r.get("live", True) and r.get("url") and snapshot_guard.allows(r.get("identifier", ""))),
-        key=lambda r: r["identifier"])]
+    # one consolidated view: httpx (liveness, final same-host URL) + port_scan alt-port web services, with httpx's own tech/server carried along
+    rows = [{"identifier": t["identifier"], "url": t["url"], "source": t["source"], "httpx_tech": sorted(t["tech"]), "server": t["server"], "status_code": t["status_code"]}
+            for t in web_targets(run_dir, snapshot_guard)]
     return "inputs/tech_fingerprint.jsonl", rows, _chunk_units(rows, state["chunk_sizes"]["tech_fingerprint"], source="whatweb")
 
 
@@ -55,14 +54,33 @@ def parse_whatweb(text: str, identifier_by_url: dict[str, str]) -> list[dict]:
 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     rate = (load_state(state_path).get("policy", {}).get("tech_fingerprint") or {}).get("rate")
+    by_url = {item["url"]: item for item in items}
     identifier_by_url = {item["url"]: item["identifier"] for item in items}
     identifier_by_url.update({item["url"].rstrip("/"): item["identifier"] for item in items})
     with tempfile.TemporaryDirectory(prefix="bbh-") as temp:  # outside .parts: theHarvester writes nothing inside dot-directories
         urls, out = Path(temp) / "urls.txt", Path(temp) / "whatweb.json"
         urls.write_text("\n".join(item["url"] for item in items) + "\n", encoding="utf-8")
-        command = [_binary("whatweb"), "-a", "1", "--no-errors", "--quiet", "--color=never", "--max-threads", "1",
+        command = [_binary("whatweb"), "-a", "1", "--no-errors", "--quiet", "--color=never", "--max-threads", "1" if rate else "5",
                    "--open-timeout", "15", "--read-timeout", "30", f"--log-json={out}", "-i", str(urls)]
         if rate:
             command += ["--wait", f"{1 / rate:g}"]
         _run_command(state_path, "tech_fingerprint", unit, command, timeout=max(600, 90 * len(items)))
-        return UnitResult(parse_whatweb(out.read_text(encoding="utf-8") if out.exists() else "", identifier_by_url))
+        text = out.read_text(encoding="utf-8") if out.exists() else ""
+    parsed: dict[str, dict] = {}
+    for row in parse_whatweb(text, identifier_by_url):
+        item = by_url.get(row["url"]) or by_url.get(row["url"].rstrip("/")) or next((i for u, i in by_url.items() if u.rstrip("/") == row["url"].rstrip("/")), None)
+        if item:
+            parsed.setdefault(item["url"], {**row, "url": item["url"]})
+    warnings = []
+    if not parsed:
+        warnings.append(f"whatweb wrote no usable JSON for {len(items)} url(s) (exit 0); only httpx tech is recorded for this chunk")
+    rows = []
+    for item in items:  # whatweb row + liveness/port_scan httpx tech merged: tech.jsonl is the single tech source downstream
+        row = parsed.get(item["url"]) or {"identifier": item["identifier"], "url": item["url"], "status": item.get("status_code"), "tech": [],
+                                          "server": None, "checked_at": _utcnow()}
+        httpx_tech = item.get("httpx_tech") or []
+        row = {**row, "tech": sorted({*row["tech"], *httpx_tech}), "server": row.get("server") or item.get("server"), "httpx_tech": httpx_tech,
+               "source": item.get("source", "liveness"), "whatweb": item["url"] in parsed}
+        if row["tech"] or row["server"] or row["whatweb"]:
+            rows.append(row)
+    return UnitResult(rows, warnings=warnings)

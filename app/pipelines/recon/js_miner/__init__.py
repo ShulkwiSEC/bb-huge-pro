@@ -12,17 +12,14 @@ import os
 import re
 import shutil
 import tempfile
-import time
 from pathlib import Path
 from urllib.parse import urlparse
 
 from ...checkpoint.state import (
-    OUTPUT_FILES,
     UnitFailure,
     UnitResult,
     _binary,
     _chunk_units,
-    _http_text,
     _read_snapshot,
     _redact,
     _run_command,
@@ -31,6 +28,8 @@ from ...checkpoint.state import (
     _utcnow,
     load_state,
 )
+from .._common import fetch_js
+from ..historical.handoff import check_stop, js_candidates, pause
 
 TOOLS = ("trufflehog3",)
 
@@ -54,32 +53,18 @@ def _row_url(row: dict) -> str:
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    urls_path = run_dir / OUTPUT_FILES["historical_urls"]
-    urls = _read_snapshot(run_dir, OUTPUT_FILES["historical_urls"]) if urls_path.exists() else []
-    if not urls:
-        portal_endpoints = run_dir.parents[1] / "recon" / "portal-endpoints.generated.jsonl"
-        if portal_endpoints.exists():
-            urls = _read_snapshot(portal_endpoints.parent, portal_endpoints.name)
-    target = state["target"]
-    rows = []
-    for row in urls:
-        if not isinstance(row, dict):
-            continue
-        parsed = urlparse(_row_url(row))
-        host = parsed.hostname or ""
-        if (parsed.path.lower().endswith(".js") and snapshot_guard.allows(host)
-                and (host == target or host.endswith("." + target))):
-            rows.append(row)
-    # script files subjs found on the live pages (stage js_discovery); same scope rules as the archive URLs
-    discovered_path = run_dir / OUTPUT_FILES["js_discovery"]
-    known = {_row_url(row) for row in rows}
-    for row in _read_snapshot(run_dir, OUTPUT_FILES["js_discovery"]) if discovered_path.exists() else []:
-        if isinstance(row, dict) and row.get("url") not in known and snapshot_guard.allows(row.get("identifier", "")):
-            known.add(row["url"])
-            rows.append(row)
-    relative = "inputs/js_secret_mining.jsonl"
-    units = _chunk_units(rows, state["chunk_sizes"]["js_secret_mining"])
-    return relative, rows, units
+    # the same script list js_endpoints reads: scripts live pages load (js_discovery) first, then historical .js URLs on live hosts
+    rows = js_candidates(run_dir, snapshot_guard, int(os.environ.get("BB_JS_MINING_MAX", "1000")))
+    if not rows:
+        # last resort, and never silent: execute() puts a warning on every unit that mines these rows
+        portal = run_dir.parents[1] / "recon" / "portal-endpoints.generated.jsonl"
+        if portal.is_file():
+            for row in _read_snapshot(portal.parent, portal.name):
+                if isinstance(row, dict):
+                    parsed = urlparse(_row_url(row))
+                    if parsed.path.lower().endswith(".js") and snapshot_guard.allows(parsed.hostname or ""):
+                        rows.append({"identifier": (parsed.hostname or "").lower(), "url": _row_url(row), "source": "portal-endpoints"})
+    return "inputs/js_secret_mining.jsonl", rows, _chunk_units(rows, state["chunk_sizes"]["js_secret_mining"])
 
 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
@@ -89,24 +74,27 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     run_dir = _run_dir(state_path, state)
     trufflehog_only = state.get("selected_tool") == "trufflehog3"
     rate = (state.get("policy", {}).get("js_secret_mining") or {}).get("rate")
+    if any(item.get("source") == "portal-endpoints" for item in items):
+        warnings.append("no js_discovery/historical_urls scripts in this run: mining the workspace portal-endpoints.generated.jsonl instead (not produced by this run)")
     for index, item in enumerate(items):
         if rate and index:  # explicit program ceiling: never fetch bundles faster than it allows
-            time.sleep(1 / rate)
+            pause(state_path, 1 / rate)
+        else:
+            check_stop(state_path)
         bundle_url = _row_url(item)
-        try:
-            body = _http_text(bundle_url)
-        except UnitFailure as failure:
-            if failure.retryable:  # 429/503/network: let the executor back off and retry the unit
-                raise
-            warnings.append(f"skipped {bundle_url}: {str(failure)[:120]}")  # 404/403/...: one dead bundle must not kill the chunk
+        cached = fetch_js(run_dir, bundle_url)  # one download per run, shared with js_endpoints / js_deep
+        if not cached:
+            warnings.append(f"skipped {bundle_url}: not fetchable as JavaScript")  # 404/403/HTML/network: one dead bundle must not kill the chunk
             continue
+        body = cached.read_text(encoding="utf-8")
+        host = (urlparse(bundle_url).hostname or "").lower()
         content_hash = _sha256_bytes(body.encode())
         for match in (() if trufflehog_only else ENDPOINT_RE.finditer(body)):
             value = match.group("value")
             parsed = urlparse(value)
             path = parsed.path or value
             rows.append({
-                "kind": "endpoint_candidate", "path": path,
+                "kind": "endpoint_candidate", "identifier": host, "path": path,
                 "bundle_url": bundle_url, "bundle_sha256": content_hash,
                 "validation_status": "unverified", "ai_triage": None,
                 "found_at": _utcnow(),
@@ -115,7 +103,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
             for match in detector.finditer(body):
                 candidate = match.group(1) if match.lastindex else match.group(0)
                 rows.append({
-                    "kind": "secret_candidate", "bundle_url": bundle_url,
+                    "kind": "secret_candidate", "identifier": host, "bundle_url": bundle_url,
                     "bundle_sha256": content_hash, "pattern": pattern,
                     "excerpt_redacted": _redact(candidate),
                     "validation_status": "unverified", "ai_triage": None,
@@ -145,7 +133,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                 for finding in findings if isinstance(findings, list) else []:
                     rule = finding.get("rule") or {}
                     rows.append({
-                        "kind": "secret_candidate", "bundle_url": bundle_url,
+                        "kind": "secret_candidate", "identifier": host, "bundle_url": bundle_url,
                         "bundle_sha256": content_hash, "pattern": rule.get("id") or "trufflehog3",
                         "excerpt_redacted": _redact(str(finding.get("secret") or "")) or "[redacted by trufflehog3]",
                         "validation_status": "unverified", "ai_triage": None,

@@ -1923,8 +1923,8 @@ TOOLS = [
     },
     {
         "name": "bb_control_pipeline",
-        "description": "Run or skip the next checkpoint, stop safely, or kill a pipeline run.",
-        "inputSchema": {"type": "object", "required": ["program_id", "run_id", "action"], "properties": {"program_id": {"type": "integer"}, "run_id": {"type": "string"}, "action": {"type": "string", "enum": ["run", "skip", "stop", "kill"]}, "stage": {"type": "string"}}},
+        "description": "Run or skip the next checkpoint, pause (alias stop) safely, resume a parked run, or kill a pipeline run. Queued runs can be paused or killed too.",
+        "inputSchema": {"type": "object", "required": ["program_id", "run_id", "action"], "properties": {"program_id": {"type": "integer"}, "run_id": {"type": "string"}, "action": {"type": "string", "enum": ["run", "skip", "stop", "pause", "resume", "kill"]}, "stage": {"type": "string"}}},
     },
     {
         "name": "bb_batch_add_endpoints",

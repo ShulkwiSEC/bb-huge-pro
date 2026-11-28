@@ -158,6 +158,9 @@
        LEADS TAB: every pipeline lead of the program, strongest first
   ════════════════════════════════════════════════════════ -->
   <div id="tab-leads" class="asset-global-panel" data-count="{{ all_leads|length }}" hidden>
+    {# Inner root polls the surface fragment (version-checked by ETag) so new leads appear while a pipeline runs; it never touches #tab-leads' own `hidden`, and
+       data-bb-visible stops it when the Target tab is not shown. data-table.js re-inits sort/search/page on bb:updated. #}
+    <div id="leads-live" data-bb-fragment="program-surface" data-bb-poll="30000" data-bb-visible>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
       <div class="tiny" style="color:var(--muted);flex:1 1 360px">Things worth testing, from every pipeline, strongest first. A lead is a candidate with its evidence, not a confirmed bug: reproduce it before you report.</div>
       <a class="btn btn-ghost btn-sm" href="{{ url_for('programs.leads_json', pid=program.id) }}" target="_blank" rel="noopener" title="Leads, surface, intel and changes as JSON, for scripts and AI agents">JSON</a>
@@ -174,7 +177,7 @@
         </div>
         <div class="table-wrap">
           <table class="recon-table">
-            <thead><tr>{% for c in ['Severity', 'Lead', 'Host', 'Evidence', 'Type', 'Found'] %}<th data-sort="{{ loop.index0 }}" tabindex="0" role="button">{{ c }}</th>{% endfor %}</tr></thead>
+            <thead><tr>{% for c in ['Severity', 'Lead', 'Host', 'Evidence', 'Type', 'Found', 'Source'] %}<th data-sort="{{ loop.index0 }}" tabindex="0" role="button">{{ c }}</th>{% endfor %}</tr></thead>
             <tbody>
               {% for l in all_leads[:500] %}
               <tr>
@@ -184,6 +187,7 @@
                 <td class="truncate-value mono-tiny" title="{{ l.evidence }} {{ l.url }}">{% if l.url and l.url.startswith(('http://', 'https://')) %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.evidence or l.url }}</a>{% else %}{{ l.evidence or l.url }}{% endif %}</td>
                 <td class="mono-tiny">{{ l.kind.replace('_', ' ') }}</td>
                 <td class="mono-tiny">{{ (l.at or '')[:16]|replace('T', ' ') }}</td>
+                <td class="mono-tiny">{% if l.run_id %}<a href="#logs" data-open-run="{{ l.run_id }}" title="Open the log of run {{ l.run_id }}">{{ l.stage or 'run' }} · {{ l.run_id[-8:] }}</a>{% endif %}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -199,6 +203,7 @@
     {% else %}
       <div class="muted-box">No leads yet. Run the pipeline: takeover, exposed files, API docs, JavaScript analysis and parameter probes all land here.</div>
     {% endif %}
+    </div>
   </div>
 
   <!-- ═══════════════════════════════════════════════════════

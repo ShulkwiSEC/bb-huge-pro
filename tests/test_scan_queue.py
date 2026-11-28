@@ -313,23 +313,27 @@ class PipelinePanelTest(QueueFixture):
             job = db.session.get(PipelineJob, job_id)
             return _pipeline_context(job.program, [job])
 
+    @staticmethod
+    def _tools(ctx):
+        return [row for phase in ctx["structured_phases"] for row in phase["tools"]]
+
     def test_a_queued_full_flow_run_shows_on_every_tool_row(self):
         ctx = self._rows(worker_up=True)
-        self.assertTrue(ctx["tool_rows"])
-        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"queued"})
-        self.assertTrue(all(row["runs"] for row in ctx["tool_rows"]))
-        self.assertFalse(ctx["pipeline_worker_down"])
+        tools = self._tools(ctx)
+        self.assertTrue(tools)
+        self.assertEqual({row["status"] for row in tools}, {"queued"})
+        self.assertTrue(all(row["runs"] for row in tools))
+        self.assertFalse(ctx["pipe"]["worker_down"])
 
-    def test_a_run_with_no_worker_is_parked_not_running(self):
+    def test_a_run_with_no_worker_still_shows_queued(self):
         ctx = self._rows(worker_up=False)
-        self.assertEqual({row["status"] for row in ctx["tool_rows"]}, {"paused"})
-        self.assertTrue(ctx["pipeline_worker_down"])
-        self.assertTrue(all("restart" in (row["note"] or "") for row in ctx["tool_rows"]))
+        self.assertEqual({row["status"] for row in self._tools(ctx)}, {"queued"})
+        self.assertTrue(ctx["pipe"]["worker_down"])
 
     def test_a_live_lease_marks_only_the_stage_in_progress_as_running(self):
         ctx = self._rows(worker_up=False, lease={"host": socket.gethostname(), "pid": os.getpid()}, stage="discovery")
         by_stage = {}
-        for row in ctx["tool_rows"]:
+        for row in self._tools(ctx):
             by_stage.setdefault(row["stage"], set()).add(row["status"])
         self.assertEqual(by_stage["discovery"], {"running"})
         self.assertEqual({st for stage, sts in by_stage.items() if stage != "discovery" for st in sts}, {"queued"})

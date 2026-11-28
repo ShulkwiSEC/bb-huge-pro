@@ -15,13 +15,16 @@ a third party: keys stay unverified candidates.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
 
 from ...checkpoint.state import UnitFailure, UnitResult, _binary, _chunk_units, _run_command, _run_dir, _utcnow
-from .._common import fetch_js, jsonl, rate_of, rows_of
+from .._common import fetch_js, jsonl, rate_of
+from ..param_mining.handoff import archive_url, balanced, keep_live, live_bases, own_rows, stop
 
 TOOLS = ("jsluice", "retire", "sourcemapper", "gitleaks", "dnsx")
 SOURCES = ("secrets", "libs", "sourcemap", "external")
@@ -31,15 +34,19 @@ MAX_EXTERNAL_HOSTS = 100
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    js_urls = {r["url"] for r in rows_of(run_dir, "js_discovery") if r.get("url")}
-    js_urls |= {f"{r.get('protocol', 'https')}://{r['identifier']}{r['path']}" for r in rows_of(run_dir, "historical_urls")
-                if r.get("identifier") and (r.get("path") or "").lower().split("?")[0].endswith(".js")}
-    js = [{"kind": "js", "identifier": urlparse(u).hostname.lower(), "url": u} for u in sorted(js_urls)
-          if urlparse(u).hostname and snapshot_guard.allows(urlparse(u).hostname)][:MAX_JS_FILES]
-    maps = [{"kind": "map", "identifier": r["identifier"], "url": r["value"], "bundle_url": r.get("bundle_url")}
-            for r in rows_of(run_dir, "js_endpoints") if r.get("kind") == "sourcemap"][:MAX_MAPS]
+    live = live_bases(run_dir)  # only bundles on hosts liveness still sees; archive URLs ride the live scheme/port
+    # bundles somebody already parsed (subjs, jsluice, JS mining) come before archive guesses
+    seen = {r["url"] for r in own_rows(run_dir, "js_discovery") if r.get("url")}
+    seen |= {r["bundle_url"] for stage in ("js_endpoints", "js_secret_mining") for r in own_rows(run_dir, stage) if r.get("bundle_url")}
+    old = {u for r in own_rows(run_dir, "historical_urls") if (r.get("path") or "").lower().split("?")[0].endswith(".js") and (u := archive_url(r, live))}
+    ordered = [u for u in [*sorted(seen), *sorted(old - seen)] if urlparse(u).hostname and keep_live(u, live) and snapshot_guard.allows(urlparse(u).hostname)]
+    js = [{"kind": "js", "identifier": urlparse(u).hostname.lower(), "url": u} for u in balanced(ordered, lambda u: urlparse(u).hostname.lower(), MAX_JS_FILES)]
+    found = {r["value"]: r for r in own_rows(run_dir, "js_endpoints") if r.get("kind") == "sourcemap" and r.get("value")}
+    maps = [{"kind": "map", "identifier": r["identifier"], "url": u, "bundle_url": r.get("bundle_url")} for u, r in sorted(found.items())
+            if snapshot_guard.allows(urlparse(u).hostname or "") and keep_live(u, live)]
+    maps = balanced(maps, lambda m: m["identifier"], MAX_MAPS)
     pages: dict[str, str] = {}  # external script host -> an in-scope page that loads it
-    for r in rows_of(run_dir, "js_discovery"):
+    for r in own_rows(run_dir, "js_discovery"):
         host = (urlparse(r.get("url") or "").hostname or "").lower()
         if host and not snapshot_guard.allows(host) and r.get("identifier") is not None and r.get("found_on"):
             pages.setdefault(host, r["found_on"])
@@ -104,7 +111,12 @@ def dangling_hosts(lines: list[str], items: list[dict]) -> list[dict]:
 
 def _local(unit: dict, items: list, state_path: Path, rate: float) -> list[tuple[dict, Path]]:
     run_dir = _run_dir(state_path)
-    return [(item, path) for item in items if (path := fetch_js(run_dir, item["url"], rate))]
+    out = []
+    for item in items:
+        stop(state_path)  # fetch_js is a raw urllib download (sleep + 10s timeout) with no pid to kill
+        if path := fetch_js(run_dir, item["url"], rate):
+            out.append((item, path))
+    return out
 
 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
@@ -125,6 +137,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                 try:  # retire exits non-zero when it finds vulnerabilities unless --exitwith 0
                     _run_command(state_path, "js_deep", unit, [_binary("retire"), "--jspath", str(path), "--outputformat", "json", "--outputpath", str(out), "--exitwith", "0"], timeout=180)
                 except UnitFailure as failure:
+                    stop(state_path)  # a kill surfaces as a plain failure until the executor notices: never carry on after it
                     if failure.retryable or not out.exists():
                         raise
                 try:
@@ -133,7 +146,11 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
                     pass
         return UnitResult(rows)
     for item in items:  # sourcemap
-        target = run_dir / "js_sources" / (urlparse(item["url"]).hostname or "map") / Path(urlparse(item["url"]).path).name
+        stop(state_path)
+        # one directory per map URL: same-named maps on a host must not mix, and a retried attempt must not count its leftovers
+        name = Path(urlparse(item["url"]).path).name or "map"
+        target = run_dir / "js_sources" / (urlparse(item["url"]).hostname or "map") / f"{hashlib.sha1(item['url'].encode()).hexdigest()[:10]}-{name}"
+        shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True, exist_ok=True)
         _run_command(state_path, "js_deep", unit, [_binary("sourcemapper"), "-url", item["url"], "-output", str(target)], timeout=300)
         files = sorted(str(p.relative_to(target)) for p in target.rglob("*") if p.is_file())
@@ -141,11 +158,12 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
             continue
         rows.append({"identifier": item["identifier"], "kind": "sourcemap_sources", "bundle_url": item["bundle_url"], "value": item["url"], "count": len(files),
                      "files": [f for f in files if "node_modules" not in f][:40], "flags": ["sourcemap-sources-recovered"], "checked_at": _utcnow()})
-        report = target.with_suffix(".gitleaks.json")
+        report = target.parent / f"{target.name}.gitleaks.json"
         if _binary("gitleaks"):
             try:
                 _run_command(state_path, "js_deep", unit, [_binary("gitleaks"), "dir", "--no-banner", "--redact", "-f", "json", "-r", str(report), str(target)], timeout=300)
             except UnitFailure as failure:  # exit 1 = leaks found, which is the interesting case
+                stop(state_path)
                 if failure.retryable:
                     raise
             if report.exists():

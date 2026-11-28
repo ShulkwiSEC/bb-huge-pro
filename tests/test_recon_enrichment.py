@@ -26,9 +26,9 @@ NO_CHANGES = {key: [] for key in ("new_live", "went_down", "new_ports", "new_fla
 
 class LivenessEnrichmentTest(unittest.TestCase):
     def test_default_pipeline_follows_the_recon_flow_and_places_active_stages_after_the_passive_ones(self):
-        self.assertEqual(list(DEFAULT_STAGES[:5]), ["discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match"])
+        self.assertEqual(list(DEFAULT_STAGES[:5]), ["discovery", "liveness", "port_scan", "tech_fingerprint", "asset_intel"])
         self.assertLess(DEFAULT_STAGES.index("tech_fingerprint"), DEFAULT_STAGES.index("cve_match"))  # versions first, then CVEs
-        self.assertEqual(DEFAULT_STAGES[-2:], ("fuzz_bypass", "change_monitor"))  # 403/401 bypass probing, then the diff against the previous run
+        self.assertEqual(DEFAULT_STAGES[-3:], ("fuzz_bypass", "cloud_assets", "change_monitor"))  # 403/401 bypass probing, cloud sweep, then the diff against the previous run
 
     def test_flags_are_deterministic_hints(self):
         self.assertEqual(flags_for({"identifier": "staging.example.test", "status_code": 403, "resolved": True}),
@@ -271,19 +271,28 @@ class WebSurfaceTest(SchedulerTest):
         program = self._program("RunAll", "*.example.test")
         self._login()
         base = f"/programs/{program['id']}"
-        self.assertRegex(self.client.get(base).get_data(as_text=True), r"</svg>Run all\s*</button>")
-        job_ids = []
-        with patch("app.routes.programs._ui_start_pipeline_thread", side_effect=lambda job, state_path: job_ids.append(job.id)) as launch:
-            self.assertEqual(self.client.post(f"{base}/pipelines/start").status_code, 302)
-            self.assertEqual(launch.call_count, 1)
-            job_id = job_ids[0]
+        page = self.client.get(base).get_data(as_text=True)
+        self.assertIn("<span>Run all</span>", page)  # the global button
+        self.assertIn(f"{base}/pipelines/all/run", page)
+        self.assertIn(f"{base}/pipelines/plan/full/run", page)  # and one button per plan
+        with patch("app.pipelines.queue.ensure_worker") as wake:
+            self.assertEqual(self.client.post(f"{base}/pipelines/plan/full/run").status_code, 302)
+            self.assertEqual(wake.call_count, 1)  # queued for the worker, never run in the web process
             with self.app.app_context():
-                path = ensure_program_workspace(db.session.get(Program, program["id"])) / "pipelines" / ".state" / f"{db.session.get(PipelineJob, job_id).run_id}.json"
+                job = PipelineJob.query.filter_by(program_id=program["id"]).one()
+                self.assertEqual(job.status, "queued")
+                path = ensure_program_workspace(db.session.get(Program, program["id"])) / "pipelines" / ".state" / f"{job.run_id}.json"
             self.assertEqual(load_state(path)["stage_order"], list(DEFAULT_STAGES))  # whole chain, nothing hand-picked
             mutate_state(path, lambda s: s.update(status="paused", pause_requested=True))
-            self.client.post(f"{base}/pipelines/start")
+            with self.app.app_context():
+                db.session.get(PipelineJob, job.id).status = "paused"
+                db.session.commit()
+            self.client.post(f"{base}/pipelines/all/run")  # Run all on a paused run continues it
             resumed = load_state(path)
             self.assertEqual((resumed["status"], resumed["pause_requested"]), ("pending", False))  # continued, not silently re-paused
+            with self.app.app_context():
+                self.assertEqual(PipelineJob.query.filter_by(program_id=program["id"]).count(), 1)
+                self.assertEqual(db.session.get(PipelineJob, job.id).status, "queued")
 
     def test_every_asset_kind_is_listed_as_a_host_card(self):
         from app.models import Asset

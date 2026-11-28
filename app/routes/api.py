@@ -1911,6 +1911,7 @@ def recon_dossier(pid):
 @api_key_required
 def start_pipeline(pid):
     from ..pipelines.background import prepare_pipeline_jobs
+    from ..pipelines.control import control_job
 
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
@@ -1920,70 +1921,69 @@ def start_pipeline(pid):
         prepared = prepare_pipeline_jobs(program, "api", payload.get("workflow"))
     except (ValueError, RuntimeError) as exc:
         return jsonify({"error": str(exc)}), 400
-    for job, state_path, _, _ in prepared:
-        _start_pipeline_thread(job, state_path)
+    for job, _, _, _ in prepared:
+        control_job(job, "run", actor="api")  # queues new runs and continues parked ones
     runs = [{"created": created, "run_id": state["run_id"], "state_seq": state["state_seq"], "state": state} for _, _, state, created in prepared]
     response = {"runs": runs, **runs[0]}
     return jsonify(response), 202 if any(run["created"] for run in runs) else 200
+
+
+def _control_response(pid, run_id, action, stage=None):
+    """One control path for REST and MCP: the state file and the job row change together (pipelines.control)."""
+    from ..pipelines import load_state
+    from ..pipelines.control import control_job
+
+    program = Program.query.get_or_404(pid)
+    job = _pipeline_job(pid, run_id)
+    state_path = _pipeline_state_path(program, run_id)
+    if not state_path.is_file() and action not in {"kill", "pause", "stop"}:
+        return jsonify({"error": "pipeline state file is missing"}), 409
+    try:
+        result = control_job(job, action, stage=stage, actor="api")
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    if result["errors"] or (not result["changed"] and result["skipped"]):
+        return jsonify({"error": "; ".join(result["errors"] + result["skipped"]), **result}), 409
+    state = load_state(state_path) if state_path.is_file() else {}
+    return jsonify({"run_id": run_id, "state_seq": state.get("state_seq"), "state": state, **result}), 202
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/resume")
 @api_bp.post("/programs/<int:pid>/pipelines/<run_id>/resume")
 @api_key_required
 def resume_pipeline(pid, run_id):
-    from ..pipelines.checkpoint.state import control_run
-    program = Program.query.get_or_404(pid)
-    job = _pipeline_job(pid, run_id)
-    state_path = _pipeline_state_path(program, run_id)
-    if not state_path.is_file():
-        return jsonify({"error": "pipeline state file is missing"}), 409
-    try:
-        state = control_run(state_path, "resume")
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 409
-    _start_pipeline_thread(job, state_path)
-    return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
+    return _control_response(pid, run_id, "resume")
 
 
 @api_bp.post("/programs/<int:pid>/recon/pipeline/<run_id>/pause")
 @api_bp.post("/programs/<int:pid>/pipelines/<run_id>/stop")
 @api_key_required
 def stop_pipeline(pid, run_id):
-    from ..pipelines.checkpoint.state import control_run
-    program = Program.query.get_or_404(pid)
-    _pipeline_job(pid, run_id)
-    state_path = _pipeline_state_path(program, run_id)
-    if not state_path.is_file():
-        return jsonify({"error": "pipeline state file is missing"}), 409
-    try:
-        state = control_run(state_path, "stop")
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 409
-    return jsonify({"run_id": run_id, "state_seq": state["state_seq"], "state": state}), 202
+    return _control_response(pid, run_id, "pause")
 
 
 @api_bp.post("/programs/<int:pid>/pipelines/<run_id>/<action>")
 @api_key_required
 def control_pipeline(pid, run_id, action):
-    from ..pipelines.checkpoint.state import control_run
     payload = request.get_json(silent=True) or {}
     if not isinstance(payload, dict):
         return jsonify({"error": "request body must be an object"}), 400
+    if action not in {"run", "skip", "stop", "pause", "kill", "resume"}:
+        return jsonify({"error": "invalid pipeline action"}), 400
+    return _control_response(pid, run_id, action, payload.get("stage"))
+
+
+@api_bp.post("/programs/<int:pid>/pipelines/control_all/<action>")
+@api_key_required
+def control_all_pipelines(pid, action):
+    """run-all / pause-all / kill-all / resume-all for a program (queued runs included)."""
+    from ..pipelines.control import control_program
+
     program = Program.query.get_or_404(pid)
-    job = _pipeline_job(pid, run_id)
-    state_path = _pipeline_state_path(program, run_id)
-    if not state_path.is_file():
-        return jsonify({"error": "pipeline state file is missing"}), 404
     try:
-        state = control_run(state_path, action, payload.get("stage"))
+        return jsonify(control_program(program, action, actor="api")), 202
     except ValueError as exc:
-        return jsonify({"error": str(exc)}), 409
-    job.status = state["status"]
-    job.state_seq = state["state_seq"]
-    db.session.commit()
-    if action in {"run", "skip"}:
-        _start_pipeline_thread(job, state_path)
-    return jsonify(state), 202
+        return jsonify({"error": str(exc)}), 400
 
 
 @api_bp.get("/programs/<int:pid>/recon/pipeline/<run_id>")

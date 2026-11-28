@@ -20,6 +20,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -34,23 +35,23 @@ import yaml
 from app.workspaces import _atomic_write
 
 SCHEMA_VERSION = 2
+# True dependency order: a stage only ever reads stages above it. Keep STAGE_REQUIRES / STAGE_SOFT below in step.
 STAGES = (
     "discovery",          # subfinder, assetfinder, amass
     "liveness",           # dnsx (DNS) + httpx (HTTP probe, screenshots)
     "port_scan",          # naabu                      (policy-gated)
     "tech_fingerprint",   # whatweb (+ httpx tech from liveness)
-    "cve_match",          # NVD, version-exact
-    "takeover_scan",      # subzy on CNAME-to-third-party hosts (policy-gated)
     "asset_intel",        # wafw00f, tlsx SANs, asnmap, favicon clusters, shodan (passive/low volume)
-    "cloud_assets",       # s3scanner + cloud_enum on the program keyword (contacts cloud providers only)
+    "takeover_scan",      # subzy on CNAME-to-third-party hosts (policy-gated)
+    "cve_match",          # NVD, version-exact
     "historical_urls",    # katana, gospider, hakrawler (crawl) + gau, waybackurls, cdx, theHarvester (archives)
+    "js_discovery",       # subjs
     "dir_bruteforce",     # dirb + common.txt          (policy-gated)
     "content_fuzz",       # ffuf dirs + vhosts, auto-calibrated (policy-gated)
-    "source_leaks",       # /.git /.env probes, git-dumper + gitleaks (policy-gated)
     "api_discovery",      # OpenAPI/Swagger, GraphQL (+graphw00f), actuator (policy-gated)
-    "js_discovery",       # subjs
-    "js_secret_mining",   # JS fetch + patterns + trufflehog3
+    "source_leaks",       # /.git /.env probes, git-dumper + gitleaks (policy-gated)
     "js_endpoints",       # jsluice routes/params + exposed source maps
+    "js_secret_mining",   # JS fetch + patterns + trufflehog3
     "js_deep",            # jsluice secrets, retire.js, sourcemapper+gitleaks, dangling external script hosts
     "static_files",       # backups/dumps/archives/logs/keys served as static files, content-proven (policy-gated)
     "param_mining",       # ParamSpider; Arjun only when the policy allows
@@ -58,12 +59,87 @@ STAGES = (
     "cve_verify",         # nuclei, exact CVE templates (policy-gated)
     "misconfig_scan",     # nuclei                     (policy-gated)
     "fuzz_bypass",        # fuzzhttpbypass, 403/401 access-control bypass (policy-gated)
+    "cloud_assets",       # s3scanner + cloud_enum on the program keyword (contacts cloud providers only)
     "change_monitor",     # diff against the previous finished run of this target (zero network)
 )
+# Hard requirement: the stage is meaningless without the upstream output (executor seeds it from the latest finished run of the
+# same target, else blocks the stage as `blocked_upstream`). Soft: read when present, the stage still runs without it.
+STAGE_REQUIRES = {
+    "discovery": (), "liveness": ("discovery",), "port_scan": ("liveness",), "tech_fingerprint": ("liveness",),
+    "asset_intel": ("liveness",), "takeover_scan": ("liveness",), "cve_match": ("liveness",), "historical_urls": (),
+    "js_discovery": ("liveness",), "dir_bruteforce": ("liveness",), "content_fuzz": ("liveness",), "api_discovery": ("liveness",),
+    "source_leaks": ("liveness",), "js_endpoints": ("js_discovery",), "js_secret_mining": (), "js_deep": ("js_discovery",),
+    "static_files": (), "param_mining": ("liveness",), "vuln_probes": (), "cve_verify": ("cve_match",),
+    "misconfig_scan": ("liveness",), "fuzz_bypass": ("liveness",), "cloud_assets": (), "change_monitor": (),
+}
+STAGE_SOFT = {
+    "liveness": (), "port_scan": (), "tech_fingerprint": ("port_scan",), "asset_intel": ("tech_fingerprint",), "takeover_scan": (),
+    "cve_match": ("tech_fingerprint", "port_scan"), "historical_urls": ("liveness", "discovery"), "js_discovery": ("historical_urls",),
+    "dir_bruteforce": (), "content_fuzz": (), "api_discovery": (), "source_leaks": (), "js_endpoints": ("historical_urls",),
+    "js_secret_mining": ("historical_urls", "js_discovery"), "js_deep": ("js_endpoints", "historical_urls"),
+    "static_files": ("historical_urls", "dir_bruteforce", "content_fuzz", "js_discovery"), "param_mining": ("historical_urls",),
+    "vuln_probes": ("param_mining", "historical_urls"), "cve_verify": ("tech_fingerprint",), "misconfig_scan": ("tech_fingerprint",),
+    "fuzz_bypass": ("dir_bruteforce", "content_fuzz"), "cloud_assets": (), "change_monitor": tuple(STAGES[:-1]), "discovery": (),
+}
+# A stage whose upstream finished (or was skipped on purpose) in this run.
+OK_STAGE_STATES = {"completed", "completed_with_errors", "skipped"}
+
+
+def _check_dag() -> None:
+    index = {name: i for i, name in enumerate(STAGES)}
+    assert set(STAGE_REQUIRES) == set(STAGES) == set(STAGE_SOFT), "STAGE_REQUIRES/STAGE_SOFT must cover exactly STAGES"
+    for name in STAGES:
+        for upstream in (*STAGE_REQUIRES[name], *STAGE_SOFT[name]):
+            assert index[upstream] < index[name], f"{name} reads {upstream}, which runs later"
+
+
+_check_dag()
+
+
+def missing_requirements(names: Iterable[str]) -> dict[str, list[str]]:
+    """{stage: [hard-required stages not in `names`]} for a candidate workflow; empty when the workflow is dependency-complete."""
+    chosen = set(names)
+    return {name: [req for req in STAGE_REQUIRES.get(name, ()) if req not in chosen] for name in names if any(req not in chosen for req in STAGE_REQUIRES.get(name, ()))}
+
+
 # Every registered stage runs by default; the policy-gated ones skip themselves when the program forbids scanning.
 DEFAULT_STAGES = tuple(STAGES)
 # The five stages every run had before 2026-11-17; legacy runs keep exactly these.
 LEGACY_STAGES = ("discovery", "liveness", "historical_urls", "js_secret_mining", "misconfig_scan")
+
+PIPELINE_PLANS = {
+    "full": {
+        "id": "full",
+        "name": "Full Scan",
+        "label": "Full Scan",
+        "description": "Comprehensive 6-phase scan: subdomain discovery, DNS/HTTP probing, fingerprinting, deep crawling, JS/param mining, and vulnerability probes.",
+        "stages": list(DEFAULT_STAGES),
+    },
+    "lightweight": {
+        "id": "lightweight",
+        "name": "Lightweight Scan",
+        "label": "Lightweight",
+        "description": "Fast & non-intrusive: passive subdomain discovery, DNS resolution, HTTP probing, WhatWeb tech fingerprinting, passive WAF/TLS intel, and CVE version matching.",
+        "stages": [name for name in STAGES if name in {"discovery", "liveness", "tech_fingerprint", "asset_intel", "cve_match", "change_monitor"}],
+    },
+}
+assert not any(missing_requirements(plan["stages"]) for plan in PIPELINE_PLANS.values()), "a plan omits a hard-required stage"
+
+# Phases are contiguous slices of STAGES, each starting at `first`: every stage is in exactly one phase and phase order == run order.
+_PHASE_DEFS = (
+    ("discovery", "Phase 1: Subdomain Discovery", "Discovery", "Passive and active subdomain enumeration and host asset discovery.", "discovery"),
+    ("liveness", "Phase 2: Liveness & HTTP Probing", "Liveness", "DNS resolution, HTTP probing, web status codes, page titles, and visual screenshots.", "liveness"),
+    ("fingerprint", "Phase 3: Service & Tech Fingerprinting", "Fingerprinting", "Port scanning, web server/framework fingerprinting, WAF/TLS/ASN intel, subdomain takeover, and CVE version matching.", "port_scan"),
+    ("crawling", "Phase 4: Content & URL Discovery", "Crawling", "Deep web crawling, historical archive extraction, JS discovery, directory bruteforcing, content fuzzing, API discovery, and source leaks.", "historical_urls"),
+    ("mining", "Phase 5: Deep Analysis & Mining", "Mining", "JavaScript endpoint extraction, secret mining, sourcemap auditing, static files, and parameter mining.", "js_endpoints"),
+    ("vulnerabilities", "Phase 6: Vulnerability & Misconfig Probing", "Vulnerability Probing", "Parameter vulnerability probes, CVE verification, Nuclei scans, 403 bypass, cloud assets, and diff monitoring.", "vuln_probes"),
+)
+_PHASE_STARTS = [STAGES.index(item[4]) for item in _PHASE_DEFS]
+assert _PHASE_STARTS[0] == 0 and _PHASE_STARTS == sorted(set(_PHASE_STARTS))
+PIPELINE_PHASES = [
+    {"id": pid, "name": name, "short_name": short, "description": text, "stages": list(STAGES[start:end])}
+    for (pid, name, short, text, _), start, end in zip(_PHASE_DEFS, _PHASE_STARTS, [*_PHASE_STARTS[1:], len(STAGES)])
+]
 OUTPUT_FILES = {
     "discovery": "discovery.jsonl",
     "liveness": "liveness.jsonl",
@@ -92,6 +168,8 @@ OUTPUT_FILES = {
 }
 TERMINAL_STAGE_STATES = {"completed", "completed_with_errors", "failed", "skipped"}
 ACTIVE_RUN_STATES = {"pending", "running", "paused", "waiting_input", "waiting_rate_limit", "blocked_scope", "blocked_drift"}
+# PipelineJob.status adds `queued` (waiting for the worker): kill/pause must reach those too, or the worker starts them anyway.
+ACTIVE_JOB_STATES = ACTIVE_RUN_STATES | {"queued"}
 DEFAULT_CHUNKS = {"liveness": 500, "port_scan": 100, "cve_match": 20, "cve_verify": 5, "tech_fingerprint": 50, "dir_bruteforce": 1, "js_discovery": 50, "param_mining": 1, "historical_urls": 500, "js_secret_mining": 100, "misconfig_scan": 20, "fuzz_bypass": 1,
                   "takeover_scan": 50, "asset_intel": 25, "cloud_assets": 1, "content_fuzz": 1, "source_leaks": 5, "api_discovery": 5, "js_endpoints": 25,
                   "vuln_probes": 10, "change_monitor": 1, "js_deep": 10, "static_files": 20}
@@ -112,6 +190,18 @@ class ExecutorBusy(PipelineError):
 
 class SimulatedInterruption(BaseException):
     """Test-only crash signal that deliberately bypasses normal error handling."""
+
+
+class OperatorStop(BaseException):
+    """The operator asked this run to pause (`kind="pause"`) or die (`kind="kill"`).
+
+    A BaseException on purpose: stage code's `except UnitFailure` / `except Exception` must never swallow it. The executor
+    maps it to killed/paused and puts the interrupted unit back to pending without consuming an attempt.
+    """
+
+    def __init__(self, kind: str = "kill", message: str = ""):
+        super().__init__(message or f"operator {kind}")
+        self.kind = kind
 
 
 class UnitFailure(RuntimeError):
@@ -348,23 +438,348 @@ def load_state(state_path: str | Path) -> dict:
     return state
 
 
-def mutate_state(state_path: str | Path, mutation: Callable[[dict], None]) -> dict:
+# --------------------------------------------------------------------------------------------------------------------
+# Raw audit logging: <run_dir>/logs/run.log (every state transition + HTTP request) and logs/<stage>.log (every command,
+# its raw stdout/stderr, exit code, duration, termination reason). Size-capped with rotation; secrets are redacted.
+# --------------------------------------------------------------------------------------------------------------------
+LOG_STAGE_CAP = 5 * 1024 * 1024
+LOG_RUN_CAP = 20 * 1024 * 1024
+LOG_COMMAND_CAP = 4 * 1024 * 1024  # raw output kept in a stage log per single command; the rest is counted, not stored
+_LOG_LOCK = threading.Lock()
+_SECRETS = (
+    (re.compile(r"(?i)(authorization[\"']?\s*[:=]\s*[\"']?(?:bearer|basic|token)?\s*)[^\s\"',;]+"), r"\1[redacted]"),
+    (re.compile(r"(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 [redacted]"),
+    (re.compile(r"(?i)((?:api[_-]?key|apikey|x-api-key|access[_-]?token|auth[_-]?token|token|secret|passw(?:or)?d|client[_-]?secret)[\"']?\s*[=:]\s*[\"']?)[^\s\"'&,;]+"), r"\1[redacted]"),
+    (re.compile(r"(?i)(\s--?(?:api-?key|key|token|secret|password|pass|auth)\s+)[^\s]+"), r"\1[redacted]"),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bxox[abprs]-[A-Za-z0-9-]{10,}\b"), "[redacted]"),
+)
+
+
+_SECRET_FLAG = re.compile(r"(?i)^--?(?:api-?key|key|token|secret|password|pass|auth|authorization|header|h)$")
+
+
+def redact_argv(args: list) -> list:
+    """argv for the audit log: secret-looking values (the token after --api-key, `Authorization: ...`, key=value) are masked."""
+    out, hide = [], False
+    for arg in map(str, args):
+        out.append("[redacted]" if hide and not arg.startswith("-") and re.search(r"(?i)token|key|secret|pass|auth|bearer|[A-Za-z0-9]{24,}", arg) else redact_text(arg))
+        hide = bool(_SECRET_FLAG.match(arg))
+    return out
+
+
+def redact_text(text: str) -> str:
+    for pattern, replacement in _SECRETS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def run_log_path(state_path: str | Path, stage: str | None = None) -> Path:
+    """logs/run.log (stage None/'run') or logs/<stage>.log of a run."""
+    name = stage or "run"
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", name):
+        raise ValueError("invalid log name")
+    return _run_dir(Path(state_path)) / "logs" / f"{name}.log"
+
+
+def _rotate(path: Path, keep: int) -> None:
+    for index in range(keep, 0, -1):
+        source = path if index == 1 else path.with_name(f"{path.name}.{index - 1}")
+        if source.exists():
+            os.replace(source, path.with_name(f"{path.name}.{index}"))
+
+
+class _Log:
+    """Append-only text log with size-based rotation. Never raises: auditing must not be able to fail a scan."""
+
+    def __init__(self, path: Path, cap: int, keep: int = 2):
+        self.path, self.cap, self.keep, self.handle, self.size = path, cap, keep, None, 0
+
+    def write(self, text: str) -> None:
+        with _LOG_LOCK:
+            try:
+                if self.handle is None:
+                    self.path.parent.mkdir(parents=True, exist_ok=True)
+                    self.handle = self.path.open("a", encoding="utf-8", errors="replace")
+                    self.size = self.path.stat().st_size
+                if self.size and self.size + len(text) > self.cap:
+                    self.handle.close()
+                    _rotate(self.path, self.keep)
+                    self.handle, self.size = self.path.open("a", encoding="utf-8", errors="replace"), 0
+                self.handle.write(text)
+                self.handle.flush()
+                self.size += len(text)
+            except OSError:
+                self.handle = None
+
+    def close(self) -> None:
+        with _LOG_LOCK:
+            if self.handle:
+                with contextlib.suppress(OSError):
+                    self.handle.close()
+                self.handle = None
+
+
+def append_log(path: Path, text: str, *, cap: int = LOG_RUN_CAP, keep: int = 3) -> None:
+    log = _Log(path, cap, keep)
+    log.write(text)
+    log.close()
+
+
+def tail_log(path: str | Path, offset: int | None = None, limit: int = 65536) -> tuple[str, int, int]:
+    """(chunk, next_offset, size). offset None/negative = the last `limit` bytes; an offset past the end means the file
+    rotated, so reading restarts at 0. Poll with next_offset to follow a live log."""
+    path = Path(path)
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return "", 0, 0
+    limit = max(1, min(int(limit), 1024 * 1024))
+    if offset is None or offset < 0:
+        offset = max(0, size - limit)
+    elif offset > size:
+        offset = 0
+    with path.open("rb") as handle:
+        handle.seek(offset)
+        data = handle.read(limit)
+    return data.decode("utf-8", "replace"), offset + len(data), size
+
+
+_PENDING = threading.local()
+
+
+def log_event(state: dict, stage: str, status: str, message: str, actor: str | None = None) -> None:
+    """Append to the capped live activity feed of the state AND queue the line for the uncapped run.log."""
+    at = _utcnow()
+    state.setdefault("activity", []).append({"at": at, "stage": stage, "status": status, "message": message, **({"actor": actor} if actor else {})})
+    state["activity"] = state["activity"][-100:]
+    if not hasattr(_PENDING, "lines"):
+        _PENDING.lines = []
+    _PENDING.lines.append(f"{at} {stage} {status}{f' by {actor}' if actor else ''}: {redact_text(message)}\n")
+
+
+def _flush_events(state_path: Path) -> None:
+    lines, _PENDING.lines = getattr(_PENDING, "lines", []), []
+    if lines:
+        append_log(run_log_path(state_path), "".join(lines))
+
+
+# Which run this process is executing, so HTTP helpers that only get a URL can log and honour kill/pause.
+_RUN_CTX: dict = {"state_path": None}
+_TERMINATED = threading.Event()  # set by the SIGTERM handler of a run_job child: the control plane wants this process gone
+
+
+def set_run_context(state_path: str | Path | None) -> None:
+    _RUN_CTX["state_path"] = Path(state_path) if state_path else None
+
+
+def install_term_handler() -> None:
+    """run_job only: turn SIGTERM into a cooperative stop so `finally` blocks still reap every tool child."""
+    signal.signal(signal.SIGTERM, lambda *_: _TERMINATED.set())
+
+
+_STOP_CACHE: dict = {}
+
+
+def _stop_kind(path: Path) -> str | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    key = (stat.st_mtime_ns, stat.st_ino, stat.st_size)  # state writes are atomic renames: any change moves one of these
+    hit = _STOP_CACHE.get(path)
+    if hit and hit[0] == key:
+        return hit[1]
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    kind = "kill" if state.get("kill_requested") or state.get("status") == "killed" else "pause" if state.get("pause_requested") else None
+    _STOP_CACHE[path] = (key, kind)
+    return kind
+
+
+def check_stop(state_path: str | Path | None = None) -> None:
+    """Raise OperatorStop when the run was killed/paused (or this process got SIGTERM). Cheap: call it between requests."""
+    if _TERMINATED.is_set():
+        raise OperatorStop("kill", "terminated by signal")
+    path = Path(state_path) if state_path else _RUN_CTX["state_path"]
+    if path is not None and (kind := _stop_kind(path)):
+        raise OperatorStop(kind)
+
+
+def interruptible_sleep(seconds: float, state_path: str | Path | None = None) -> None:
+    """time.sleep that notices kill/pause within a second."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        check_stop(state_path)
+        time.sleep(min(left, 1.0))
+    check_stop(state_path)
+
+
+def http_log(method: str, url: str, status, size: int, started: float) -> None:
+    path = _RUN_CTX["state_path"]
+    if path is not None:
+        append_log(run_log_path(path), f"{_utcnow()} http {method} {redact_text(url)} -> {status} {size}B {int((time.monotonic() - started) * 1000)}ms\n")
+
+
+# --------------------------------------------------------------------------------------------------------------------
+# Process identity & termination (pid reuse safe: a recorded child is only signalled when /proc start time still matches)
+# --------------------------------------------------------------------------------------------------------------------
+def _proc_stat(pid) -> tuple[str, int] | None:
+    """(state letter, start time in clock ticks since boot) of a live pid, else None."""
+    try:
+        raw = Path(f"/proc/{int(pid)}/stat").read_text()
+        fields = raw[raw.rindex(")") + 2:].split()
+        return fields[0], int(fields[19])
+    except (OSError, ValueError, IndexError, TypeError):
+        return None
+
+
+def _proc_start(pid) -> int | None:
+    stat = _proc_stat(pid)
+    return stat[1] if stat else None
+
+
+def _proc_alive(pid) -> bool:
+    stat = _proc_stat(pid)
+    return bool(stat) and stat[0] not in {"Z", "X"}
+
+
+def _boot_time() -> float:
+    try:
+        for line in Path("/proc/stat").read_text().splitlines():
+            if line.startswith("btime "):
+                return float(line.split()[1])
+    except (OSError, ValueError):
+        pass
+    return 0.0
+
+
+def lease_alive(lease) -> bool:
+    """True only while the lease's owner is still that same process on this host (pid reuse cannot fake it)."""
+    lease = lease or {}
+    if not lease or lease.get("host") != socket.gethostname() or not _proc_alive(lease.get("pid")):
+        return False
+    if lease.get("pid_start") is not None:
+        return _proc_start(lease["pid"]) == lease["pid_start"]
+    try:
+        taken = datetime.fromisoformat(lease["started_at"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        return True
+    return _boot_time() + _proc_start(lease["pid"]) / os.sysconf("SC_CLK_TCK") <= taken + 5  # a process born after the lease cannot own it
+
+
+def _child_alive(child: dict, unit_running: bool) -> bool:
+    stat = _proc_stat(child.get("pid"))
+    if not stat or stat[0] in {"Z", "X"}:
+        return False
+    return stat[1] == child["start"] if child.get("start") is not None else unit_running  # legacy record without a start time
+
+
+def _tagged_pids(run_id: str) -> list[int]:
+    """Every process whose initial environment carries BB_RUN_ID=<run_id>: tools and all their descendants, however they daemonised."""
+    needle, me, found = f"\0BB_RUN_ID={run_id}\0".encode(), os.getpid(), []
+    try:
+        entries = [entry for entry in os.listdir("/proc") if entry.isdigit() and int(entry) != me]
+    except OSError:
+        return found
+    for entry in entries:
+        try:
+            if needle in b"\0" + Path(f"/proc/{entry}/environ").read_bytes() + b"\0":
+                found.append(int(entry))
+        except OSError:
+            continue
+    return found
+
+
+def terminate_run_processes(state: dict, *, grace: float = 3.0, executor: bool = True) -> int:
+    """SIGTERM, then SIGKILL after `grace`, every process of the run: recorded children (process groups), the run's tagged
+    descendants and (host-local, identity verified) the executor. Safe to call repeatedly. Returns how many pids were signalled."""
+    me, my_group = os.getpid(), os.getpgrp()
+    pids: set[int] = set()
+    groups: set[int] = set()
+    for detail in state.get("stages", {}).values():
+        for unit in detail.get("units", []):
+            kids = unit.get("children") or ([{"pid": unit["pid"], "pgid": unit.get("pgid")}] if unit.get("pid") else [])
+            for kid in kids:
+                if kid.get("pid") and kid["pid"] != me and _child_alive(kid, unit.get("status") == "running"):
+                    pids.add(kid["pid"])
+                    if kid.get("pgid") and kid["pgid"] != my_group:
+                        groups.add(kid["pgid"])
+    lease = state.get("lease_owner") or {}
+    if executor and lease.get("pid") not in (None, me) and lease_alive(lease):
+        pids.add(lease["pid"])
+    pids |= set(_tagged_pids(state["run_id"]))
+
+    def send(signum, only_alive=False):
+        for group in groups:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(group, signum)
+        for pid in pids:
+            if not only_alive or _proc_alive(pid):
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(pid, signum)
+
+    if not pids and not groups:
+        return 0
+    send(signal.SIGTERM)
+    deadline = time.monotonic() + grace
+    while time.monotonic() < deadline and any(_proc_alive(pid) for pid in pids):
+        time.sleep(0.05)
+    send(signal.SIGKILL)  # groups always (stragglers the leader left behind), pids only if still there
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline and any(_proc_alive(pid) for pid in pids):
+        time.sleep(0.05)
+    return len(pids)
+
+
+def _clear_processes(unit: dict) -> None:
+    for key in ("pid", "pgid", "children"):
+        unit.pop(key, None)
+
+
+def mutate_state(state_path: str | Path, mutation: Callable[[dict], None], *, revive: bool = False) -> dict:
+    """Atomically load -> mutate -> save the manifest under the state lock.
+
+    Stop wins: a kill (or a parked pause) that was in the file before this mutation is never overwritten by it, so an
+    executor finishing a unit cannot resurrect a killed run. Only an explicit resume passes revive=True.
+    """
     path = Path(state_path)
-    with _lock(_state_lock_path(path)):
-        state = load_state(path)
-        mutation(state)
-        state["state_seq"] += 1
-        state["updated_at"] = _utcnow()
-        _atomic_write(path, _json(state) + "\n")
+    _PENDING.lines = []
+    try:
+        with _lock(_state_lock_path(path)):
+            state = load_state(path)
+            killed = not revive and (state.get("kill_requested") or state["status"] == "killed")
+            parked = not revive and state["status"] == "paused" and state.get("pause_requested")
+            mutation(state)
+            if killed:
+                state["status"], state["kill_requested"] = "killed", True
+            elif parked and state["status"] == "running":
+                state["status"] = "paused"
+            state["state_seq"] += 1
+            state["updated_at"] = _utcnow()
+            _atomic_write(path, _json(state) + "\n")
+        _flush_events(path)
         return state
+    finally:
+        _PENDING.lines = []
 
 
-def control_run(state_path: str | Path, action: str, stage: str | None = None, *, single_stage: bool = False) -> dict:
-    """Apply a pipeline control to the durable manifest before touching a child."""
-    if action not in {"run", "skip", "stop", "kill", "resume"}:
+def control_run(state_path: str | Path, action: str, stage: str | None = None, *, single_stage: bool = False, actor: str = "operator") -> dict:
+    """Apply a pipeline control to the durable manifest, then make it true in the process table.
+
+    run/skip: arm one stage. pause/stop: park after interrupting the current tool (immediately when nothing runs).
+    kill: terminal; SIGTERM->SIGKILL of every child and the executor, safe to repeat. resume: pending/paused/waiting/blocked,
+    a pause not yet honoured, or a killed run, goes back to pending.
+    """
+    if action not in {"run", "skip", "stop", "pause", "kill", "resume"}:
         raise ValueError("invalid pipeline action")
+    path = Path(state_path)
 
     def change(state):
+        if state.get("lease_owner") and not lease_alive(state["lease_owner"]):
+            state["lease_owner"] = None  # a crashed executor must not make the run look busy forever
+        message = None
         if action in {"run", "skip"}:
             if state["status"] not in {"waiting_input", "paused", "pending"} or state.get("lease_owner"):
                 raise ValueError("stop the pipeline before changing a stage")
@@ -372,18 +787,19 @@ def control_run(state_path: str | Path, action: str, stage: str | None = None, *
                 raise ValueError("a stage is already queued")
             next_stage = next((name for name in state.get("stage_order", STAGES)
                                if state["stages"][name]["status"] not in TERMINAL_STAGE_STATES), None)
-            if not stage or stage not in state["stages"] or state["stages"][stage]["status"] != "pending" or (not single_stage and stage != next_stage):
+            if not stage or stage not in state["stages"] or state["stages"][stage]["status"] not in {"pending", "blocked_upstream"} or (not single_stage and stage != next_stage):
                 raise ValueError("only a pending stage can be run or skipped")
             if action == "run" and stage in STAGES and not single_stage:
                 raise ValueError("registered stages run through the executor")
             if action == "skip" and stage in OUTPUT_FILES:
-                output = _run_dir(Path(state_path), state) / OUTPUT_FILES[stage]
+                output = _run_dir(path, state) / OUTPUT_FILES[stage]
                 if not output.exists():
                     _atomic_write(output, "")
             if action == "run" and stage in STAGES:
                 state["target_stage"] = stage
                 state["status"] = "pending"
                 state["pause_requested"] = False
+                state["kill_requested"] = False
             else:
                 state["stages"][stage]["status"] = "completed" if action == "run" else "skipped"
                 finished = all(item["status"] in TERMINAL_STAGE_STATES for item in state["stages"].values())
@@ -396,25 +812,33 @@ def control_run(state_path: str | Path, action: str, stage: str | None = None, *
                     state["target_stage"] = None
                 if finished:
                     state["completed_at"] = _utcnow()
-            _message = f"{action.title()} {stage}"
-        elif action == "stop":
+            message = f"{action.title()} {stage}"
+        elif action in {"stop", "pause"}:
             if state["status"] in {"completed", "completed_with_errors", "failed", "killed"}:
                 raise ValueError("pipeline is already terminal")
             state["pause_requested"] = True
             if not state.get("lease_owner"):
                 state["status"] = "paused"
-            _message = "Stop requested after current work unit"
+            message = "Pause requested: the current tool is interrupted and the unit goes back to pending"
         elif action == "kill":
-            if state["status"] in {"completed", "completed_with_errors", "failed", "killed"}:
+            if state["status"] in {"completed", "completed_with_errors", "failed"}:
                 raise ValueError("pipeline is already terminal")
             state["kill_requested"] = True
             state["status"] = "killed"
-            _message = "Kill requested"
+            state["completed_at"] = state.get("completed_at") or _utcnow()
+            message = "Kill requested"
         else:
-            if state["status"] not in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope"}:
-                raise ValueError("pipeline is not resumable in its current state")
+            if state["status"] == "running" and state.get("pause_requested") and state.get("lease_owner"):
+                state["pause_requested"] = False  # the executor has not parked yet: just let it carry on
+                log_event(state, stage or "pipeline", "running", "Resume requested (pause withdrawn)", actor)
+                return
+            if state["status"] not in {"paused", "waiting_input", "waiting_rate_limit", "blocked_drift", "blocked_scope", "pending", "killed"} and not (state["status"] == "running" and not state.get("lease_owner")):
+                raise ValueError("pipeline is not resumable in its current state")  # (running with no live lease = a crashed executor: resumable)
             state["pause_requested"] = False
             state["kill_requested"] = False
+            state["crash_count"] = 0  # a human pressing Run starts the crash budget afresh
+            if state["status"] == "killed":
+                state["completed_at"] = None
             state["status"] = "pending"
             if single_stage:
                 if not stage or stage not in state["stages"] or state["stages"][stage]["status"] in TERMINAL_STAGE_STATES:
@@ -422,21 +846,26 @@ def control_run(state_path: str | Path, action: str, stage: str | None = None, *
                 state["target_stage"] = stage
             else:
                 state["target_stage"] = None
-            _message = "Resume requested"
-        state.setdefault("activity", []).append({"at": _utcnow(), "stage": stage or "pipeline", "status": state["status"], "message": _message})
-        state["activity"] = state["activity"][-100:]
+            message = "Resume requested"
+        log_event(state, stage or "pipeline", state["status"], message, actor)
 
-    updated = mutate_state(state_path, change)
-    if action == "kill" and (updated.get("lease_owner") or {}).get("host") == socket.gethostname():
-        for detail in updated["stages"].values():
-            for unit in detail.get("units", []):
-                pid, pgid = unit.get("pid"), unit.get("pgid")
-                if unit.get("status") == "running" and unit.get("lease_generation") == updated["lease_owner"].get("generation") and pid and pgid:
-                    try:
-                        if os.getpgid(pid) == pgid:
-                            os.killpg(pgid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+    updated = mutate_state(path, change, revive=action in {"resume", "run"})
+    if action == "kill":
+        terminate_run_processes(updated)
+
+        def settle(state):
+            state["lease_owner"] = None
+            state["crash_count"] = 0
+            for detail in state.get("stages", {}).values():
+                for unit in detail.get("units", []):
+                    if unit.get("status") == "running":  # the tool died with the run, not because of the unit: no attempt consumed
+                        unit.update(status="pending", attempt=max(0, unit.get("attempt", 1) - 1))
+                    _clear_processes(unit)
+
+        try:
+            updated = mutate_state(path, settle)
+        except (PipelineError, OSError):
+            pass
     return updated
 
 
@@ -538,7 +967,13 @@ def create_run(
         if len(names) != 1 or selected_tool not in RUNNABLE_TOOLS.get(names[0], ()):
             raise ValueError("tool must belong to its single registered stage")
     elif recon_names and recon_names != [name for name in STAGES if name in recon_names]:
-        raise ValueError("recon stages must appear in their registered order")
+        raise ValueError("recon stages must appear in their registered (dependency) order")
+    # A requirement left out of the workflow is not an error (phase/tool runs): the executor seeds it from the latest finished
+    # run of this target or blocks the stage as blocked_upstream. A requirement placed AFTER its consumer always is one.
+    for name in recon_names:
+        late = [req for req in STAGE_REQUIRES.get(name, ()) if req in names and names.index(req) > names.index(name)]
+        if late:
+            raise ValueError(f"{name} needs {', '.join(late)} to run before it")
     pipeline_dir = workspace / "pipelines" / ".state"
     pipeline_dir.mkdir(parents=True, exist_ok=True)
     start_lock = pipeline_dir / f".start-{program_id}-{hashlib.sha256(target.encode()).hexdigest()[:16]}.lock"
@@ -551,7 +986,7 @@ def create_run(
                         return candidate, existing, False
                     continue
                 legacy = [{"name": name, "phase": "recon", "kind": "recon"} for name in LEGACY_STAGES]
-                if default_workflow or existing.get("workflow", legacy) == workflow:
+                if default_workflow or {item["name"] for item in existing.get("workflow", legacy)} == set(names):
                     return candidate, existing, False
                 raise PipelineError(f"active pipeline for {target} uses a different workflow")
 
@@ -595,6 +1030,7 @@ def create_run(
             "kill_requested": False,
             "activity": [{"at": now, "stage": "pipeline", "status": "pending", "message": f"Queued {target} from program scope"}],
             "lease_owner": None,
+            "crash_count": 0,  # consecutive executor crashes with no unit committed in between (worker.reap)
             "chunk_sizes": {**DEFAULT_CHUNKS, **(chunks or {})},
             "stages": stage_map,
             "sync": {
@@ -661,64 +1097,185 @@ def stage_display_status(status: str) -> str:
         return "Failed"
     if status in {"blocked_scope", "blocked_drift", "skipped"}:
         return "Skipped"
+    if status == "blocked_upstream":
+        return "Blocked"
     return "Pending"
+
+
+_FP_CACHE: dict = {}
 
 
 def _binary_fingerprint(name: str) -> dict:
     path = _binary(name)
     if not path:
         return {"name": name, "path": None, "version": "missing"}
-    version = "unknown"
-    for flag in ("-version", "--version", "version"):
-        try:
-            result = subprocess.run([path, flag], capture_output=True, text=True, timeout=5)
-        except (OSError, subprocess.SubprocessError):
-            continue
-        text = (result.stdout or result.stderr).strip().splitlines()
-        if text:
-            version = text[0][:300]
-            break
     stat = Path(path).stat()
-    return {"name": name, "path": path, "version": version, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    key = (name, path, stat.st_mtime_ns, stat.st_size)
+    if key not in _FP_CACHE:  # `tool -version` costs a process start (up to 5 s): once per binary, not once per stage
+        version = "unknown"
+        for flag in ("-version", "--version", "version"):
+            try:
+                result = subprocess.run([path, flag], capture_output=True, text=True, timeout=5)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            text = (result.stdout or result.stderr).strip().splitlines()
+            if text:
+                version = text[0][:300]
+                break
+        _FP_CACHE[key] = {"name": name, "path": path, "version": version, "size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    return dict(_FP_CACHE[key])
+
+
+def _fingerprint_for_log(path: str) -> str:
+    """Binary identity for the audit log without ever executing it: cached version if known, else size/mtime."""
+    try:
+        stat = Path(path).stat()
+    except OSError:
+        return f"{path} (not found)"
+    known = next((value for key, value in _FP_CACHE.items() if key[1] == path and key[2:] == (stat.st_mtime_ns, stat.st_size)), None)
+    return f"{path} version={known['version']!r} size={stat.st_size} mtime_ns={stat.st_mtime_ns}" if known else f"{path} size={stat.st_size} mtime_ns={stat.st_mtime_ns}"
 
 
 def _record_process(state_path: Path, stage: str, seq: int, process: subprocess.Popen):
+    try:
+        pgid = os.getpgid(process.pid)
+    except ProcessLookupError:  # already exited: nothing left to signal, nothing to record
+        return
+    child = {"pid": process.pid, "pgid": pgid, "start": _proc_start(process.pid), "argv0": Path(str(process.args[0])).name, "at": _utcnow()}
+
     def update(state):
-        unit = next(item for item in state["stages"][stage]["units"] if item["seq"] == seq)
-        unit["pid"] = process.pid
-        unit["pgid"] = os.getpgid(process.pid)
-        unit["lease_generation"] = state["lease_owner"]["generation"]
+        unit = next((item for item in state["stages"].get(stage, {}).get("units", []) if item["seq"] == seq), None)
+        if unit is None:
+            return
+        unit.setdefault("children", []).append(child)
+        unit["pid"], unit["pgid"] = child["pid"], child["pgid"]
+        unit["lease_generation"] = (state.get("lease_owner") or {}).get("generation", 0)
 
     mutate_state(state_path, update)
 
 
-def _run_command_inner(state_path: Path, stage: str, unit: dict, args: list[str], *, input_text: str | None = None, timeout: int = 600, cwd: Path | None = None) -> list[str]:
+def _forget_process(state_path: Path, stage: str, seq: int, pid: int) -> None:
+    def update(state):
+        unit = next((item for item in state["stages"].get(stage, {}).get("units", []) if item["seq"] == seq), None)
+        if unit is None:
+            return
+        left = [kid for kid in unit.get("children", []) if kid["pid"] != pid]
+        if left:
+            unit["children"], unit["pid"], unit["pgid"] = left, left[-1]["pid"], left[-1]["pgid"]
+        else:
+            _clear_processes(unit)
+
+    try:
+        mutate_state(state_path, update)
+    except (PipelineError, OSError):  # state file gone/odd: the process is dead anyway
+        pass
+
+
+def _reap_process(process: subprocess.Popen, grace: float) -> None:
+    """Whole process group: SIGTERM, wait `grace`, SIGKILL. Never waits forever (a tool in uninterruptible I/O is abandoned)."""
+    group = process.pid
+    if process.poll() is None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(group, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=grace)
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, signal.SIGKILL)  # the leader is gone or ignored TERM; nothing it spawned may outlive the unit
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        process.wait(timeout=5)
+
+
+def _run_command_inner(state_path: Path, stage: str, unit: dict, args: list[str], *, input_text: str | None = None, timeout: int = 600, cwd: Path | None = None, env: dict | None = None) -> list[str]:
+    state_path = Path(state_path)
     if not args[0]:
         raise UnitFailure(f"{Path(args[0] or 'tool').name} is not installed")
+    check_stop(state_path)
+    name = Path(args[0]).name
+    child_env = {**os.environ, **(env or {}), "BB_RUN_ID": state_path.stem}  # BB_RUN_ID lets kill find every descendant
+    log = _Log(run_log_path(state_path, stage if re.fullmatch(r"[a-z][a-z0-9_]{0,39}", stage or "") else None), LOG_STAGE_CAP)
+    started = time.monotonic()
+    log.write(f"==== {_utcnow()} unit={unit.get('id', unit.get('seq'))} attempt={unit.get('attempt')} timeout={timeout}s\n"
+              f"argv: {json.dumps(redact_argv(args))}\ncwd: {cwd or os.getcwd()}\nbinary: {_fingerprint_for_log(args[0])}\n"
+              f"env_keys: {','.join(sorted(child_env))}\n")
     try:
         process = subprocess.Popen(
             args,
-            stdin=subprocess.PIPE if input_text is not None else None,
+            stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            errors="replace",
             start_new_session=True,
             cwd=cwd,
+            env=child_env,
         )
     except OSError as exc:
+        log.write(f"---- spawn failed: {exc}\n")
+        log.close()
         raise UnitFailure(f"cannot start {args[0]}: {exc}") from exc
-    _record_process(state_path, stage, unit["seq"], process)
+    out: list[str] = []
+    err: list[str] = []
+
+    def pump(stream, tag, sink):
+        total = 0
+        for line in stream:
+            sink.append(line)
+            total += len(line)
+            if total <= LOG_COMMAND_CAP:
+                log.write(f"{tag}| {redact_text(line[:8192])}" + ("" if line.endswith("\n") else "\n"))
+            elif total - len(line) <= LOG_COMMAND_CAP:
+                log.write(f"{tag}| [raw log truncated at {LOG_COMMAND_CAP} bytes; the stage still received all output]\n")
+
+    def feed():
+        try:
+            process.stdin.write(input_text)
+        except OSError:
+            pass
+        finally:
+            with contextlib.suppress(OSError):
+                process.stdin.close()
+
+    threads = [threading.Thread(target=pump, args=(process.stdout, "O", out), daemon=True),
+               threading.Thread(target=pump, args=(process.stderr, "E", err), daemon=True)]
+    if input_text is not None:
+        threads.append(threading.Thread(target=feed, daemon=True))
+    for thread in threads:
+        thread.start()
+    reason = "ok"
     try:
-        stdout, stderr = process.communicate(input=input_text, timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        os.killpg(process.pid, signal.SIGTERM)
-        process.wait()
-        raise UnitFailure(f"{Path(args[0]).name} timed out", retryable=True, retry_after=60) from exc
+        _record_process(state_path, stage, unit["seq"], process)
+        deadline = time.monotonic() + timeout
+        while process.poll() is None:
+            check_stop(state_path)
+            if time.monotonic() > deadline:
+                reason = "timeout"
+                break
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout=0.25)
+    except OperatorStop as stop:
+        reason = {"kill": "killed", "pause": "paused"}.get(stop.kind, stop.kind)
+        raise
+    except BaseException:
+        reason = "error"
+        raise
+    finally:
+        _reap_process(process, grace=2 if reason == "killed" else 5)
+        for thread in threads:
+            thread.join(5)
+        _forget_process(state_path, stage, unit["seq"], process.pid)
+        if reason == "ok" and process.returncode and (kind := _stop_kind(state_path)):  # control SIGTERMed the tree before our poll noticed
+            reason = {"kill": "killed", "pause": "paused"}[kind]
+        log.write(f"---- exit={process.returncode} duration={time.monotonic() - started:.1f}s reason={reason} stdout={sum(map(len, out))}B stderr={sum(map(len, err))}B\n")
+        log.close()
+
+    if reason == "timeout":
+        raise UnitFailure(f"{name} timed out after {timeout}s", retryable=(unit.get("attempt") or 1) <= 1, retry_after=60)
     if process.returncode:
-        message = stderr.strip()[-1000:] or f"exit {process.returncode}"
+        check_stop(state_path)  # the tool died because the operator killed/paused the run (control SIGTERMs the tree): not a unit failure
+        message = "".join(err).strip()[-1000:] or f"exit {process.returncode}"
         retryable = process.returncode in {28, 75} or "429" in message or "rate limit" in message.lower()
         raise UnitFailure(message, retryable=retryable, retry_after=60 if retryable else 0)
-    return [line.strip() for line in stdout.splitlines() if line.strip()]
+    return [line.strip() for line in "".join(out).splitlines() if line.strip()]
 
 
 # Tools that eat CPU/RAM/disk (Chromium for screenshots, big crawls, brute force, template engines). Only a couple may
@@ -732,19 +1289,23 @@ def _is_heavy(args: list[str]) -> bool:
 
 
 @contextlib.contextmanager
-def _heavy_slot(args: list[str]):
-    """Cross-process semaphore (flock on N files). Waits for machine headroom first, then for a free slot."""
+def _heavy_slot(args: list[str], state_path: Path | None = None):
+    """Cross-process semaphore (flock on N files). Waits for machine headroom first, then for a free slot.
+
+    Both waits honour kill/pause (OperatorStop) when `state_path` is given, so a run parked behind a busy slot can always be stopped.
+    """
     from ..resources import INSTANCE, heavy_slots, wait_for_headroom
 
     slots = heavy_slots()
     if not slots or not _is_heavy(args):
         yield
         return
-    wait_for_headroom()
+    wait_for_headroom(stop=lambda: check_stop(state_path))
     directory = Path(os.environ.get("BB_SLOTS_DIR", INSTANCE / "slots"))
     directory.mkdir(parents=True, exist_ok=True)
     handle = None
     while handle is None:
+        check_stop(state_path)
         for index in range(slots):
             candidate = (directory / f"heavy.{index}.lock").open("a+")
             try:
@@ -755,7 +1316,7 @@ def _heavy_slot(args: list[str]):
             handle = candidate
             break
         else:
-            time.sleep(2)
+            time.sleep(1)
     try:
         yield
     finally:
@@ -764,20 +1325,28 @@ def _heavy_slot(args: list[str]):
 
 
 def _run_command(state_path: Path, stage: str, unit: dict, args: list[str], **kwargs) -> list[str]:
-    with _heavy_slot(args):
+    """The one subprocess entry point of the pipeline: slot-aware, stop-aware, raw-logged, process-group killed."""
+    with _heavy_slot(args, state_path):
         return _run_command_inner(state_path, stage, unit, args, **kwargs)
 
 
 def _http_text(url: str, *, headers: dict | None = None, timeout: int = 30) -> str:
+    check_stop()
+    started = time.monotonic()
     try:
         with urlopen(Request(url, headers={"User-Agent": "bb-huge-recon/1", **(headers or {})}), timeout=timeout) as response:
-            return response.read().decode("utf-8", "replace")
+            body = response.read().decode("utf-8", "replace")
+            http_log("GET", url, getattr(response, "status", 200), len(body), started)
+            return body
     except HTTPError as exc:
+        http_log("GET", url, exc.code, 0, started)
         retry = int(exc.headers.get("Retry-After", "60")) if exc.code in {429, 503} else 0
         raise UnitFailure(f"HTTP {exc.code} for {url}", retryable=bool(retry), retry_after=retry) from exc
     except URLError as exc:
+        http_log("GET", url, f"error {exc.reason}", 0, started)
         raise UnitFailure(f"fetch failed for {url}: {exc.reason}", retryable=True, retry_after=60) from exc
     except OSError as exc:  # a server that accepts then stalls/resets raises TimeoutError from read(), not URLError
+        http_log("GET", url, f"error {exc}", 0, started)
         raise UnitFailure(f"fetch failed for {url}: {exc}", retryable=True, retry_after=30) from exc
 
 

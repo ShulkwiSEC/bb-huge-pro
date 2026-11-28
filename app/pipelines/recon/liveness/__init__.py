@@ -13,10 +13,13 @@ import os
 import re
 import shutil
 from pathlib import Path
+from urllib.parse import urljoin
 
-from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _normalize_host, _read_snapshot, _run_command, _run_dir, _utcnow, load_state
+from ...checkpoint.state import UnitResult, _binary, _chunk_units, _normalize_host, _run_command, _run_dir, _utcnow, load_state
+from .handoff import own_rows
 
 TOOLS = ("dnsx", "httpx")
+RESOLVERS = Path(__file__).parents[1] / "discovery" / "resolvers.txt"  # same trusted resolvers discovery uses; override with BB_RESOLVERS
 HTTPX_TIMEOUT = 1800  # screenshots make a 500-host chunk far slower than plain probing
 
 # CNAME suffix -> service whose unclaimed resources are takeover-prone.
@@ -34,11 +37,10 @@ _DEFAULT_PAGE = re.compile(r"welcome to nginx|apache2? .*default page|iis window
 
 
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    discovery_path = run_dir / OUTPUT_FILES["discovery"]
-    discovery = _read_snapshot(run_dir, OUTPUT_FILES["discovery"]) if discovery_path.exists() else []
+    discovery = own_rows(run_dir, "discovery")  # this run only; the engine blocks the stage when discovery did not complete
     rows = sorted({state["target"], *(
         row["value"] for row in discovery
-        if isinstance(row, dict) and row.get("category") == "subdomain" and snapshot_guard.allows(row["value"])
+        if row.get("category") == "subdomain" and snapshot_guard.allows(row["value"])
     )})
     relative = "inputs/liveness.txt"
     units = _chunk_units(rows, state["chunk_sizes"]["liveness"], source=state.get("selected_tool"))
@@ -87,6 +89,12 @@ def _dns_rows(lines: list[str]) -> dict[str, dict]:
     return found
 
 
+def _final_url(data: dict) -> str | None:
+    """Where the first response sends the client (httpx `final_url` when it followed, else the Location of a 3xx)."""
+    url = data.get("final_url") or (urljoin(data["url"], data["location"]) if data.get("url") and data.get("location") and 300 <= (data.get("status_code") or 0) < 400 else "")
+    return url if url.startswith(("http://", "https://")) else None
+
+
 def _http_row(data: dict, run_dir: Path, dns: dict) -> dict:
     tls = data.get("tls") or {}
     row = {
@@ -95,6 +103,7 @@ def _http_row(data: dict, run_dir: Path, dns: dict) -> dict:
         "live": not data.get("failed", False),
         "resolved": True,
         "url": data.get("url"),
+        "final_url": _final_url(data),
         "status_code": data.get("status_code"),
         "title": data.get("title"),
         "tech": sorted(data.get("tech", [])),
@@ -116,6 +125,7 @@ def _http_row(data: dict, run_dir: Path, dns: dict) -> dict:
         "screenshot": f"httpx/screenshot/{data['screenshot_path_rel']}" if data.get("screenshot_path_rel") else None,
         "checked_at": _utcnow(),
     }
+    row["resolved"] = bool(row["ips"]) or row["live"]  # a host httpx could not reach and nobody resolved is not "resolved"
     row["flags"] = flags_for(row)
     return row
 
@@ -137,29 +147,39 @@ def _dead_row(host: str, dns: dict, resolved: bool) -> dict:
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     text = "\n".join(str(item) for item in items) + "\n"
     hosts = sorted({_normalize_host(str(item)) for item in items if _normalize_host(str(item))})
+    rate = (load_state(state_path).get("policy", {}).get("liveness") or {}).get("rate")
     dns: dict[str, dict] = {}
     if unit.get("source") != "httpx":
-        dns = _dns_rows(_run_command(state_path, "liveness", unit, [_binary("dnsx"), "-silent", "-j", "-a", "-aaaa", "-cname", "-resp"], input_text=text))
+        # trusted resolvers (BB_RESOLVERS, as discovery) and the program's rate ceiling, like the HTTP probe below
+        command = [_binary("dnsx"), "-silent", "-j", "-a", "-aaaa", "-cname", "-resp", "-r", os.environ.get("BB_RESOLVERS", str(RESOLVERS))]
+        if rate:
+            command += ["-rl", str(max(int(rate), 1))]
+        dns = _dns_rows(_run_command(state_path, "liveness", unit, command, input_text=text))
         if unit.get("source") == "dnsx":
             return UnitResult([{"identifier": host, "kind": "subdomain", "resolved": True, **dns[host], "checked_at": _utcnow()}
                                for host in sorted(dns) if dns[host]["ips"]])
-        resolved = sorted(host for host in hosts if dns.get(host, {}).get("ips"))
+        # CNAME-only hosts (dangling or answered only by httpx's own resolver) are probed too: the takeover case is exactly a CNAME with no A record
+        probe = sorted(host for host in hosts if dns.get(host, {}).get("ips") or dns.get(host, {}).get("cname"))
     else:
-        resolved = hosts
+        probe = hosts
+    resolved = {host for host in hosts if dns.get(host, {}).get("ips")} if unit.get("source") != "httpx" else set(hosts)
     rows: list[dict] = []
     seen: set[str] = set()
-    if resolved:
+    if probe:
         run_dir = _run_dir(state_path)
         probe_dir = run_dir / "httpx"
-        rate = (load_state(state_path).get("policy", {}).get("liveness") or {}).get("rate")
         command = [_binary("httpx"), "-silent", "-json", "-sc", "-title", "-td", "-server", "-ip", "-cname", "-cdn", "-cl", "-rt",
                    "-location", "-favicon", "-hash", "md5", "-tls-grab", "-threads", "1" if rate else "50", "-timeout", "10"]
         if rate:  # program states a request ceiling: one host at a time, globally limited
             command += ["-rl", str(max(int(rate), 1))]
         if os.getenv("BB_RECON_SCREENSHOTS", "1") != "0":
             command += ["-ss", "-system-chrome", "-srd", str(probe_dir)]
-        for line in _run_command(state_path, "liveness", unit, command, input_text="\n".join(resolved) + "\n",
-                                  timeout=max(HTTPX_TIMEOUT, 12 * len(resolved)) if rate else HTTPX_TIMEOUT):
+        try:
+            lines = _run_command(state_path, "liveness", unit, command, input_text="\n".join(probe) + "\n",
+                                 timeout=max(HTTPX_TIMEOUT, 12 * len(probe)) if rate else HTTPX_TIMEOUT)
+        finally:
+            shutil.rmtree(probe_dir / "response", ignore_errors=True)  # httpx stores raw responses next to screenshots; not needed
+        for line in lines:
             try:
                 data = json.loads(line)
             except json.JSONDecodeError:
@@ -168,7 +188,6 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
             if row["identifier"] and row["identifier"] not in seen:
                 seen.add(row["identifier"])
                 rows.append(row)
-        shutil.rmtree(probe_dir / "response", ignore_errors=True)  # httpx stores raw responses next to screenshots; not needed
     for host in hosts:
         if host not in seen:
             rows.append(_dead_row(host, dns.get(host, {}), resolved=host in resolved))

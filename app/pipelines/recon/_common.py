@@ -11,13 +11,17 @@ from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from ..checkpoint.state import OUTPUT_FILES, _chunk_units, _read_snapshot, _run_command, _utcnow, load_state
+from ..checkpoint.state import OUTPUT_FILES, _chunk_units, _read_snapshot, _run_command, _utcnow, check_stop, http_log, interruptible_sleep, load_state
 
 
 def rows_of(run_dir: Path, stage: str) -> list[dict]:
-    """Committed rows of an earlier stage (empty when it did not run)."""
-    path = run_dir / OUTPUT_FILES[stage]
-    return [row for row in (_read_snapshot(run_dir, OUTPUT_FILES[stage]) if path.is_file() else []) if isinstance(row, dict)]
+    """Committed rows of an upstream stage of THIS run. Empty when it has no output here.
+
+    Never reads another run's or the workspace's data: the executor either seeds a required upstream output into this run
+    (logged) or blocks the stage, so a stage can no longer act on stale hosts of an earlier or foreign run."""
+    filename = OUTPUT_FILES.get(stage)
+    path = run_dir / filename if filename else None
+    return [row for row in _read_snapshot(run_dir, filename) if isinstance(row, dict)] if path and path.is_file() else []
 
 
 def live_hosts(run_dir: Path, guard, *, cap: int | None = None) -> list[dict]:
@@ -63,13 +67,20 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def fetch(url: str, *, data: bytes | None = None, headers: dict | None = None, timeout: int = 10, limit: int = 200_000, follow: bool = True) -> tuple[int, dict, str] | None:
     """One GET (or POST with `data`): (status, lowercase headers, body[:limit]); None on a network failure. 4xx/5xx are answers, not errors."""
+    check_stop()  # OperatorStop is a BaseException: the `except OSError` below can never swallow a kill/pause
     request = Request(url, data=data, headers={"User-Agent": "bb-huge-recon/1", **(headers or {})})
+    method, started = "POST" if data is not None else "GET", time.monotonic()
     try:
         with (urlopen if follow else build_opener(_NoRedirect).open)(request, timeout=timeout) as response:
-            return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read(limit).decode("utf-8", "replace")
+            body = response.read(limit).decode("utf-8", "replace")
+            http_log(method, url, response.status, len(body), started)
+            return response.status, {k.lower(): v for k, v in response.headers.items()}, body
     except HTTPError as exc:
-        return exc.code, {k.lower(): v for k, v in exc.headers.items()}, exc.read(limit).decode("utf-8", "replace")
-    except OSError:
+        body = exc.read(limit).decode("utf-8", "replace")
+        http_log(method, url, exc.code, len(body), started)
+        return exc.code, {k.lower(): v for k, v in exc.headers.items()}, body
+    except OSError as exc:
+        http_log(method, url, f"error {exc}", 0, started)
         return None
 
 
@@ -82,7 +93,7 @@ def fetch_js(run_dir: Path, url: str, rate: float | None = None, limit: int = 3_
     if path.is_file():
         return path
     if rate:
-        time.sleep(1 / rate)
+        interruptible_sleep(1 / rate)
     answer = fetch(url, limit=limit)
     if not answer or answer[0] != 200 or answer[2].lstrip()[:1] == "<":  # HTML on a .js URL is a soft 404
         return None

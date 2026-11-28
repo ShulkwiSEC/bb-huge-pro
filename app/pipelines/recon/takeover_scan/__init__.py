@@ -10,15 +10,30 @@ import json
 import tempfile
 from pathlib import Path
 
-from ...checkpoint.state import UnitFailure, UnitResult, _binary, _chunk_units, _run_command, _utcnow
-from .._common import rate_of, rows_of
+from ...checkpoint.state import UnitResult, _binary, _chunk_units, _run_command, _utcnow
+from .._common import rate_of
+from ..liveness import TAKEOVER_SUFFIXES
+from ..liveness.handoff import own_rows
 
 TOOLS = ("subzy",)
 
 
+def candidate(row: dict, target: str = "") -> bool:
+    """A CNAME that can dangle: unresolved/unreachable (NXDOMAIN behind a CNAME is THE takeover case), flagged by liveness,
+    pointing at a known takeover-prone service, or an off-domain CNAME answering 404/410."""
+    cnames = [str(c).rstrip(".").lower() for c in row.get("cname") or []]
+    if not cnames:
+        return False
+    if not row.get("resolved", True) or not row.get("live", True):
+        return True
+    if any(str(f).startswith("takeover-candidate:") for f in row.get("flags") or []) or any(c.endswith(tuple(TAKEOVER_SUFFIXES)) for c in cnames):
+        return True
+    return row.get("status_code") in (404, 410) and any(target and not (c == target or c.endswith("." + target)) for c in cnames)
+
+
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
-    rows = sorted(({"identifier": r["identifier"], "cname": r["cname"]} for r in rows_of(run_dir, "liveness")
-                   if r.get("cname") and r.get("resolved", True) and snapshot_guard.allows(r.get("identifier", ""))),
+    rows = sorted(({"identifier": r["identifier"], "cname": r["cname"], "dangling": not r.get("resolved", True)} for r in own_rows(run_dir, "liveness")
+                   if candidate(r, state.get("target", "")) and snapshot_guard.allows(r.get("identifier", ""))),
                   key=lambda r: r["identifier"])
     return "inputs/takeover_scan.jsonl", rows, _chunk_units(rows, state["chunk_sizes"]["takeover_scan"], source="subzy")
 
@@ -46,6 +61,6 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
         _run_command(state_path, "takeover_scan", unit,
                      [_binary("subzy"), "run", "--targets", str(targets), "--concurrency", str(max(1, min(int(rate), 10))), "--timeout", "10",
                       "--hide_fails", "--vuln", "--output", str(out)], timeout=max(300, 15 * len(items)))
-        if not out.exists():
-            raise UnitFailure("subzy wrote no output")
+        if not out.exists():  # subzy exited 0 (a crash raises above) and, with --vuln, writes nothing when no host is vulnerable
+            return UnitResult([])
         return UnitResult(parse_subzy(out.read_text(encoding="utf-8", errors="replace"), {i["identifier"]: i["cname"] for i in items}))

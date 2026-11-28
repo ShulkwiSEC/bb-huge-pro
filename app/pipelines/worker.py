@@ -12,17 +12,16 @@ from __future__ import annotations
 import fcntl
 import os
 import signal
-import socket
 import subprocess
 import sys
 import time
 from collections import Counter
-from pathlib import Path
 
 from . import queue
 
 POLL = 3
 SPAWN_GRACE = 90  # seconds a freshly spawned child may take to take its lease before we call it lost
+PAUSE_GRACE = 60  # seconds a child of a paused job gets to park itself before the worker ends it
 IDLE_EXIT = float(os.environ.get("BB_WORKER_IDLE_EXIT", "600"))
 # Child processes are memory-safe concurrency, not a portal queue: every queued job still starts on the
 # next pass unless this many scans are already in flight. 400 simultaneous interpreters OOM the box.
@@ -33,6 +32,7 @@ class Worker:
     def __init__(self, app):
         self.app = app
         self.children: dict[int, tuple[subprocess.Popen, float]] = {}
+        self.paused_since: dict[int, float] = {}
         self.stop = False
 
     # -- helpers ---------------------------------------------------------------------------------------------------
@@ -61,21 +61,56 @@ class Worker:
 
     # -- main steps -------------------------------------------------------------------------------------------------
     def reap(self) -> None:
+        """Collect finished children, enforce kill on live ones, then reconcile every job the DB calls running/waiting."""
         from app import db
         from app.models import PipelineJob
 
         for job_id, (process, _) in list(self.children.items()):
+            job = db.session.get(PipelineJob, job_id)
             code = process.poll()
             if code is None:
+                self._enforce_stop(job, process)
                 continue
             del self.children[job_id]
-            job = db.session.get(PipelineJob, job_id)
-            if job is not None and job.status == "running":  # the child died without recording a result (OOM, kill -9...)
-                if queue.attempts(job) >= queue.MAX_ATTEMPTS:
-                    job.status, job.error = "paused", f"Scan process exited unexpectedly (code {code}); press Run to continue"
-                else:
-                    job.status, job.error, job.summary = "queued", None, f"attempts={queue.attempts(job) + 1}"
+            self._after_exit(job, code)
+        queue.reconcile_jobs(tracked=set(self.children))  # orphans of an earlier worker, lost final writes, due retries: every pass
+
+    def _enforce_stop(self, job, process) -> None:
+        """Safety net behind control.py: a child whose job was killed must not survive; a paused one gets a grace to park itself."""
+        from .checkpoint import load_state, terminate_run_processes
+
+        if job is None or job.status not in {"killed", "paused"}:
+            self.paused_since.pop(job.id if job else None, None)
+            return
+        if job.status == "paused" and time.monotonic() - self.paused_since.setdefault(job.id, time.monotonic()) < PAUSE_GRACE:
+            return
+        try:
+            terminate_run_processes(load_state(queue.job_state_path(job)))
+        except Exception:
+            pass
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    def _after_exit(self, job, code: int) -> None:
+        """A run_job child ended. Clean up its boot marker; a clean exit that left the run unfinished is parked, never looped."""
+        from app import db
+
+        from .checkpoint import lease_alive, load_state, mutate_state
+
+        if job is None:
+            return
+        self.paused_since.pop(job.id, None)
+        try:
+            path = queue.job_state_path(job)
+            state = mutate_state(path, lambda s: s.pop("spawned_at", None))
+            if code == 0 and job.status == "running" and state["status"] in {"running", "pending"} and not lease_alive(state.get("lease_owner")):
+                state = mutate_state(path, lambda s: s.update(status="paused", lease_owner=None))
+                job.status, job.error = "paused", "Scan process exited without finishing; press Run to continue"
                 db.session.commit()
+        except Exception:  # state gone/unreadable: reconcile_jobs parks it for a human
+            pass
 
     def next_job(self, running: list):
         """Oldest queued job of the program that has the fewest runs going, so one big program cannot hog every slot."""
@@ -85,9 +120,32 @@ class Worker:
         queued = PipelineJob.query.filter_by(status="queued").order_by(PipelineJob.id).all()
         return min(queued, key=lambda job: (busy[job.program_id], job.id), default=None)
 
-    def spawn(self, job) -> None:
+    def spawn(self, job):
+        """Start a child for a queued job. Returns False (and starts nothing) when the job was killed/paused after it was queued."""
         from app import db
 
+        from .checkpoint import load_state, mutate_state
+        from .checkpoint.state import _utcnow
+        from .control import sync_job
+
+        db.session.refresh(job)  # a kill/pause may have landed since next_job read this row
+        if job.status != "queued":
+            return False
+        try:
+            path = queue.job_state_path(job)
+            state = mutate_state(path, lambda s: s.update(spawned_at=_utcnow())) if load_state(path)["status"] not in {"killed", "completed", "completed_with_errors", "failed"} else load_state(path)
+        except Exception as exc:
+            job.status, job.error = "paused", f"Scan cannot start ({exc}); press Run to continue"
+            db.session.commit()
+            return False
+        if state["status"] in {"killed", "completed", "completed_with_errors", "failed", "paused"} or state.get("kill_requested") or state.get("pause_requested"):
+            sync_job(job, state)  # the state file is the truth: never start what the operator stopped
+            if state.get("kill_requested") and state["status"] != "killed":
+                job.status = "killed"
+            elif state.get("pause_requested") and state["status"] not in {"paused", "killed"}:
+                job.status = "paused"
+            db.session.commit()
+            return False
         queue.LOG_DIR.mkdir(parents=True, exist_ok=True)
         job.status, job.error = "running", None
         db.session.commit()
@@ -98,6 +156,7 @@ class Worker:
         )
         subprocess.run(["ionice", "-c", "3", "-p", str(process.pid)], capture_output=True, check=False)  # disk: only when nobody else wants it
         self.children[job.id] = (process, time.monotonic())
+        return True
 
     def start_more(self) -> bool:
         """Start queued jobs until the child cap or memory floor stops us. Returns whether any work exists."""
@@ -116,15 +175,15 @@ class Worker:
             job = self.next_job(running)
             if job is None:
                 break
-            self.spawn(job)
-            running.append(job)
-        return bool(running) or PipelineJob.query.filter_by(status="queued").first() is not None
+            if self.spawn(job) is not False:  # False = refused (killed/paused meanwhile); the job left the queue, pick the next
+                running.append(job)
+        return bool(running) or PipelineJob.query.filter(PipelineJob.status.in_({"queued", "waiting_rate_limit"})).first() is not None
 
     def run(self) -> None:
         signal.signal(signal.SIGTERM, lambda *_: setattr(self, "stop", True))
         idle_since = None
         try:
-            queue.requeue_orphans(self.app)
+            queue.requeue_orphans(self.app)  # start-up: also adopts jobs a previous worker (or the portal) left half-way
         except Exception:  # a locked/odd state file must not keep the supervisor from starting
             self.app.logger.exception("orphan recovery failed; starting the loop anyway")
         while not self.stop:

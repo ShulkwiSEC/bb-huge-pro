@@ -39,11 +39,16 @@ def headroom_ok() -> bool:
     return load_ok and mem_available_gb() >= float(os.environ.get("BB_SCAN_MIN_MEM_GB", "2"))
 
 
-def wait_for_headroom(max_wait: float = 300, step: float = 5) -> bool:
-    """Block (politely) until the machine has room; gives up after `max_wait` so a permanently busy box cannot starve a scan."""
+def wait_for_headroom(max_wait: float = 300, step: float = 5, stop=None) -> bool:
+    """Block (politely) until the machine has room; gives up after `max_wait` so a permanently busy box cannot starve a scan.
+
+    `stop` (optional) is called every second and may raise to abort the wait (the pipeline's kill/pause check)."""
     deadline = time.monotonic() + max_wait
     while not headroom_ok():
         if time.monotonic() >= deadline:
             return False
-        time.sleep(step)
+        for _ in range(max(1, int(step))):
+            if stop:
+                stop()
+            time.sleep(1)
     return True

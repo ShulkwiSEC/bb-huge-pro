@@ -1,6 +1,5 @@
 """Flask background-thread adapter for the deterministic pipeline engine."""
 
-from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -23,14 +22,14 @@ def _sqlite_busy(exc: OperationalError) -> bool:
 
 
 def _retry_busy(action):
-    for attempt in range(5):
+    for attempt in range(15):
         try:
             return action()
         except OperationalError as exc:
             db.session.rollback()
-            if not _sqlite_busy(exc) or attempt == 4:
+            if not _sqlite_busy(exc) or attempt == 14:
                 raise
-            time.sleep(0.1 * (attempt + 1))
+            time.sleep(min(0.15 * (1.4 ** attempt), 2.0))
 
 
 def sync_cve_observations(program: Program, workspace: Path) -> int:
@@ -240,10 +239,13 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
             except Exception:  # an Observation backlog is a bonus, never a reason to fail the run
                 app.logger.exception("CVE observation sync failed job=%s", job_id)
 
+        failure = returned = None
         try:
             selected_tool = load_state(path).get("selected_tool")
             state = execute_run(path, scope_entries(program.scope_in, path.parents[2]),
                                 current_excludes=scope_excludes(program.scope_out, path.parents[2]), auto_wait=True, on_progress=on_progress)
+            if state.get("attached"):
+                return  # another process owns this run's lease: this child did nothing and must not touch the row
             if sync_deferred:
                 try:
                     _retry_busy(lambda: push_pipeline(program, path))
@@ -251,22 +253,11 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
                     if not _sqlite_busy(exc):
                         raise
                     app.logger.warning("Pipeline portal sync still busy job=%s; run can be resynced", job_id)
-            active = next(
-                (name for name, detail in state["stages"].items() if detail["status"] not in {"completed", "completed_with_errors", "failed", "skipped"}),
-                None,
-            )
-            status = state["status"]
-            stage = active or "completed"
-            state_seq = state["state_seq"]
-            state_sha256 = _sha256_file(path)
-            error = next(
-                (detail.get("error") for detail in state["stages"].values() if detail.get("error")),
-                None,
-            )
+            status, returned = state["status"], state
         except Exception as exc:
             db.session.rollback()
             from .checkpoint.state import mutate_state
-            reason = f"Pipeline orchestration failed: {exc}"
+            failure = f"Pipeline orchestration failed: {exc}"
             try:
                 def fail_unless_killed(state):
                     if state["status"] != "killed":
@@ -275,26 +266,40 @@ def run_pipeline_job(app, job_id: int, state_path: str) -> None:
                         # pipeline panel shows a blocker instead of a silent failure.
                         for detail in state["stages"].values():
                             if detail.get("status") == "running":
-                                detail.setdefault("errors", []).append({"warning": reason, "recoverable": True})
-                state = mutate_state(path, fail_unless_killed)
+                                detail.setdefault("errors", []).append({"warning": failure, "recoverable": True})
+                mutate_state(path, fail_unless_killed)
             except (OSError, ValueError, RuntimeError):
-                state = None
-            status = "killed" if state and state["status"] == "killed" else "failed"
-            stage = None
-            state_seq = state_sha256 = None
-            error = reason
+                pass
+            status = "failed"
+        if status == "pending":
+            return  # executor interrupted by a signal from outside the control plane: leave the row `running` so the worker counts a crash and requeues
 
         def save_job():
+            """Mirror the manifest (the truth) onto the row. A manifest that is `pending` means a resume landed while this
+            process was finishing: that run is queued, and writing our older outcome would orphan it (DB paused, state pending)."""
+            from .control import sync_job
+
             current = db.session.get(PipelineJob, job_id)
-            current.status = status
-            if stage is not None:
-                current.stage = stage
-                current.state_seq = state_seq
-                current.state_sha256 = state_sha256
-            current.error = error
-            if status in {"completed", "completed_with_errors", "failed", "killed"}:
-                current.finished_at = datetime.now(timezone.utc)
+            db.session.refresh(current)
+            try:
+                latest = load_state(path)
+            except Exception:  # manifest unreadable: record the outcome we know
+                current.status, current.error = status, failure
+                db.session.commit()
+                return
+            if returned is not None and latest["state_seq"] == returned["state_seq"]:
+                latest = returned  # nothing wrote the manifest since the executor returned
+            elif latest["status"] == "pending":
+                return
+            sync_job(current, latest)
+            current.state_sha256 = _sha256_file(path)
+            if failure and latest["status"] == "failed":
+                current.error = failure
             db.session.commit()
+            again = load_state(path)
+            if again["state_seq"] != latest["state_seq"] and again["status"] == "pending" and current.status != "queued":  # a resume slipped in between our read and write
+                current.status = "queued"
+                db.session.commit()
 
         _retry_busy(save_job)
         if status in {"completed", "completed_with_errors"}:

@@ -910,40 +910,28 @@ class V2ApiTests(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(ReconJob.query.filter_by(program_id=pid).count(), 0)
 
-    def test_restart_scripts_blocks_while_already_running(self):
+    def test_restart_scripts_queues_the_full_plan_on_the_worker_and_never_twice(self):
         self._login()
-        program = self._post_json("/api/v1/programs", {"name": "Busy Co"}).get_json()
-        pid = program["id"]
+        pid = self._post_json("/api/v1/programs", {"name": "Kickoff Co", "scope_in": "*.kickoff.example.test"}).get_json()["id"]
+        data = {"confirm_key": self.app.config["DEV_KEY"]}
+        with patch("app.pipelines.queue.ensure_worker") as wake, patch("threading.Thread.start", side_effect=AssertionError("no thread in the web process")):
+            res = self.client.post(f"/programs/{pid}/scripts/restart", data=data, follow_redirects=True)
+            self.assertEqual(res.status_code, 200)
+            self.assertIn(b"restarted", res.data)
+            self.client.post(f"/programs/{pid}/scripts/restart", data=data)  # pressed again: attaches to the same run
+            self.assertGreaterEqual(wake.call_count, 1)
         with self.app.app_context():
-            db.session.add(ReconJob(program_id=pid, status="running", triggered_by="test"))
-            db.session.commit()
+            (job,) = ReconJob.query.filter_by(program_id=pid).all()
+            self.assertEqual((job.status, job.triggered_by), ("queued", "web-ui"))
+            self.assertTrue(job.run_id)
 
-        res = self.client.post(
-            f"/programs/{pid}/scripts/restart",
-            data={"confirm_key": self.app.config["DEV_KEY"]},
-            follow_redirects=True,
-        )
-        self.assertIn(b"already running", res.data)
-        with self.app.app_context():
-            self.assertEqual(ReconJob.query.filter_by(program_id=pid).count(), 1)
-
-    def test_restart_scripts_success_creates_running_job(self):
+    def test_restart_scripts_without_scope_says_so_instead_of_starting_nothing(self):
         self._login()
-        program = self._post_json("/api/v1/programs", {"name": "Kickoff Co"}).get_json()
-        pid = program["id"]
-
-        with patch("app.routes.programs.run_recon_job"):
-            res = self.client.post(
-                f"/programs/{pid}/scripts/restart",
-                data={"confirm_key": self.app.config["DEV_KEY"]},
-                follow_redirects=True,
-            )
-        self.assertEqual(res.status_code, 200)
-        self.assertIn(b"restarted", res.data)
+        pid = self._post_json("/api/v1/programs", {"name": "No Scope Co"}).get_json()["id"]
+        res = self.client.post(f"/programs/{pid}/scripts/restart", data={"confirm_key": self.app.config["DEV_KEY"]}, follow_redirects=True)
+        self.assertIn(b"No in-scope", res.data)
         with self.app.app_context():
-            job = ReconJob.query.filter_by(program_id=pid).first()
-            self.assertIsNotNone(job)
-            self.assertEqual(job.status, "running")
+            self.assertEqual(ReconJob.query.filter_by(program_id=pid).count(), 0)
 
     def test_recon_job_tool_not_found_marks_job_failed(self):
         """Exercise the realistic path where a tool is missing:

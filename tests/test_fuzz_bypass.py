@@ -58,7 +58,7 @@ class FuzzBypassStageTest(unittest.TestCase):
              patch("app.pipelines.recon.fuzz_bypass._run_command", side_effect=fake_run), \
              patch("app.pipelines.recon.fuzz_bypass.load_state", return_value={}), \
              patch("app.pipelines.recon.fuzz_bypass._screenshot", return_value=None):
-            rows = stage.execute(Path("unused"), {"seq": 1}, items).rows
+            rows = stage.execute(self.run_dir / ".state" / "r.json", {"seq": 1}, items).rows  # raw output lands in <tmp>/r, never the cwd
 
         self.assertEqual(len(rows), 2)  # "changed" dropped
         self.assertEqual({r["classification"] for r in rows}, {"confirmed", "candidate"})

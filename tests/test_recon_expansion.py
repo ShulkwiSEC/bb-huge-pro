@@ -66,7 +66,7 @@ class ParserTest(unittest.TestCase):
         rows = cloud_assets.parse_s3scanner(lines, "acme.test")
         self.assertEqual([r["bucket"] for r in rows], ["acme-dev"])
         self.assertEqual(rows[0]["ownership"], "unverified")
-        self.assertEqual(cloud_assets.keyword("www.acme.co.uk"), "co")  # ponytail: last-two-labels heuristic, same ceiling as liveness.flags_for
+        self.assertEqual(cloud_assets.keyword("www.acme.co.uk"), "acme")  # ccTLD second-level registries are skipped
         self.assertEqual(cloud_assets.keyword("acme.com"), "acme")
 
     def test_cloud_enum_open_lines(self):

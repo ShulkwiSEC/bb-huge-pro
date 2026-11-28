@@ -667,51 +667,72 @@
   .surface-group + .surface-group { margin-top:20px; }
   .surface-group h3 { margin:0 0 10px; font-size:13px; text-transform:capitalize; }
   .tool-table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:8px; background:var(--bg2); }
-  .tool-table { width:100%; min-width:730px; border-collapse:collapse; font-size:12px; }
-  .tool-table thead { background:var(--bg3); }
-  .tool-table th,.tool-table td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
-  .tool-table thead th { color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
-  .tool-table tbody tr:last-child th,.tool-table tbody tr:last-child td { border-bottom:0; }
-  .pipe-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
   .pipe-summary { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
   .pipe-title { font-size:13px; font-weight:600; margin-right:4px; }
-  .pipe-chip { padding:1px 8px; border-radius:999px; font-size:11px; color:var(--muted); background:var(--bg3); border:1px solid var(--border); white-space:nowrap; }
+  .pipe-chip { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:999px; font-size:11px; color:var(--muted); background:var(--bg3); border:1px solid var(--border); white-space:nowrap; }
   .pipe-chip-run { color:#6bbcff; border-color:rgba(107,188,255,.35); }
   .pipe-chip-ok { color:#06d6a0; border-color:rgba(6,214,160,.35); }
   .pipe-chip-bad { color:#ff8ba0; border-color:rgba(255,139,160,.4); }
-  .pipe-controls { display:flex; align-items:center; gap:8px; }
-  .pipeline-runall { margin:0; }
-  .pipeline-runall .btn { display:inline-flex; align-items:center; gap:6px; }
-  .pipeline-runall .btn svg { width:11px; height:11px; }
-  .tool-bulk { display:flex; align-items:center; gap:8px; margin:0; color:var(--muted); font-size:12px; }
-  .tool-bulk[hidden] { display:none; }
-  .tool-bulk-actions { display:flex; gap:6px; }
-  .tool-select-cell { width:36px; padding-right:0!important; }
-  .tool-select-cell input { width:15px; height:15px; margin:0; accent-color:var(--accent2); cursor:pointer; vertical-align:middle; }
-  .tool-row:has(.tool-select:checked) { background:rgba(124,106,255,.09); }
-  .tool-row:hover { background:rgba(124,106,255,.045); }
-  .tool-row th { font-weight:600; }
-  .tool-row th code { color:var(--text); font-size:12px; }
-  .tool-phase { color:var(--muted); white-space:nowrap; }
+  .pl-chip-warn { color:#ffd166; border-color:rgba(255,209,102,.35); }
+  .pl-banner { margin:0 0 12px; padding:9px 12px; border:1px solid rgba(255,209,102,.4); border-radius:8px; background:rgba(255,209,102,.07); color:#ffd166; font-size:12px; }
+  .pl-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .pl-global,.pl-phase-ctl { display:flex; align-items:center; gap:6px; }
+  .pl-ctl { margin:0; display:inline-block; }
+  .pl-btn { display:inline-grid; place-items:center; width:28px; height:28px; padding:0; border-radius:6px; border:1px solid var(--border2); background:var(--bg3); color:var(--muted); cursor:pointer; font:inherit; transition:background .15s, color .15s, border-color .15s; }
+  .pl-btn svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pl-btn-text { display:inline-flex; align-items:center; gap:6px; width:auto; padding:0 11px; font-size:12px; font-weight:600; }
+  .pl-btn-run { color:var(--accent2); }
+  .pl-btn-run:hover:not(:disabled) { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .pl-btn-pause:hover:not(:disabled) { color:#ffd166; border-color:rgba(255,209,102,.5); }
+  .pl-btn-kill { color:#ff8ba0; }
+  .pl-btn-kill:hover:not(:disabled) { background:rgba(255,77,109,.14); border-color:rgba(255,77,109,.55); }
+  .pl-btn:disabled { opacity:.35; cursor:not-allowed; }
+  .pl-btn:focus-visible,.pl-chain summary:focus-visible,.pl-tools summary:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+  .pl-plans { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:10px; margin-bottom:14px; }
+  .pl-plan { display:flex; flex-direction:column; gap:8px; align-items:flex-start; margin:0; padding:12px 14px; border:1px solid var(--border); border-radius:8px; background:var(--bg2); }
+  .pl-plan-head { display:flex; align-items:center; gap:8px; font-size:13px; }
+  .pl-plan-desc { margin:0; color:var(--muted); font-size:12px; line-height:1.5; }
+  .pl-chain { font-size:11px; color:var(--muted); max-width:100%; }
+  .pl-chain summary { cursor:pointer; font-family:var(--code); overflow-wrap:anywhere; }
+  .pl-chain ol { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 0; padding:0; list-style:none; counter-reset:st; }
+  .pl-chain li { counter-increment:st; padding:1px 7px; border:1px solid var(--border); border-radius:999px; background:var(--bg3); font-family:var(--code); }
+  .pl-chain li::before { content:counter(st) ". "; opacity:.55; }
+  .pl-phases { display:flex; flex-direction:column; gap:14px; }
+  .pl-phase { padding:12px 14px; border:1px solid var(--border); border-radius:8px; background:var(--bg2); }
+  .pl-phase-head { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+  .pl-phase-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px; }
+  .pl-phase-desc { margin:6px 0 8px; color:var(--muted); font-size:12px; }
+  .pl-progress { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .pl-bar { flex:1; height:6px; appearance:none; -webkit-appearance:none; border:0; border-radius:999px; overflow:hidden; background:var(--bg3); accent-color:var(--accent2); }
+  .pl-bar::-webkit-progress-bar { background:var(--bg3); }
+  .pl-bar::-webkit-progress-value { background:var(--accent2); border-radius:999px; }
+  .pl-bar::-moz-progress-bar { background:var(--accent2); border-radius:999px; }
+  .pl-tools > summary { cursor:pointer; color:var(--muted); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+  .pl-table { width:100%; min-width:680px; border-collapse:collapse; font-size:12px; }
+  .pl-table th,.pl-table td { padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .pl-table thead th { background:var(--bg3); color:var(--muted); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+  .pl-table tbody tr:last-child th,.pl-table tbody tr:last-child td { border-bottom:0; }
+  .pl-table .pl-num { text-align:right; }
+  .pl-table .pl-act { text-align:right; white-space:nowrap; }
+  .pl-table td.pl-act .pl-ctl { margin-left:5px; vertical-align:middle; }
+  .pl-row:hover { background:rgba(124,106,255,.045); }
+  .pl-row th { font-weight:600; }
+  .pl-row th code { color:var(--text); font-size:12px; }
   .tool-note { display:block; max-width:330px; margin-top:4px; color:#ffd166; font-size:10px; line-height:1.4; font-weight:400; }
+  .tool-note.is-blocked { color:#ff9f5a; }
   .tool-status { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; color:var(--muted); text-transform:capitalize; padding:1px 9px 1px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg3); font-size:11px; }
-  .tool-status-dot { width:6px; height:6px; border-radius:50%; background:currentColor; }
-  .tool-status.status-running { color:#6bbcff; }
+  .pl-dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+  .pl-dot.live { animation:pl-pulse 1.4s ease-in-out infinite; }
+  @keyframes pl-pulse { 50% { opacity:.3; } }
+  @media (prefers-reduced-motion:reduce) { .pl-dot.live { animation:none; } }
+  .tool-status.status-running,.tool-status.status-queued { color:#6bbcff; }
+  .tool-status.status-queued { border-style:dashed; }
   .tool-status.status-paused,.tool-status.status-skipped { color:#ffd166; }
+  .tool-status.status-blocked { color:#ff9f5a; border-color:rgba(255,159,90,.4); }
   .tool-status.status-completed { color:#06d6a0; }
+  .tool-status.status-partial { color:var(--accent2); }
   .tool-status.status-failed,.tool-status.status-killed { color:#ff8ba0; }
   .tool-number,.tool-time { color:var(--muted); font-family:var(--mono); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .tool-actions-heading { text-align:right!important; }
-  .tool-actions { white-space:nowrap; text-align:right!important; }
-  .tool-actions form { display:inline-block; margin-left:5px; vertical-align:middle; }
-  .pipeline-icon { width:26px; height:26px; min-height:26px; border-radius:6px; display:inline-grid; place-items:center; padding:0; }
-  .pipeline-icon svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .tool-actions .btn-ghost.pipeline-icon { background:transparent; border:1px solid var(--border); color:var(--muted); }
-  .tool-actions .btn-ghost.pipeline-icon:hover { border-color:var(--border2); color:var(--text); }
-  .tool-actions .btn-primary.pipeline-icon { background:var(--bg3); border:1px solid var(--border2); color:var(--accent2); box-shadow:none; }
-  .tool-actions .btn-primary.pipeline-icon:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
-  .pipeline-icon:disabled { opacity:.35; cursor:not-allowed; }
-  .pipeline-icon:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .tool-empty { margin:12px 0 0; color:var(--muted); font-size:12px; }
   .pipeline-terminal { margin-top:12px; min-height:170px; max-height:250px; overflow:auto; padding:12px; background:#09090d; border:1px solid #24242e; border-radius:7px; font:10.5px/1.7 var(--mono); color:#c7cad1; }
   .pipeline-terminal>div { display:grid; grid-template-columns:58px 120px minmax(0,1fr); gap:8px; }
@@ -1087,25 +1108,16 @@
 
     .inline-form .btn,
     .log-actions .btn,
-    .tool-bulk-actions .btn,
-    .data-table-pager .btn {
-      min-height: 44px;
-    }
+    .data-table-pager .btn { min-height: 44px; }
+    .pl-btn { min-height: 40px; min-width: 40px; }
 
     .data-table-controls,
-    .tool-bulk,
     .log-actions {
       align-items: stretch;
       flex-direction: column;
     }
 
     .data-table-search { width: 100%; }
-    .tool-bulk-actions {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      width: 100%;
-    }
-
     .pipeline-terminal > div {
       grid-template-columns: 48px minmax(84px, .6fr) minmax(0, 1fr);
       gap: 6px;
@@ -1188,7 +1200,7 @@
       <button class="tab-btn main-tab-btn" onclick="showMainTab('graph',this)" id="graph-tab-btn">Hunt Graph</button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('intel',this)" id="intel-tab-btn">Intelligence<span class="tab-count" id="program-intel-count">{{ observations|length + hypotheses|length + identities|length }}</span></button>
       <button class="tab-btn main-tab-btn" onclick="showMainTab('program-info',this)" id="overview-tab-btn">Program Info</button>
-      <button class="tab-btn main-tab-btn" onclick="showMainTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs|length }}</span></button>
+      <button class="tab-btn main-tab-btn" onclick="showMainTab('logs',this)" id="logs-tab-btn">Logs<span class="tab-count" id="program-logs-count">{{ jobs_total }}</span></button>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
@@ -1601,11 +1613,11 @@
     <div class="confirm-modal-head">Confirm: Restart Automatic Scripts</div>
     <div class="confirm-modal-body">
       <p class="tiny" style="margin-bottom:12px">
-        This re-runs subfinder and gau against this program's domain assets
-        and imports fresh subdomains/endpoints in the background. Re-enter
-        your dev key to confirm.
+        This queues the full pipeline plan for this program on the scan worker
+        (runs that are already active are left alone). Re-enter your dev key
+        to confirm.
       </p>
-      <form data-bb-action="pipeline" data-bb-target="pipeline-panel" data-bb-close="restart-scripts-modal" method="POST" action="{{ url_for('programs.restart_scripts', pid=program.id) }}">
+      <form data-bb-action="program-logs" data-bb-target="tab-logs" data-bb-close="restart-scripts-modal" method="POST" action="{{ url_for('programs.restart_scripts', pid=program.id) }}">
         <input type="password" name="confirm_key" placeholder="Dev key" required autocomplete="off"
                style="width:100%;box-sizing:border-box;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);margin-bottom:12px">
         <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -1978,6 +1990,7 @@
   });
 })();
 </script>
+<script src="{{ url_for('static', filename='js/pipeline-logs.js') }}" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -2215,30 +2228,7 @@
     }
   });
 
-  function updateToolSelection() {
-    const form = document.getElementById('bulk-tool-control');
-    if (!form) return;
-    const checks = [...document.querySelectorAll('.tool-select')];
-    const selected = checks.filter(input => input.checked).length;
-    const all = document.getElementById('tool-select-all');
-    document.getElementById('tool-selected-count').textContent = `${selected} selected`;
-    form.hidden = selected === 0;
-    all.checked = selected === checks.length && selected > 0;
-    all.indeterminate = selected > 0 && selected < checks.length;
-    form.querySelectorAll('[data-bulk-action]').forEach(button => {
-      button.disabled = selected === 0 || (['run', 'skip'].includes(button.dataset.bulkAction) && form.dataset.scopeEnabled !== 'true');
-    });
-  }
-  document.addEventListener('change', event => {
-    if (event.target.id === 'tool-select-all') document.querySelectorAll('.tool-select').forEach(input => { input.checked = event.target.checked; });
-    if (event.target.matches('.tool-select, #tool-select-all')) updateToolSelection();
-  });
-  document.addEventListener('submit', event => {
-    if (event.target.id !== 'bulk-tool-control') return;
-    if (!document.querySelector('.tool-select:checked') || (event.submitter?.dataset.bulkAction === 'kill' && !confirm('Kill selected pipeline runs?'))) event.preventDefault();
-  });
   document.addEventListener('bb:updated', (e) => {
-    updateToolSelection();
     window.refreshTargetList?.();
     if (window._assetGlobal) setAssetGlobal(window._assetGlobal);
     else setAssetGlobal(null);
@@ -2253,7 +2243,6 @@
       }
     }
   });
-  updateToolSelection();
   window.refreshTargetList?.();
   window.initHuntGraph?.();
 

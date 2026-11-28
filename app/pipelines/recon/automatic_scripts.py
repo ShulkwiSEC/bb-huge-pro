@@ -13,30 +13,80 @@ filtering, no tech-stack fingerprinting — same scope boundary as the
 manual bulk-import phase.
 """
 
+import contextlib
+import os
+import signal
 import subprocess
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from ... import db
 from ...models import Asset, PipelineJob
+from ..checkpoint.state import redact_text
 
 SUBPROCESS_TIMEOUT = 300  # seconds, per tool invocation
 
 
-def _run_tool(args, timeout=SUBPROCESS_TIMEOUT):
-    """Returns (lines, error). Never raises — a missing/failing tool is a
-    reportable job error, not a crash."""
+def _log(job_id, text):
+    """Raw audit trail of the legacy job's tools (instance/pipeline-logs/auto-<job>.log); never raises."""
+    from ..queue import LOG_DIR
+
     try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with (LOG_DIR / f"auto-{job_id}.log").open("a", encoding="utf-8", errors="replace") as handle:
+            handle.write(redact_text(text))
+    except OSError:
+        pass
+
+
+def _cancelled(job_id) -> bool:
+    """The operator killed/paused this job (control.py closes rows that have no manifest)."""
+    return job_id is not None and db.session.query(PipelineJob.status).filter_by(id=job_id).scalar() in {"killed", "paused"}
+
+
+def _run_tool(args, timeout=SUBPROCESS_TIMEOUT, job_id=None):
+    """Returns (lines, error). Never raises: a missing/failing tool is a reportable job error, not a crash.
+
+    Own process group, SIGTERM -> SIGKILL on timeout or cancel, argv/exit/stdout/stderr appended to the job's raw log."""
+    started = time.monotonic()
+    _log(job_id, f"==== {datetime.now(timezone.utc).isoformat()} argv={args}\n")
+    try:
+        process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
     except FileNotFoundError:
         return [], f"{args[0]} not found in PATH"
-    except subprocess.TimeoutExpired:
-        return [], f"{args[0]} timed out after {timeout}s"
     except Exception as e:
         return [], f"{args[0]} failed: {e}"
-
-    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
-    return lines, None
+    out = err = ""
+    reason = "ok"
+    try:
+        while True:
+            try:
+                out, err = process.communicate(timeout=1.0)
+                break
+            except subprocess.TimeoutExpired:
+                if time.monotonic() - started > timeout:
+                    reason = "timeout"
+                    break
+                if _cancelled(job_id):
+                    reason = "killed"
+                    break
+    finally:
+        if process.poll() is None:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGTERM)
+            try:
+                out, err = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(process.pid, signal.SIGKILL)
+                out, err = process.communicate()
+        _log(job_id, f"stdout:\n{out or ''}\nstderr:\n{err or ''}\n---- exit={process.returncode} duration={time.monotonic() - started:.1f}s reason={reason}\n")
+    if reason == "timeout":
+        return [], f"{args[0]} timed out after {timeout}s"
+    if reason == "killed":
+        return [], f"{args[0]} stopped by the operator"
+    return [line.strip() for line in (out or "").splitlines() if line.strip()], None
 
 
 def _parse_url(url):
@@ -79,7 +129,9 @@ def run_recon_job(app, job_id):
 
         try:
             for domain in domains:
-                subs, err = _run_tool(["subfinder", "-d", domain, "-silent"])
+                if _cancelled(job_id):
+                    break
+                subs, err = _run_tool(["subfinder", "-d", domain, "-silent"], job_id=job_id)
                 if err:
                     tool_errors.append(err)
                 else:
@@ -92,7 +144,7 @@ def run_recon_job(app, job_id):
                         f"({len(created)} new recon entries, {skipped} already known)"
                     )
 
-                urls, err = _run_tool(["gau", domain, "--subs"])
+                urls, err = _run_tool(["gau", domain, "--subs"], job_id=job_id)
                 if err:
                     tool_errors.append(err)
                 else:
@@ -125,6 +177,11 @@ def run_recon_job(app, job_id):
             db.session.commit()
             return
 
+        db.session.refresh(job)
+        if job.status in {"killed", "paused"}:  # the operator stopped it while it ran: keep that outcome
+            job.summary = "\n".join(log_lines) or job.summary
+            db.session.commit()
+            return
         job.summary = "\n".join(log_lines) if log_lines else "No new data found."
         job.error = "; ".join(tool_errors) if tool_errors else None
         job.status = "completed_with_errors" if tool_errors and log_lines else (

@@ -16,30 +16,47 @@ from urllib.parse import quote, urlparse
 
 from app.pipelines.recon.automatic_scripts import _parse_url
 
-from ...checkpoint.state import OUTPUT_FILES, UnitResult, _binary, _chunk_units, _http_text, _read_snapshot, _run_command, _utcnow, load_state
+from ...checkpoint.state import UnitFailure, UnitResult, _binary, _chunk_units, _http_text, _run_command, _utcnow, load_state
 from .._common import source_units
+from .handoff import check_stop, rows as upstream_rows, web_targets
 
 CRAWLERS = ("katana", "gospider", "hakrawler")
 TOOLS = ("katana", "gau", "waybackurls", "gospider", "hakrawler")
 
 
+def archive_roots(state: dict, run_dir: Path, snapshot_guard) -> list[str]:
+    """The program target plus every other in-scope apex discovery found (archive tools only know domains, not hosts)."""
+    target = state["target"]
+    roots = [target]
+    for row in upstream_rows(run_dir, "discovery"):
+        host = str(row.get("identifier") or "").lower()
+        labels = host.split(".")
+        # ponytail: last two labels, no public-suffix list; add one if a program lives under a co.uk-style suffix
+        apex = ".".join(labels[-2:])
+        if len(labels) >= 2 and not _is_ip(host) and apex not in roots and not host.endswith("." + target) and snapshot_guard.allows(apex):
+            roots.append(apex)
+    return roots[: int(os.environ.get("BB_ARCHIVE_ROOTS", "5"))]
+
+
 def build_input(state: dict, run_dir: Path, snapshot_guard) -> tuple[str, list, list[dict]]:
     target = state["target"]
-    live_path = run_dir / OUTPUT_FILES["liveness"]
-    live = _read_snapshot(run_dir, OUTPUT_FILES["liveness"]) if live_path.exists() else []
-    rows = [row for row in live if isinstance(row, dict) and row.get("live", True) and snapshot_guard.allows(row.get("identifier", ""))]
+    # crawlers visit the consolidated live web origins (liveness + port_scan alt ports), best hosts first
+    rows = [{"identifier": t["identifier"], "url": t["url"]} for t in web_targets(run_dir, snapshot_guard)]
     if state.get("selected_tool") == "katana" and not rows:
         rows = [{"identifier": target}]
     relative = "inputs/historical_urls.jsonl"
-    units = source_units(rows, state["chunk_sizes"]["historical_urls"], list(CRAWLERS))
+    rate = (state.get("policy", {}).get("historical_urls") or {}).get("rate")
+    crawlers = [c for c in CRAWLERS if not (c == "hakrawler" and rate)]  # hakrawler cannot be rate limited: no unit instead of a skipped "completed" one
+    units = source_units(rows, state["chunk_sizes"]["historical_urls"], crawlers)
     next_seq = len(units) + 1
-    for source in ("gau", "waybackurls", "cdx", "theHarvester"):
-        unit = _chunk_units([target], 1, source=source)[0]
-        unit.update(seq=next_seq, id=f"{source}:{target}", literal_items=[target])
-        if source == "cdx":
-            unit["cursor"] = None
-        units.append(unit)
-        next_seq += 1
+    for root in archive_roots(state, run_dir, snapshot_guard):
+        for source in ("gau", "waybackurls", "cdx", "theHarvester"):
+            unit = _chunk_units([root], 1, source=source)[0]
+            unit.update(seq=next_seq, id=f"{source}:{root}", literal_items=[root])
+            if source == "cdx":
+                unit["cursor"] = None
+            units.append(unit)
+            next_seq += 1
     return relative, rows, units
 
 
@@ -57,7 +74,7 @@ def _theharvester_urls(state_path: Path, unit: dict, target: str) -> list[str]:
         except (OSError, ValueError):
             return []
     hosts = {str(entry).split(":")[0].strip().lower() for entry in data.get("hosts", [])}
-    return [f"https://{host}/" for host in sorted(hosts) if host and not host.startswith("*") and host.endswith(target)]
+    return [f"https://{host}/" for host in sorted(hosts) if host and not host.startswith("*") and (host == target or host.endswith("." + target))]
 
 
 def _is_ip(host: str) -> bool:
@@ -80,42 +97,61 @@ def parse_gospider(lines: list[str]) -> list[str]:
     return urls
 
 
+def _per_host(state_path: Path, unit: dict, items: list, run_one) -> tuple[list[str], list[str]]:
+    """Run `run_one(item)` per host with a stop check before each; one bad host is a warning, not the loss of the whole chunk."""
+    lines, warnings, last = [], [], None
+    for item in items:
+        check_stop(state_path)
+        try:
+            lines.extend(run_one(item) or [])
+        except UnitFailure as failure:
+            last = failure
+            warnings.append(f"{item.get('url') or item.get('identifier')}: {str(failure)[:160]}")
+    if last and not lines and len(warnings) == len(items):
+        raise last  # every host failed: let the executor retry / fail the unit
+    return lines, warnings
+
+
 def _crawl(state_path: Path, unit: dict, source: str, items: list, rate) -> tuple[list[str], list[str]]:
     """gospider / hakrawler, one live host at a time. Returns (urls, warnings)."""
-    lines, warnings = [], []
     if source == "hakrawler" and rate:
         return [], ["hakrawler has no rate limit; skipped because the program states a request ceiling"]
-    for item in items:
+    notes: list[str] = []
+
+    def one(item):
         url = item.get("url") or f"https://{item['identifier']}"
         if source == "gospider":
             if _is_ip(urlparse(url).hostname or ""):
-                warnings.append(f"gospider cannot crawl a bare IP address: {url}")
-                continue
+                notes.append(f"gospider cannot crawl a bare IP address: {url}")
+                return []
             command = [_binary("gospider"), "-s", url, "-d", "3", "-c", "1", "-t", "1", "-m", "10", "--sitemap", "-q", "--json"]
             if rate:
                 command += ["-k", str(max(math.ceil(1 / rate), 1))]
-            lines.extend(parse_gospider(_run_command(state_path, "historical_urls", unit, command, timeout=300)))
-        else:
-            lines.extend(_run_command(state_path, "historical_urls", unit, [_binary("hakrawler"), "-d", "3", "-t", "1", "-timeout", "180", "-u"],
-                                      input_text=url + "\n", timeout=300))
-    return lines, warnings
+            return parse_gospider(_run_command(state_path, "historical_urls", unit, command, timeout=300))
+        return _run_command(state_path, "historical_urls", unit, [_binary("hakrawler"), "-d", "3", "-t", "1", "-timeout", "180", "-u"], input_text=url + "\n", timeout=300)
+
+    lines, warnings = _per_host(state_path, unit, items, one)
+    return lines, notes + warnings
 
 
 def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     source = unit["source"]
     warnings: list[str] = []
+    check_stop(state_path)
     if source in {"gospider", "hakrawler"}:
         rate = (load_state(state_path).get("policy", {}).get("historical_urls") or {}).get("rate")
         lines, warnings = _crawl(state_path, unit, source, items, rate)
         cursor = None
     elif source == "katana":
-        lines = []
         rate = (load_state(state_path).get("policy", {}).get("historical_urls") or {}).get("rate")
-        for item in items:
+
+        def katana(item):
             command = [_binary("katana"), "-u", item.get("url") or f"https://{item['identifier']}", "-d", "3", "-jc", "-kf", "all", "-silent", "-ct", "180s" if rate else "240s"]  # crawl time is always bounded
             if rate:  # explicit program ceiling: single worker, rate-limited
                 command += ["-rl", str(max(int(rate), 1)), "-c", "1", "-p", "1"]
-            lines.extend(_run_command(state_path, "historical_urls", unit, command))
+            return _run_command(state_path, "historical_urls", unit, command)
+
+        lines, warnings = _per_host(state_path, unit, items, katana)
         cursor = None
     elif source in {"gau", "waybackurls"}:
         target = str(items[0])
@@ -141,6 +177,7 @@ def execute(state_path: Path, unit: dict, items: list) -> UnitResult:
     for url in lines:
         parsed = _parse_url(url)
         if parsed:
-            parsed.update(discovered_by=source, found_at=_utcnow())
+            # `path` keeps its legacy "?query" form for readers/natural key; `url` is the exact URL (scheme, port, query) for downstream stages
+            parsed.update(url=url, discovered_by=source, found_at=_utcnow())
             rows.append(parsed)
     return UnitResult(rows, cursor, warnings)

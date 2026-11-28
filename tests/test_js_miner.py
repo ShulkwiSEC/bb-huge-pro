@@ -9,6 +9,17 @@ from app.pipelines.checkpoint.state import _run_dir
 
 
 class JsMinerTrufflehogCrashTest(unittest.TestCase):
+    def _fake_fetch_js(self, bodies):
+        """fetch_js stand-in: a dict url -> body (None = not fetchable) or one body for every url."""
+        def fetch_js(run_dir, url, *args, **kwargs):
+            body = bodies.get(url) if isinstance(bodies, dict) else bodies
+            if body is None:
+                return None
+            path = Path(self.temp.name) / (str(abs(hash(url))) + ".js")
+            path.write_text(body, encoding="utf-8")
+            return path
+        return fetch_js
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -29,7 +40,7 @@ class JsMinerTrufflehogCrashTest(unittest.TestCase):
         }
         unit = {"seq": 1}
 
-        with patch.object(js_miner, "_http_text", side_effect=lambda url, **kw: bodies[url]), \
+        with patch.object(js_miner, "fetch_js", self._fake_fetch_js(bodies)), \
              patch.object(js_miner, "_binary", return_value="/fake/trufflehog3"), \
              patch.object(js_miner, "_run_command", side_effect=UnitFailure("while scanning a tag: expected ' '")):
             result = js_miner.execute(self.state_path, unit, items)
@@ -49,7 +60,7 @@ class JsMinerRobustnessTest(JsMinerTrufflehogCrashTest):
             seen["is_dir"], seen["files"] = target.is_dir(), sorted(p.name for p in target.iterdir()) if target.is_dir() else None
             return ["[", '{"rule": {"id": "amazon.aws-api-key"}, "secret": "AKIAIOSFODNN7EXAMPLE"}', "]"]
 
-        with patch.object(js_miner, "_http_text", return_value=body), patch.object(js_miner, "_binary", return_value="/fake/trufflehog3"), \
+        with patch.object(js_miner, "fetch_js", self._fake_fetch_js(body)), patch.object(js_miner, "_binary", return_value="/fake/trufflehog3"), \
              patch.object(js_miner, "_run_command", side_effect=fake_run):
             result = js_miner.execute(self.state_path, {"seq": 1}, [{"url": "https://a.example.test/x.js"}])
         self.assertTrue(seen["is_dir"])  # a file argument is parsed as trufflehog3's *config* and crashes
@@ -60,20 +71,20 @@ class JsMinerRobustnessTest(JsMinerTrufflehogCrashTest):
         self.assertEqual(result.warnings, [])
         self.assertFalse(list((self.state_path.parent.parent / self.state_path.stem / ".parts" / "js_secret_mining" / ".raw").iterdir()))  # temp dir cleaned
 
-    def test_a_dead_bundle_is_skipped_but_a_throttled_one_still_retries_the_unit(self):
-        def fetch(url, **kw):
-            if url.endswith("gone.js"):
-                raise UnitFailure("HTTP 404 for https://a.example.test/gone.js")
-            return 'var y={api_key:"CCCCCCCCCCCCCCCCCCCCCCCC"};'
-
+    def test_a_dead_bundle_is_skipped_with_a_warning_and_the_chunk_goes_on(self):
         items = [{"url": "https://a.example.test/gone.js"}, {"url": "https://a.example.test/ok.js"}]
-        with patch.object(js_miner, "_http_text", side_effect=fetch), patch.object(js_miner, "_binary", return_value=None):
+        bodies = {items[0]["url"]: None, items[1]["url"]: 'var y={api_key:"CCCCCCCCCCCCCCCCCCCCCCCC"};'}
+        with patch.object(js_miner, "fetch_js", self._fake_fetch_js(bodies)), patch.object(js_miner, "_binary", return_value=None):
             result = js_miner.execute(self.state_path, {"seq": 1}, items)
         self.assertEqual({r["bundle_url"] for r in result.rows if r["kind"] == "secret_candidate"}, {"https://a.example.test/ok.js"})
-        self.assertTrue(any("gone.js" in w and "404" in w for w in result.warnings))
-        with patch.object(js_miner, "_http_text", side_effect=UnitFailure("HTTP 429", retryable=True, retry_after=30)), patch.object(js_miner, "_binary", return_value=None):
-            with self.assertRaises(UnitFailure):
-                js_miner.execute(self.state_path, {"seq": 1}, items)
+        self.assertTrue(any("gone.js" in w for w in result.warnings))
+        self.assertTrue(all(r["identifier"] == "a.example.test" for r in result.rows))  # rows are attributable to a host
+
+    def test_portal_endpoint_fallback_rows_always_carry_a_warning(self):
+        items = [{"url": "https://a.example.test/p.js", "source": "portal-endpoints"}]
+        with patch.object(js_miner, "fetch_js", self._fake_fetch_js(None)), patch.object(js_miner, "_binary", return_value=None):
+            result = js_miner.execute(self.state_path, {"seq": 1}, items)
+        self.assertTrue(any("portal-endpoints" in w for w in result.warnings))
 
 
 if __name__ == "__main__":

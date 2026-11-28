@@ -278,12 +278,14 @@ def host_start(assets, cves_by_host, exclude, leads_by_host=None) -> str | None:
     return max(best, key=lambda t: (t[0]["score"], t[1].identifier), default=(None, None))[1].identifier if best else None
 
 
-def hosts_version(program_id: int) -> str:
+def hosts_version(program_id: int, workspace=None) -> str:
+    """Change marker for the host list: asset count/last update, plus (given the workspace) any new pipeline stage output, so new leads raise the refresh banner."""
     from .. import db
     from ..models import Asset
+    from .pipeline_findings import pipeline_findings_signature
 
     n, last = db.session.query(db.func.count(Asset.id), db.func.max(Asset.updated_at)).filter(Asset.program_id == program_id).one()
-    return f"{n}:{last.isoformat() if last else ''}"
+    return f"{n}:{last.isoformat() if last else ''}" + (f":{pipeline_findings_signature(workspace)}" if workspace else "")
 
 
 def priority(asset, cves=(), leads=()) -> dict:

@@ -1,11 +1,43 @@
 {# Shared renderers for pipeline leads, used by the host Overview and the program-level Leads panel. #}
 {% macro lead_card(l, show_host=false) %}
-  <article class="lead lead-{{ l.sev }}">
-    <span class="sev sev-{{ l.sev }}">{{ l.sev }}</span>
-    <div class="lead-title">{{ l.title }}{% if show_host %} <a href="#" class="lead-host" data-asset-view="{{ l.host }}">{{ l.host }}</a>{% endif %}</div>
-    {% if l.evidence or l.url %}<div class="lead-evidence">{% if l.evidence %}{{ l.evidence }}{% endif %}{% if l.url and l.url.startswith(('http://', 'https://')) and l.url not in (l.evidence or '') %} <a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.url }}</a>{% elif l.url and not l.evidence %}{{ l.url }}{% endif %}</div>{% endif %}
-    {% if l.next %}<div class="lead-next">{{ l.next }}</div>{% endif %}
-    <div class="lead-tools"><span class="mono-tiny">{{ l.kind.replace('_', ' ') }}</span>{% if l.at %}<span class="mono-tiny" title="{{ l.at }}">{{ l.at[:16]|replace('T', ' ') }} UTC</span>{% endif %}
-      <button type="button" class="pf-act" data-copy="{{ l.sev|upper }} {{ l.title }} | {{ l.host }} | {{ l.evidence }} {{ l.url }}" onclick="copySecret(this)" title="Copy as a one-line note for your report or an AI prompt">Copy</button></div>
+  <article class="lead lead-{{ l.sev }}" style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-left:4px solid var(--sev-{{ l.sev }}, var(--accent));border-radius:6px;margin-bottom:8px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="sev sev-{{ l.sev }}" style="text-transform:uppercase;font-weight:700;font-size:10px;letter-spacing:.05em;padding:2px 8px;border-radius:4px">{{ l.sev }}</span>
+        <strong class="lead-title" style="font-size:13px;color:var(--text)">{{ l.title }}</strong>
+        {% if show_host and l.host %}
+          <a href="#" class="lead-host mono-tiny" data-asset-view="{{ l.host }}" style="color:var(--accent2);text-decoration:none" title="Inspect asset {{ l.host }}">@{{ l.host }}</a>
+        {% endif %}
+      </div>
+
+      <div class="lead-tools" style="display:flex;align-items:center;gap:8px">
+        <span class="mono-tiny" style="color:var(--muted);background:var(--bg3);padding:2px 6px;border-radius:4px">{{ l.kind.replace('_', ' ') }}</span>
+        {% if l.at %}
+          <span class="mono-tiny" style="color:var(--muted)" title="{{ l.at }}">{{ l.at[:16]|replace('T', ' ') }} UTC</span>
+        {% endif %}
+        {% if l.run_id %}
+          <a href="#logs" class="mono-tiny" data-open-run="{{ l.run_id }}" style="color:var(--accent2);text-decoration:none" title="Found by stage {{ l.stage or 'unknown' }} in run {{ l.run_id }}. Open that run's log.">{{ l.stage or 'run' }} · {{ l.run_id[-8:] }}</a>
+        {% endif %}
+        <button type="button" class="pf-act btn btn-ghost btn-sm" style="font-size:11px;padding:1px 6px" data-copy="{{ l.sev|upper }} {{ l.title }} | {{ l.host }} | {{ l.evidence }} {{ l.url }}" onclick="copySecret(this)" title="Copy finding note for report or AI assistant">Copy</button>
+      </div>
+    </div>
+
+    {% if l.evidence or l.url %}
+      <div class="lead-evidence" style="font-family:var(--mono);font-size:11px;background:#09090d;border:1px solid #24242e;border-radius:5px;padding:8px 10px;color:#c7cad1;word-break:break-all">
+        {% if l.evidence %}<span>{{ l.evidence }}</span>{% endif %}
+        {% if l.url and l.url.startswith(('http://', 'https://')) and l.url not in (l.evidence or '') %}
+          <div style="margin-top:4px"><a href="{{ l.url }}" target="_blank" rel="noopener noreferrer" style="color:#6bbcff;text-decoration:none">{{ l.url }} ↗</a></div>
+        {% elif l.url and not l.evidence %}
+          <span>{{ l.url }}</span>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if l.next %}
+      <div class="lead-next" style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);background:var(--bg3);border-radius:4px;padding:5px 8px">
+        <span style="color:var(--accent2);font-weight:600">Action:</span>
+        <span>{{ l.next }}</span>
+      </div>
+    {% endif %}
   </article>
 {% endmacro %}

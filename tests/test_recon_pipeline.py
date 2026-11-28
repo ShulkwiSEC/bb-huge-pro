@@ -175,9 +175,9 @@ class ReconPipelineStateMachineTest(unittest.TestCase):
 
     def test_default_flow_is_the_documented_one(self):
         self.assertEqual(list(DEFAULT_STAGES), [
-            "discovery", "liveness", "port_scan", "tech_fingerprint", "cve_match", "takeover_scan", "asset_intel", "cloud_assets",
-            "historical_urls", "dir_bruteforce", "content_fuzz", "source_leaks", "api_discovery", "js_discovery", "js_secret_mining",
-            "js_endpoints", "js_deep", "static_files", "param_mining", "vuln_probes", "cve_verify", "misconfig_scan", "fuzz_bypass", "change_monitor"])
+            "discovery", "liveness", "port_scan", "tech_fingerprint", "asset_intel", "takeover_scan", "cve_match", "historical_urls",
+            "js_discovery", "dir_bruteforce", "content_fuzz", "api_discovery", "source_leaks", "js_endpoints", "js_secret_mining", "js_deep",
+            "static_files", "param_mining", "vuln_probes", "cve_verify", "misconfig_scan", "fuzz_bypass", "cloud_assets", "change_monitor"])
         self.assertEqual(set(DEFAULT_STAGES), set(STAGES))
 
     def test_legacy_five_stage_run_still_loads_and_default_start_attaches_to_it(self):

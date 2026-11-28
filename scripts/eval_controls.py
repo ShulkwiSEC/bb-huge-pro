@@ -89,10 +89,10 @@ def _run_detectors(base: str) -> list[str]:
     item = {"identifier": "127.0.0.1", "url": base + "/"}
     unit = {"seq": 1}
     hits: list[str] = []
-    with patch.object(api_discovery, "rate_of", return_value=1e6), patch.object(api_discovery.time, "sleep"), patch.object(api_discovery, "_binary", return_value=None), \
-         patch.object(source_leaks, "rate_of", return_value=1e6), patch.object(source_leaks.time, "sleep"), patch.object(source_leaks, "_binary", return_value=None), \
-         patch.object(static_files, "rate_of", return_value=1e6), patch.object(static_files.time, "sleep"), \
-         patch.object(vuln_probes, "rate_of", return_value=1e6), patch.object(vuln_probes.time, "sleep"):
+    with patch("time.sleep"), patch.object(api_discovery, "rate_of", return_value=1e6), patch.object(api_discovery, "_binary", return_value=None), \
+         patch.object(source_leaks, "rate_of", return_value=1e6), patch.object(source_leaks, "_binary", return_value=None), \
+         patch.object(static_files, "rate_of", return_value=1e6), \
+         patch.object(vuln_probes, "rate_of", return_value=1e6):
         hits += [r["kind"] for r in api_discovery.execute(Path("/x"), unit, [item]).rows if r["kind"] in {"openapi", "graphql", "actuator"}]
         hits += [r["kind"] for r in source_leaks.execute(Path("/x"), unit, [item]).rows]
         urls = [base + p for p in ("/db.sql", "/backup.zip", "/.env", "/app.log", "/id_rsa.key", "/site.tar.gz", "/index.php", "/login.php", "/web.config", "/app.js.map", "/dump.sql.gz", "/config.yml")]
