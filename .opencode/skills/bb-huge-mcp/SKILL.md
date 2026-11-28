@@ -1,6 +1,6 @@
 ---
 name: bb-huge-mcp
-description: Use when an agent has direct MCP tool access to the bb-huge portal server (tools named `bb_*`, exposed as `mcp__bb-huge__bb_*`) and needs the exact tool name, parameter schema, or a worked example call — findings, recon, assets, endpoints, observations, hypotheses, evaluation/lifecycle, work queue, sessions, identities, credentials, alerts, webhooks/OOB, operator inbox, report drafts, or pipeline sync. Not for hunting strategy (see bb-huge) or shell/CLI access (see bb-cli, for agents without native MCP tool calls).
+description: Use when an agent has direct MCP tool access to the bb-huge portal server (tools named `bb_*`, exposed as `mcp__bb-huge__bb_*`) and needs the exact tool name, parameter schema, or a worked example call — findings, recon, assets, endpoints, observations, hypotheses, the hunt graph and attack chains, evaluation/lifecycle, work queue, sessions, identities, credentials, alerts, webhooks/OOB, operator inbox, report drafts, or pipeline sync. Not for hunting strategy (see bb-huge) or shell/CLI access (see bb-cli, for agents without native MCP tool calls).
 ---
 
 # bb-huge-mcp
@@ -62,6 +62,7 @@ MCP client config; every tool call below is ready to use as-is.
 | Programs & scope | `references/programs-and-scope.md` | 9 |
 | Recon, assets & endpoints | `references/recon-assets-endpoints.md` | 20 |
 | Observations, hypotheses & evidence | `references/observations-hypotheses-evidence.md` | 10 |
+| Hunt graph & attack chains | `references/graph-and-chains.md` | 7 |
 | Vulnerability evaluation & lifecycle | `references/vulnerability-evaluation-lifecycle.md` | 11 |
 | Work queue & browser sessions | `references/work-queue-and-sessions.md` | 8 |
 | Identities & credentials | `references/identities-and-credentials.md` | 10 |
@@ -69,8 +70,8 @@ MCP client config; every tool call below is ready to use as-is.
 | Operator inbox & report drafts | `references/inbox-and-reports.md` | 12 |
 | Pipeline & workspace sync | `references/pipeline-and-workspace-sync.md` | 7 |
 
-110 tools total. Load only the reference file(s) for the category your next call needs —
-do not bulk-load all ten.
+117 tools total. Load only the reference file(s) for the category your next call needs —
+do not bulk-load all eleven.
 
 ## Minimal end-to-end example
 

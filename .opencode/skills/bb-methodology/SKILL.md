@@ -101,6 +101,14 @@ Google Dorks -> JS file download -> Hidden param discovery -> API mapping
 
 **Goal**: Understand the app like its developer does.
 
+**In bb-huge: query before you hand-map.** The program hunt graph may already hold a chain
+the manual mapping below would re-derive — `bb_graph_query(mode="chains")` surfaces
+cross-endpoint/cross-host data-flow leads (what one endpoint leaks that another requires)
+from attached HTTP pairs, before you re-walk the sitemap by hand. See
+`.opencode/skills/bb-huge/SKILL.md` § "Hunt by the graph, not just the files" for the full
+walkthrough (ontology, review queues, gap queues) and
+`.opencode/skills/bb-huge-mcp/references/graph-and-chains.md` for tool parameters.
+
 **Checklist:**
 - [ ] Map all endpoints (Burp/Caido sitemap + JS analysis)
 - [ ] Identify auth model (cookie, JWT, OAuth, SAML?)

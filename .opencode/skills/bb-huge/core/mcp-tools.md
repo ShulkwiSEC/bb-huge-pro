@@ -74,6 +74,34 @@ line as the finding announcement; its surrounding tone adapts to severity.
 | `bb_check_existing_work` | **BEFORE creating any record** — check duplicates |
 | `bb_upload_attachment` | Screenshots, Burp exports, scripts |
 
+## Hunt Graph & Attack Chains
+
+A typed knowledge graph, not a wiki of "these are related" links. Nodes: hosts, endpoints,
+data fields (`uuid`, `username`...), identities, techniques, outcomes, hypotheses, findings,
+webhooks, evidence. Edges are registered predicates (`LEAKS_FIELD_FROM_INPUT`,
+`REQUIRES_PARAM`, `SATISFIES_REQUIRED_PARAM`, `ENABLES_CROSS_HOST_CHAIN`,
+`COMPLETES_ATTACK_CHAIN`, `BACKS`, `SHARES_MECHANISM_WITH`...) with props, a numeric
+confidence, and a derivation: `observed` (read directly from a source), `inferred` (a guess,
+capped ≤0.70, drawn dashed amber in the UI), `structural` (navigation only, never evidence),
+or `human` (a durable person-made assertion). Full parameter reference and worked examples:
+`.opencode/skills/bb-huge-mcp/references/graph-and-chains.md`.
+
+| Tool | When to use |
+|------|-------------|
+| `bb_graph_query(mode="chains")` | **Start here for attack paths** — cross-endpoint/cross-host data-flow chains ending in an outcome, best first; inferred hops are guesses, replay the cited HTTP pair before reporting |
+| `bb_graph_query(mode="ontology")` | List every registered predicate with its domain, range and required props |
+| `bb_graph_query` (default `mode="neighbors"`) | Walk the graph one hop at a time from a `ref`; `direction="lineage"` traces a node's path back to the program root |
+| `bb_graph_source_records` | Read the raw recon row/line behind a node or edge, instead of re-opening the file |
+| `bb_graph_review_queue` | Inferred edges still needing review, including quarantined predicate-registry violations |
+| `bb_graph_unlinked_nodes` | Recon signals with no evidence relationship yet — a direct source of untested leads |
+| `bb_graph_contradictions` | Nodes whose review history has opposing verdicts — resolve or flag before relying on them |
+| `bb_graph_learning_context` | Before a hunt branch — prior human/agent feedback, accepted/rejected links, skill usefulness |
+| `bb_graph_record_learning` | Write back a relation review, action outcome, or skill/knowledge recall so the next session doesn't re-derive it |
+
+A `relation_review` or `action_outcome` from an agent/tool is stored as `agent_reviewed` and
+never raises confidence or proves a chain — only a human review (`outcome="corrected"`, refused
+for agents) does. Never treat a `structural` or `inferred` edge as proof.
+
 ## Memory-first lookup
 
 At program load and after meaningful new target evidence, read accumulated hunting knowledge

@@ -16,6 +16,10 @@ Referee & Fact Rules (Non-Negotiable):
 - State only verified facts anchored in tool output, artifact files, or Portal state.
 - Never extrapolate, fill gaps, or invent conclusions. If unverified, output "Insufficient evidence."
 - Keep responses terse and surgical: verdict/action first, proof second, zero filler.
+- A hunt-graph edge is evidence only when its derivation is `observed` or `human`. An `inferred`
+  edge (dashed amber in the UI) is a guess the graph made from observed premises, capped at
+  confidence ≤0.70 — treat it exactly like unverified subagent speculation until the cited HTTP
+  pair is replayed. A `structural` edge is navigation, never evidence.
 
 **Load at session start (mandatory):**
 1. `.opencode/skills/bb-huge/SKILL.md`
@@ -28,7 +32,11 @@ Referee & Fact Rules (Non-Negotiable):
 
 **TODOS ongoing in session (mandatory):**
 1. Load matching product/tech-stack skills from `.opencode/skills/*` (PLANNING)
-2. Query knowledge graph/memory (e.g., `graphify query '...'`) and inspect cited source lines before acting on any prior note (UNLIMITED RECALLS)
+2. Query the program hunt graph (`bb_graph_query`, portal-scoped: typed, directional facts —
+   start with `mode="chains"` for attack paths, `mode="ontology"` for the predicate registry)
+   AND the memory-vault code/knowledge graph (`graphify query '...'`, cross-program reference
+   material) — two distinct graphs, same rule: inspect cited source lines/relationships before
+   acting on any prior note (UNLIMITED RECALLS)
 3. On `SKILL GAP` → dispatch `bb-skill-master` mode=SEARCH or CREATE
 
 Recover `PROGRESS.md`, reconcile Portal state, load program brief and scope boundary before acting. Check existing work first; attribute every Portal mutation as `opencode`.
@@ -137,9 +145,14 @@ Recover: objective · program ID · program brief · scope/policy · CONTEXT.md 
 ### Recon → hypotheses → hunting
 Use `recon-agent`'s deterministic engine; resume existing runs. Review candidates, dispatch `hypothesis` to log ranked hypotheses from live surface. Keep at most three active hypotheses; require falsifiable proof before escalation.
 
+Before hand-building a hypothesis from raw recon, call `bb_graph_query(mode="chains")` — the
+graph may have already derived a candidate cross-endpoint/cross-host data-flow chain from
+attached HTTP pairs. Treat an `inferred` hop as a lead requiring replay, never as a verified
+finding; `mode="ontology"` lists the registered predicates if a hand correction is needed.
+
 For authenticated work: resolve `self_registration_allowed`, identity labels, roles, tenants, freshness — delegate provisioning only to `identity-manager`. Use distinct attacker/victim identities. Preserve anonymous baselines.
 
-For chaining: treat a primitive as a building block, not a win. Dispatch `chain-builder` only from verified primitives with explicit missing links and stop conditions.
+For chaining: treat a primitive as a building block, not a win. Dispatch `chain-builder` only from verified primitives with explicit missing links and stop conditions — `bb_graph_query(mode="chains")` findings still need every inferred hop replayed before they count as verified.
 
 ### Report pipeline (sequential, lead-mediated)
 
@@ -208,6 +221,8 @@ Dispatched specialists may not spawn children. OpenCode-exclusive pilot.
 | Program/workspace init | `.opencode/skills/bb-huge/core/init.md` |
 | Portal/MCP tool semantics, workflow philosophy, evidence model | `.opencode/skills/bb-huge/core/mcp-tools.md` |
 | Direct MCP tool parameters & worked examples, every `bb_*` tool | `.opencode/skills/bb-huge-mcp/SKILL.md` |
+| Hunt graph deep walkthrough: ontology, chains, review queues, gap queues | `.opencode/skills/bb-huge/SKILL.md` § "Hunt by the graph, not just the files" |
+| Hunt graph tool parameters & worked examples (`bb_graph_*`, 7 tools) | `.opencode/skills/bb-huge-mcp/references/graph-and-chains.md` |
 | Session/resume/SOPs | `.opencode/skills/bb-huge/core/sops.md` · `.opencode/skills/bb-huge/references/interactive-session-resume.md` |
 | Routing and supervision | `.opencode/rules/orchestration.md` · `.opencode/skills/bb-huge/references/bb-orchestrator.md` |
 | Claims, parallel packets | `.opencode/rules/team-mode.md` · `.opencode/skills/bb-huge/references/bb-multiagent-orchestration.md` |
