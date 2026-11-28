@@ -1,6 +1,38 @@
-|||
-| :--- | :--- |
-|<h1>BB-Huge🤗</h1>|<p align="center"> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue.svg"></a> <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776AB.svg"> <img alt="MCP server" src="https://img.shields.io/badge/MCP-100%2B%20tools-7c6aff.svg"> <img alt="Self-hosted" src="https://img.shields.io/badge/self--hosted-yes-06d6a0.svg"> <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a> </p>|
+<div align="center">
+
+<a href="https://github.com/ShulkwiSEC/bb-huge">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=500&size=36&duration=3000&pause=1000&color=ffffff&center=true&vCenter=true&width=800&height=65&lines=BB-Huge+%F0%9F%A4%97;Bug+Bounty+Findings+Hub;Multi-Agent+MCP+Orchestrator;Opencode;Claude;Codex;PI%20package;Hermes;Deepseek" alt="BB-Huge Header" />
+</a>
+
+<br/>
+
+<p>
+  <a href="https://www.python.org/">
+    <img src="https://img.shields.io/badge/Python-3.12%2B-0d1117?style=for-the-badge&logo=python&logoColor=3776AB&labelColor=161b22" alt="Python 3.12+" />
+  </a>
+  <a href="#mcp">
+    <img src="https://img.shields.io/badge/MCP_Server-100%2B_Tools-7c6aff?style=for-the-badge&logo=anthropic&logoColor=white&labelColor=161b22" alt="MCP 100+ Tools" />
+  </a>
+  <a href="#self-hosted">
+    <img src="https://img.shields.io/badge/Self--Hosted-100%25_Local-06d6a0?style=for-the-badge&logo=docker&logoColor=06d6a0&labelColor=161b22" alt="Self-Hosted" />
+  </a>
+</p>
+
+<p>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-3b82f6?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=161b22" alt="MIT License" />
+  </a>
+  <a href="CONTRIBUTING.md">
+    <img src="https://img.shields.io/badge/PRs-Welcome-10b981?style=for-the-badge&logo=git&logoColor=white&labelColor=161b22" alt="PRs Welcome" />
+  </a>
+  <a href="https://w4llz.me">
+    <img src="https://img.shields.io/badge/Team-w4llz-f43f5e?style=for-the-badge&logo=hackthebox&logoColor=f43f5e&labelColor=161b22" alt="w4llz-labs" />
+  </a>
+</p>
+
+<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%" />
+
+</div>
 
 ---
 https://github.com/user-attachments/assets/9a091824-f30e-41ad-8db4-56454d36d880
@@ -29,4 +61,27 @@ Questions and setups go in [Discussions](../../discussions), bugs in [Issues](..
 
 ## License
 
-[MIT](LICENSE). Third-party material in the memory vault and the skills keeps its own license, listed in [NOTICE.md](NOTICE.md).
+[MIT](LICENSE). Third-party material in the memory vault and the skills keep their own license, listed in [NOTICE.md](NOTICE.md).
+
+
+<div align="center">
+
+<!-- Subtle Divider Line -->
+<img src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif" width="100%" />
+
+<br/><br/>
+
+<!-- Operator & Team Attribution Badges -->
+<p>
+  <a href="https://github.com/ShulkwiSEC">
+    <img src="https://img.shields.io/badge/Powered_By-ShulkwiSEC-7c6aff?style=for-the-badge&logo=github&logoColor=white&labelColor=161b22" alt="ShulkwiSEC" />
+  </a>
+  <a href="https://w4llz.me">
+    <img src="https://img.shields.io/badge/Team-w4llz-f43f5e?style=for-the-badge&logo=hackthebox&logoColor=f43f5e&labelColor=161b22" alt="w4llz-labs" />
+  </a>
+</p>
+
+<!-- Minimalist Wave Footer via Capsule Render -->
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:161b22,50:7c6aff,100:f43f5e&height=90&section=footer" width="100%" alt="Footer Wave" />
+
+</div>
