@@ -617,59 +617,72 @@ kbd{font:600 .82em var(--mono);border:1px solid rgba(255,255,255,0.18);border-bo
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The Hunt Graph" data-comp="P M E">
   <p class="kick">2.4 · The Hunt Graph</p>
-  <h2 style="margin-bottom:14px;font-size:50px">One structure for every lead</h2>
+  <h2 style="margin-bottom:14px;font-size:50px">Facts, not links</h2>
   <div style="display:grid;grid-template-columns:500px 1fr;gap:40px;align-items:start">
-    <div class="fig" style="padding:8px"><img src="assets/hunt-graph.jpg" alt="The Hunt Graph of the demo program as shown in the portal: a green observation node linked by amber inferred edges to the api host and the account host, with a blue hypothesis node attached to it." style="display:block;width:100%;height:auto;border-radius:12px"></div>
+    <div class="fig" style="padding:8px"><img src="assets/hunt-graph.jpg" alt="The Hunt Graph of the demo program as shown in the portal: a solid observed edge from the api host's endpoint to a shared data field, and amber dashed inferred edges carrying it across to the account host's endpoint and on to the outcome." style="display:block;width:100%;height:auto;border-radius:12px"></div>
     <div>
-      <div class="legend" style="flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;font-size:21px"><span><i style="background:#f4b400"></i>host</span><span><i style="background:#e23636"></i>endpoint</span><span><i style="background:#2ecc71"></i>observation</span><span><i style="background:#3aa0ff"></i>hypothesis</span><span><i style="background:#b86bff"></i>program</span></div>
+      <div class="legend" style="flex-wrap:wrap;gap:8px 20px;margin:0 0 16px;font-size:21px"><span><i style="background:#f4b400"></i>host</span><span><i style="background:#e23636"></i>endpoint</span><span><i style="background:#3aa0ff"></i>data field</span><span><i style="background:#ff4060"></i>outcome</span><span><i style="background:#b86bff"></i>program</span></div>
       <ul style="font-size:29px">
-        <li data-step="1">The <b>observation</b> names both hosts, so it is linked to both. The amber links are inferred.</li>
-        <li data-step="2">The <b>hypothesis</b> hangs off that observation and off the account endpoint.</li>
-        <li data-step="3">One query from the observation now returns both leads together.</li>
+        <li data-step="1">A wiki link says "related." A fact names the predicate: <b>LEAKS_FIELD_FROM_INPUT</b>, <b>REQUIRES_PARAM</b>, each with properties and a confidence.</li>
+        <li data-step="2">Observed facts are solid; a joined, guessed step is <b>amber and dashed</b>, capped below 0.70 until a human confirms it.</li>
+        <li data-step="3">One query from either endpoint returns the whole chain, with the rule and the premises behind every inferred hop.</li>
       </ul>
-      <p class="muted" data-step="4" style="font-size:24px;margin-top:12px">An inferred link is a suggestion. It waits in a review queue until a human or an agent confirms it.</p>
-      <div class="cap" style="font-size:21px"><b>Figure 2.</b> The portal's Hunt Graph on a demo program, explored from the observation.</div>
+      <p class="muted" data-step="4" style="font-size:24px;margin-top:12px">A registry validates every edge: an unregistered relation is quarantined, not silently accepted.</p>
+      <div class="cap" style="font-size:21px"><b>Figure 2.</b> The portal's Hunt Graph on a demo program, explored from the leaking endpoint.</div>
     </div>
   </div>
-  <aside class="notes"><p>This is a screenshot of the portal's Hunt Graph tab on a seeded demo program, with reserved dot-test domains. The green node is the observation about the leaked uuid. Its text names both hosts, so the graph connects it to both with amber dashed links, which mean inferred. The blue hypothesis, the account takeover with a uuid from the other host, hangs off the observation and the endpoint. So when the agent asks for the neighborhood of one lead, the other lead is in the answer. A human or an agent can review each amber link.</p></aside>
+  <aside class="notes"><p>This is a screenshot of the portal's Hunt Graph tab on a seeded demo program, with reserved dot-test domains. The solid edge is observed: the lookup endpoint leaks a uuid from the username field. The amber dashed edges are inferred: that uuid satisfies a required param on the other host's recovery endpoint, which enables a cross-host chain, which completes an attack chain to the outcome. Each amber edge carries the rule that produced it and the edges it was derived from, so "why do we believe this" is one lookup, not a leap of faith.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai full" data-sec="Method" data-title="Algorithm 2: building the graph" data-comp="P M">
   <p class="kick">2.5 · The data structure</p>
-  <h2 style="margin-bottom:18px;font-size:50px">Typed nodes, directed edges, one root</h2>
+  <h2 style="margin-bottom:18px;font-size:50px">A predicate registry, not a free-form label</h2>
   <div class="algo">
-    <div class="t">Algorithm 2 &nbsp; BuildHuntGraph(program)</div>
-    <div class="l" data-hl="1"><span>1</span><span>root ← program node; <b>for each</b> asset: host node, edge(root → host, <em>structural</em>)</span></div>
-    <div class="l" data-hl="1"><span>2</span><span><b>for each</b> endpoint: node, edge(host → endpoint, <em>observed</em>)</span></div>
-    <div class="l" data-hl="2"><span>3</span><span><b>for each</b> observation o: H ← hosts named in o.title and o.summary</span></div>
-    <div class="l" data-hl="2"><span>4</span><span>&nbsp;&nbsp;<b>for each</b> h in H (or root if none): edge(h → o, <em>inferred</em>)</span></div>
-    <div class="l" data-hl="3"><span>5</span><span><b>for each</b> hypothesis y: parents ← its observation, its endpoint or asset</span></div>
-    <div class="l" data-hl="3"><span>6</span><span>&nbsp;&nbsp;edge(p → y, <em>observed</em>) for each parent p; findings likewise</span></div>
-    <div class="l" data-hl="4"><span>7</span><span><b>query</b>(ref, depth, direction): the neighborhood, or the lineage back to root</span></div>
+    <div class="t">Algorithm 2 &nbsp; Edge(src, predicate, dst, props)</div>
+    <div class="l" data-hl="1"><span>1</span><span>predicate ← canonicalise(predicate); <b>check</b> domain/range; unregistered → <em>reject</em> or <em>quarantine</em></span></div>
+    <div class="l" data-hl="2"><span>2</span><span>confidence ← default(derivation), capped: structural 1 · observed .95 · inferred .70 · human 1</span></div>
+    <div class="l" data-hl="2"><span>3</span><span><b>if</b> inferred: store rule, because ← premise edge ids ("why do we believe this")</span></div>
+    <div class="l" data-hl="3"><span>4</span><span>valid_at ← source's own timestamp; a retired fact is tombstoned, not deleted</span></div>
+    <div class="l" data-hl="3"><span>5</span><span><b>merge</b> on (program, src, predicate, dst): union evidence; higher rank wins</span></div>
+    <div class="l" data-hl="4"><span>6</span><span><b>query_chains</b>(from, outcome, min_confidence): ranked paths with confidence, premises</span></div>
   </div>
   <div style="margin-top:14px;min-height:96px">
-    <p data-at="1" style="font-size:26px">Edges always point away from the root, so every node has a path back to the program.</p>
-    <p data-at="2" class="hid" style="font-size:26px">This is the bridge: one observation, linked to every host its text names.</p>
-    <p data-at="3" class="hid" style="font-size:26px">Hypotheses and findings inherit their parents, so a chain stays connected as it matures.</p>
-    <p data-at="4" class="hid" style="font-size:26px">Edges carry how they were learned: observed, inferred, structural or human. A rebuild keeps the human ones.</p>
+    <p data-at="1" style="font-size:26px">A new source cannot recreate the wiki graph: the registry is the only door in.</p>
+    <p data-at="2" class="hid" style="font-size:26px">Domain and range mean a predicate can only join the kinds it was written for.</p>
+    <p data-at="3" class="hid" style="font-size:26px">A guessed join can never outrank an observed fact, and only a human confirmation lifts it further.</p>
+    <p data-at="4" class="hid" style="font-size:26px">Every inferred edge shows its own reasoning. A rebuild keeps the ones a human confirmed or rejected.</p>
   </div>
-  <aside class="notes"><p>This is the data structure behind the picture, simplified from the real builder. Nodes are typed: hosts, endpoints, observations, hypotheses, findings and more. Edges point from parent to child, away from the root, so every node has a path back to the program. Line four is the bridge: an observation is linked to every known host its text names. Each edge records how it was learned, and inferred ones go to a review queue. A rebuild is repeatable and keeps edges a human asserted. The graph does not prove a chain. It makes the chain visible.</p></aside>
+  <aside class="notes"><p>This is the data structure behind the picture, simplified from the real builder. Every edge is typed through a predicate registry with domain, range, required properties, and a derivation: observed, inferred, structural or human. Confidence is capped by derivation, so a guess never outranks a fact. Inferred edges carry the rule that produced them and their premises, so an agent or a hunter can ask "why" and get an answer in one lookup. Facts are retired, not deleted, so a fixed bug does not leave a stale chain behind. The graph does not prove a chain. It makes the chain, and the reasoning behind it, visible.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai sec full" data-sec="Method" data-title="The blind spot" data-comp="P M E">
   <p class="kick">2.6 · The blind spot</p>
-  <h2>Two leads on two hosts, and nothing connects them</h2>
-  <div style="display:grid;grid-template-columns:1fr 150px 1fr;gap:18px;align-items:stretch">
-    <div class="card" data-step="1" style="border-color:var(--cP)"><span class="tag" style="color:var(--cP)">api.acme-demo.test</span><h3>A lookup that leaks an id</h3><p class="mono" style="font-size:22px;margin-bottom:10px">GET /v2/profile/lookup?username=</p><p>Returns the profile, including the user's <b>uuid</b>. On its own: a minor information leak.</p></div>
-    <div data-step="3" style="display:grid;place-items:center;text-align:center"><div><div class="big" style="font-size:110px;color:var(--bad)">?</div><div class="mono muted" style="font-size:20px">no link</div></div></div>
-    <div class="card" data-step="2" style="border-color:var(--cE)"><span class="tag" style="color:var(--cE)">account.acme-demo.test</span><h3>A takeover that needs an id</h3><p class="mono" style="font-size:22px;margin-bottom:10px">POST /api/account/recover/confirm</p><p>Takes over any account, <b>if</b> you know its uuid. The uuid is random, so nobody can guess it.</p></div>
+  <h2>Two leads on two hosts, with and without the graph</h2>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;margin-top:6px">
+    <div data-step="1">
+      <p class="muted" style="font-size:19px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">Without — a flat context</p>
+      <div class="card" style="border-color:var(--cP);padding:12px 16px;margin-bottom:8px"><span class="tag" style="color:var(--cP)">api.acme-demo.test</span> <span style="font-size:17px">A lookup that leaks an id</span><p class="mono" style="font-size:16px;margin:4px 0 0">GET /v2/profile/lookup?username= <span style="color:var(--text)">→ returns uuid</span></p></div>
+      <div style="text-align:center;margin:4px 0"><span class="mono muted" style="font-size:16px">— no edge between them — </span><span style="color:var(--bad);font-weight:800">?</span></div>
+      <div class="card" style="border-color:var(--cE);padding:12px 16px;margin-bottom:8px"><span class="tag" style="color:var(--cE)">account.acme-demo.test</span> <span style="font-size:17px">A takeover that needs an id</span><p class="mono" style="font-size:16px;margin:4px 0 0">POST /api/account/recover/confirm <span style="color:var(--text)">→ needs that uuid</span></p></div>
+      <p class="muted" style="font-size:17px;margin-top:6px">Both leads were in context. Read alone: one harmless, one unexploitable.</p>
+    </div>
+    <div data-step="2">
+      <p class="muted" style="font-size:19px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">With — typed, directed facts</p>
+      <div class="algo" style="font-size:16px">
+        <div class="l"><span>1</span><span class="mono">lookup <b style="color:var(--good)">-LEAKS_FIELD_FROM_INPUT{input:username,leaks:uuid}-&gt;</b> uuid <span class="muted">[obs .85]</span></span></div>
+        <div class="l"><span>2</span><span class="mono">uuid <b style="color:#f4b400">~SATISFIES_REQUIRED_PARAM{impact:bypasses_guessability}~&gt;</b> confirm <span class="muted">[~inf .63]</span></span></div>
+        <div class="l"><span>3</span><span class="mono">lookup <b style="color:#f4b400">~ENABLES_CROSS_HOST_CHAIN{api→account}~&gt;</b> confirm <span class="muted">[~inf .55]</span></span></div>
+        <div class="l"><span>4</span><span class="mono">confirm <b style="color:#f4b400">~COMPLETES_ATTACK_CHAIN{technique:recovery_identifier_abuse}~&gt;</b> 0-Click ATO <span class="muted">[~inf .40]</span></span></div>
+      </div>
+      <p style="font-size:17px;margin-top:8px">Solid = observed. Amber dashed (<span class="mono">~</span>) = inferred, with the rule and premises stored on the edge. One query from either endpoint returns the whole chain.</p>
+    </div>
   </div>
-  <p data-step="4" style="margin-top:26px">Both leads were in the context. The agent read them as two separate items: one harmless, one unexploitable. The hunter saw one chain.</p>
-  <div data-step="5" style="display:inline-flex;align-items:center;gap:14px;background:rgba(124,106,245,0.12);border:1px solid rgba(124,106,245,0.38);border-radius:12px;padding:10px 22px;margin-top:16px">
+  <div data-step="3" style="display:inline-flex;align-items:center;gap:12px;background:rgba(124,106,245,0.12);border:1px solid rgba(124,106,245,0.38);border-radius:12px;padding:8px 18px;margin-top:14px">
     <span class="tag" style="margin:0;background:rgba(255,64,96,0.18);border-color:rgba(255,64,96,0.45);color:var(--bad)">0-CLICK ATO</span>
-    <span class="mono" style="font-size:26px;color:#fff;font-weight:700">username <span style="color:var(--cyan)">→</span> uuid (host 1) <span style="color:var(--cyan)">→</span> account takeover (host 2)</span>
+    <span class="mono" style="font-size:19px;color:#fff;font-weight:700">username <span style="color:var(--cyan)">→</span> uuid (host 1) <span style="color:var(--cyan)">→</span> takeover (host 2)</span>
+    <span class="muted mono" style="font-size:14px">NEXT: replay hop 2</span>
   </div>
-  <aside class="notes"><p>This is a real situation from a hunt, shown with demo hostnames. One host leaks a user's uuid when you give it a username. A different host has an account takeover that only needs the uuid, and the uuid cannot be guessed. Both leads were already recorded, but a flat prompt treated them as unrelated, because nothing in its context connected a host to another host. With the Hunt Graph architecture and typed edges we just introduced, this blind spot disappears: the bridge edge connects the observation across hosts to produce the full 0-click account takeover.</p></aside>
+  <aside class="notes"><p>This is a real situation from a hunt, shown with demo hostnames. Without the graph, one host leaks a user's uuid when you give it a username, and a different host takes over any account if you know that uuid — but nothing in a flat context connects a host to another host, so the agent reads two unrelated, unexploitable items. With the graph, the same two leads become four typed facts: an observed leak, then three inferred, amber, dashed joins, each one capped in confidence and carrying the rule and the premises that produced it, so a hunter or an agent can ask "why do we believe this" and get an answer instead of a leap of faith. The chain's own NEXT step says what to verify before reporting it.</p></aside>
 </section>
 
 <section class="slide" data-tracks="cs ai full" data-sec="Harness" data-title="What a harness is" data-comp="H">
@@ -996,7 +1009,7 @@ kbd{font:600 .82em var(--mono);border:1px solid rgba(255,255,255,0.18);border-bo
   <table style="font-size:27px">
     <tr data-step="1"><td class="mono" style="color:var(--accent2);width:70px">C1</td><td>A method: deterministic backbone, state outside the model, an evidence ladder</td></tr>
     <tr data-step="2"><td class="mono" style="color:var(--accent2)">C2</td><td>A harness: a lead that never hunts, {{N_AGENTS}} roles, deterministic skill routing, token-budgeted packets</td></tr>
-    <tr data-step="3"><td class="mono" style="color:var(--accent2)">C3</td><td>A hunt graph that puts leads from different hosts in one structure</td></tr>
+    <tr data-step="3"><td class="mono" style="color:var(--accent2)">C3</td><td>A hunt graph of typed, directed facts that chains leads across hosts, each inferred hop carrying its own confidence and reasoning</td></tr>
     <tr data-step="4"><td class="mono" style="color:var(--accent2)">C4</td><td>Crash-consistent recon execution and constraints enforced in code</td></tr>
     <tr data-step="5"><td class="mono" style="color:var(--accent2)">C5</td><td>Proof-based detectors with positive and negative controls</td></tr>
     <tr data-step="6"><td class="mono" style="color:var(--accent2)">C6</td><td>An open implementation: {{TESTS_TOTAL}} tests, MIT</td></tr>
