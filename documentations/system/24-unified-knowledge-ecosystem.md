@@ -89,5 +89,5 @@ live provision → sync → verify → incremental/history → sibling isolation
 - Layer replacement is generation-tagged and verified, not single-query atomic; readers can briefly see two generations.
 - Incremental sync is per layer (skip when unchanged), not row-level diff; an artifact change republishes the changed layer.
 - Entities deleted from a program disappear from the graph; their history survives only as counts in the generation record.
-- `Finding` is populated only from SQLite findings (none exist for program #83 yet).
+- `Finding` comes only from SQLite findings (no recon observation is promoted). 16 findings across 8 programs are populated; program `sca-gov-sd` has none. About 13 findings belong to programs that have no `GRAPH.graphify.json` yet, so they are in no graph until a HuntGraph rebuild produces that artifact (the standing authorization then picks the program up automatically).
 - Heuristics are labelled: parameter tags (`heuristic: true`), product-to-technology matches (`INFERRED`, `needs_review`).

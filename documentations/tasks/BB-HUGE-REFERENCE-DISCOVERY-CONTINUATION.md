@@ -253,7 +253,7 @@ Architecture, runbook, access model and limits: `documentations/system/24-unifie
 - **Other programs:** `knowledge-program discover` lists 29 programs with artifacts; only #83 is authorized. The rest need `authorize <slug> --retention-days N`; after that everything is automatic. I did not authorize any (private recon data).
 - **Operator account / container network:** `operator` is full admin and the container network is non-internal (changes made outside this work); the isolation matrix excludes `operator` for that reason. Restore steps unchanged (see Milestone 5 incident note).
 - **Synthetic graphs** `bb_synthetic_program_1/2` are redundant lab leftovers in the live DB (the labs now use disposable containers). I did not delete them; to remove: `GRAPH.DELETE` them with an admin account and drop them from the operator ACL line.
-- The Browser canvas was not viewed; Browser REST and the official MCP were used. `Finding` stays empty until SQLite has findings for a program.
+- The Browser canvas was not viewed; Browser REST and the official MCP were used. `Finding` is populated per program from SQLite (empty only for programs with no findings, e.g. sca-gov-sd); see the correction in Milestone 9. Original note: it stays empty until SQLite has findings for a program.
 
 ---
 
@@ -280,5 +280,5 @@ To fit every program, the database container limit was raised **2 GiB → 3 GiB*
 
 ## Still true
 - `operator` full admin and `internal: false` (set outside this work) are unchanged; the isolation matrix excludes `operator`.
-- `Finding` is populated only from SQLite findings; none exist for these programs yet.
+- `Finding` is populated only from SQLite findings. CORRECTION of earlier statements in this report that none exist: SQLite holds 33 findings; 16 of them (council-gov-sd 4, tpra-sudan 3, zain-app 2, attentiavdp 2, ezviz 2, ejada-ehub 1, npo-sudan 1, zero-bank 1) are in the semantic layers of those programs. Only `sca-gov-sd` has none. About 13 findings belong to programs without a recon artifact (e.g. admission-gov-sd, coderhub, everand) and are in no graph yet.
 - The Browser canvas was verified through the Browser API/official MCP, not visually.
