@@ -1,0 +1,180 @@
+#!/bin/bash
+# Disposable, network-less FalkorDB lab: live validation of Graphify-artifact program projection (synthetic data only).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=${BB_PY:-$HOME/.local/share/bb-huge-knowledge-browser/venv/bin/python}
+lab=$(mktemp -d /var/tmp/bb-program-lab.XXXXXX)
+name=bb-program-lab-${lab##*.}
+trap 'docker rm -fv "$name" >/dev/null 2>&1 || true; rm -rf "$lab"' EXIT
+mkdir "$lab/socket"; chmod 777 "$lab/socket"
+docker run -d --pull never --name "$name" --network none --memory 1g --memory-swap 1g --cpus 2 \
+  -e 'REDIS_ARGS=--unixsocket /lab/graph.sock --unixsocketperm 777' -v "$lab/socket:/lab" 56160275dcd4 >/dev/null
+for i in $(seq 1 40); do test -S "$lab/socket/graph.sock" && break; sleep .25; done
+BB_LAB="$lab" BB_LAB_CONTAINER="$name" "$PY" -I - <<'PY'
+import hashlib, json, os, shlex, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, os.getcwd())
+from falkordb import FalkorDB
+from app.services import reference_discovery as rd
+
+lab, name = Path(os.environ["BB_LAB"]), os.environ["BB_LAB_CONTAINER"]
+sock = lab / "socket/graph.sock"
+admin = FalkorDB.from_url(f"unix://{sock}")
+admin.select_graph("bb_approved_shared").query(
+    "CREATE (:KnowledgeConcept {id:'governance:scope',name:'governance:scope'})")
+secrets = {}
+for slug in ("alpha", "beta"):
+    for role in ("ro", "rw"):
+        user = f"prog_{slug}_{role}"
+        f = lab / f"{user}.secret"; f.write_text(f"pw-{user}"); f.chmod(0o600); secrets[user] = f
+    ro, rw = rd.program_acl(slug, *(hashlib.sha256(f"pw-prog_{slug}_{r}".encode()).hexdigest() for r in ("ro", "rw")))
+    for line in (ro, rw):
+        subprocess.check_call(["docker", "exec", name, "redis-cli", "ACL", "SETUSER", *shlex.split(line)[1:]],
+                              stdout=subprocess.DEVNULL)
+
+def cfg(slug, role):
+    """Reader is always the program's read-only account; `role` picks the account used for writes."""
+    reader, writer = f"prog_{slug}_ro", f"prog_{slug}_{role}"
+    return {"KNOWLEDGE_FALKOR_SOCKET": sock, "KNOWLEDGE_FALKOR_READER": reader, "KNOWLEDGE_FALKOR_READER_SECRET": secrets[reader],
+            "KNOWLEDGE_FALKOR_WRITER": writer, "KNOWLEDGE_FALKOR_WRITER_SECRET": secrets[writer],
+            "TESTING": True, "KNOWLEDGE_PRIVATE_LAB": True}
+
+def node(i, path, label, **extra):
+    return {"id": i, "label": label, "file_type": "document", "source_file": path, "source_location": "L1", **extra}
+
+def artifact(label_prefix, drop=None):
+    nodes = [node("n1", "recon/a.md", f"{label_prefix}-host", shared_concepts=["governance:scope"]),
+             node("n2", "recon/a.md", f"{label_prefix}-svc"), node("n3", "recon/b.md", f"{label_prefix}-vuln")]
+    links = [{"source": "n1", "target": "n2", "relation": "calls", "source_location": "L1"},
+             {"source": "n1", "target": "n2", "relation": "calls", "source_location": "L1"},
+             {"source": "n2", "target": "n3", "relation": "references"}]
+    if drop:
+        nodes = [n for n in nodes if n["id"] != drop]
+    return {"nodes": nodes, "links": links}
+
+root = lab / "repo"
+for slug in ("alpha", "beta"):
+    (root / "programs" / slug / "recon").mkdir(parents=True)
+    (root / "programs" / slug / "recon" / "GRAPH.graphify.json").write_text("{}")
+shared = {"governance:scope"}
+def publish(slug, art):
+    path = rd.program_artifact(root, slug)            # explicit per-program artifact, never the root graph
+    path.write_text(json.dumps(art))
+    nodes, edges, report = rd.project_program(json.loads(path.read_text()), slug, shared)
+    rd.publish_program(cfg(slug, "rw"), root, slug, nodes, edges, report, shared)
+    return report
+
+def q(slug, graph, query):
+    c = cfg(slug, "rw")
+    return rd.knowledge_falkor._graph(c, graph=graph, timeout=10).ro_query(query).result_set
+
+def denied(fn):
+    try: fn()
+    except Exception: return True
+    return False
+
+ra, rb = publish("alpha", artifact("A")), publish("beta", artifact("B"))
+assert ra["generation"] != rb["generation"] and ra["graph"] != rb["graph"]
+assert q("alpha", "bb_program_alpha", "MATCH (n:ReferenceNode {id:'n1'}) RETURN n.name") == [["A-host"]]
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode {id:'n1'}) RETURN n.name") == [["B-host"]]   # colliding id, own scope
+assert q("alpha", "bb_program_alpha", "MATCH (:ReferenceNode {id:'n1'})-[r:CALLS]->(:ReferenceNode {id:'n2'}) RETURN count(r)") == [[2]]
+ref = q("alpha", "bb_program_alpha", "MATCH (:ReferenceNode)-[:REFERENCES_SHARED]->(c) RETURN c.id")
+assert ref == [["governance:scope"]]
+assert q("alpha", "bb_approved_shared", "MATCH (c:KnowledgeConcept {id:'governance:scope'}) RETURN count(c)") == [[1]]
+assert q("alpha", "bb_approved_shared", "MATCH (n) WHERE n.source_path IS NOT NULL RETURN count(n)") == [[0]]  # shared content not copied
+# isolation
+assert denied(lambda: q("alpha", "bb_program_beta", "MATCH (n) RETURN n"))
+assert denied(lambda: rd.knowledge_falkor._graph(cfg("alpha", "rw"), writer=True, graph="bb_program_beta").query("CREATE (:X)"))
+assert denied(lambda: rd.knowledge_falkor._graph(cfg("alpha", "rw"), writer=True, graph="bb_approved_shared").query("CREATE (:X)"))
+assert denied(lambda: rd.knowledge_falkor._graph(cfg("alpha", "ro"), writer=True, graph="bb_program_alpha").query("CREATE (:X)"))
+# deletion: regenerate alpha without n3 -> record and its edge disappear; beta untouched
+publish("alpha", artifact("A", drop="n3"))
+assert q("alpha", "bb_program_alpha", "MATCH (n:ReferenceNode) RETURN count(n)") == [[2]]
+assert q("alpha", "bb_program_alpha", "MATCH ()-[r:REFERENCES]->() RETURN count(r)") == [[0]]
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode) RETURN count(n)") == [[3]]
+# repeat publication is stable
+g1 = publish("beta", artifact("B"))["generation"]; assert g1 == rb["generation"]
+# automatic sync: unchanged artifact is skipped, changed artifact republishes, other scope untouched
+state = lab / "state"; state.mkdir()
+(rd.program_artifact(root, "alpha")).write_text(json.dumps(artifact("A")))
+assert rd.sync_program(cfg("alpha", "rw"), root, "alpha", state, shared) == "published"
+assert rd.sync_program(cfg("alpha", "rw"), root, "alpha", state, shared) == "unchanged"
+(rd.program_artifact(root, "alpha")).write_text(json.dumps(artifact("A2")))
+assert rd.sync_program(cfg("alpha", "rw"), root, "alpha", state, shared) == "published"
+assert q("alpha", "bb_program_alpha", "MATCH (n:ReferenceNode {id:'n1'}) RETURN n.name") == [["A2-host"]]
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode {id:'n1'}) RETURN n.name") == [["B-host"]]
+# semantic + insight layers: live, scoped, drill-down, colliding ids across programs, purge
+def recon_art(tag):
+    P = "recon:demo"
+    nodes = [{"id": f"{P}:program:demo", "label": "demo", "recon_kind": "program", "source_file": "x"},
+             {"id": f"{P}:host:app.demo.gov", "label": "app.demo.gov", "recon_kind": "host", "source_file": "x", "m_tier": tag},
+             {"id": f"{P}:tech:nginx:1.2", "label": "nginx:1.2", "recon_kind": "tech", "source_file": "x"},
+             {"id": f"{P}:endpoint:GET app.demo.gov/a?redirect=/z&token=SECRET9999999", "label": "GET app.demo.gov/a?redirect=/z&token=SECRET9999999", "recon_kind": "endpoint", "source_file": "x"}]
+    links = [{"source": f"{P}:program:demo", "target": f"{P}:host:app.demo.gov", "relation": "contains"},
+             {"source": f"{P}:host:app.demo.gov", "target": f"{P}:tech:nginx:1.2", "relation": "runs"},
+             {"source": f"{P}:host:app.demo.gov", "target": nodes[3]["id"], "relation": "serves"}]
+    return {"directed": True, "nodes": nodes, "links": links}
+for slug, tag in (("alpha", "hotA"), ("beta", "hotB")):
+    rd.program_artifact(root, slug).write_text(json.dumps(recon_art(tag)))
+(state / "program-alpha.sha256").unlink(); (state / "program-beta.sha256").unlink(missing_ok=True)
+for f in state.glob("semantic-*"): f.unlink()
+(root / "deployments").mkdir(exist_ok=True)
+(root / "deployments/program-graph-authorizations.json").write_text(json.dumps({"programs": [
+    {"slug": s_, "authorized_by": "lab", "authorized_at": "2026-01-01", "retention_days": 30} for s_ in ("alpha", "beta")]}))
+assert rd.sync_program(cfg("alpha", "rw"), root, "alpha", state, shared) == "published"
+assert rd.sync_program(cfg("beta", "rw"), root, "beta", state, shared) == "published"
+assert rd.sync_program(cfg("alpha", "rw"), root, "alpha", state, shared) == "unchanged"       # layers also hash-gated
+sa, ia = rd.layer_names("alpha"); sb, ib = rd.layer_names("beta")
+assert q("alpha", sa, "MATCH (s:Domain {name:'app.demo.gov'}) RETURN s.tier") == [["hotA"]] or q("alpha", sa, "MATCH (s:Subdomain {name:'app.demo.gov'}) RETURN s.tier") == [["hotA"]]
+assert q("beta", sb, "MATCH (s) WHERE s.name='app.demo.gov' RETURN s.tier") == [["hotB"]]       # same ids, separate scopes
+rid = q("alpha", sa, "MATCH (s) WHERE s.name='app.demo.gov' RETURN s.raw_id")[0][0]
+assert q("alpha", "bb_program_alpha", f"MATCH (n:ReferenceNode {{id:'{rid}'}}) RETURN count(n)") == [[1]]   # drill-down to raw evidence
+assert q("alpha", sa, "MATCH (:Endpoint)-[:HAS_PARAMETER]->(p:Parameter) RETURN p.name ORDER BY p.name") == [["redirect"], ["token"]]
+assert q("alpha", sa, "MATCH (n) WHERE n.name CONTAINS 'SECRET' RETURN count(n)") == [[0]]
+assert q("alpha", ia, "MATCH (h:Hub {name:'TECH STACK'})-[:INCLUDES]->(t:Technology) RETURN t.name") == [["nginx:1.2"]]
+assert denied(lambda: q("alpha", sb, "MATCH (n) RETURN n LIMIT 1")) and denied(lambda: q("alpha", ib, "MATCH (n) RETURN n LIMIT 1"))
+assert denied(lambda: rd.knowledge_falkor._graph(cfg("alpha", "rw"), writer=True, graph=sb).query("CREATE (:X)"))
+assert denied(lambda: rd.knowledge_falkor._graph(cfg("alpha", "ro"), writer=True, graph=sa).query("CREATE (:X)"))
+# retention/deletion: revoke -> purge removes only that program's graph and marker
+import time
+auth = root / "deployments"; auth.mkdir(exist_ok=True)
+row = {"slug": "alpha", "authorized_by": "lab", "authorized_at": "2026-01-01", "retention_days": 30}
+(auth / "program-graph-authorizations.json").write_text(json.dumps({"programs": [row]}))
+assert rd.purge_reason(root, "alpha", state, time.time()) is None
+(auth / "program-graph-authorizations.json").write_text(json.dumps({"programs": []}))
+assert rd.purge_reason(root, "alpha", state, time.time()) == "authorization revoked"
+rd.purge_program(cfg("alpha", "rw"), "alpha", state)
+assert q("alpha", "bb_program_alpha", "MATCH (n) RETURN count(n)") == [[0]]
+assert not (state / "program-alpha.sha256").exists() and not (state / "semantic-alpha.sha256").exists()
+assert q("alpha", sa, "MATCH (n) RETURN count(n)") == [[0]] and q("alpha", ia, "MATCH (n) RETURN count(n)") == [[0]]   # all layers purged
+assert q("beta", sb, "MATCH (n) RETURN count(n)")[0][0] > 0
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode) RETURN count(n)") == [[4]]   # sibling untouched
+assert denied(lambda: rd.purge_program(cfg("alpha", "rw"), "beta", state))   # cannot purge a sibling
+# streamed import for large artifacts: scrubbing, colliding ids, parallel edges, stale generation removal
+import collections
+big = {"nodes": [node(f"n{i}", "recon/x.md", f"https://t.example/a?token=SECRET{i}&id={i}") for i in range(2500)] + [node("n2500", "recon/x.md", "keep")],
+       "links": [{"source": "n0", "target": "n1", "relation": "serves", "confidence": "EXTRACTED"},
+                 {"source": "n0", "target": "n1", "relation": "serves", "confidence": "EXTRACTED"}] +
+                [{"source": "n0", "target": f"n{i}", "relation": "produced"} for i in range(2, 2500)],
+       "directed": True}
+bigpath = rd.program_artifact(root, "beta"); bigpath.write_text(json.dumps(big))
+res = rd.import_program_stream(cfg("beta", "rw"), "beta", bigpath, batch=400)
+assert res["nodes"] == 2501 and res["merged_after_scrub"] == 0 and res["edges"] == {"SERVES": 2, "PRODUCED": 2498}, res
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode) RETURN count(n)") == [[2501]]      # old 3 nodes replaced (n1..n3 merged/removed)
+assert q("beta", "bb_program_beta", "MATCH (n:ReferenceNode) WHERE n.label CONTAINS 'SECRET' RETURN count(n)") == [[0]]
+assert q("beta", "bb_program_beta", "MATCH (:ReferenceNode {id:'n0'})-[r:SERVES]->(:ReferenceNode {id:'n1'}) RETURN count(r)") == [[2]]
+assert q("beta", "bb_program_beta", "MATCH ()-[r]->() WHERE r.gen IS NULL RETURN count(r)") == [[0]]       # pre-stream edges retired
+assert q("beta", "bb_program_beta", "MATCH (g:ReferenceGeneration) RETURN g.status,g.id") == [["complete", res["generation"]]]
+assert q("beta", "bb_program_beta", "MATCH (n) WHERE n.gen <> '" + res["generation"] + "' RETURN count(n)") == [[0]]
+assert q("beta", "bb_program_beta", "MATCH ()-[r:PRODUCED]->() RETURN count(r)") == [[2498]]
+big["nodes"] = [n for n in big["nodes"] if n["id"] not in ("n5", "n2500")]; bigpath.write_text(json.dumps(big))
+res2 = rd.import_program_stream(cfg("beta", "rw"), "beta", bigpath, batch=400)
+assert res2["nodes"] == 2499 and q("beta", "bb_program_beta", "MATCH (n:ReferenceNode {id:'n5'}) RETURN count(n)") == [[0]]
+assert q("alpha", "bb_program_alpha", "MATCH (n) RETURN count(n)") == [[0]]                      # sibling untouched (purged earlier)
+# gates
+nodes, edges, report = rd.project_program(artifact("A"), "alpha", shared)
+assert denied(lambda: rd.publish_program({}, root, "alpha", nodes, edges, report, shared))
+assert denied(lambda: rd.project_program(artifact("A"), "alpha", set()))
+print(json.dumps({"lab": "passed", "graphs": ["bb_program_alpha", "bb_program_beta"],
+                  "checks": "semantic+insight layers, streamed scrubbed import, retention purge, hash-gated sync, explicit artifacts, colliding ids, parallel edges, shared stubs, ACL isolation, deletion, idempotence, gates"}))
+PY

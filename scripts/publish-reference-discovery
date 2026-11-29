@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Reference discovery graph: inventory, publish, verify, freshness, and source review.
+
+No flag publishes (deterministic refresh). Review commands edit only deployments/reference-discovery-sources.json.
+"""
+
+import argparse
+import datetime
+import json
+import os
+from pathlib import Path
+import sys
+from time import perf_counter
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.services import reference_discovery as rd
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Inventory only; never touches FalkorDB")
+    mode.add_argument("--check", action="store_true", help="Verify the live graph against a fresh projection")
+    mode.add_argument("--status", action="store_true", help="Freshness: current/stale/unpublished (exit 2 unless current)")
+    mode.add_argument("--candidates", nargs="?", const="", metavar="PREFIX", help="List reviewable unapproved Markdown")
+    mode.add_argument("--approve", nargs="+", metavar="PATH", help="Approve files at the pinned commit")
+    mode.add_argument("--revoke", nargs="+", metavar="PATH", help="Withdraw approvals (takes effect on next publish)")
+    mode.add_argument("--advance-commit", metavar="SHA", help="Review changes since the pinned commit; add --confirm to adopt")
+    ap.add_argument("--reviewer", default="operator")
+    ap.add_argument("--confirm", action="store_true")
+    options = ap.parse_args()
+    state = Path(os.environ.get("BB_BROWSER_STATE_DIR", str(Path.home() / ".local/share/bb-huge-knowledge-browser")))
+    writer = os.environ.get("BB_DISCOVERY_WRITER", "discovery")
+    config = {
+        "KNOWLEDGE_FALKOR_SOCKET": state / "socket/graph.sock",
+        "KNOWLEDGE_FALKOR_READER": "operator", "KNOWLEDGE_FALKOR_READER_SECRET": state / "operator.secret",
+        "KNOWLEDGE_FALKOR_WRITER": writer, "KNOWLEDGE_FALKOR_WRITER_SECRET": state / f"{writer}.secret",
+    }
+    start = perf_counter()
+    cfg = rd.load_allowlist(ROOT)
+    if options.advance_commit:
+        changes = rd.commit_changes(ROOT, cfg, options.advance_commit)
+        print(json.dumps({"changed_approved_paths": changes, "adopted": options.confirm}, indent=2))
+        if options.confirm:
+            cfg["commit"] = options.advance_commit
+            # Reviewed single-file blobs that changed must be re-approved explicitly.
+            cfg["approvals"] = [a for a in cfg["approvals"] if not any(c.endswith(a["path"]) for c in changes)]
+            rd.save_allowlist(ROOT, cfg)
+        return
+    if options.revoke:
+        rd.revoke(ROOT, cfg, set(options.revoke))
+        print(json.dumps({"revoked": options.revoke}))
+        return
+    approved, drifted = rd.approved_files(ROOT, cfg)
+    artifact_path = (ROOT / cfg["artifact"]).resolve()
+    data = artifact_path.read_bytes()
+    artifact = json.loads(data)
+    if options.candidates is not None:
+        print(json.dumps(rd.candidates(ROOT, cfg, artifact, approved, options.candidates), indent=1))
+        return
+    if options.approve:
+        rd.approve(ROOT, cfg, artifact, options.approve, options.reviewer, datetime.date.today().isoformat())
+        print(json.dumps({"approved": options.approve, "next": "run publish to project them"}))
+        return
+    nodes, edges, report = rd.project(artifact, approved, cfg, ROOT)
+    del artifact
+    report.update(approved_files=len(approved), pending_review=drifted, graph=cfg["graph"],
+                  artifact_sha256=rd.digest(data), commit=cfg["commit"])
+    paths = report.pop("approved_paths")
+    if options.status:
+        verdict = rd.status(ROOT, cfg, {**report, "approved_paths": paths}, drifted,
+                            rd.live_generation(config, cfg), artifact_path.stat().st_mtime)
+        print(json.dumps({**verdict, "pinned_commit": cfg["commit"], "projected_generation": report["generation"]}, indent=2))
+        sys.exit(0 if verdict["state"] == "current" and not drifted else 2)
+    if options.check:
+        rd.verify(config, cfg, nodes, edges, report)
+        report["verified"] = True
+    elif not options.dry_run:
+        rd.publish(config, cfg, nodes, edges, report, report["artifact_sha256"])
+        rd.verify(config, cfg, nodes, edges, report)
+        report["published"] = True
+    report["elapsed_ms"] = round((perf_counter() - start) * 1000)
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

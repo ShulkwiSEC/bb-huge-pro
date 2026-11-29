@@ -1,0 +1,10 @@
+{
+  "programs": [],
+  "standing": {
+    "enabled": false,
+    "retention_days": 30,
+    "authorized_by": "operator",
+    "authorized_at": "YYYY-MM-DD"
+  },
+  "exclude": []
+}

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""One CLI for a program's knowledge lifecycle.
+
+  discover                      programs with a graph artifact and their state (metadata only)
+  authorize SLUG --retention-days N [--by NAME]   the ONLY manual step: records explicit operator authorization
+  authorize-all --retention-days N   standing authorization: every program with a graph artifact, present AND future
+  accounts                      create/refresh the shared service accounts (discovery, agent, lifecycle)
+  provision SLUG                scoped accounts for an authorized program, loaded live (no restart)
+  sync [SLUG|--all]             import changed artifacts into raw + semantic + insight graphs
+  status [SLUG]                 lifecycle state per program
+  verify SLUG | --all           integrity and isolation checks for one program, or a table for every authorized one (exit 1 on failure)
+  isolation                     probe every service/program account against every graph vs the intended policy (exit 1 on violation)
+  revoke SLUG                   withdraw authorization (next knowledge-sync purges), add --purge-now to purge immediately
+  purge SLUG                    delete graphs, accounts and secrets now (SQLite and the workspace are untouched)
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from app.services import knowledge_falkor, program_lifecycle as lc, reference_discovery as rd
+
+
+def shared_concepts(state):
+    cfg = {"KNOWLEDGE_FALKOR_SOCKET": state / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
+           "KNOWLEDGE_FALKOR_READER_SECRET": state / "operator.secret"}
+    return {r[0] for r in knowledge_falkor._graph(cfg).ro_query("MATCH (c:KnowledgeConcept) RETURN c.id").result_set}
+
+
+def sync_one(slug, state, concepts):
+    if not lc.provisioned(slug, state):
+        lc.provision(ROOT, slug, state)                       # automatic provisioning for authorized programs
+    size = rd.program_artifact(ROOT, slug).stat().st_size
+    ok, why = lc.resource_ok(size)
+    if ok and rd.artifact_changed(ROOT, slug, state):
+        ok, why = lc.db_has_room(size, state, factor=2 if (state / f"program-{slug}.sha256").is_file() else 4)
+    if not ok:
+        return f"deferred: {why}"
+    return rd.sync_program(lc.program_config(slug, state), ROOT, slug, state, concepts, db_path=ROOT / "instance/bb_huge.db")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("discover"); sub.add_parser("accounts"); sub.add_parser("isolation")
+    aa = sub.add_parser("authorize-all"); aa.add_argument("--retention-days", type=int, required=True); aa.add_argument("--by", default="operator"); aa.add_argument("--off", action="store_true")
+    a = sub.add_parser("authorize"); a.add_argument("slug"); a.add_argument("--retention-days", type=int, required=True); a.add_argument("--by", default="operator")
+    for name in ("provision", "purge"):
+        sub.add_parser(name).add_argument("slug")
+    v = sub.add_parser("verify"); v.add_argument("slug", nargs="?"); v.add_argument("--all", action="store_true")
+    s = sub.add_parser("sync"); s.add_argument("slug", nargs="?"); s.add_argument("--all", action="store_true")
+    st = sub.add_parser("status"); st.add_argument("slug", nargs="?")
+    r = sub.add_parser("revoke"); r.add_argument("slug"); r.add_argument("--purge-now", action="store_true")
+    o = ap.parse_args()
+    state = lc.state_dir()
+    if o.cmd == "discover":
+        print(json.dumps(lc.discover(ROOT, state), indent=1))
+    elif o.cmd == "accounts":
+        changed = lc.ensure_service_accounts(state)
+        try:
+            lc.load_acl(state)
+            loaded = True
+        except Exception:
+            loaded = False
+        print(json.dumps({"changed": changed, "loaded_live": loaded,
+                          "next": None if loaded else "restart ./scripts/knowledge-browser once (first-time lifecycle account)"}))
+    elif o.cmd == "authorize-all":
+        lc.set_standing(ROOT, o.retention_days, o.by, enabled=not o.off)
+        added = [] if o.off else lc.auto_authorize(ROOT)
+        print(json.dumps({"standing": not o.off, "retention_days": o.retention_days, "authorized_now": added,
+                          "next": "knowledge-sync (timer) provisions and imports them; revoke SLUG opts a program out"}))
+    elif o.cmd == "authorize":
+        lc.authorize(ROOT, o.slug, o.retention_days, o.by)
+        print(json.dumps({"authorized": o.slug, "retention_days": o.retention_days, "next": "scripts/knowledge-program sync " + o.slug}))
+    elif o.cmd == "isolation":
+        result = lc.isolation_matrix(ROOT, state)
+        print(json.dumps(result, indent=1))
+        sys.exit(0 if result["ok"] else 1)
+    elif o.cmd == "provision":
+        print(json.dumps(lc.provision(ROOT, o.slug, state)))
+    elif o.cmd == "sync":
+        if os.environ.get("BB_KNOWLEDGE_PROGRAM_IMPORT_ENABLED") != "1":
+            sys.exit("Set BB_KNOWLEDGE_PROGRAM_IMPORT_ENABLED=1 to import program graphs.")
+        lc.auto_authorize(ROOT)
+        slugs = sorted(rd.authorized_programs(ROOT), key=lambda x: rd.program_artifact(ROOT, x).stat().st_size) if (o.all or not o.slug) else [o.slug]
+        concepts = shared_concepts(state)
+        print(json.dumps({s_: sync_one(s_, state, concepts) for s_ in slugs}, indent=1))
+    elif o.cmd == "status":
+        rows = [r_ for r_ in lc.discover(ROOT, state) if not o.slug or r_["slug"] == o.slug]
+        print(json.dumps(rows, indent=1))
+    elif o.cmd == "verify" and (o.all or not o.slug):
+        rows, bad = [], 0
+        for slug in sorted(rd.authorized_programs(ROOT)):
+            try:
+                failed = [k for k, ok in lc.verify(ROOT, slug, state)["checks"].items() if not ok]
+            except Exception as error:
+                failed = [f"error:{type(error).__name__}"]
+            bad += bool(failed)
+            rows.append(f"{slug:<40} {'ok' if not failed else 'FAIL ' + ','.join(failed)}")
+        print("\n".join(rows) + f"\nprograms: {len(rows)} | failing: {bad}")
+        sys.exit(1 if bad else 0)
+    elif o.cmd == "verify":
+        result = lc.verify(ROOT, o.slug, state)
+        print(json.dumps(result, indent=1))
+        sys.exit(0 if result["ok"] else 1)
+    elif o.cmd == "revoke":
+        lc.revoke(ROOT, o.slug)
+        if o.purge_now:
+            lc.purge(ROOT, o.slug, state)
+        print(json.dumps({"revoked": o.slug, "purged": o.purge_now, "note": "knowledge-sync purges revoked programs automatically"}))
+    elif o.cmd == "purge":
+        lc.purge(ROOT, o.slug, state)
+        print(json.dumps({"purged": o.slug}))
+
+
+if __name__ == "__main__":
+    main()

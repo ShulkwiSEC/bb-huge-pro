@@ -1,0 +1,50 @@
+{
+  "graph": "bb_reference_discovery",
+  "commit": "2c5e67bb022c5254e38ac149831074b4c1f8a72d",
+  "artifact": "graphify-out/graph.json",
+  "prefixes": [
+    "documentations/system/",
+    "documentations/identity-subsystem/",
+    "documentations/agent-orchestration/",
+    "documentations/agent-continuity/",
+    "documentations/wiki/",
+    "documentations/vulnerability-evaluation/",
+    "memory/architecture/",
+    "memory/decisions/",
+    "memory/operations/",
+    "memory/wiki/"
+  ],
+  "exclude": [
+    "documentations/system/22-hunt-retro-ezviz-2026-11-03.md"
+  ],
+  "exclude_patterns": [
+    "*hunt-retro*",
+    "*retro*"
+  ],
+  "approvals": [
+    {
+      "path": "documentations/README.md",
+      "blob": "695e4f86862fa572a532adbde2e036cdd0bcf2ba",
+      "reviewer": "operator",
+      "reviewed_at": "2026-11-29"
+    },
+    {
+      "path": "documentations/bb-cli-manual.md",
+      "blob": "2643895da3ef26ba9026046364fdf97e64f46fdb",
+      "reviewer": "operator",
+      "reviewed_at": "2026-11-29"
+    },
+    {
+      "path": "documentations/referee.md",
+      "blob": "9f8518e2fcbcded51931fb4bb4441f3cc41c7f56",
+      "reviewer": "operator",
+      "reviewed_at": "2026-11-29"
+    },
+    {
+      "path": "memory/playbooks/adding-a-platform.md",
+      "blob": "4744b8e9e55c14d7e9081f42d543db6b1bfd0c73",
+      "reviewer": "operator",
+      "reviewed_at": "2026-11-29"
+    }
+  ]
+}

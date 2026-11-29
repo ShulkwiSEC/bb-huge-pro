@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Keep derived FalkorDB graphs fresh. Report-only unless --apply. Safe to run from a timer.
+
+Discovery: republishes only already-approved, pinned revisions (changed sources wait for review).
+Programs: only slugs in deployments/program-graph-authorizations.json AND BB_KNOWLEDGE_PROGRAM_IMPORT_ENABLED=1.
+"""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from app.services import knowledge_falkor, reference_discovery as rd
+
+STATE = Path(os.environ.get("BB_BROWSER_STATE_DIR", str(Path.home() / ".local/share/bb-huge-knowledge-browser")))
+PY = os.environ.get("BB_PY", sys.executable)
+
+
+def discovery(apply):
+    run = lambda *a: subprocess.run([PY, str(ROOT / "scripts/publish-reference-discovery"), *a], capture_output=True, text=True)
+    out = run("--status")
+    status = json.loads(out.stdout) if out.stdout.strip() else {"state": "error", "reasons": [out.stderr[-200:]]}
+    action = "none"
+    if apply and status["state"] in ("stale", "unpublished"):
+        action = "published" if run().returncode == 0 else "publish-failed"
+        out = run("--status")
+        status = json.loads(out.stdout) if out.stdout.strip() else status
+    return {"state": status["state"], "action": action, "reasons": status.get("reasons", []),
+            "pending_review": len(status.get("pending_review", [])), "generation": status.get("projected_generation")}
+
+
+def programs(apply):
+    """Program lifecycle pass: purge what lost authorization, then provision + sync what is authorized."""
+    from app.services import program_lifecycle as lc
+    enabled = os.environ.get("BB_KNOWLEDGE_PROGRAM_IMPORT_ENABLED") == "1"
+    markers = sorted(STATE.glob("program-*.sha256"))
+    if not enabled and not markers:
+        return {"enabled": False}
+    result = {}
+    # Retention/deletion runs even when import is disabled: no authorization, artifact or fresh sync -> purge graphs + accounts.
+    for marker in markers:
+        slug = marker.name[len("program-"):-len(".sha256")]
+        reason = rd.purge_reason(ROOT, slug, STATE, time.time())
+        if reason:
+            try:
+                if apply:
+                    lc.purge(ROOT, slug, STATE)
+                result[slug] = f"purged: {reason}" if apply else f"would purge: {reason}"
+            except Exception as error:
+                result[slug] = f"purge failed: {type(error).__name__}"
+    detail, lifecycle = {}, {}
+    if enabled:
+        reader = {"KNOWLEDGE_FALKOR_SOCKET": STATE / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
+                  "KNOWLEDGE_FALKOR_READER_SECRET": STATE / "operator.secret"}
+        concepts = {r[0] for r in knowledge_falkor._graph(reader).ro_query("MATCH (c:KnowledgeConcept) RETURN c.id").result_set}
+        added = lc.auto_authorize(ROOT) if apply else []
+        if added:
+            result["_newly_authorized"] = added
+        # smallest first: cheap programs always get through, a big one that does not fit is deferred, not fatal
+        for slug in sorted(rd.authorized_programs(ROOT), key=lambda x: rd.program_artifact(ROOT, x).stat().st_size):
+            if slug in result:
+                continue
+            try:
+                if not apply:
+                    result[slug] = "report-only"
+                    continue
+                if not lc.provisioned(slug, STATE):
+                    lc.provision(ROOT, slug, STATE)          # automatic provisioning: authorization is the only manual step
+                size = rd.program_artifact(ROOT, slug).stat().st_size
+                marker = STATE / f"program-{slug}.sha256"
+                ok, why = (True, "") if marker.is_file() and size < (1 << 20) else lc.resource_ok(size)
+                if ok and (not marker.is_file() or rd.artifact_changed(ROOT, slug, STATE)):   # unchanged programs cost nothing
+                    ok, why = lc.db_has_room(size, STATE, factor=2 if marker.is_file() else 4)
+                result[slug] = rd.sync_program(lc.program_config(slug, STATE), ROOT, slug, STATE, concepts,
+                                               db_path=ROOT / "instance/bb_huge.db") if ok else f"deferred: {why}"
+            except Exception as error:  # one program failing must not stop the others
+                result[slug] = f"failed: {type(error).__name__}"
+        for row in lc.discover(ROOT, STATE):
+            if row["authorized"]:
+                lifecycle[row["slug"]] = {k: row[k] for k in ("provisioned", "synced", "retention_days", "retention_left_days") if k in row}
+        for slug in sorted(rd.authorized_programs(ROOT)):
+            try:  # derived-layer summary written by sync_program; no secrets, counts and top names only
+                r = json.loads((STATE / f"semantic-{slug}.json").read_text())
+                detail[slug] = {"classes": r["classes"], "tops": r["tops"], "generation": r["generation"],
+                                "layers": r["layers"], "findings": r.get("findings_from_sqlite", 0), "quality": r.get("quality", {})}
+            except (OSError, ValueError, KeyError):
+                pass
+    return {"enabled": enabled, "programs": result, "semantic": detail, "lifecycle": lifecycle}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--apply", action="store_true")
+    options = ap.parse_args()
+    with open(STATE / "sync.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(json.dumps({"skipped": "another sync is running"}))
+            return
+        report = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "discovery": discovery(options.apply),
+                  "programs": programs(options.apply)}
+        stamp = STATE / "isolation.last"
+        fresh = stamp.is_file() and time.time() - stamp.stat().st_mtime < 6 * 3600 and "_newly_authorized" not in report["programs"].get("programs", {})
+        if options.apply and not fresh:   # boundary probe: after any account change and at least every 6 h
+            from app.services import program_lifecycle as lc
+            try:
+                iso = lc.isolation_matrix(ROOT, STATE)
+                report["isolation"] = {"ok": iso["ok"], "probes": iso["probes"], "violations": iso["violations"][:10]}
+                if iso["ok"]:
+                    stamp.touch()
+            except Exception as error:
+                report["isolation"] = {"ok": False, "error": type(error).__name__}
+        with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as w:
+            json.dump(report, w)
+        os.replace(w.name, STATE / "sync-status.json")
+        print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
