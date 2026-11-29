@@ -1,0 +1,36 @@
+{
+  "upstream": "https://github.com/FalkorDB/skills",
+  "commit": "493b0610316282708d0ed3d935f20e1e3826901a",
+  "license": "MIT",
+  "installed": [
+    "falkordb-cypher-apply-cypher-limitations",
+    "falkordb-cypher-create-and-query-fulltext-indexes",
+    "falkordb-cypher-create-and-query-vector-indexes",
+    "falkordb-cypher-create-nodes-and-relationships",
+    "falkordb-cypher-create-range-indexes",
+    "falkordb-cypher-inspect-graphs-and-memory",
+    "falkordb-cypher-inspect-query-plans",
+    "falkordb-cypher-manage-constraints",
+    "falkordb-cypher-match-patterns-and-return-projections",
+    "falkordb-cypher-profile-query-runtime",
+    "falkordb-cypher-run-read-only-queries",
+    "falkordb-cypher-track-slow-queries",
+    "falkordb-cypher-update-and-remove-properties",
+    "falkordb-cypher-use-merge-to-avoid-duplicates",
+    "falkordb-cypher-use-parameterized-queries",
+    "falkordb-cypher-verify-index-usage",
+    "falkordb-udf-call-udf-from-cypher",
+    "falkordb-udf-delete-or-flush-udf",
+    "falkordb-udf-list-udf-libraries",
+    "falkordb-udf-load-javascript-udf",
+    "falkordb-udf-respect-udf-limitations",
+    "falkordb-ingestion-migrate-neo4j-to-falkordb",
+    "falkordb-ingestion-migrate-neptune-to-falkordb",
+    "falkordb-ingestion-migrate-sql-to-falkordb",
+    "falkordb-ingestion-use-bulk-loader-from-csv"
+  ],
+  "skipped": [
+    "operations-skills",
+    "root SKILL.md (combined overview of the same content)"
+  ]
+}

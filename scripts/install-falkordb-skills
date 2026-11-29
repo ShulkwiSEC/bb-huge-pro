@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Install FalkorDB/skills into .opencode/skills from a checkout. Usage: install-falkordb-skills <checkout-dir>
+
+Copies cypher-, udf- and ingestion- skills as falkordb-<group>-<name>/SKILL.md (frontmatter `name` set to the
+directory name, which opencode requires; body untouched). operations-skills are NOT installed: they teach
+`docker run -p 6379:6379` without authentication, which contradicts the hardened local deployment.
+"""
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+src = Path(sys.argv[1]).resolve()
+root = Path(__file__).resolve().parents[1]
+dest = root / ".opencode/skills"
+commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=src).decode().strip()
+installed = []
+for group in ("cypher-skills", "udf-skills", "ingestion-skills"):
+    for skill in sorted((src / group).iterdir()):
+        md = skill / "skill.md"
+        if not md.is_file():
+            continue
+        name = f"falkordb-{group.split('-')[0]}-{skill.name}"
+        text = md.read_text()
+        text = re.sub(r"(?m)^name:.*$", f"name: {name}", text, count=1)
+        target = dest / name
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "SKILL.md").write_text(text)
+        installed.append(name)
+shutil.copy(src / "LICENSE", root / "deployments/falkordb-skills.LICENSE")
+(root / "deployments/falkordb-skills.provenance.json").write_text(json.dumps({
+    "upstream": "https://github.com/FalkorDB/skills", "commit": commit, "license": "MIT",
+    "installed": installed, "skipped": ["operations-skills", "root SKILL.md (combined overview of the same content)"],
+}, indent=2) + "\n")
+print(len(installed), "skills installed from", commit)

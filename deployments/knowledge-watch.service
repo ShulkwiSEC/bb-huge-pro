@@ -1,0 +1,16 @@
+[Unit]
+Description=BB-HUGE knowledge watcher (syncs graphs when recon artifacts, memory or programs change)
+Wants=knowledge-stack.service
+After=knowledge-stack.service
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+Environment=BB_PY=@STATE@/venv/bin/python
+ExecStart=@STATE@/venv/bin/python @ROOT@/scripts/knowledge-watch
+Restart=always
+RestartSec=10
+Nice=15
+
+[Install]
+WantedBy=default.target

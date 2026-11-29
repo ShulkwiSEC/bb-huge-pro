@@ -1,0 +1,14 @@
+[Unit]
+Description=BB-HUGE knowledge graph sync (provision, import, retention, isolation probe)
+Wants=knowledge-stack.service
+After=knowledge-stack.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@ROOT@
+Environment=BB_PY=@STATE@/venv/bin/python
+# Program import still needs an authorization record per program (deployments/program-graph-authorizations.json).
+Environment=BB_KNOWLEDGE_PROGRAM_IMPORT_ENABLED=1
+ExecStart=@STATE@/venv/bin/python scripts/knowledge-sync --apply
+Nice=10
+MemoryMax=1500M

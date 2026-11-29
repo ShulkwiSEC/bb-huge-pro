@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Idempotent installer for the always-on knowledge stack. Safe to re-run; never overwrites existing secrets or ACLs.
+#   scripts/install-knowledge-services [--no-linger] [--no-hooks]
+# Sets up: state dir + secrets + base ACL (first run only), the Python venv, the pinned FalkorDB image, systemd user
+# services (stack at login/boot, file watcher, sync + heartbeat timer) and the git trigger hooks.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+STATE=${BB_BROWSER_STATE_DIR:-$HOME/.local/share/bb-huge-knowledge-browser}
+UNITS=$HOME/.config/systemd/user
+LINGER=1; HOOKS=1
+for a in "$@"; do case "$a" in --no-linger) LINGER=0;; --no-hooks) HOOKS=0;; *) echo "unknown option $a" >&2; exit 2;; esac; done
+step() { printf '\n== %s ==\n' "$1"; }
+
+step "prerequisites"
+for c in docker socat systemctl python3; do
+  command -v "$c" >/dev/null 2>&1 && echo "OK   $c" || { echo "MISS $c (required)"; exit 1; }
+done
+
+step "python environment ($STATE/venv)"
+mkdir -p "$STATE"
+if [ ! -x "$STATE/venv/bin/python" ]; then
+  python3 -m venv "$STATE/venv"
+  "$STATE/venv/bin/pip" install -q -r "$ROOT/requirements.txt" -r "$ROOT/deployments/knowledge-falkor-requirements.txt"
+  echo "created"
+else echo "present"; fi
+PY="$STATE/venv/bin/python"
+
+step "state, secrets, base ACL"
+"$PY" - "$ROOT" "$STATE" <<'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+from app.services import knowledge_bootstrap
+made = knowledge_bootstrap.bootstrap_state(sys.argv[2])
+print("created:", ", ".join(made) if made else "nothing (already provisioned)")
+PYEOF
+
+step "pinned FalkorDB image"
+image=$(grep -o 'falkordb/falkordb@sha256:[0-9a-f]*' "$ROOT/deployments/knowledge-browser.compose.yml" | head -1)
+if docker image inspect "$image" >/dev/null 2>&1; then echo "present"; else docker pull "$image"; fi
+
+step "systemd user services"
+mkdir -p "$UNITS"
+for f in knowledge-stack.service knowledge-watch.service knowledge-sync.service knowledge-sync.timer; do
+  sed -e "s|@ROOT@|$ROOT|g" -e "s|@STATE@|$STATE|g" "$ROOT/deployments/$f" > "$UNITS/$f"
+done
+systemctl --user daemon-reload
+systemctl --user enable --now knowledge-stack.service knowledge-watch.service knowledge-sync.timer
+systemctl --user is-active knowledge-stack.service knowledge-watch.service knowledge-sync.timer || true
+if [ "$LINGER" = 1 ]; then
+  loginctl enable-linger "$USER" 2>/dev/null && echo "linger enabled: services start at boot without a login" \
+    || echo "could not enable linger (run: sudo loginctl enable-linger $USER); services will start at login"
+fi
+
+if [ "$HOOKS" = 1 ] && [ -d "$ROOT/.git" ]; then
+  step "git trigger hooks"
+  "$PY" - "$ROOT" <<'PYEOF'
+import sys
+sys.path.insert(0, sys.argv[1])
+from app.services import knowledge_bootstrap
+print("hooks updated:", ", ".join(knowledge_bootstrap.install_git_hooks(sys.argv[1])))
+PYEOF
+fi
+
+step "done"
+echo "Triggers: file watcher, git hooks, opencode plugin (.opencode/plugins), 15 min heartbeat. Nothing to run by hand."

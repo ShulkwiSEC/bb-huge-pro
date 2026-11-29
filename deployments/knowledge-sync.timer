@@ -1,0 +1,10 @@
+[Unit]
+Description=BB-HUGE knowledge sync heartbeat (fallback when no trigger fired)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
