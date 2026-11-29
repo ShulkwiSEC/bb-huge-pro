@@ -47,6 +47,28 @@ def create_app(config_object="config.Config"):
     app.register_blueprint(settings_bp)
     app.register_blueprint(inbox_bp)
 
+    from .routes.knowledge import bp as knowledge_bp
+    app.register_blueprint(knowledge_bp)
+
+    @app.cli.command("knowledge-publish-shared")
+    def knowledge_publish_shared():
+        import click
+        from .services.knowledge import publish_shared
+        try:
+            click.echo(publish_shared())
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise click.ClickException(str(error)) from error
+
+    @app.cli.command("knowledge-refresh-falkor")
+    def knowledge_refresh_falkor():
+        import click
+        from .services.knowledge import refresh_shared_projection
+        try:
+            refresh_shared_projection()
+        except Exception:
+            raise click.ClickException("Approved shared projection refresh failed") from None
+        click.echo("Approved shared projection refreshed.")
+
     @app.after_request
     def refresh_workspace_after_api_mutation(response):
         """Keep DB→FS mirrors current for every API/MCP mutation."""

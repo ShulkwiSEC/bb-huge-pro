@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Launch the official @falkordb/mcpserver (pinned 1.3.0) for opencode: stdio, read-only, sandboxed.
+
+Scope follows the launch directory (see below). Credentials come from the 0600 state-dir secret, never from opencode.json. The server sees only the
+loopback bridge, the installed package, and /usr; no repository, home, or program workspace.
+"""
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+state = Path(os.environ.get("BB_BROWSER_STATE_DIR", str(Path.home() / ".local/share/bb-huge-knowledge-browser")))
+package = state / "falkordb-mcpserver"
+root = Path(__file__).resolve().parents[1]
+secret, username = state / "agent.secret", "agent"
+# Workspace scoping: started inside programs/<slug>/ -> that program's own read-only account (its raw, semantic and
+# insight graphs + shared). Anywhere else, or an unauthorized slug -> the shared-only `agent` account.
+try:
+    rel = Path.cwd().resolve().relative_to(root / "programs")
+    slug = rel.parts[0] if rel.parts else ""
+    auth = json.loads((root / "deployments/program-graph-authorizations.json").read_text()).get("programs", [])
+    user = "prog_" + slug.replace("-", "_") + "_ro"
+    if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", slug) and any(a["slug"] == slug for a in auth) and (state / f"{user}.secret").is_file():
+        secret, username = state / f"{user}.secret", user
+except (ValueError, OSError):
+    pass
+bwrap = shutil.which("bwrap")
+if not bwrap or not secret.is_file() or secret.stat().st_mode & 0o077 or not (package / "node_modules/@falkordb/mcpserver/dist/index.js").is_file():
+    sys.exit("FalkorDB MCP needs bubblewrap, the pinned package install, and a private agent.secret.")
+env = {
+    "PATH": "/usr/bin", "HOME": "/tmp", "NODE_ENV": "production", "MCP_TRANSPORT": "stdio",
+    "FALKORDB_HOST": "127.0.0.1", "FALKORDB_PORT": "16379", "FALKORDB_USERNAME": username,
+    "FALKORDB_PASSWORD": secret.read_text().strip(),
+    "FALKORDB_DEFAULT_READONLY": "true", "FALKORDB_STRICT_READONLY": "true", "ENABLE_FILE_LOGGING": "false",
+}
+command = [
+    bwrap, "--die-with-parent", "--unshare-all", "--share-net",
+    "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+    "--symlink", "usr/bin", "/bin", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+    "--ro-bind", str(package), "/mcp", "--chdir", "/mcp",
+    "--", "/usr/bin/node", "/mcp/node_modules/@falkordb/mcpserver/dist/index.js",
+]
+os.execve(bwrap, command, env)

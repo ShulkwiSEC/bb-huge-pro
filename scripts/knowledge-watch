@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Watch what feeds the knowledge graphs and run knowledge-sync when it changes (debounced). Runs forever as a service.
+
+Watched (stat only, no reads): every programs/*/recon/GRAPH.graphify.json (HuntGraph rebuilds write these), the set of
+program workspaces, memory/technologies and memory/programs directories, and the authorization file.
+Environment: KNOWLEDGE_WATCH_POLL (default 20 s), KNOWLEDGE_WATCH_QUIET (default 45 s of no change before syncing).
+"""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+POLL = float(os.environ.get("KNOWLEDGE_WATCH_POLL", "20"))
+QUIET = float(os.environ.get("KNOWLEDGE_WATCH_QUIET", "45"))
+
+
+def tree_mtimes(base, depth):
+    out = []
+    if base.is_dir():
+        for dirpath, dirs, _ in os.walk(base):
+            if Path(dirpath).relative_to(base).parts.__len__() >= depth:
+                dirs[:] = []
+            out.append((dirpath, os.stat(dirpath).st_mtime_ns))
+    return out
+
+
+def signature():
+    parts = []
+    for artifact in sorted((ROOT / "programs").glob("*/recon/GRAPH.graphify.json")):
+        try:
+            st = artifact.stat()
+        except OSError:
+            continue
+        parts.append((str(artifact), st.st_mtime_ns, st.st_size))
+    auth = ROOT / "deployments/program-graph-authorizations.json"
+    parts.append(("auth", auth.stat().st_mtime_ns if auth.is_file() else 0))
+    for sub in ("technologies", "programs"):
+        parts += tree_mtimes(ROOT / "memory" / sub, 3)
+    return tuple(parts)
+
+
+def run_sync():
+    started = time.time()
+    # `start` on a oneshot waits for it to finish; systemd serializes overlapping requests.
+    result = subprocess.run(["systemctl", "--user", "start", "knowledge-sync.service"], capture_output=True, text=True)
+    print(f"knowledge-watch: sync {'ok' if result.returncode == 0 else 'failed rc=' + str(result.returncode)} "
+          f"in {time.time() - started:.0f}s", flush=True)
+
+
+def main():
+    if "--once" in sys.argv:
+        print(len(signature()), "watched entries")
+        return
+    last, pending, changed_at = signature(), True, time.time()   # catch up once at start: changes may predate us
+    print(f"knowledge-watch: watching {len(last)} entries (poll {POLL:.0f}s, quiet {QUIET:.0f}s)", flush=True)
+    while True:
+        time.sleep(POLL)
+        try:
+            now_sig = signature()
+        except OSError:
+            continue
+        if now_sig != last:
+            last, pending, changed_at = now_sig, True, time.time()
+        if pending and time.time() - changed_at >= QUIET:
+            pending = False
+            run_sync()
+
+
+if __name__ == "__main__":
+    main()

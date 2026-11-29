@@ -1,0 +1,60 @@
+#!/bin/sh
+# Run the synthetic operator Browser behind a host loopback listener.
+set -eu
+cd "$(dirname "$0")/.."
+compose() { docker compose -f deployments/knowledge-browser.compose.yml "$@"; }
+unit=bb-huge-knowledge-browser-proxy.service
+bridge=bb-huge-knowledge-db-bridge.service
+
+case "${1:-}" in
+  start)
+    command -v socat >/dev/null
+    state=${BB_BROWSER_STATE_DIR:-"$HOME/.local/share/bb-huge-knowledge-browser"}
+    if [ ! -r "$state/access/users.acl" ] || [ ! -r "$state/access/browser.secret" ]; then
+      printf '%s\n' 'The dedicated operator ACL and Browser secret must be provisioned first.' >&2
+      exit 1
+    fi
+    compose up -d --pull never
+    container=$(compose ps -q operator-browser)
+    address=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$container")
+    test -n "$address"
+    if systemctl --user is-active --quiet "$unit"; then
+      systemctl --user stop "$unit"
+    fi
+    systemd-run --user --quiet --collect --unit="$unit" \
+      "$(command -v socat)" TCP4-LISTEN:13000,bind=127.0.0.1,reuseaddr,fork "TCP4:$address:3000"
+    # Loopback-only TCP bridge to the Unix socket for the official FalkorDB MCP server (TCP-only client).
+    # Every connection still needs an ACL account; the MCP launcher uses the read-only `agent` account.
+    if systemctl --user is-active --quiet "$bridge"; then
+      systemctl --user stop "$bridge"
+    fi
+    systemd-run --user --quiet --collect --unit="$bridge" \
+      "$(command -v socat)" TCP4-LISTEN:16379,bind=127.0.0.1,reuseaddr,fork "UNIX-CONNECT:$state/socket/graph.sock"
+    attempts=0
+    until systemctl --user is-active --quiet "$unit" &&
+      curl --noproxy '*' --max-time 2 --fail --silent --output /dev/null http://127.0.0.1:13000
+    do
+      attempts=$((attempts + 1))
+      if [ "$attempts" -ge 20 ]; then
+        printf '%s\n' 'Browser did not become reachable on 127.0.0.1:13000.' >&2
+        exit 1
+      fi
+      sleep 1
+    done
+    printf '%s\n' 'http://127.0.0.1:13000'
+    ;;
+  stop)
+    if systemctl --user is-active --quiet "$unit"; then
+      systemctl --user stop "$unit"
+    fi
+    if systemctl --user is-active --quiet "$bridge"; then
+      systemctl --user stop "$bridge"
+    fi
+    compose stop
+    ;;
+  status)
+    compose ps
+    systemctl --user is-active "$unit"
+    ;;
+  *) printf '%s\n' 'Usage: knowledge-browser start|stop|status' >&2; exit 2 ;;
+esac

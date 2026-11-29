@@ -1,0 +1,15 @@
+[Unit]
+Description=BB-HUGE knowledge stack (FalkorDB, Browser, MCP bridge)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@ROOT@
+# Docker may still be starting at login/boot: wait for it, up to two minutes.
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do docker info >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+ExecStart=@ROOT@/scripts/knowledge-browser start
+ExecStop=@ROOT@/scripts/knowledge-browser stop
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

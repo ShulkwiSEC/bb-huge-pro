@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="container py-4">
+  <h1>Knowledge search</h1>
+  {% if sync %}
+  <section aria-label="Graph freshness">
+    <p role="status">Reference graph: <strong>{{ sync.state }}</strong> · generation {{ sync.generation }} · checked {{ sync.checked_at }}
+      {% if sync.pending_review %}· {{ sync.pending_review }} source(s) awaiting review{% endif %}
+      {% if browser_url %}· <a href="{{ browser_url }}" rel="noopener">Open graph Browser</a>{% endif %}</p>
+    {% for m in sync.maps %}
+    <article aria-label="Program knowledge map {{ m.slug }}">
+      <h2>Program map: {{ m.slug }}</h2>
+      <p>{% for name, count in m.classes %}<strong>{{ count }}</strong> {{ name }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+      {% for hub, names in m.tops %}<p><small>{{ hub }}: {{ names|join(", ") }}</small></p>{% endfor %}
+      {% if m.lifecycle %}<p><small>Lifecycle: {{ "provisioned" if m.lifecycle.provisioned else "not provisioned" }} · {{ "synced" if m.lifecycle.synced else "not synced" }}{% if m.lifecycle.retention_days %} · retention {{ m.lifecycle.retention_days }} d ({{ m.lifecycle.retention_left_days }} d left){% endif %}</small></p>{% endif %}
+      {% if m.quality %}<p><small>Evidence quality: {{ m.quality.get("review_needs_review", 0) }} relationship(s) need review · {{ m.quality.get("review_supported", 0) }} supported</small></p>{% endif %}
+      <p><small>Layers in the Browser: raw <code>{{ m.layers.raw }}</code> · entities <code>{{ m.layers.semantic }}</code> · map <code>{{ m.layers.insight }}</code> (generation {{ m.generation }})</small></p>
+    </article>
+    {% endfor %}
+    {% if sync.awaiting %}<p role="status"><small>{{ sync.awaiting|length }} program(s) have findings but no recon graph yet ({{ sync.awaiting|sum(attribute="findings") }} findings): rebuild their HuntGraph and they join the knowledge graphs automatically.</small></p>{% endif %}
+    {% if sync.isolation %}<p role="status"><small>Security boundary probe: {{ "passed" if sync.isolation.ok else "VIOLATIONS" }}{% if sync.isolation.probes %} ({{ sync.isolation.probes }} probes){% endif %}</small></p>
+    {% for v in sync.isolation.violations or [] %}<p role="alert">{{ v }}</p>{% endfor %}{% endif %}
+    {% if sync.state != "current" %}<ul>{% for reason in sync.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+  <form method="post">
+    <label for="scope">Scope</label>
+    <input id="scope" name="scope" value="{{ scope }}" placeholder="shared or program ID">
+    <label for="query">Query</label>
+    <input id="query" name="query" required maxlength="200" value="{{ query }}">
+    <label for="as_of">Historical timestamp</label>
+    <input id="as_of" name="as_of" placeholder="2026-11-29T12:00:00Z">
+    <button type="submit">Search</button>
+  </form>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if result %}
+    {% if result.state == "partial" %}<p role="status">Partial results. At least one source is stale or unavailable.</p>{% endif %}
+    {% if result.state == "no_evidence" %}<p role="status">No evidence matched the query.</p>{% endif %}
+    {% for item in result.shared %}
+    <article>
+      <h2>{{ item.id }}</h2>
+      <p>{{ item.text }}</p>
+      <a href="{{ url_for('knowledge.citation', document=item.id, revision=item.revision, locator=item.locator) }}">Shared source {{ item.locator }}</a>
+      <small>{{ item.attribution }}</small>
+    </article>
+    {% endfor %}
+    {% for item in result.records %}
+      <p><strong>{{ item.label }}</strong> {{ item.kind }} · {{ item.assertion }} · {{ item.ref }}</p>
+    {% endfor %}
+    {% for item in result.relationships %}
+      <p>{{ item.source_ref }} → {{ item.predicate }} → {{ item.target_ref }}
+      {% if item.review_status %} · {{ item.review_status }}{% endif %}
+      {% if item.citations %} · {% for source in item.citations %}<a href="{{ url_for('knowledge.private_citation', edge_id=item.id, locator=source.locator, revision=source.revision, scope=item.scope) }}">{{ source.locator }}</a> {% endfor %}{% endif %}</p>
+    {% endfor %}
+  {% endif %}
+</main>
+{% endblock %}

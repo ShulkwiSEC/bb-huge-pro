@@ -1,0 +1,16 @@
+{
+  "commit": "2c5e67bb022c5254e38ac149831074b4c1f8a72d",
+  "documents": [
+    {"id":"development-lifecycle","path":"documentations/system/08-development-lifecycle.md","concepts":["engineering:development","engineering:validation","knowledge:provenance"]},
+    {"id":"deployment","path":"documentations/system/09-deployment.md","concepts":["engineering:deployment","storage:sqlite","engineering:recovery"]},
+    {"id":"upgrading","path":"documentations/system/10-upgrading.md","concepts":["engineering:development","engineering:deployment","knowledge:lifecycle"],"references":["development-lifecycle","deployment"]},
+    {"id":"ux-interfaces","path":"documentations/system/14-ux-and-interfaces.md","concepts":["interface:portal","interface:accessibility","engineering:validation","knowledge:source-of-truth"]},
+    {"id":"operator-inbox","path":"memory/architecture/operator-inbox.md","concepts":["interface:portal","governance:human-review","knowledge:source-of-truth"],"references":["repo-architecture","program-workspaces","knowledge-capture"]},
+    {"id":"repo-architecture","path":"memory/architecture/repo-architecture.md","concepts":["interface:portal","knowledge:source-of-truth","knowledge:graphify"],"references":["knowledge-capture","program-workspaces"]},
+    {"id":"program-workspaces","path":"memory/architecture/program-workspaces.md","concepts":["governance:scope","knowledge:graphify","knowledge:lifecycle"],"references":["knowledge-capture"]},
+    {"id":"operator-ui-preferences","path":"memory/decisions/operator-ui-preferences.md","concepts":["interface:accessibility","interface:portal","interface:report-rendering"],"references":["report-export-typography","repo-architecture","knowledge-capture"]},
+    {"id":"report-export-typography","path":"memory/decisions/report-export-typography.md","concepts":["interface:report-rendering","governance:content-sanitization"]},
+    {"id":"wiki-memory","path":"memory/wiki/README.md","concepts":["knowledge:lifecycle","governance:scope"]},
+    {"id":"knowledge-capture","path":"memory/operations/knowledge-capture.md","concepts":["knowledge:lifecycle","knowledge:provenance","knowledge:source-of-truth","governance:scope"],"references":["repo-architecture","program-workspaces"]}
+  ]
+}

@@ -79,6 +79,15 @@
       "command": ["/usr/bin/java","-jar","/home/shulkwisec/.burp-mcp-proxy.jar", "--see-url", "http://127.0.0.1:9876"],
       "comment": "Use Burp MCP to inspect HTTP traffic, run security tests, and analyze vulnerabilities in the target application. Requires Burp Suite installed and configured."
     },
+    "falkordb": {
+      "type": "local",
+      "comment": "Official FalkorDB MCP server (@falkordb/mcpserver 1.3.0, pinned). Read-only `agent` account: approved shared + reference-discovery graphs only; program graphs are not reachable. Launcher: scripts/falkordb-mcp. Needs ./scripts/knowledge-browser start (loopback bridge).",
+      "command": [
+        "/usr/bin/python3",
+        "/data/Work/bb-huge/scripts/falkordb-mcp"
+      ],
+      "enabled": true
+    },
     "obsidian": {
       "type": "local",
       "comment": "Obsidian MCP vault for memory access.",

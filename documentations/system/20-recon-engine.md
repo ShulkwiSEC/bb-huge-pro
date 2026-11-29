@@ -458,8 +458,9 @@ host:api.acme-demo.test  -BACKS{role: api_backend}->  host:account.acme-demo.tes
 | scope | one program, typed facts | repo-wide wiki/code graph |
 | query | `bb_graph_query`, `bb hunt-graph`, Portal Graph tab | `graphify query`, `bb graph`, `bb recon query` |
 
-`rebuild_graph` also merges a copy of the hunt graph into the shared graphify graph (`merge_into_shared`,
-skipped with `merge_shared=False`). Nothing else crosses between the two.
+`rebuild_graph` writes the program's Graphify export under `recon/GRAPH.graphify.json`.
+The rebuild result retains `merged_into_shared: false`. Approved shared knowledge is
+published from its own manifest. The legacy repository-wide Graphify index is an operator surface.
 
 ### Node classes
 

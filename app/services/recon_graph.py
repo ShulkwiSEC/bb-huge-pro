@@ -1610,37 +1610,6 @@ def _write_graphify(g: _Graph, recon: Path, rel_root: str):
     _atomic_write(recon / "GRAPH.graphify.json", json.dumps({"directed": True, "multigraph": False, "graph": {}, "nodes": nodes, "links": links}))
 
 
-def merge_into_shared(recon: Path) -> bool:
-    """Union this program's recon graph into the shared graphify graph (what plain
-    `graphify query` reads). Fail-open: graphify missing/broken must not break a rebuild."""
-    import os
-    import shutil
-    import subprocess
-    from flask import current_app
-    exe = shutil.which("graphify")
-    shared = Path(current_app.config.get("MEMORY_VAULT_ROOT", "")) / "graphify-out" / "graph.json"
-    if not exe or not shared.is_file():
-        return False
-    tmp, base = shared.with_name("graph.recon-merge.json"), shared.with_name("graph.recon-base.json")
-    try:  # idempotent: drop previously merged recon nodes, then union every program's current recon graph
-        data = json.loads(shared.read_text(encoding="utf-8"))
-        gone = {n["id"] for n in data["nodes"] if n.get("file_type") == "recon" or "recon:" in n["id"].split("::")[-1][:6]}
-        data["nodes"] = [n for n in data["nodes"] if n["id"] not in gone]
-        data["links"] = [e for e in data["links"] if e["source"] not in gone and e["target"] not in gone]
-        base.write_text(json.dumps(data), encoding="utf-8")
-        parts = sorted(Path(current_app.config["PROGRAMS_ROOT"]).glob("*/recon/GRAPH.graphify.json"))
-        run = subprocess.run([exe, "merge-graphs", str(base), *map(str, parts), "--out", str(tmp)], capture_output=True, timeout=600, check=False)
-        if run.returncode == 0 and tmp.is_file():
-            os.replace(tmp, shared)  # ponytail: rewrites the whole shared graph per rebuild; batch if rebuild frequency grows
-            base.unlink(missing_ok=True)
-            return True
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError):
-        pass
-    base.unlink(missing_ok=True)
-    tmp.unlink(missing_ok=True)
-    return False
-
-
 # ── adapters (ingest seam) ───────────────────────────────────────────────────
 # An adapter is `fn(g, program, recon) -> None` that reads ONE source and emits nodes/edges only through
 # `g.node` / `g.edge` (contract: documentations/system/20-recon-engine.md). `rebuild_graph` runs them in
@@ -1825,6 +1794,8 @@ def _persist_graph(g: _Graph, program: Program) -> int:
 def rebuild_graph(program: Program, merge_shared: bool = True) -> dict:
     """Idempotent full rebuild of the graph; returns counts plus `schema_violations`, `invalidated`, `adapter_errors`, `ingest_stats`.
 
+    The merge_shared keyword is retained for callers. Rebuilds only publish program artifacts.
+
     Fixed phase order (the adapter contract): 1. ingest adapters in registration order (`files`,
     `portal`, then extensions); 2. `replay_human` then `_apply_reviews`; 3. inference (`graph_infer.RULES`
     R0..R4, reviews re-applied after each rule that added edges, then any `DERIVE_PASSES`);
@@ -1857,9 +1828,8 @@ def rebuild_graph(program: Program, merge_shared: bool = True) -> dict:
         db.session.commit()
         _write_artifacts(g, recon)
         _write_graphify(g, recon, f"programs/{g.slug}")
-        merged = merge_into_shared(recon) if merge_shared else False
         violations = sum(1 for m in g.edges.values() if m["details"].get("schema_violation"))
-        return {"root": g.root, "nodes": len(g.nodes), "edges": len(g.edges), "merged_into_shared": merged,
+        return {"root": g.root, "nodes": len(g.nodes), "edges": len(g.edges), "merged_into_shared": False,
                 "schema_violations": violations, "invalidated": invalidated, "adapter_errors": adapter_errors,
                 "truncated": truncated, "ingest_stats": dict(g.stats)}
 

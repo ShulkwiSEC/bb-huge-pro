@@ -1,0 +1,110 @@
+#!/bin/bash
+# Disposable FalkorDB (aclfile + Unix socket, no network): end-to-end lifecycle of NEW programs with synthetic data.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=${BB_PY:-$HOME/.local/share/bb-huge-knowledge-browser/venv/bin/python}
+lab=$(mktemp -d /var/tmp/bb-lifecycle-lab.XXXXXX)
+name=bb-lifecycle-lab-${lab##*.}
+trap 'docker rm -fv "$name" >/dev/null 2>&1 || true; rm -rf "$lab"' EXIT
+mkdir -p "$lab/state/socket" "$lab/state/access" "$lab/repo/deployments"; chmod 777 "$lab/state/socket"
+printf 'user default on nopass ~* &* +@all\n' > "$lab/state/access/users.acl"
+BB_LAB="$lab" "$PY" -I - <<'PY'
+import os, sys
+sys.path.insert(0, os.getcwd())
+from pathlib import Path
+from app.services import program_lifecycle as lc
+lc.ensure_service_accounts(Path(os.environ["BB_LAB"]) / "state")   # lifecycle account exists before the DB starts
+PY
+docker run -d --pull never --name "$name" --network none --memory 1g --memory-swap 1g --cpus 2 \
+  -e "REDIS_ARGS=--unixsocket /lab/graph.sock --unixsocketperm 777 --aclfile /acl/users.acl" \
+  -v "$lab/state/socket:/lab" -v "$lab/state/access:/acl:ro" 56160275dcd4 >/dev/null
+for i in $(seq 1 40); do test -S "$lab/state/socket/graph.sock" && break; sleep .25; done
+BB_LAB="$lab" "$PY" -I - <<'PY'
+import json, os, sys
+from pathlib import Path
+sys.path.insert(0, os.getcwd())
+from falkordb import FalkorDB
+from app.services import knowledge_falkor as kf, program_lifecycle as lc, reference_discovery as rd
+
+lab = Path(os.environ["BB_LAB"]); state, root = lab / "state", lab / "repo"
+FalkorDB.from_url(f"unix://{state / 'socket/graph.sock'}").select_graph("bb_approved_shared").query(
+    "CREATE (:KnowledgeConcept {id:'governance:scope',name:'governance:scope'})")
+shared = {"governance:scope"}
+P = "recon:demo"
+def art(tag):
+    nodes = [{"id": f"{P}:program:demo", "label": "demo", "recon_kind": "program", "source_file": "x"},
+             {"id": f"{P}:host:app.demo.gov", "label": "app.demo.gov", "recon_kind": "host", "source_file": "x", "m_tier": tag},
+             {"id": f"{P}:tech:nginx:1.2", "label": "nginx:1.2", "recon_kind": "tech", "source_file": "x"}]
+    links = [{"source": nodes[0]["id"], "target": nodes[1]["id"], "relation": "contains", "m_assertion": "structural"},
+             {"source": nodes[1]["id"], "target": nodes[2]["id"], "relation": "runs", "confidence_score": 0.8,
+              "m_assertion": "observed", "m_review_status": "supported"}]
+    return {"directed": True, "nodes": nodes, "links": links}
+for slug, tag in (("alpha", "A"), ("beta", "B")):
+    d = root / "programs" / slug / "recon"; d.mkdir(parents=True)
+    (d / "GRAPH.graphify.json").write_text(json.dumps(art(tag)))
+def denied(fn):
+    try: fn()
+    except Exception: return True
+    return False
+def okv(slug):
+    r = lc.verify(root, slug, state)
+    assert r["ok"], {k: v for k, v in r["checks"].items() if not v}
+    return True
+def sync(slug, **kw):
+    if not lc.provisioned(slug, state):
+        lc.provision(root, slug, state)                                     # what knowledge-sync/knowledge-program do
+    return rd.sync_program(lc.program_config(slug, state), root, slug, state, shared, **kw)
+def q(slug, graph, query):
+    return kf._graph(lc.program_config(slug, state), graph=graph, timeout=30).ro_query(query).result_set
+
+# discovery + authorization gate
+found = {r["slug"]: r for r in lc.discover(root, state)}
+assert set(found) == {"alpha", "beta"} and not any(r["authorized"] or r["provisioned"] for r in found.values())
+assert denied(lambda: lc.provision(root, "alpha", state))                   # no authorization -> no accounts
+assert denied(lambda: lc.authorize(root, "alpha", 0)) and denied(lambda: lc.authorize(root, "../x", 30))
+assert denied(lambda: lc.authorize(root, "ghost", 30))                      # no artifact -> cannot authorize
+
+# authorize alpha (manual step) -> everything else automatic, live ACL, no restart
+lc.authorize(root, "alpha", 30, "lab")
+assert not lc.provisioned("alpha", state)
+assert sync("alpha") == "published" and lc.provisioned("alpha", state)
+assert okv("alpha")
+assert sync("alpha") == "unchanged"
+# beta stays unprovisioned/unreadable until authorized
+assert denied(lambda: sync("beta"))
+lc.authorize(root, "beta", 7, "lab")
+assert sync("beta") == "published" and okv("beta")
+sa, ia = rd.layer_names("alpha"); sb, _ = rd.layer_names("beta")
+assert q("alpha", sa, "MATCH (s:Subdomain {name:'app.demo.gov'}) RETURN s.tier") in ([["A"]],) or q("alpha", sa, "MATCH (s:Domain {name:'app.demo.gov'}) RETURN s.tier") == [["A"]]
+assert denied(lambda: q("alpha", sb, "MATCH (n) RETURN n LIMIT 1"))          # sibling layers unreadable
+assert q("alpha", sa, "MATCH ()-[r:RUNS]->() RETURN r.confidence_score,r.assertion,r.review_status") == [[0.8, "observed", "supported"]]
+hist = q("alpha", sa, "MATCH (x:LayerGeneration) RETURN x.status,x.added")
+assert hist == [["complete", 3]], hist
+# auto-incremental: unchanged derived content is skipped; a property-only change republishes with history
+(root / "programs/alpha/recon/GRAPH.graphify.json").write_text(json.dumps(art("A2")))
+assert sync("alpha") == "published"
+h = {tuple(r) for r in q("alpha", sa, "MATCH (x:LayerGeneration) RETURN x.status,x.added,x.removed")}
+assert h == {("complete", 0, 0), ("superseded", 3, 0)}, h
+assert q("alpha", sa, "MATCH (n) WHERE n.name='app.demo.gov' RETURN n.tier,n.first_seen < n.last_seen") == [["A2", True]]
+
+# large-artifact path: the streaming importer must also keep verify() green after a normal -> streamed transition
+(root / "programs/beta/recon/GRAPH.graphify.json").write_text(json.dumps(art("B2")))
+assert sync("beta", stream_above=0) == "published" and okv("beta")
+assert q("beta", rd.layer_names("beta")[0], "MATCH (n) WHERE n.name='app.demo.gov' RETURN n.tier") == [["B2"]]
+# revoke alpha -> next sync's purge pass removes graphs AND accounts; beta untouched
+alpha_ro, alpha_rw = lc.accounts("alpha")
+ro_secret = (state / f"{alpha_ro}.secret").read_text().strip()
+lc.revoke(root, "alpha")
+assert rd.purge_reason(root, "alpha", state, __import__("time").time()) == "authorization revoked"
+lc.purge(root, "alpha", state)
+assert not lc.provisioned("alpha", state) and not (state / f"{alpha_rw}.secret").exists()
+import redis
+assert denied(lambda: redis.Redis(unix_socket_path=str(state / "socket/graph.sock"), username=alpha_ro, password=ro_secret).execute_command("PING"))
+admin = FalkorDB.from_url(f"unix://{state / 'socket/graph.sock'}")
+assert all(admin.select_graph(g).ro_query("MATCH (n) RETURN count(n)").result_set == [[0]] for g in (rd.program_graph("alpha"), *rd.layer_names("alpha")))
+assert okv("beta")
+assert [r["slug"] for r in lc.discover(root, state) if r["authorized"]] == ["beta"]
+# resource guard
+assert lc.resource_ok(2 << 30)[0] is False
+print(json.dumps({"lifecycle_lab": "passed", "covers": "discover, authorization gate, live provision (ACL LOAD), sync, verify, incremental+history, sibling isolation, revoke -> purge+deprovision, resource guard"}))
+PY

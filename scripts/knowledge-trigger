@@ -1,0 +1,18 @@
+#!/bin/sh
+# Non-blocking, throttled trigger for the knowledge sync. Cheap enough to call from git hooks, opencode and Claude Code.
+#   knowledge-trigger [--min-interval SECONDS]
+# It starts knowledge-sync.service (a oneshot; starting it while it runs is a no-op) and returns immediately.
+interval=0
+[ "${1:-}" = "--min-interval" ] && interval=${2:-0}
+state=${BB_BROWSER_STATE_DIR:-$HOME/.local/share/bb-huge-knowledge-browser}
+[ -d "$state" ] || exit 0
+stamp="$state/trigger.last"
+if [ "$interval" -gt 0 ] && [ -f "$stamp" ]; then
+  age=$(( $(date +%s) - $(stat -c %Y "$stamp" 2>/dev/null || echo 0) ))
+  [ "$age" -lt "$interval" ] && exit 0
+fi
+touch "$stamp" 2>/dev/null || true
+if command -v systemctl >/dev/null 2>&1 && systemctl --user cat knowledge-sync.service >/dev/null 2>&1; then
+  systemctl --user start --no-block knowledge-sync.service >/dev/null 2>&1 || true
+fi
+exit 0

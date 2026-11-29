@@ -234,6 +234,17 @@ star_repo() {
 }
 
 echo
+echo "== knowledge stack (FalkorDB, always-on) =="
+if [ "${BB_SETUP_KNOWLEDGE:-1}" = "1" ] && command -v docker >/dev/null 2>&1 && command -v socat >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1; then
+    read -r -p "Install the always-on knowledge stack (FalkorDB + file watcher + git/opencode triggers)? [Y/n]: " kg_choice
+    if [[ ! "$kg_choice" =~ ^[Nn] ]]; then
+        ./scripts/install-knowledge-services || echo "Knowledge stack install failed; re-run ./scripts/install-knowledge-services later."
+    fi
+else
+    echo "skipped (needs docker, socat and systemd; set BB_SETUP_KNOWLEDGE=0 to silence)"
+fi
+
+echo
 read -r -p "Star bb-huge on GitHub to help others find it? [Y/n]: " star_choice
 if [[ ! "$star_choice" =~ ^[Nn] ]]; then
     star_repo "ShulkwiSEC/bb-huge-pro"

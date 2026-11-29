@@ -802,6 +802,13 @@
         <span class="nav-icon">📊</span>
         <span class="nav-label">Dashboard</span>
       </a>
+      {% if config.KNOWLEDGE_ENABLED and session.authenticated %}
+      <a href="{{ url_for('knowledge.portal') }}" title="Knowledge"
+         class="{{ 'active' if request.blueprint == 'knowledge' }}">
+        <span class="nav-icon" aria-hidden="true">⌕</span>
+        <span class="nav-label">Knowledge</span>
+      </a>
+      {% endif %}
       <a href="{{ url_for('programs.list_programs') }}"
          title="Programs"
          class="{{ 'active' if request.blueprint == 'programs' }}">

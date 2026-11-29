@@ -1,0 +1,24 @@
+services:
+  shared-knowledge-projection:
+    image: falkordb/falkordb@sha256:56160275dcd432daf441e761873c0747016ae222d9be4218433f5d009bf02079
+    network_mode: none
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 4
+    environment:
+      BROWSER: "0"
+      REDIS_ARGS: "--port 0 --unixsocket /knowledge/socket/graph.sock --unixsocketperm 770 --appendonly yes --aclfile /knowledge/access/users.acl"
+    volumes:
+      - knowledge-data:/var/lib/falkordb/data
+      - ${BB_KNOWLEDGE_SOCKET_DIR:?Set a dedicated protected socket directory}:/knowledge/socket
+      - ${BB_KNOWLEDGE_ACCESS_DIR:?Set a dedicated protected ACL directory}:/knowledge/access:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'REDISCLI_AUTH="$$(cat /knowledge/access/health.secret)" redis-cli -s /knowledge/socket/graph.sock --user health PING | grep -qx PONG'
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  knowledge-data:

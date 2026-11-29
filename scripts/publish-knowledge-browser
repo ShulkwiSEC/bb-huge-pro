@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Publish or verify the reviewed shared corpus in the localhost Browser deployment."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from time import perf_counter
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from flask import Flask
+
+from app.services import knowledge, knowledge_falkor
+
+
+def read_manifest():
+    approval = json.loads((ROOT / "deployments/knowledge-browser-sources.json").read_text())
+    commit = approval["commit"]
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise ValueError("Approval must name an exact Git commit")
+    allowed_roots = {
+        ("documentations", "system"), ("memory", "architecture"),
+        ("memory", "decisions"), ("memory", "operations"), ("memory", "wiki"),
+    }
+    for row in approval["documents"]:
+        path = Path(row["path"])
+        if path.is_absolute() or ".." in path.parts or path.parts[:2] not in allowed_roots or path.suffix != ".md":
+            raise ValueError("Approved documents must be repository architecture or operating documentation")
+        row["attribution"] = f"BB-HUGE Git {commit}:{row['path']}"
+    return commit, approval["documents"]
+
+
+def atomic_write(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as writer:
+        temporary = Path(writer.name)
+        try:
+            writer.write(data)
+            writer.flush()
+            os.fsync(writer.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--check", action="store_true", help="Verify the active projection without publishing")
+    options = ap.parse_args()
+    state = Path(os.environ.get("BB_BROWSER_STATE_DIR",
+                    str(Path.home() / ".local/share/bb-huge-knowledge-browser"))).resolve()
+    commit, documents = read_manifest()
+    root = state / "reviewed-sources" / commit
+    manifest = state / "approved-manifest.json"
+    app = Flask(__name__)
+    app.config.update(
+        PROGRAMS_ROOT=ROOT / "programs", KNOWLEDGE_SHARED_ROOT=root, KNOWLEDGE_SHARED_MANIFEST=manifest,
+        KNOWLEDGE_SHARED_SNAPSHOT=state / "approved-snapshot.json", KNOWLEDGE_FALKOR_ENABLED=True,
+        KNOWLEDGE_FALKOR_SOCKET=state / "socket/graph.sock", KNOWLEDGE_FALKOR_READER="operator",
+        KNOWLEDGE_FALKOR_READER_SECRET=state / "operator.secret", KNOWLEDGE_FALKOR_WRITER="publisher",
+        KNOWLEDGE_FALKOR_WRITER_SECRET=state / "publisher.secret",
+    )
+
+    start = perf_counter()
+    with app.app_context():
+        expected_manifest = json.dumps(documents, indent=2).encode()
+        for row in documents:
+            blob = subprocess.check_output(["git", "show", f"{commit}:{row['path']}"], cwd=ROOT)
+            target = root / row["path"]
+            if options.check:
+                if knowledge._approved_file(root, row["path"]) != blob:
+                    raise ValueError("Staged approved document differs from its Git source")
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write(target, blob)
+        projection_time = None
+        if options.check:
+            if manifest.read_bytes() != expected_manifest:
+                raise ValueError("Active manifest differs from the reviewed allowlist")
+        else:
+            atomic_write(manifest, expected_manifest)
+            knowledge.publish_shared()
+            projection_start = perf_counter()
+            knowledge.refresh_shared_projection()
+            projection_time = round((perf_counter() - projection_start) * 1000, 2)
+        indexing_time = None if options.check else round((perf_counter() - start) * 1000, 2)
+        snapshot = knowledge._json_file(app.config["KNOWLEDGE_SHARED_SNAPSHOT"])
+        expected = {row["id"]: row for row in documents}
+        if set(snapshot["documents"]) != set(expected):
+            raise ValueError("Snapshot does not match the complete allowlist")
+        for doc_id, doc in snapshot["documents"].items():
+            source = knowledge._approved_file(root, expected[doc_id]["path"])
+            if (doc["revision"] != knowledge.digest(source) or doc["text"].encode() != source
+                    or doc["path"] != expected[doc_id]["path"]
+                    or doc["attribution"] != expected[doc_id]["attribution"]
+                    or doc["concepts"] != sorted(expected[doc_id]["concepts"])
+                    or doc["references"] != sorted(expected[doc_id].get("references", []))):
+                raise ValueError("Snapshot contains unapproved source properties")
+        graph = knowledge_falkor._graph(app.config)
+        knowledge_falkor.verified_order(app.config, snapshot)
+        rows = graph.ro_query(
+            "MATCH (d:KnowledgeDocument) RETURN d.id,d.source_path,d.attribution ORDER BY d.id"
+        ).result_set
+        if rows != [[doc_id, expected[doc_id]["path"], expected[doc_id]["attribution"]] for doc_id in sorted(expected)]:
+            raise ValueError("Graph provenance differs from the approved allowlist")
+        nodes = dict(graph.ro_query("MATCH (n) RETURN head(labels(n)),count(n)").result_set)
+        relationships = dict(graph.ro_query("MATCH ()-[r]->() RETURN type(r),count(r)").result_set)
+        actual_concepts = graph.ro_query(
+            "MATCH (d:KnowledgeDocument)-[:ABOUT]->(c:KnowledgeConcept) RETURN d.id,c.id"
+        ).result_set
+        actual_references = graph.ro_query(
+            "MATCH (a:KnowledgeDocument)-[:REFERENCES_DOCUMENT]->(b:KnowledgeDocument) RETURN a.id,b.id"
+        ).result_set
+        concepts = sorted([doc_id, concept] for doc_id, row in expected.items() for concept in row["concepts"])
+        references = sorted([doc_id, target] for doc_id, row in expected.items() for target in row.get("references", []))
+        if sorted(actual_concepts) != concepts or sorted(actual_references) != references:
+            raise ValueError("Graph links differ from the reviewed allowlist")
+        expected_nodes = {"KnowledgeGeneration": 1, "KnowledgeDocument": len(expected),
+                          "KnowledgeConcept": len({concept for _, concept in concepts})}
+        if nodes != expected_nodes or relationships != {
+            "CONTAINS": len(expected), "ABOUT": len(concepts), "REFERENCES_DOCUMENT": len(references),
+        }:
+            raise ValueError("Graph contains unexpected nodes or relationships")
+        result = knowledge.search("shared", "storage:sqlite")
+        if "deployment" not in {row["id"] for row in result["shared"]} or result["shared_freshness"].get("projection") != "current":
+            raise ValueError("Application shared retrieval did not use the verified projection")
+        print(json.dumps({
+            "generation": snapshot["generation"], "publication_ms": indexing_time, "projection_ms": projection_time,
+            "nodes": nodes, "relationships": relationships, "retrieval": "verified",
+        }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
