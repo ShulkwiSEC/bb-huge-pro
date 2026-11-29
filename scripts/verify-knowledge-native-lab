@@ -1,0 +1,78 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${BB_TEST_MCP_BINARY:?Set BB_TEST_MCP_BINARY to the locally built FalkorDB MCP v0.1.2 binary}"
+python -c 'import falkordb'
+lab=$(mktemp -d /var/tmp/bb-knowledge-corrections.XXXXXX)
+name=bb-correction-${lab##*.}
+trap 'docker rm -fv "$name" >/dev/null 2>&1 || true' EXIT
+mkdir "$lab/socket"
+chmod 777 "$lab/socket"
+printf %s reader-synthetic > "$lab/reader"
+printf %s writer-synthetic > "$lab/writer"
+chmod 600 "$lab/reader" "$lab/writer"
+docker run -d --pull never --name "$name" --network none --memory 2g --memory-swap 2g --cpus 4 -e BROWSER=1 -e 'REDIS_ARGS=--unixsocket /lab/graph.sock --unixsocketperm 777 --appendonly yes --aclfile /var/lib/falkordb/data/lab.acl' -v "$lab/socket:/lab" --entrypoint sh 56160275dcd4 -c 'touch /var/lib/falkordb/data/lab.acl && exec /var/lib/falkordb/bin/run.sh'
+for i in $(seq 1 30); do test -S "$lab/socket/graph.sock" && break; sleep .25; done
+r(){ docker exec "$name" redis-cli "$@"; }
+r ACL SETUSER reader on '>reader-synthetic' '~bb_approved_shared' '~bb_synthetic_program_1' '-@all' '+info' '+graph.ro_query'
+r ACL SETUSER writer on '>writer-synthetic' '~bb_approved_shared' '~bb_synthetic_program_1' '~bb_synthetic_program_2' '-@all' '+info' '+graph.query'
+export BB_TEST_FALKOR_SOCKET="$lab/socket/graph.sock" BB_TEST_FALKOR_READER_SECRET="$lab/reader" BB_TEST_FALKOR_WRITER_SECRET="$lab/writer"
+python -m pytest -q -s -p no:cacheprovider tests/test_knowledge.py
+r ACL SAVE
+r SAVE
+docker restart "$name" >/dev/null
+for i in $(seq 1 24); do
+    if docker exec "$name" node -e 'fetch("http://127.0.0.1:3000").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then break; fi
+    sleep .5
+done
+docker exec -i "$name" node <<'JS'
+const base="http://127.0.0.1:3000";
+(async()=>{
+ const auth=await fetch(base+"/api/auth/tokens/credentials",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({username:"reader",password:"reader-synthetic",host:"127.0.0.1",port:"6379"})});
+ if (!auth.ok) throw new Error("Browser login failed "+auth.status);
+ const {token}=await auth.json();
+ const headers={Authorization:"Bearer "+token};
+ for (const [graph,query,expected] of [
+   ["bb_synthetic_program_1","MATCH (:ProgramRecord)-[:REFERENCES_SHARED]->(c) RETURN c.id","garden:mulch"],
+   ["bb_approved_shared","MATCH (d:KnowledgeDocument) RETURN d.id","mulch"],
+   ["bb_synthetic_program_2","MATCH (n) RETURN n","NOPERM"]
+ ]) {
+    const r=await fetch(base+"/api/graph/"+graph+"?query="+encodeURIComponent(query),{headers});
+    if (!(await r.text()).includes(expected)) throw new Error("Browser check failed: "+graph);
+ }
+ const rejectedWrite=await fetch(base+"/api/graph/bb_synthetic_program_1?query="+encodeURIComponent("CREATE (:Rejected)"),{headers});
+ if (!(await rejectedWrite.text()).includes("read-only")) throw new Error("Browser write was not denied");
+ const list=await fetch(base+"/api/graph",{headers});
+ if (!(await list.text()).includes("NOPERM")) throw new Error("Browser listing not restricted");
+ console.log("Native Browser API after restart: program reference, shared document, denied sibling and listing verified");
+})().catch(e=>{console.error(e.message);process.exitCode=1});
+JS
+docker cp "$BB_TEST_MCP_BINARY" "$name:/tmp/falkordb-mcp"
+BB_LAB_CONTAINER="$name" python - <<'PY'
+import json, os, subprocess, selectors
+name=os.environ["BB_LAB_CONTAINER"]
+p=subprocess.Popen(["docker","exec","-i","-e","RUST_LOG=warn","-e",
+    "FALKORDB_URL=falkor://reader:reader-synthetic@127.0.0.1:6379",name,"/tmp/falkordb-mcp"],
+    stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+sel=selectors.DefaultSelector()
+sel.register(p.stdout,selectors.EVENT_READ)
+def send(method, params, id=None):
+    body=dict(jsonrpc="2.0",method=method,params=params)
+    if id is not None: body["id"]=id
+    p.stdin.write(json.dumps(body)+"\n");p.stdin.flush()
+    if id is not None:
+        assert sel.select(8)
+        return json.loads(p.stdout.readline())
+try:
+    send("initialize",{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"synthetic","version":"1"}},1)
+    send("notifications/initialized",{})
+    request=lambda graph,query,i:send("tools/call",{"name":"query_read","arguments":{"graph":graph,"cypher":query}},i)
+    assert "garden:mulch" in str(request("bb_synthetic_program_1","MATCH (:ProgramRecord)-[:REFERENCES_SHARED]->(c) RETURN c.id",2)["result"])
+    assert "error" in request("bb_synthetic_program_2","MATCH (n) RETURN n",3)
+    subprocess.run(["docker","exec",name,"redis-cli","ACL","DELUSER","reader"],check=True,stdout=subprocess.DEVNULL)
+    assert "result" not in request("bb_synthetic_program_1","MATCH (n) RETURN n",4)
+    print("Native MCP: approved read, sibling denial and active-session revocation verified")
+finally:
+    p.stdin.close()
+    p.wait(timeout=5)
+PY

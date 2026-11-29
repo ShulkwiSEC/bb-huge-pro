@@ -56,6 +56,22 @@ class Config:
     MAX_CONTENT_LENGTH  = 16 * 1024 * 1024
     ALLOWED_EXTENSIONS  = {"png", "jpg", "jpeg", "gif", "pdf", "txt", "md", "xml", "json", "html", "zip"}
 
+    KNOWLEDGE_ENABLED = os.environ.get("BB_KNOWLEDGE_ENABLED", "0") == "1"
+    KNOWLEDGE_SHARED_ROOT = os.environ.get("BB_KNOWLEDGE_SHARED_ROOT")
+    KNOWLEDGE_SHARED_MANIFEST = os.environ.get("BB_KNOWLEDGE_SHARED_MANIFEST")
+    KNOWLEDGE_SHARED_SNAPSHOT = os.environ.get("BB_KNOWLEDGE_SHARED_SNAPSHOT")
+    KNOWLEDGE_GRANTS_FILE = os.environ.get("BB_KNOWLEDGE_GRANTS_FILE")
+    KNOWLEDGE_PRIVATE_LINKS_DIR = os.environ.get("BB_KNOWLEDGE_PRIVATE_LINKS_DIR")
+
+    KNOWLEDGE_SYNC_STATUS = os.environ.get("BB_KNOWLEDGE_SYNC_STATUS") or os.path.expanduser("~/.local/share/bb-huge-knowledge-browser/sync-status.json")
+    KNOWLEDGE_BROWSER_URL = os.environ.get("BB_KNOWLEDGE_BROWSER_URL", "http://127.0.0.1:13000")
+    KNOWLEDGE_FALKOR_ENABLED = os.environ.get("BB_KNOWLEDGE_FALKOR_ENABLED", "0") == "1"
+    KNOWLEDGE_FALKOR_SOCKET = os.environ.get("BB_KNOWLEDGE_FALKOR_SOCKET")
+    KNOWLEDGE_FALKOR_WRITER = os.environ.get("BB_KNOWLEDGE_FALKOR_WRITER")
+    KNOWLEDGE_FALKOR_WRITER_SECRET = os.environ.get("BB_KNOWLEDGE_FALKOR_WRITER_SECRET")
+    KNOWLEDGE_FALKOR_READER = os.environ.get("BB_KNOWLEDGE_FALKOR_READER")
+    KNOWLEDGE_FALKOR_READER_SECRET = os.environ.get("BB_KNOWLEDGE_FALKOR_READER_SECRET")
+
     # ── Sessions ──────────────────────────────────────────────────────────────
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
     SESSION_COOKIE_HTTPONLY    = True

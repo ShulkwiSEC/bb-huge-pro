@@ -45,3 +45,7 @@ Persist only reusable novelty:
 - one concise reason a method/tool did or did not work.
 
 Store evidence references rather than copies of large outputs.
+
+When the operator provides a scoped knowledge session, use `bb_knowledge_search` to retrieve
+approved shared documents and authorized program evidence. Check the source revision and
+freshness before citing a result.

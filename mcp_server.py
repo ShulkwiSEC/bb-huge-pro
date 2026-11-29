@@ -44,18 +44,27 @@ logging.basicConfig(
 # ── Config ───────────────────────────────────────────────────────────────────
 BASE_URL = os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500")
 DEV_KEY = os.environ.get("DEV_KEY", "bb-huge-dev-key-change-me")
+KNOWLEDGE_TOKEN = os.environ.get("BB_KNOWLEDGE_TOKEN")
 HEADERS = {"Content-Type": "application/json", "X-Dev-Key": DEV_KEY}
 
 # ── HTTP helpers ──────────────────────────────────────────────────────────────
 
 
-def _req(method: str, path: str, body: dict = None) -> Any:
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _req(method: str, path: str, body: dict = None, *, headers=None) -> Any:
     url = f"{BASE_URL}/api/v1{path}"
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, headers=HEADERS, method=method)
+    req = urllib.request.Request(url, data=data, headers=HEADERS if headers is None else headers, method=method)
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        open_request = urllib.request.urlopen if headers is None else urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), _NoRedirect()
+        ).open
+        with open_request(req, timeout=10) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         raw = e.read().decode(errors="replace")
@@ -111,6 +120,25 @@ def _qs(params: dict) -> str:
 # ── Tool definitions ──────────────────────────────────────────────────────────
 
 TOOLS = [
+    {
+        "name": "bb_knowledge_status",
+        "description": "Freshness of the derived knowledge graphs (reference discovery generation, pending reviews, program sync). Read-only.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "bb_knowledge_search",
+        "description": "Search approved shared and authorized program evidence using a scoped credential.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "scope": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 25},
+                "as_of": {"type": "string"},
+            },
+            "required": ["query"],
+        },
+    },
     {
         "name": "bb_create_finding_path",
         "description": (
@@ -2288,7 +2316,9 @@ def handle_initialize(msg_id, params):
 
 
 def handle_tools_list(msg_id):
-    return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": TOOLS}}
+    tools = [t for t in TOOLS if (t["name"] == "bb_knowledge_search") == (KNOWLEDGE_TOKEN is not None)
+             and (t["name"] != "bb_knowledge_status" or KNOWLEDGE_TOKEN is None)]
+    return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": tools}}
 
 
 def handle_tool_call(msg_id, params):
@@ -2310,6 +2340,29 @@ def handle_tool_call(msg_id, params):
 
 
 def dispatch(name: str, args: dict) -> Any:
+    if KNOWLEDGE_TOKEN is not None and name != "bb_knowledge_search":
+        return {"error": "Tool unavailable to scoped clients"}
+    if name == "bb_knowledge_status":
+        path = os.environ.get("BB_KNOWLEDGE_SYNC_STATUS") or os.path.expanduser(
+            "~/.local/share/bb-huge-knowledge-browser/sync-status.json")
+        try:
+            with open(path) as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return {"error": "No sync status yet; run scripts/knowledge-sync"}
+    if name == "bb_knowledge_search":
+        if not KNOWLEDGE_TOKEN:
+            return {"error": "Configure a scoped knowledge credential"}
+        from urllib.parse import urlsplit
+        origin = urlsplit(BASE_URL)
+        if (origin.scheme not in ("http", "https") or origin.hostname not in ("127.0.0.1", "::1", "localhost")
+                or origin.username or origin.password or origin.query or origin.fragment):
+            return {"error": "Scoped knowledge requires a local portal origin"}
+        return _req("POST", "/knowledge/search", args, headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {KNOWLEDGE_TOKEN}",
+        })
+
     if name == "bb_create_finding_path":
         return api_post("/findings", args)
 

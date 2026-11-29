@@ -1,0 +1,22 @@
+#!/usr/bin/env python3
+"""Confine an offline synthetic review parent, giving it only its stdin packet."""
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+runner = shutil.which("bwrap")
+if not runner or len(sys.argv) != 2:
+    sys.exit("Usage: knowledge-offline-parent SYNTHETIC_REVIEW_SCRIPT.py (requires Bubblewrap)")
+script = Path(sys.argv[1]).resolve(strict=True)
+if not script.is_file() or script.suffix != ".py":
+    sys.exit("Provide an explicitly approved Python review script.")
+command = [
+    runner, "--die-with-parent", "--new-session", "--unshare-all", "--unshare-user", "--disable-userns",
+    "--cap-drop", "ALL", "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib",
+    "--symlink", "usr/lib64", "/lib64", "--dev", "/dev", "--proc", "/proc",
+    "--tmpfs", "/tmp", "--ro-bind", str(script), "/synthetic_review.py", "--chdir", "/tmp",
+    "--", "/usr/bin/python3", "-I", "/synthetic_review.py",
+]
+os.execve(runner, command, {"PATH": "/usr/bin", "HOME": "/tmp"})

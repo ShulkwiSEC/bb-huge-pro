@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Launch the scoped BB-HUGE MCP server with no repository or workspace mount."""
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+runner = shutil.which("bwrap")
+token = os.environ.get("BB_KNOWLEDGE_TOKEN")
+if not runner or not token:
+    sys.exit("Scoped MCP requires Bubblewrap and a knowledge token.")
+server = Path(__file__).resolve().parents[1] / "mcp_server.py"
+command = [
+    runner, "--die-with-parent", "--unshare-all", "--share-net",
+    "--ro-bind", "/usr", "/usr", "--symlink", "usr/lib", "/lib",
+    "--symlink", "usr/lib64", "/lib64", "--dev", "/dev", "--tmpfs", "/tmp",
+    "--ro-bind", str(server), "/mcp_server.py", "--chdir", "/tmp",
+    "--", "/usr/bin/python3", "/mcp_server.py",
+]
+os.execve(runner, command, {
+    "PATH": "/usr/bin",
+    "BB_KNOWLEDGE_TOKEN": token,
+    "BB_HUGE_URL": os.environ.get("BB_HUGE_URL", "http://127.0.0.1:5500"),
+})
