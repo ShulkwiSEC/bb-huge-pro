@@ -91,7 +91,11 @@ def programs(apply):
                                 "layers": r["layers"], "findings": r.get("findings_from_sqlite", 0), "quality": r.get("quality", {})}
             except (OSError, ValueError, KeyError):
                 pass
-    return {"enabled": enabled, "programs": result, "semantic": detail, "lifecycle": lifecycle}
+    try:
+        awaiting = lc.awaiting_artifact(ROOT)
+    except Exception:
+        awaiting = []
+    return {"enabled": enabled, "programs": result, "semantic": detail, "lifecycle": lifecycle, "awaiting_artifact": awaiting}
 
 
 def main():

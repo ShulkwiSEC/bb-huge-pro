@@ -127,7 +127,8 @@ def sync_status():
                          "tops": [(k, v[:3]) for k, v in m.get("tops", {}).items() if v][:6]})
         return {"checked_at": data["checked_at"], "state": d["state"], "reasons": d["reasons"][:5],
                 "pending_review": d["pending_review"], "generation": (d.get("generation") or "")[:12], "maps": maps,
-                "isolation": data.get("isolation")}
+                "isolation": data.get("isolation"),
+                "awaiting": (data.get("programs") or {}).get("awaiting_artifact") or []}
     except (OSError, ValueError, KeyError, TypeError):
         return None
 

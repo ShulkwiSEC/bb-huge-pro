@@ -194,11 +194,13 @@ def test_portal_shows_cached_graph_freshness_only_when_configured(lab, tmp_path)
         "programs": {"semantic": {"demo": {"classes": {"Subdomain": 3, "Endpoint": 9}, "tops": {"SUBDOMAINS": ["a.example"]},
                                            "generation": "abc", "quality": {"review_needs_review": 4, "review_supported": 9},
                                            "layers": {"raw": "bb_program_demo", "semantic": "bb_semantic_demo", "insight": "bb_insight_demo"}}},
-                     "lifecycle": {"demo": {"provisioned": True, "synced": True, "retention_days": 30, "retention_left_days": 29.5}}},
+                     "lifecycle": {"demo": {"provisioned": True, "synced": True, "retention_days": 30, "retention_left_days": 29.5}},
+                     "awaiting_artifact": [{"slug": "late", "findings": 2, "state": "awaiting HuntGraph rebuild"}]},
         "isolation": {"ok": False, "probes": 10, "violations": ["agent GRAPH.QUERY x: allowed, policy says deny"]}}))
     page = client.get("/knowledge").data
     assert b"retention 30 d (29.5 d left)" in page and b"4 relationship(s) need review" in page
     assert b"VIOLATIONS" in page and b"policy says deny" in page
+    assert b"1 program(s) have findings but no recon graph yet (2 findings)" in page
     assert b"Program map: demo" in page and b"bb_insight_demo" in page and b"a.example" in page and b"<strong>3</strong> Subdomain" in page
     status.write_text("not json")
     assert b"Reference graph" not in client.get("/knowledge").data

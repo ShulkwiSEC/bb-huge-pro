@@ -208,6 +208,28 @@ def purge(root, slug, state=None):
         (state / name).unlink(missing_ok=True)
 
 
+def awaiting_artifact(root, db_path=None):
+    """Programs that have findings in SQLite but no recon artifact, so they are in no graph yet.
+
+    Read-only. The fix is a HuntGraph rebuild (portal "Rebuild graph"), which writes the artifact; the standing
+    authorization then picks the program up on the next sync with no further step."""
+    import sqlite3
+
+    root = Path(root)
+    db = Path(db_path or root / "instance/bb_huge.db")
+    if not db.is_file():
+        return []
+    have = set(artifact_slugs(root))
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        rows = con.execute("select p.workspace_slug, count(f.id) from programs p join findings f on f.program_id = p.id "
+                           "group by p.id order by 2 desc, 1").fetchall()
+    finally:
+        con.close()
+    return [{"slug": slug, "findings": n, "state": "awaiting HuntGraph rebuild (no recon artifact)"}
+            for slug, n in rows if slug and rd.SLUG.fullmatch(slug) and slug not in have]
+
+
 def discover(root, state=None):
     """Programs that have a graph artifact, with their lifecycle state. Reads metadata only, never artifact content."""
     state, root = Path(state or state_dir()), Path(root)

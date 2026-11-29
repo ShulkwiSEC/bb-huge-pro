@@ -57,7 +57,7 @@ def main():
     o = ap.parse_args()
     state = lc.state_dir()
     if o.cmd == "discover":
-        print(json.dumps(lc.discover(ROOT, state), indent=1))
+        print(json.dumps({"programs": lc.discover(ROOT, state), "awaiting_artifact": lc.awaiting_artifact(ROOT)}, indent=1))
     elif o.cmd == "accounts":
         changed = lc.ensure_service_accounts(state)
         try:

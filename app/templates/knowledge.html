@@ -17,6 +17,7 @@
       <p><small>Layers in the Browser: raw <code>{{ m.layers.raw }}</code> · entities <code>{{ m.layers.semantic }}</code> · map <code>{{ m.layers.insight }}</code> (generation {{ m.generation }})</small></p>
     </article>
     {% endfor %}
+    {% if sync.awaiting %}<p role="status"><small>{{ sync.awaiting|length }} program(s) have findings but no recon graph yet ({{ sync.awaiting|sum(attribute="findings") }} findings): rebuild their HuntGraph and they join the knowledge graphs automatically.</small></p>{% endif %}
     {% if sync.isolation %}<p role="status"><small>Security boundary probe: {{ "passed" if sync.isolation.ok else "VIOLATIONS" }}{% if sync.isolation.probes %} ({{ sync.isolation.probes }} probes){% endif %}</small></p>
     {% for v in sync.isolation.violations or [] %}<p role="alert">{{ v }}</p>{% endfor %}{% endif %}
     {% if sync.state != "current" %}<ul>{% for reason in sync.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% endif %}

@@ -100,6 +100,19 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lc.set_standing(self.root, 0)
 
+    def test_findings_without_an_artifact_are_listed_not_hidden(self):
+        import sqlite3
+        (self.root / "instance").mkdir()
+        con = sqlite3.connect(self.root / "instance/bb_huge.db")
+        con.execute("create table programs (id integer, workspace_slug text)")
+        con.execute("create table findings (id integer, program_id integer)")
+        con.executemany("insert into programs values (?,?)", [(1, "alpha"), (2, "gamma"), (3, "delta"), (4, "../bad")])
+        con.executemany("insert into findings values (?,?)", [(1, 1), (2, 2), (3, 2), (4, 4)])
+        con.commit(); con.close()
+        rows = lc.awaiting_artifact(self.root)
+        self.assertEqual([(r["slug"], r["findings"]) for r in rows], [("gamma", 2)])   # alpha has an artifact; delta has no findings; bad slug ignored
+        self.assertEqual(lc.awaiting_artifact(Path(tempfile.mkdtemp())), [])            # no database: nothing, no error
+
     def test_resource_guard(self):
         self.assertFalse(lc.resource_ok(2 << 30)[0])
         self.assertIsInstance(lc.resource_ok(1)[0], bool)
