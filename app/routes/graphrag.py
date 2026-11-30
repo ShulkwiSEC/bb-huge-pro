@@ -3,6 +3,7 @@
 import hmac
 import json
 import time
+from datetime import datetime, timezone
 import re
 import secrets
 from pathlib import Path
@@ -99,6 +100,24 @@ def builder_sync_status():
 
 
 
+SECTIONS = (
+    ("providers", "Providers & Models"), ("ingestion", "Ingestion & Extraction"), ("ontology", "Ontology"),
+    ("enrichment", "Graph Enrichment"), ("retrieval", "Retrieval & Chat"), ("storage", "Storage & Sync"),
+    ("access", "Agent & MCP Access"), ("usage", "Usage & Limits"),
+)
+PROVIDERS = (
+    ("local", "Local", "Structured imports and evidence search. Nothing leaves this machine.", False),
+    ("ollama", "Ollama", "A model server on this host (127.0.0.1:11434). No key.", False),
+    ("groq", "Groq", "Free-tier hosted models through an OpenAI-compatible API.", True),
+    ("openai", "OpenAI", "Hosted GPT models.", True),
+    ("anthropic", "Anthropic", "Hosted Claude models.", True),
+)
+
+
+def back(section=None):
+    return redirect(url_for(".configuration", section=section or request.form.get("section") or None), code=303)
+
+
 def sync_builder_now():
     try:
         result = graphrag_falkor.sync_projection(apply=True, force=True)
@@ -122,7 +141,7 @@ def sync_builder_now():
     if result["state"] != "busy":
         builder.record_sync_outcome("builder_projection", result)
         db.session.commit()
-    return redirect(url_for(".configuration"), code=303)
+    return back()
 
 
 @bp.route("/graphrag-settings", methods=["GET", "POST"])
@@ -151,7 +170,7 @@ def configuration():
                 db.session.merge(config)
                 db.session.commit()
                 flash("Connected to the installation's FalkorDB and enabled publishing.", "success")
-                return redirect(url_for(".configuration", section="storage"), code=303)
+                return back("storage")
             if request.form.get("action") == "adopt_socket":
                 if not installation_socket:
                     raise ValueError("There is no valid installation socket to save.")
@@ -162,7 +181,24 @@ def configuration():
                     raise ValueError("Save a writer using the installation socket before adopting it.")
                 db.session.commit()
                 flash("Saved the installation socket as the Builder’s FalkorDB socket.", "success")
-                return redirect(url_for(".configuration"), code=303)
+                return back()
+            if request.form.get("action") in {"save_key", "remove_key"}:
+                provider = request.form.get("provider")
+                key = request.form.get("credential", "").strip()
+                if provider not in builder.KEYED_PROVIDERS:
+                    raise ValueError("Choose a provider that uses an API key.")
+                if request.form["action"] == "remove_key":
+                    stored = builder.provider_credential(provider)
+                    if stored is not None:
+                        db.session.delete(stored)
+                    flash(f"Removed the saved {provider.title()} key.", "success")
+                else:
+                    if not 8 <= len(key) <= 500 or any(ord(char) < 33 or ord(char) > 126 for char in key):
+                        raise ValueError("Enter a valid provider key.")
+                    db.session.merge(builder.GraphRAGProviderCredential(provider=provider, ciphertext=builder.seal(key)))
+                    flash(f"Saved the {provider.title()} key. Use Test connection to verify it.", "success")
+                db.session.commit()
+                return back()
             if request.form.get("action") == "discover":
                 models = builder.discover_models(config)
                 if not models:
@@ -172,7 +208,7 @@ def configuration():
                 builder.record_sync_outcome("builder_retention", {"state": "applied", "deleted": count})
                 db.session.commit()
                 flash(f"Deleted {count} expired sources.", "success")
-                return redirect(url_for(".configuration"), code=303)
+                return back()
             else:
                 form = request.form
                 if request.form.get("section"):  # a section form changes only its own fields
@@ -284,14 +320,38 @@ def configuration():
                 db.session.merge(config)
                 db.session.commit()
                 flash("GraphRAG settings saved.", "success")
-                return redirect(url_for(".configuration"), code=303)
+                return back()
         except (ValueError, RecursionError) as error:
             db.session.rollback()
             flash(str(error), "error")
     sync_status = builder_sync_status()
     configured_providers = set(db.session.scalars(db.select(builder.GraphRAGProviderCredential.provider)))
+    section = request.values.get("section")
+    section = section if section in dict(SECTIONS) else "providers"
+    extra = {}
+    if section == "enrichment":
+        view = engine.graph_view(config)
+        extra["shared_entities"] = sorted((n for n in view["nodes"] if len(n["sources"]) > 1), key=lambda n: -len(n["sources"]))[:15]
+        extra["entity_total"] = len(view["nodes"])
+        from ..models import Program
+        extra["programs"] = db.session.execute(db.select(Program.id, Program.name).order_by(Program.name).limit(200)).all()
+    if section in {"usage", "access", "ingestion"}:
+        extra["stats"] = engine.stats(config)
+    if section == "access":
+        grants = builder.GraphRAGReadGrant
+        now = datetime.now(timezone.utc)
+        extra["active_grants"] = db.session.scalar(db.select(db.func.count()).select_from(grants).where(
+            db.or_(grants.expires_at.is_(None), grants.expires_at > now)))
+    if section == "storage":
+        from ..services import program_lifecycle
+        state = program_lifecycle.state_dir()
+        extra["installation_ready"] = (state / "builder.secret").is_file() and (state / "socket/graph.sock").is_socket()
+    if section == "ingestion":
+        from importlib.util import find_spec
+        extra["sdk_installed"] = find_spec("graphrag_sdk") is not None
 
-    return render_template("settings/graphrag_settings.html", config=config, models=models, csrf=csrf_token(),
+    return render_template("settings/graphrag_settings.html", config=config, models=models, csrf=csrf_token(), section=section,
+                           sections=SECTIONS, providers=PROVIDERS, **extra,
                            configured_providers=configured_providers, retention_status=sync_status.get("builder_retention"),
                            projection_status=sync_status.get("builder_projection"), writer=writer,
                            installation_socket=installation_socket)
@@ -540,15 +600,8 @@ def workspace():
                     graph_draft = submitted
             flash(str(error) if isinstance(error, ValueError) else "This source changed. Reload the page and try again.", "error")
     before = request.args.get("before", type=int)
-    listing = visible.with_only_columns(sources.id, sources.name, sources.kind, sources.state)
-    if source_search:
-        listing = listing.where(sources.name.icontains(source_search, autoescape=True))
-    if source_status:
-        listing = listing.where(sources.state == source_status)
-    if before:
-        listing = listing.where(sources.id < before)
-    rows = db.session.execute(listing.order_by(sources.id.desc()).limit(51)).all()
-    older = rows[49].id if len(rows) > 50 else None
+    page = engine.listing(config, source_search, source_status, before, 50)
+    rows, older = page["sources"], page["next"]
     source = db.session.scalar(visible.where(sources.id == selected)) if selected else None
     read_grants = []
     if source and source.state == "approved":
@@ -561,7 +614,8 @@ def workspace():
         event = builder.GraphRAGReviewEvent
         review_events = db.session.scalars(db.select(event).where(event.source_id == source.id)
                                            .order_by(event.id.desc()).limit(20)).all()
-    return render_template("settings/graphrag_builder.html", review_events=review_events, read_grants=read_grants, config=config, rows=rows[:50], source=source, older=older, before=before,
+    return render_template("settings/graphrag_builder.html", review_events=review_events, read_grants=read_grants, config=config, rows=rows,
+                           stats=engine.stats(config), source=source, older=older, before=before,
                            question=question, graph_draft=graph_draft, states=states,
                            source_search=source_search, source_status=source_status, history=builder.chat_history(thread, config) if thread else [], csrf=csrf_token())
 
@@ -805,6 +859,12 @@ def provider_test():
     db.session.merge(config)
     db.session.commit()
     return jsonify(ok=True, models=models, ms=int((time.monotonic() - started_at) * 1000))
+
+
+@bp.get("/graphrag-context/<int:program_id>.json")
+@login_required
+def context_json(program_id):
+    return jsonify(links=engine.program_context(program_id, 25))
 
 
 @bp.get("/graphrag-models.json")

@@ -749,21 +749,21 @@ class GraphRAGBuilderTests(unittest.TestCase):
             "builder_projection": {"state": "published", "sources": 2, "error": "internal detail"},
             "builder_retention": {"state": "applied", "deleted": 1},
         }))
-        response = self.client.get(self.settings_url)
+        response = self.client.get(self.settings_url + "?section=storage")
         self.assertIn(b"Last sync published 2 approved graphs to FalkorDB", response.data)
         self.assertIn(b"Last sync deleted 1 expired sources", response.data)
         self.assertNotIn(b"internal detail", response.data)
         with self.app.app_context():
             builder.record_sync_outcome("builder_projection", {"state": "cleared", "error": "raw credential detail"})
             db.session.commit()
-        response = self.client.get(self.settings_url)
+        response = self.client.get(self.settings_url + "?section=storage")
         self.assertIn(b"Last sync cleared the FalkorDB projection", response.data)
         self.assertIn(b"Last sync deleted 1 expired sources", response.data)
         self.assertNotIn(b"raw credential detail", response.data)
         self.assertNotIn(b"Last sync published 2", response.data)
 
         path.write_text('{"builder_projection": {"state": []}, "builder_retention": null}')
-        self.assertEqual(self.client.get(self.settings_url).status_code, 200)
+        self.assertEqual(self.client.get(self.settings_url + "?section=storage").status_code, 200)
 
     def test_manual_sync_respects_the_shared_projection_lock(self):
         csrf = self.sign_in()
@@ -786,7 +786,7 @@ class GraphRAGBuilderTests(unittest.TestCase):
             stored = db.session.get(graphrag_falkor.GraphRAGProjectionCredential, 1)
             self.assertIsNone(stored.socket_path)
             ciphertext = stored.ciphertext
-        self.assertIn(b"Save installation socket", self.client.get(self.settings_url).data)
+        self.assertIn(b"Save installation socket", self.client.get(self.settings_url + "?section=storage").data)
         adopted = self.client.post(self.settings_url, data={"csrf": csrf, "action": "adopt_socket"})
         self.assertEqual(adopted.status_code, 303)
         self.app.config.pop("KNOWLEDGE_FALKOR_SOCKET")
@@ -1099,6 +1099,84 @@ class GraphRAGBuilderTests(unittest.TestCase):
         self.assertEqual(links[0]["program_entity"]["assertion"], "observed")
         self.assertEqual((links[0]["link"]["assertion"], links[0]["knowledge"]["source_id"]), ("inferred", memory["source_id"]))
         self.assertIn("Cloudflare — BLOCKS → XSS payloads", links[0]["knowledge"]["facts"])
+
+    def post_json(self, url, token, payload):
+        return self.client.post(url, json=payload, headers={"X-CSRF-Token": token})
+
+    def test_upload_detects_formats_bulk_actions_jobs_cancel_and_retry(self):
+        token = self.sign_in()
+        graph = json.dumps({"nodes": [{"id": "a", "type": "Person", "label": "Ada"}], "edges": []})
+        csv_text = "source,source_type,relationship,target,target_type\nAda,Person,WORKS_AT,Lab,Place\n"
+        upload = self.client.post("/settings/knowledge/graphrag-upload", headers={"X-CSRF-Token": token}, data={
+            "queue": "0", "files": [(io.BytesIO(graph.encode()), "g.json"), (io.BytesIO(csv_text.encode()), "r.csv"),
+                                    (io.BytesIO(b"Ada works at the Lab."), "n.md"), (io.BytesIO(b"{not json"), "bad.json")]})
+        kinds = {r["name"]: r.get("kind") for r in upload.json["results"]}
+        self.assertEqual(kinds, {"g.json": "json", "r.csv": "csv", "n.md": "text", "bad.json": "text"})
+        self.assertEqual(self.client.post("/settings/knowledge/graphrag-upload", data={}).status_code, 403)
+        ids = [r["id"] for r in upload.json["results"]]
+        bulk = "/settings/knowledge/graphrag-sources/bulk"
+        generated = self.post_json(bulk, token, {"action": "generate", "ids": ids[:3]}).json
+        self.assertEqual(len(generated["jobs"]), 3)
+        from app.services import knowledge_engine as engine
+        job = generated["jobs"][0]
+        self.assertTrue(self.post_json(f"/settings/knowledge/graphrag-jobs/{job}/cancel", token, {}).json["ok"])
+        with self.app.app_context():
+            engine.run_job(self.app, job)  # a cancelled job must not run
+            self.assertEqual(db.session.get(engine.GraphRAGJob, job).state, "cancelled")
+        self.assertEqual(self.post_json(f"/settings/knowledge/graphrag-jobs/{job}/retry", token, {}).status_code, 200)
+        self.assertEqual(self.post_json(f"/settings/knowledge/graphrag-jobs/{generated['jobs'][1]}/retry", token, {}).status_code, 400)
+        done = self.post_json(bulk, token, {"action": "approve", "ids": ids}).json
+        self.assertEqual((done["done"], sorted(done["skipped"])), ([], sorted(ids)))  # nothing awaits review yet
+        listing = self.client.get("/settings/knowledge/graphrag-sources.json?status=new").json["sources"]
+        self.assertTrue(all(row["state"] == "new" for row in listing))
+        self.assertEqual(self.post_json(bulk, token, {"action": "delete", "ids": ids}).json["done"], ids)
+        self.assertEqual(self.client.get("/settings/knowledge/graphrag-sources.json").json["sources"], [])
+
+    def test_graph_json_merges_entities_and_url_connector_rejects_private_hosts(self):
+        token = self.sign_in()
+        for name, fact in (("one", "Okta"), ("two", "okta")):
+            facts = [{"subject": fact, "subject_type": "Technology", "relationship": "USES", "object": name, "object_type": "Concept"}]
+            memory = self.client.post("/api/v1/knowledge/builder/memory", headers={"X-Dev-Key": "isolated"}, json={"title": name, "facts": facts}).json
+            with self.app.app_context():
+                revision = db.session.get(builder.GraphRAGSource, memory["source_id"]).revision
+            self.client.post(self.url, data={"csrf": token, "action": "approve", "source_id": memory["source_id"], "revision": revision})
+        graph = self.client.get("/settings/knowledge/graphrag-graph.json").json
+        okta = [n for n in graph["nodes"] if n["label"].lower() == "okta"]
+        self.assertEqual((len(okta), len(okta[0]["sources"])), (1, 2))
+        for url in ("http://127.0.0.1/", "http://localhost:5000/", "file:///etc/passwd", "http://169.254.169.254/latest/"):
+            self.assertEqual(self.post_json("/settings/knowledge/graphrag-connect", token, {"type": "url", "url": url}).status_code, 400)
+
+    def test_section_saves_change_only_their_fields_and_every_section_renders(self):
+        token = self.sign_in()
+        self.client.post(self.settings_url, data={"csrf": token, "provider": "groq", "model": "m1", "credential": "groq-fixture-key",
+                                                  "retention_days": "9", "result_limit": "7", "search_source_limit": "800"})
+        self.client.post(self.settings_url, data={"csrf": token, "section": "ontology", "ontology": '{"entities":["Person"]}'})
+        with self.app.app_context():
+            config = builder.settings()
+            self.assertEqual((config.provider, config.model, config.retention_days, config.result_limit, config.search_source_limit),
+                             ("groq", "m1", 9, 7, 800))
+            self.assertEqual(config.ontology, {"entities": ["Person"]})
+        self.client.post(self.settings_url, data={"csrf": token, "section": "providers", "action": "save_key", "provider": "openai",
+                                                  "credential": "openai-fixture-key"})
+        with self.app.app_context():
+            self.assertEqual(builder.settings().provider, "groq")
+            self.assertIsNotNone(builder.provider_credential("openai"))
+        switched = self.client.post(self.settings_url, data={"csrf": token, "section": "providers", "provider": "openai"})
+        self.assertEqual(switched.status_code, 303)
+        with self.app.app_context():
+            self.assertEqual(builder.settings().provider, "openai")
+        for section in ("providers", "ingestion", "ontology", "enrichment", "retrieval", "storage", "access", "usage"):
+            page = self.client.get(f"{self.settings_url}?section={section}")
+            self.assertEqual(page.status_code, 200, section)
+            self.assertIn(b"Providers", page.data)
+        with patch.object(builder.requests, "Session") as session_class:
+            request = session_class.return_value.__enter__.return_value.request
+            response = request.return_value.__enter__.return_value
+            response.status_code = 200
+            response.iter_content.side_effect = [[b'{"data":[{"id":"gpt-x"}]}']]
+            tested = self.post_json("/settings/knowledge/graphrag-provider/test", token, {"provider": "openai"}).json
+        self.assertTrue(tested["ok"])
+        self.assertEqual(self.client.get("/settings/knowledge/graphrag-models.json?provider=openai").json["models"], ["gpt-x"])
 
 
 if __name__ == "__main__":

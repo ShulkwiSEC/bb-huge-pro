@@ -1,5 +1,22 @@
 # GraphRAG Builder
 
+**Settings → Knowledge → GraphRAG Builder** is a workspace; **GraphRAG Settings** is organised by category.
+
+- **Add sources:** drag files onto the drop zone (up to 25; formats are detected from the name and content), paste text, fetch one public web page, or pick BB-HUGE notes from `memory/` and `documentations/`. The *Generate graphs after adding* switch queues extraction for text and PDFs.
+- **Sources:** search, filter by status, select rows, then act on all of them: generate graphs, approve, return to review, reject, delete, or show the selection in the graph.
+- **Jobs:** extraction runs in the background with live progress, **Cancel** and **Retry**. Jobs survive restarts.
+- **Graph explorer:** an interactive force layout of approved graphs, the checked sources or the open source. Drag nodes, scroll to zoom, click a node to see its sources, verbatim excerpt and relationships, filter by entity type, find an entity by name.
+- **GraphRAG Chat:** answers cite their sources; choose all approved sources or the checked ones.
+- **Import / export** (advanced) is separate from ingestion.
+
+GraphRAG Settings categories: *Providers & Models* (saved connections, switch with one click, **Test connection**, searchable model lists), *Ingestion & Extraction*, *Ontology* (visual editor), *Graph Enrichment* (cross-source entities, program context preview), *Retrieval & Chat*, *Storage & Sync* (FalkorDB projection, retention), *Agent & MCP Access*, and *Usage & Limits*. Each section saves only its own fields.
+
+**Limits you can change:** approved sources searched per question (1–2,000, default 250 on existing installs), graphs published to FalkorDB and exported (1–1,000, default 100). Fixed: 60 KB of text per source, 25 files per upload, 400 entities in the explorer.
+
+**Extraction reliability:** each passage gets up to 3 attempts; a failed validation is sent back to the model with its reason, so repeated "valid graph JSON" failures usually resolve themselves and otherwise report the exact cause. OpenAI-compatible providers (OpenAI, Groq) use JSON mode when the model supports it. A provider 429 is retried after its Retry-After delay (up to 20 s) before the job fails with a Retry button.
+
+**FalkorDB projection:** *Storage & Sync* shows whether the Builder is connected. The knowledge stack provisions a dedicated `builder` account limited to the `bb_graphrag_builder` graph (`scripts/knowledge-program accounts`); **Connect to this installation's FalkorDB** stores that credential encrypted in the database and turns publishing on. The web environment needs the pinned client from `deployments/knowledge-falkor-requirements.txt`.
+
 Use **Settings → Knowledge → GraphRAG Builder** to build a graph from operator-supplied sources. The builder uses the portal's authenticated operator session. Its source library is shared by authenticated operators of the same BB-HUGE installation.
 
 ## Build and review a graph

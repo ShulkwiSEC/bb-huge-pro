@@ -1,157 +1,307 @@
 {% extends "base.html" %}
 {% block title %}GraphRAG Settings · Settings{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/graphrag.css') }}">{% endblock %}
+{% macro save(label='Save changes') %}<button class="btn btn-primary" type="submit">{{ label }}</button>{% endmacro %}
+{% macro hidden(name) %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="{{ name }}">{% endmacro %}
 {% block content %}
-<div class="container gr-container">
+<div class="container gr-container" id="gr-settings" data-csrf="{{ csrf }}"
+     data-urls='{{ {"test": url_for("graphrag.provider_test"), "graph": url_for("graphrag.graph_json")}|tojson|forceescape }}'
+     data-context="{{ url_for('graphrag.context_json', program_id=0) }}">
   {% include "settings/_graphrag_nav.html" %}
-  <section class="gr-panel gr-settings">
-    <h2>GraphRAG Settings</h2>
-    <p>Choose how the builder extracts facts and answers questions. The selected provider receives text during extraction and reviewed facts during chat. BB-HUGE saves a separate key for each provider.</p>
-    <form class="gr-form" method="post">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <label>Provider
-        <select name="provider">
-          <option value="local" {% if config.provider == 'local' %}selected{% endif %}>Local · structured import and evidence search</option>
-          <option value="openai" {% if config.provider == 'openai' %}selected{% endif %}>OpenAI</option>
-          <option value="groq" {% if config.provider == 'groq' %}selected{% endif %}>Groq · free tier</option>
-          <option value="ollama" {% if config.provider == 'ollama' %}selected{% endif %}>Ollama · local server</option>
-          <option value="anthropic" {% if config.provider == 'anthropic' %}selected{% endif %}>Anthropic</option>
-        </select>
-      </label>
-      <label>Provider data sharing
-        <select name="provider_generation_enabled">
-          <option value="1" {% if config.provider_generation_enabled %}selected{% endif %}>Allow external extraction and chat generation</option>
-          <option value="0" {% if not config.provider_generation_enabled %}selected{% endif %}>Pause external extraction and chat generation</option>
-        </select>
-      </label>
-      <p>Local evidence search, structured imports, and model discovery remain available while paused.</p>
-      <label>API key <span>({{ 'stored' if config.provider in configured_providers else 'empty for the current provider' }})</span>
-        <input name="credential" type="password" autocomplete="new-password" maxlength="500">
-      </label>
-      {% if configured_providers %}<label class="gr-check"><input type="checkbox" name="clear_credential" value="1"> Remove saved key for the selected provider</label>{% endif %}
-      <input type="hidden" name="model_provider" value="{{ config.provider }}">
-      <p>Model fields apply to {{ config.provider|title }}. After switching providers, save to load its model settings.</p>
-      <label>Default model
-        <input name="model" value="{{ config.model }}" list="gr-models" maxlength="160">
-        <datalist id="gr-models">{% for model in models %}<option value="{{ model }}"></option>{% endfor %}</datalist>
-      </label>
-      <label>Extraction model
-        <input name="extraction_model" value="{{ config.extraction_model or '' }}" list="gr-models" maxlength="160" placeholder="Use default model">
-      </label>
-      <label>Chat model
-        <input name="chat_model" value="{{ config.chat_model or '' }}" list="gr-models" maxlength="160" placeholder="Use default model">
-      </label>
-      {% if models %}<p>{{ models|length }} models available. Choose models that support text generation.</p>{% endif %}
-      <label>Extraction chunking
-        <select name="chunking_mode">
-          <option value="native" {% if config.chunking_mode == 'native' %}selected{% endif %}>BB-HUGE paragraph-aware chunks</option>
-          <option value="falkor-sdk" {% if config.chunking_mode == 'falkor-sdk' %}selected{% endif %}>FalkorDB GraphRAG SDK fixed-size chunks</option>
-        </select>
-      </label>
-      <p>The SDK option requires the optional SDK package in the web environment.</p>
-      <label>Ontology
-        <textarea name="ontology" rows="5" maxlength="20000">{{ config.ontology|tojson(indent=2) }}</textarea>
-      </label>
-      <p>Use <code>entities</code> and <code>relationships</code> arrays to restrict allowed types. Optionally add <code>relationship_patterns</code>, such as <code>{"WORKS_AT":[["Person","Organization"]]}</code>, to restrict which source and target types a relationship can connect.</p>
-      <label>Retrieval mode
-        <select name="retrieval_mode">
-          <option value="direct" {% if config.retrieval_mode == 'direct' %}selected{% endif %}>Direct matches</option>
-          <option value="neighbors" {% if config.retrieval_mode == 'neighbors' %}selected{% endif %}>Direct matches and related entities</option>
-        </select>
-      </label>
-      <label>Recent approved sources to search
-        <input name="search_source_limit" type="number" value="{{ config.search_source_limit }}" min="1" max="250" required>
-      </label>
-      <label>Evidence per answer
-        <input name="result_limit" type="number" value="{{ config.result_limit }}" min="1" max="20" required>
-      </label>
-      <label>Builder MCP read access
-        <select name="mcp_read_enabled">
-          <option value="1" {% if config.mcp_read_enabled %}selected{% endif %}>Allow active source grants</option>
-          <option value="0" {% if not config.mcp_read_enabled %}selected{% endif %}>Suspend all Builder grants</option>
-        </select>
-      </label>
-      <label>Source retention in days
-        <input name="retention_days" type="number" min="0" max="3650" value="{{ config.retention_days }}" required>
-      </label>
-      <p>Use 0 to keep sources indefinitely. Expired sources are hidden from the builder and chat.</p>
-      <label class="gr-check">
-        <input type="checkbox" name="scheduled_purge" value="1" {% if config.scheduled_purge %}checked{% endif %}>
-        Permanently delete expired sources during scheduled knowledge sync
-      </label>
-      <label>FalkorDB projection
-        <select name="falkor_projection">
-          {% if config.falkor_projection == 'off' %}<option value="off">Off</option>{% endif %}
-          <option value="publish" {% if config.falkor_projection == 'publish' %}selected{% endif %}>Publish approved graphs</option>
-          <option value="clear" {% if config.falkor_projection == 'clear' %}selected{% endif %}>Clear projection</option>
-        </select>
-      </label>
-      <label>FalkorDB verification interval (minutes)
-        <input name="projection_minutes" type="number" value="{{ config.projection_minutes }}" min="0" max="1440" required>
-      </label>
-      <p>Use 0 to verify at every worker run, or choose 15–1,440 minutes. Source changes and clearing take effect on the next run.</p>
-      <label>FalkorDB Unix socket
-        <input name="falkor_socket" value="{{ writer.socket_path if writer and writer.socket_path else '' }}" maxlength="512" placeholder="Use installation socket if blank">
-      </label>
-      <label>FalkorDB writer username
-        <input name="falkor_username" value="{{ writer.username if writer else '' }}" maxlength="120" autocomplete="off">
-      </label>
-      <label>FalkorDB writer password <span>({{ 'stored' if writer else 'empty' }})</span>
-        <input name="falkor_password" type="password" maxlength="500" autocomplete="new-password">
-      </label>
-      <p>Scheduled sync copies the latest 100 approved, unexpired graphs into a dedicated FalkorDB graph.</p>
-      <div class="gr-actions">
-        <button class="btn btn-primary" type="submit">Save settings</button>
-        {% if config.provider in configured_providers or config.provider == 'ollama' %}
-        <button class="btn" type="submit" name="action" value="discover" formnovalidate>Discover models</button>
-        {% endif %}
-      </div>
-    </form>
-    {% if writer and not writer.socket_path and installation_socket %}
-    <form class="gr-actions" method="post">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn" name="action" value="adopt_socket">Save installation socket</button>
-      <span>{{ installation_socket }}</span>
-    </form>
-    {% endif %}
-    {% if config.falkor_projection != 'off' %}
-    <form class="gr-actions" method="post">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn" name="action" value="sync_projection">Sync FalkorDB now</button>
-      <span>Uses the saved projection settings.</span>
-    </form>
-    {% endif %}
-    {% if projection_status %}
-    <p role="status">
-      {% if projection_status.state == 'published' %}Last sync published {{ projection_status.count }} approved graphs to FalkorDB.
-      {% elif projection_status.state == 'unchanged' %}The FalkorDB projection already matched the saved graph at the last sync.
-      {% elif projection_status.state == 'cleared' %}Last sync cleared the FalkorDB projection.
-      {% elif projection_status.state == 'report-only' %}Last sync counted {{ projection_status.count }} graphs eligible for projection.
-      {% elif projection_status.state == 'unconfigured' %}The sync worker could not find the configured FalkorDB socket or writer.
-      {% elif projection_status.state == 'deferred' %}The approved sources were unchanged and remote verification is waiting for the configured interval.
-      {% elif projection_status.state == 'busy' %}The scheduled run skipped projection while another sync was active.
-      {% elif projection_status.state == 'disabled' %}Projection was off at the last sync.
-      {% else %}The last FalkorDB projection failed.{% endif %}
-    </p>
-    {% endif %}
-    {% if retention_status %}
-    <p role="status">
-      {% if retention_status.state == 'applied' %}Last sync deleted {{ retention_status.count }} expired sources.
-      {% elif retention_status.state == 'report-only' %}Last sync counted {{ retention_status.count }} expired sources.
-      {% elif retention_status.state == 'disabled' %}Scheduled deletion was disabled at the last sync.
-      {% elif retention_status.state == 'awaiting-schema' %}The sync worker is waiting for the builder migration.
-      {% else %}The last scheduled retention check failed.{% endif %}
-    </p>
-    {% endif %}
-    {% if config.retention_days %}
-    <details class="gr-example">
-      <summary>Remove expired data</summary>
-      <form method="post">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="btn" name="action" value="purge">Permanently delete expired sources</button>
+  <div class="gr-settings-layout">
+    <nav class="gr-side-nav" aria-label="Settings categories">
+      {% for key, label in sections %}
+      <a href="{{ url_for('graphrag.configuration', section=key) }}" {% if section == key %}aria-current="page"{% endif %}>{{ label }}
+        {% if key == 'providers' %}<span class="gr-chip" data-state="{{ 'approved' if config.provider != 'local' else '' }}">{{ config.provider }}</span>
+        {% elif key == 'storage' and config.falkor_projection == 'publish' %}<span class="gr-chip" data-state="approved">on</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+
+    <div class="gr-section">
+    {% if section == 'providers' %}
+      <h3>Providers &amp; Models</h3>
+      <p>Connect a provider once and switch at any time. Keys are encrypted in the database and are never shown again.</p>
+      <form class="gr-form" method="post">
+        {{ hidden('providers') }}
+        <label><span>Provider data sharing</span>
+          <select name="provider_generation_enabled">
+            <option value="1" {% if config.provider_generation_enabled %}selected{% endif %}>Allow external extraction and chat generation</option>
+            <option value="0" {% if not config.provider_generation_enabled %}selected{% endif %}>Pause external extraction and chat generation</option>
+          </select>
+        </label>
+        <p class="gr-muted">Local evidence search, structured imports, and model discovery remain available while paused. Text from agents, the CLI or MCP is never sent to an external provider until an operator queues it from the Builder.</p>
+        {{ save('Save data sharing') }}
       </form>
-    </details>
+      <div class="gr-providers">
+        {% for pid, name, desc, keyed in providers %}
+        {% set connected = (pid in configured_providers) if keyed else true %}
+        <article class="gr-provider" data-provider="{{ pid }}" data-active="{{ 1 if config.provider == pid else 0 }}">
+          <h4>{{ name }} {% if config.provider == pid %}<span class="gr-chip" data-state="approved">In use</span>
+            {% elif connected %}<span class="gr-chip" data-state="done">{{ 'Key saved' if keyed else 'Available' }}</span>{% else %}<span class="gr-chip">No key</span>{% endif %}</h4>
+          <p>{{ desc }}</p>
+          {% if config.provider != pid and (connected or pid == 'local') %}
+          <form method="post">{{ hidden('providers') }}<input type="hidden" name="provider" value="{{ pid }}">
+            <button class="btn btn-primary sm" type="submit">Use {{ name }}</button></form>
+          {% endif %}
+          {% if keyed %}
+          <form class="gr-form" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="section" value="providers"><input type="hidden" name="provider" value="{{ pid }}">
+            <label><span>API key {% if connected %}(replace){% endif %}</span><input name="credential" type="password" autocomplete="new-password" maxlength="500" placeholder="{{ 'Saved' if connected else 'Paste key' }}"></label>
+            <div class="gr-actions">
+              <button class="btn sm" name="action" value="save_key" type="submit">Save key</button>
+              {% if connected %}<button class="btn sm danger" name="action" value="remove_key" type="submit" formnovalidate>Remove key</button>{% endif %}
+            </div>
+          </form>
+          {% endif %}
+          {% if pid != 'local' %}
+          <div class="gr-actions"><button class="btn sm" type="button" data-test="{{ pid }}" {% if not connected %}disabled{% endif %}>Test connection</button></div>
+          <div class="gr-test-result" role="status" aria-live="polite" data-result="{{ pid }}">{% if config.discovered_models.get(pid) %}{{ config.discovered_models[pid]|length }} models known{% endif %}</div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+
+      {% if config.provider != 'local' %}
+      <form class="gr-form gr-card" method="post" id="gr-models-form">
+        <header><h3>Models for {{ config.provider|title }}</h3>
+          <button class="btn sm" type="button" data-test="{{ config.provider }}" data-refresh="1">Refresh models</button></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('providers') }}
+          <input type="hidden" name="provider" value="{{ config.provider }}">
+          <input type="hidden" name="model_provider" value="{{ config.provider }}">
+          {% set known = models or config.discovered_models.get(config.provider, []) %}
+          <input class="gr-input" type="search" id="gr-model-filter" placeholder="Search {{ known|length }} models" aria-label="Search models" {% if not known %}hidden{% endif %}>
+          <div class="gr-model-list" id="gr-model-list" role="listbox" aria-label="Models" {% if not known %}hidden{% endif %}>
+            {% for m in known %}<button type="button" role="option" data-model="{{ m }}">{{ m }}</button>{% endfor %}
+          </div>
+          {% if models %}<p class="gr-muted">{{ models|length }} models available. Choose models that support text generation.</p>{% elif not known %}<p class="gr-muted" id="gr-model-hint">Test the connection to load the models this provider offers.</p>{% endif %}
+          <div class="gr-model-grid">
+            <label><span>Default model</span><input name="model" value="{{ config.model }}" list="gr-models" maxlength="160" data-target="model"></label>
+            <label><span>Extraction model</span><input name="extraction_model" value="{{ config.extraction_model or '' }}" list="gr-models" maxlength="160" placeholder="Use default model" data-target="extraction_model"></label>
+            <label><span>Chat model</span><input name="chat_model" value="{{ config.chat_model or '' }}" list="gr-models" maxlength="160" placeholder="Use default model" data-target="chat_model"></label>
+          </div>
+          <datalist id="gr-models">{% for m in known %}<option value="{{ m }}"></option>{% endfor %}</datalist>
+          <p class="gr-muted">Click a model to fill the field you last focused. Blank overrides use the default model. Free tiers rate limit requests; the Builder waits and retries automatically.</p>
+          <div class="gr-actions">{{ save('Save models') }}
+            {% if config.provider in configured_providers or config.provider == 'ollama' %}<button class="btn" type="submit" name="action" value="discover" formnovalidate>Discover models</button>{% endif %}</div>
+        </div>
+      </form>
+      {% endif %}
+
+    {% elif section == 'ingestion' %}
+      <h3>Ingestion &amp; Extraction</h3>
+      <p>How text becomes a graph. Structured imports (graph JSON, relationship CSV) never need a model.</p>
+      <form class="gr-form gr-card" method="post">
+        <header><h3>Chunking</h3></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('ingestion') }}
+          <label><span>Extraction chunking</span>
+            <select name="chunking_mode">
+              <option value="native" {% if config.chunking_mode == 'native' %}selected{% endif %}>BB-HUGE paragraph-aware chunks</option>
+              <option value="falkor-sdk" {% if config.chunking_mode == 'falkor-sdk' %}selected{% endif %}>FalkorDB GraphRAG SDK fixed-size chunks</option>
+            </select></label>
+          <p class="gr-muted">The SDK option requires the optional SDK package in the web environment: {{ 'installed' if sdk_installed else 'not installed (see deployments/graphrag-sdk-requirements.txt)' }}.</p>
+          {{ save() }}
+        </div>
+      </form>
+      <div class="gr-card"><header><h3>Extraction behaviour</h3></header><div class="gr-card-body">
+        <dl class="gr-kv">
+          <dt>Passages</dt><dd>Long text is split into overlapping passages; entities with the same type and name are merged.</dd>
+          <dt>Validation</dt><dd>Every model graph is checked against the ontology and the source text. A failed check is sent back to the model with the reason, up to 3 attempts, then the job reports the exact reason.</dd>
+          <dt>Rate limits</dt><dd>A 429 from the provider is retried after its Retry-After delay (up to 20 s, 3 tries) before the job fails with a Retry button.</dd>
+          <dt>Per-source limit</dt><dd>{{ (stats.limits.source_bytes // 1000) }} KB of text per source; text PDFs up to 900 KB and 20 pages.</dd>
+          <dt>Review</dt><dd>Extracted graphs always wait for human approval. Nothing is searchable before that.</dd>
+        </dl></div></div>
+
+    {% elif section == 'ontology' %}
+      <h3>Ontology</h3>
+      <p>Restrict the entity and relationship types that extraction, corrections and approvals accept. Empty lists allow any type.</p>
+      <form class="gr-form gr-card" method="post" id="gr-onto-form">
+        <header><h3>Types</h3><button class="btn sm" type="button" id="gr-onto-suggest">Suggest from approved graphs</button></header>
+        <div class="gr-card-body gr-onto">
+          {{ hidden('ontology') }}
+          <div><b>Entity types</b><div class="gr-chips" id="gr-onto-entities" aria-live="polite"></div>
+            <div class="gr-add"><input class="gr-input" id="gr-onto-entity-in" placeholder="e.g. Technology" maxlength="80"><button class="btn sm" type="button" data-add="entities">Add</button></div></div>
+          <div><b>Relationship types</b><div class="gr-chips" id="gr-onto-relationships"></div>
+            <div class="gr-add"><input class="gr-input" id="gr-onto-rel-in" placeholder="e.g. USES" maxlength="80"><button class="btn sm" type="button" data-add="relationships">Add</button></div></div>
+          <div><b>Relationship patterns</b><p class="gr-muted">Optionally allow a relationship only between specific entity types.</p>
+            <div class="gr-patterns" id="gr-onto-patterns"></div>
+            <button class="btn sm" type="button" id="gr-onto-pattern-add">Add pattern</button></div>
+          <details><summary class="gr-muted">Advanced: ontology JSON</summary>
+            <textarea class="gr-input" name="ontology" id="gr-onto-json" rows="8" maxlength="20000" spellcheck="false" style="font-family:var(--code)">{{ config.ontology|tojson(indent=2) }}</textarea></details>
+          {{ save('Save ontology') }}
+        </div>
+      </form>
+
+    {% elif section == 'enrichment' %}
+      <h3>Graph Enrichment</h3>
+      <p>How approved knowledge connects across sources and to your programs, without copying text between stores.</p>
+      <div class="gr-card"><header><h3>Entities shared across sources</h3><span class="gr-muted">{{ entity_total }} entities in approved graphs</span></header>
+        <div class="gr-card-body">
+          {% if shared_entities %}<table class="gr-table"><thead><tr><th>Entity</th><th>Type</th><th>Sources</th></tr></thead><tbody>
+            {% for n in shared_entities %}<tr><td>{{ n.label }}</td><td>{{ n.type }}</td><td>{% for id in n.sources[:6] %}<a href="{{ url_for('graphrag.workspace', source=id) }}">#{{ id }}</a> {% endfor %}{% if n.sources|length > 6 %}+{{ n.sources|length - 6 }}{% endif %}</td></tr>{% endfor %}
+          </tbody></table>
+          <p class="gr-muted">Entities with the same type and normalised name are drawn once in the graph explorer. Matching names can still mean different things; check the linked sources.</p>
+          {% else %}<p class="gr-empty">No entity appears in more than one approved source yet.</p>{% endif %}
+        </div></div>
+      <div class="gr-card"><header><h3>Program context preview</h3></header>
+        <div class="gr-card-body gr-form">
+          <p class="gr-muted">Links a program's observed technologies and findings to approved knowledge. Computed when read: observed (program), inferred (name match), human (approved source facts).</p>
+          <label><span>Program</span><select id="gr-ctx-program" class="gr-input"><option value="">Choose a program</option>{% for pid, pname in programs %}<option value="{{ pid }}">{{ pname }}</option>{% endfor %}</select></label>
+          <div id="gr-ctx-out" aria-live="polite"></div>
+        </div></div>
+
+    {% elif section == 'retrieval' %}
+      <h3>Retrieval &amp; Chat</h3>
+      <p>How questions find evidence. Answers cite sources and only use approved, unexpired graphs.</p>
+      <form class="gr-form gr-card" method="post">
+        <header><h3>Search</h3></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('retrieval') }}
+          <label><span>Retrieval mode</span>
+            <select name="retrieval_mode">
+              <option value="direct" {% if config.retrieval_mode == 'direct' %}selected{% endif %}>Direct matches</option>
+              <option value="neighbors" {% if config.retrieval_mode == 'neighbors' %}selected{% endif %}>Direct matches and related entities</option>
+            </select></label>
+          <label><span>Recent approved sources to search</span>
+            <input name="search_source_limit" type="number" value="{{ config.search_source_limit }}" min="1" max="2000" required></label>
+          <label><span>Evidence per answer</span>
+            <input name="result_limit" type="number" value="{{ config.result_limit }}" min="1" max="20" required></label>
+          <p class="gr-muted">Chat uses {{ (config.chat_model or config.model) if config.provider != 'local' else 'local evidence search' }}. Choose models in <a href="{{ url_for('graphrag.configuration', section='providers') }}">Providers &amp; Models</a>.</p>
+          {{ save() }}
+        </div>
+      </form>
+
+    {% elif section == 'storage' %}
+      <h3>Storage &amp; Sync</h3>
+      <p>SQLite is authoritative. FalkorDB holds an optional, rebuildable projection of approved graphs.</p>
+      <div class="gr-card"><header><h3>FalkorDB projection</h3>
+          <span class="gr-chip" data-state="{{ 'approved' if config.falkor_projection == 'publish' and writer else 'review' if config.falkor_projection != 'off' else '' }}">{{ config.falkor_projection }}{% if config.falkor_projection != 'off' and not writer %} · not connected{% endif %}</span></header>
+        <div class="gr-card-body gr-form">
+          {% if not writer %}
+          <div class="gr-callout" data-tone="warn">The Builder is not connected to FalkorDB, so approved graphs are not projected.
+            {% if installation_ready %}This installation has a FalkorDB with a dedicated Builder account (limited to the <code>bb_graphrag_builder</code> graph).{% else %}Start the knowledge stack and run <code>scripts/knowledge-program accounts</code> to create the Builder account, or enter your own writer below.{% endif %}</div>
+          {% if installation_ready %}<form method="post">{{ hidden('storage') }}<button class="btn btn-primary" name="action" value="connect_installation">Connect to this installation's FalkorDB</button></form>{% endif %}
+          {% endif %}
+          <form class="gr-form" method="post">
+            {{ hidden('storage') }}
+            <label><span>Projection</span>
+              <select name="falkor_projection">
+                {% if config.falkor_projection == 'off' %}<option value="off">Off</option>{% endif %}
+                <option value="publish" {% if config.falkor_projection == 'publish' %}selected{% endif %}>Publish approved graphs</option>
+                <option value="clear" {% if config.falkor_projection == 'clear' %}selected{% endif %}>Clear projection</option>
+              </select></label>
+            <div class="gr-model-grid">
+              <label><span>Graphs to publish (latest approved)</span><input name="projection_limit" type="number" value="{{ config.projection_limit }}" min="1" max="1000" required></label>
+              <label><span>FalkorDB verification interval (minutes)</span><input name="projection_minutes" type="number" value="{{ config.projection_minutes }}" min="0" max="1440" required></label>
+            </div>
+            <p class="gr-muted">Use 0 to verify at every worker run, or choose 15–1,440 minutes. Source changes and clearing take effect on the next run. The scheduled sync copies the latest {{ config.projection_limit }} approved, unexpired graphs into a dedicated FalkorDB graph; the same limit applies to workspace exports.</p>
+            <details><summary class="gr-muted">Connection details</summary>
+              <div class="gr-form" style="margin-top:8px">
+                <label><span>FalkorDB Unix socket</span><input name="falkor_socket" value="{{ writer.socket_path if writer and writer.socket_path else '' }}" maxlength="512" placeholder="Use installation socket if blank"></label>
+                <label><span>FalkorDB writer username</span><input name="falkor_username" value="{{ writer.username if writer else '' }}" maxlength="120" autocomplete="off"></label>
+                <label><span>FalkorDB writer password ({{ 'stored' if writer else 'empty' }})</span><input name="falkor_password" type="password" maxlength="500" autocomplete="new-password"></label>
+              </div></details>
+            {{ save() }}
+          </form>
+          {% if writer and not writer.socket_path and installation_socket %}
+          <form class="gr-actions" method="post">{{ hidden('storage') }}
+            <button class="btn" name="action" value="adopt_socket">Save installation socket</button><span class="gr-muted">{{ installation_socket }}</span></form>
+          {% endif %}
+          {% if config.falkor_projection != 'off' %}
+          <form class="gr-actions" method="post">{{ hidden('storage') }}
+            <button class="btn" name="action" value="sync_projection">Sync FalkorDB now</button><span class="gr-muted">Uses the saved projection settings.</span></form>
+          {% endif %}
+          {% if projection_status %}
+          <p role="status" class="gr-callout">
+            {% if projection_status.state == 'published' %}Last sync published {{ projection_status.count }} approved graphs to FalkorDB.
+            {% elif projection_status.state == 'unchanged' %}The FalkorDB projection already matched the saved graph at the last sync.
+            {% elif projection_status.state == 'cleared' %}Last sync cleared the FalkorDB projection.
+            {% elif projection_status.state == 'report-only' %}Last sync counted {{ projection_status.count }} graphs eligible for projection.
+            {% elif projection_status.state == 'unconfigured' %}The sync worker could not find the configured FalkorDB socket or writer.
+            {% elif projection_status.state == 'deferred' %}The approved sources were unchanged and remote verification is waiting for the configured interval.
+            {% elif projection_status.state == 'busy' %}The scheduled run skipped projection while another sync was active.
+            {% elif projection_status.state == 'disabled' %}Projection was off at the last sync.
+            {% else %}The last FalkorDB projection failed.{% endif %}
+          </p>
+          {% endif %}
+        </div></div>
+      <form class="gr-form gr-card" method="post">
+        <header><h3>Retention</h3></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('storage') }}
+          <label><span>Source retention in days</span><input name="retention_days" type="number" min="0" max="3650" value="{{ config.retention_days }}" required></label>
+          <p class="gr-muted">Use 0 to keep sources indefinitely. Expired sources are hidden from the builder and chat.</p>
+          <label class="gr-check"><input type="checkbox" name="scheduled_purge" value="1" {% if config.scheduled_purge %}checked{% endif %}> Permanently delete expired sources during scheduled knowledge sync</label>
+          {{ save('Save retention') }}
+          {% if retention_status %}
+          <p role="status" class="gr-callout">
+            {% if retention_status.state == 'applied' %}Last sync deleted {{ retention_status.count }} expired sources.
+            {% elif retention_status.state == 'report-only' %}Last sync counted {{ retention_status.count }} expired sources.
+            {% elif retention_status.state == 'disabled' %}Scheduled deletion was disabled at the last sync.
+            {% elif retention_status.state == 'awaiting-schema' %}The sync worker is waiting for the builder migration.
+            {% else %}The last scheduled retention check failed.{% endif %}
+          </p>
+          {% endif %}
+        </div>
+      </form>
+      {% if config.retention_days %}
+      <details class="gr-card"><summary class="gr-card-body">Remove expired data</summary>
+        <form method="post" class="gr-card-body">{{ hidden('storage') }}<button class="btn danger" name="action" value="purge">Permanently delete expired sources</button></form></details>
+      {% endif %}
+
+    {% elif section == 'access' %}
+      <h3>Agent &amp; MCP Access</h3>
+      <p>How people, agents and subagents use the same knowledge engine.</p>
+      <form class="gr-form gr-card" method="post">
+        <header><h3>Source grants</h3><span class="gr-chip">{{ active_grants }} active</span></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('access') }}
+          <label><span>Builder MCP read access</span>
+            <select name="mcp_read_enabled">
+              <option value="1" {% if config.mcp_read_enabled %}selected{% endif %}>Allow active source grants</option>
+              <option value="0" {% if not config.mcp_read_enabled %}selected{% endif %}>Suspend all Builder grants</option>
+            </select></label>
+          <p class="gr-muted">A grant lets one MCP client search one approved revision. Create grants from a source's review panel. Revocation stays available while suspended.</p>
+          {{ save() }}
+        </div>
+      </form>
+      <div class="gr-card"><header><h3>Connect an agent</h3></header><div class="gr-card-body gr-form">
+        <p class="gr-muted">Operator agents use the same engine as this page: submissions are de-duplicated, extraction runs as a job, and nothing is searchable until a human approves it.</p>
+        <code class="gr-code">bb knowledge search "okta saml"
+bb knowledge submit notes.md --no-generate
+bb knowledge remember "SSO lessons" --fact 'Okta|SUPPORTS|SAML'
+bb knowledge job
+bb knowledge context PROGRAM_ID</code>
+        <p class="gr-muted">MCP: the <code>bb_knowledge</code> tool takes <code>action</code> = search, submit, remember, job or context. HTTP: <code>/api/v1/knowledge/builder/{sources,memory,search,jobs,context}</code> with the portal key.</p>
+        <div class="gr-callout" data-tone="warn">Text submitted by agents is not sent to an external provider automatically. Open it in the Builder and click Generate graph to approve that step.</div>
+        <dl class="gr-kv">{% for origin, n in stats.origins.items() %}<dt>Sources from {{ origin }}</dt><dd>{{ n }}</dd>{% endfor %}</dl>
+      </div></div>
+
+    {% elif section == 'usage' %}
+      <h3>Usage &amp; Limits</h3>
+      <p>What is stored, what is running, and which limits apply. Limits marked editable live in the other sections.</p>
+      <div class="gr-card"><header><h3>Library</h3></header><div class="gr-card-body">
+        <dl class="gr-kv">
+          <dt>Sources</dt><dd>{{ stats.sources.values()|sum }} ({% for k, v in stats.sources.items() %}{{ v }} {{ k }}{% if not loop.last %}, {% endif %}{% endfor %})</dd>
+          <dt>Stored text</dt><dd>{{ '%.1f'|format(stats.content_bytes / 1000000) }} MB</dd>
+          <dt>Jobs</dt><dd>{% if stats.jobs %}{% for k, v in stats.jobs.items() %}{{ v }} {{ k }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}none yet{% endif %}</dd>
+          <dt>Active provider</dt><dd>{{ config.provider }}{% if config.provider != 'local' %} · {{ config.extraction_model or config.model or 'no model selected' }}{% endif %}</dd>
+        </dl></div></div>
+      <div class="gr-card"><header><h3>Limits</h3></header><div class="gr-card-body">
+        <table class="gr-table"><thead><tr><th>Limit</th><th>Value</th><th>Where</th></tr></thead><tbody>
+          <tr><td>Text per source</td><td>{{ stats.limits.source_bytes // 1000 }} KB</td><td class="gr-muted">fixed</td></tr>
+          <tr><td>Approved sources searched per question</td><td>{{ stats.limits.search_sources }}</td><td><a href="{{ url_for('graphrag.configuration', section='retrieval') }}">Retrieval &amp; Chat</a> (1–2,000)</td></tr>
+          <tr><td>Evidence per answer</td><td>{{ stats.limits.evidence }}</td><td><a href="{{ url_for('graphrag.configuration', section='retrieval') }}">Retrieval &amp; Chat</a></td></tr>
+          <tr><td>Approved graphs published to FalkorDB and exported</td><td>{{ stats.limits.projection_sources }}</td><td><a href="{{ url_for('graphrag.configuration', section='storage') }}">Storage &amp; Sync</a> (1–1,000)</td></tr>
+          <tr><td>Graph explorer entities</td><td>400</td><td class="gr-muted">fixed, the view reports when it truncates</td></tr>
+          <tr><td>Files per upload</td><td>25</td><td class="gr-muted">fixed</td></tr>
+        </tbody></table>
+        <p class="gr-muted">Provider rate limits and quotas are set by the provider, for example the Groq free tier's per-minute token limits. The Builder waits for the provider's Retry-After and retries before a job fails.</p>
+      </div></div>
     {% endif %}
-  </section>
+    </div>
+  </div>
 </div>
+<script src="{{ url_for('static', filename='js/graphrag-settings.js') }}" defer></script>
 {% endblock %}

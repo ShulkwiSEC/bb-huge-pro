@@ -184,10 +184,12 @@ def recover(app):
 
 
 def jobs(state=None, limit=20):
-    query = db.select(GraphRAGJob).order_by(GraphRAGJob.id.desc()).limit(limit)
+    model = builder.GraphRAGSource
+    query = db.select(GraphRAGJob, model.name).join(model, model.id == GraphRAGJob.source_id, isouter=True) \
+        .order_by(GraphRAGJob.id.desc()).limit(limit)
     if state:
         query = query.where(GraphRAGJob.state == state)
-    return [job.public() for job in db.session.scalars(query)]
+    return [{**job.public(), "source": name} for job, name in db.session.execute(query)]
 
 
 def prune_jobs(days=30):
