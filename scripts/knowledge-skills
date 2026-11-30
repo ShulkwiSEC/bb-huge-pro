@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Knowledge-first context: measure, migrate and evaluate OpenCode skills against the GraphRAG engine.
+
+    knowledge-skills audit                 measured context cost (skills, MCP schema, instructions)
+    knowledge-skills migrate [--apply]     index knowledge-only skills as approved GraphRAG sources (dry run by default)
+    knowledge-skills eval [--min-hit3 F]   retrieval quality: does each migrated skill come back for its own description?
+    knowledge-skills verify                review gate: pointers match the originals, canonical documents exist
+    knowledge-skills measure               tokens per task: whole skill vs search + one bounded slice
+    knowledge-skills hide [--apply]        hide migrated skills from the OpenCode skill list (permission.skill deny)
+    knowledge-skills restore [--apply]     remove those deny rules
+
+Originals are never edited or moved: SKILL.md files stay where they are and the graph only holds pointers
+(skill, section heading, line number). Skills with scripts, core BB-HUGE skills and anything the OpenCode
+instructions, rules or agents name explicitly are kept visible. Tokens are estimated as characters / 4.
+"""
+
+import argparse
+import glob
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+SKILLS = ROOT / ".opencode" / "skills"
+CONFIG = ROOT / ".opencode" / "opencode.json"
+CORE = {"bb-huge", "bb-huge-mcp", "bb-cli", "bb-methodology", "bb-skill-master", "bb-skill-recalls", "falkordb-bb-huge",
+        "graphify", "essential-skills"}
+STOP = set("the and for with that this from into your you are not can use when how what will have has its their they them "
+           "should must any all one also over under such than then there which while about after before each other more "
+           "most only some these those used using via per".split())
+MAX_SECTIONS, MAX_CONCEPTS = 40, 58
+MARKER = "knowledge-skills"
+
+
+def frontmatter(text):
+    meta = {}
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if match:
+        try:
+            import yaml
+            loaded = yaml.safe_load(match.group(1))
+            meta = loaded if isinstance(loaded, dict) else {}
+        except Exception:
+            meta = {"description": " ".join(re.findall(r"^description:\s*(.+)$", match.group(1), re.M))}
+    return meta
+
+
+def load_skills():
+    result = {}
+    for folder in sorted(SKILLS.iterdir()):
+        path = folder / "SKILL.md"
+        if path.is_file():
+            text = path.read_text(errors="ignore")
+            meta = frontmatter(text)
+            scripts = any(p.is_file() for p in (folder / "scripts").glob("*")) if (folder / "scripts").is_dir() else False
+            result[folder.name] = {"text": text, "description": str(meta.get("description") or ""), "scripts": scripts}
+    return result
+
+
+def referenced(names):
+    """Skills named by the OpenCode instructions, rules, modes, agents, hooks or plugins stay visible."""
+    patterns = [".opencode/AGENTS.md", ".opencode/context.md", "PROGRESS.md", ".opencode/rules/*", ".opencode/modes/*",
+                ".opencode/*.json", ".opencode/oh-my-opencode-slim/**/*", ".opencode/hooks/*", ".opencode/plugins/*.js"]
+    blob = ""
+    for pattern in patterns:
+        for name in glob.glob(str(ROOT / pattern), recursive=True):
+            if Path(name).is_file() and Path(name).name != "opencode.json":
+                blob += Path(name).read_text(errors="ignore") + "\n"
+    return {n for n in names if re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", blob)}
+
+
+def classify(skills):
+    keep_named = referenced(skills)
+    eligible, kept = [], {}
+    for name, skill in skills.items():
+        reason = ("core" if name in CORE else "has scripts" if skill["scripts"] else
+                  "named by instructions/rules/agents" if name in keep_named else
+                  "no description" if len(skill["description"]) < 10 else None)
+        if reason:
+            kept[name] = reason
+        else:
+            eligible.append(name)
+    return eligible, kept
+
+
+def tokens(chars):
+    return chars // 4
+
+
+def build_graph(name, skill):
+    """Deterministic pointer graph: skill -> sections (with line numbers) and skill -> concept terms."""
+    nodes = [{"id": "skill", "type": "Skill", "label": name}]
+    edges, seen = [], set()
+    in_fence = False
+    count = 0
+    for number, line in enumerate(skill["text"].splitlines(), 1):
+        if line.startswith("```"):
+            in_fence = not in_fence
+        heading = re.match(r"(#{2,3})\s+(.+?)\s*#*$", line)
+        if heading and not in_fence and count < MAX_SECTIONS:
+            count += 1
+            nodes.append({"id": f"h{number}", "type": "Section", "label": f"{heading.group(2)[:200]} (L{number})"})
+            edges.append({"source": "skill", "target": f"h{number}", "type": "HAS_SECTION"})
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9+#.-]{2,}", (name.replace("-", " ") + " " + skill["description"]).casefold())
+             if w not in STOP]
+    # the body's most frequent distinctive terms, so questions phrased in the skill's own vocabulary still find it
+    body = re.sub(r"```.*?```", " ", re.sub(r"^---\n.*?\n---\n", "", skill["text"], flags=re.S), flags=re.S).casefold()
+    counts = {}
+    for w in re.findall(r"[a-z][a-z0-9+#-]{3,}", body):
+        if w not in STOP:
+            counts[w] = counts.get(w, 0) + 1
+    words += [w for w, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_CONCEPTS]]
+    for word in words:
+        word = word.strip(".-")
+        if word and word not in seen and len(seen) < MAX_CONCEPTS:
+            seen.add(word)
+            nodes.append({"id": f"c-{word}", "type": "Concept", "label": word[:80]})
+            edges.append({"source": "skill", "target": f"c-{word}", "type": "COVERS"})
+    return {"nodes": nodes, "edges": edges}
+
+
+def app_context():
+    import os
+    os.environ["BB_WORKER_CHILD"] = "1"   # database only: skip the portal's start-up workspace sync
+    from app import create_app
+    return create_app().app_context()
+
+
+def cmd_audit(_):
+    skills = load_skills()
+    eligible, kept = classify(skills)
+    md = sum(len(s["text"]) for s in skills.values())
+    desc = sum(len(n) + len(s["description"]) for n, s in skills.items())
+    sys.argv = ["x"]
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mcp_server", ROOT / "mcp_server.py")
+    mcp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mcp)
+    schema = len(json.dumps(mcp.TOOLS))
+    instructions = sum((ROOT / p).stat().st_size for p in (".opencode/AGENTS.md", ".opencode/context.md", "PROGRESS.md") if (ROOT / p).is_file())
+    hidden = hidden_names()
+    visible_desc = sum(len(n) + len(s["description"]) for n, s in skills.items() if n not in hidden)
+    report = {
+        "skills": len(skills), "eligible_knowledge_only": len(eligible), "kept": len(kept),
+        "kept_reasons": {r: sum(1 for v in kept.values() if v == r) for r in set(kept.values())},
+        "skill_bodies_tokens_on_demand": tokens(md),
+        "skill_list_tokens_all": tokens(desc), "skill_list_tokens_now": tokens(visible_desc), "hidden_now": len(hidden),
+        "mcp_tools": len(mcp.TOOLS), "mcp_schema_tokens": tokens(schema),
+        "always_loaded_instruction_tokens": tokens(instructions),
+    }
+    print(json.dumps(report, indent=2))
+
+
+def cmd_migrate(args):
+    from app import db
+    from app.services import graphrag_builder as builder, knowledge_engine as engine
+    skills = load_skills()
+    eligible, _ = classify(skills)
+    if not args.apply:
+        print(json.dumps({"would_index": len(eligible), "sample": eligible[:10]}, indent=2))
+        return
+    with app_context():
+        config = builder.settings()
+        created = existing = 0
+        for name in eligible:
+            graph = build_graph(name, skills[name])
+            content = json.dumps(graph, sort_keys=True)
+            if len(content.encode()) > engine.MAX_BYTES:
+                graph["nodes"], graph["edges"] = graph["nodes"][:60], graph["edges"][:60]
+                content = json.dumps(graph, sort_keys=True)
+            sha = engine.digest("json", content)
+            current = db.session.scalar(db.select(builder.GraphRAGSource).where(builder.GraphRAGSource.name == f"skill:{name}"))
+            if current is not None and current.content_sha == sha:
+                existing += 1
+                continue
+            if current is not None:   # the index changed: update in place, keep one source per skill
+                current.content, current.content_sha = content, sha
+                current.graph, current.state = builder.validate_graph(graph, config.ontology), "approved"
+                db.session.flush()
+                db.session.add(builder.GraphRAGReviewEvent(source_id=current.id, revision=current.revision, action="migrate-approve"))
+                created += 1
+                continue
+            source, new = engine.submit(f"skill:{name}", "json", content, "automation")
+            if not new:
+                existing += 1
+                continue
+            source.graph = builder.validate_graph(graph, config.ontology)
+            source.state = "approved"
+            db.session.flush()
+            db.session.add(builder.GraphRAGReviewEvent(source_id=source.id, revision=source.revision, action="migrate-approve"))
+            created += 1
+        if config.search_source_limit < len(eligible) + 100:
+            config.search_source_limit = min(len(eligible) + 100, 2000)
+        if config.projection_limit < len(eligible) + 50:   # the whole library must fit in shared knowledge
+            config.projection_limit = min(len(eligible) + 50, 980)
+        db.session.commit()
+        print(json.dumps({"indexed_new": created, "already_indexed": existing, "search_source_limit": config.search_source_limit}))
+
+
+def body_query(text, description):
+    """Held-out query: prose from the skill body that is neither frontmatter, heading, code nor description."""
+    body = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.S)
+    body = re.sub(r"```.*?```", " ", body, flags=re.S)
+    lines = [l.strip() for l in body.splitlines() if l.strip() and not l.lstrip().startswith(("#", "|", "-", "*", ">", "!"))]
+    prose = " ".join(l for l in lines if l not in description)
+    return " ".join(prose.split()[:25])
+
+
+def cmd_eval(args):
+    from app.services import knowledge_engine as engine
+    skills = load_skills()
+    eligible, _ = classify(skills)
+    report = {"skills": len(eligible)}
+    with app_context():
+        for label, make in (("description (indexed text, upper bound)", lambda n: skills[n]["description"] or n),
+                            ("body prose (held out)", lambda n: body_query(skills[n]["text"], skills[n]["description"]))):
+            hits, misses, tested = {1: 0, 3: 0, 5: 0}, [], 0
+            for name in eligible:
+                query = make(name).replace("\n", " ")[:300]
+                if len(query.split()) < 4:
+                    continue
+                tested += 1
+                order = []
+                for fact in engine.search(query, 25):
+                    if fact["name"] not in order:
+                        order.append(fact["name"])
+                rank = order.index(f"skill:{name}") + 1 if f"skill:{name}" in order else None
+                for k in hits:
+                    hits[k] += bool(rank and rank <= k)
+                if not rank or rank > 3:
+                    misses.append(name)
+            report[label] = {"queries": tested, **{f"hit@{k}": round(v / max(tested, 1), 3) for k, v in hits.items()}, "sample_misses": misses[:6]}
+    print(json.dumps(report, indent=2))
+    held_out = report["body prose (held out)"]
+    if held_out["hit@3"] < args.min_hit3:
+        sys.exit(1)
+
+
+def cmd_verify(args):
+    """Review gate: every eligible skill has a valid approved index whose pointers match the original file."""
+    from app import db
+    from app.services import graphrag_builder as builder, graphrag_canonical
+    skills = load_skills()
+    eligible, _ = classify(skills)
+    problems = []
+    with app_context():
+        config = builder.settings()
+        sources = {s.name: s for s in db.session.scalars(db.select(builder.GraphRAGSource).where(builder.GraphRAGSource.name.startswith("skill:")))}
+        for name in eligible:
+            source = sources.get(f"skill:{name}")
+            if source is None or source.state != "approved" or not source.graph:
+                problems.append(f"{name}: not indexed and approved")
+                continue
+            try:
+                builder.validate_graph(source.graph, config.ontology)
+            except ValueError as error:
+                problems.append(f"{name}: invalid graph ({error})")
+                continue
+            lines = skills[name]["text"].splitlines()
+            for node in source.graph["nodes"]:
+                if node["type"] == "Section":
+                    match = re.search(r"\(L(\d+)\)$", node["label"])
+                    text = node["label"][:match.start()].strip() if match else ""
+                    if not match or int(match.group(1)) > len(lines) or text not in lines[int(match.group(1)) - 1]:
+                        problems.append(f"{name}: section pointer {node['label']!r} does not match the file")
+                        break
+        stale = sorted(n for n in sources if n[len("skill:"):] not in skills)
+        documents = graphrag_canonical.approved_documents(ROOT / "instance/bb_huge.db", ROOT)
+        published = {d["attribution"] for d in documents}
+        canonical = sum(1 for n in eligible if any(f".opencode/skills/{n}/SKILL.md" in a for a in published))
+    result = {"eligible": len(eligible), "problems": problems[:20], "problem_count": len(problems),
+              "indexed_sources_without_a_skill_file": stale, "canonical_documents": canonical}
+    print(json.dumps(result, indent=2))
+    if problems or canonical != len(eligible):
+        sys.exit(1)
+
+
+def cmd_measure(args):
+    """Tokens an agent spends to reach a technique: load the whole top skill (before) vs search + one bounded slice (after)."""
+    import statistics
+    from app.services import knowledge_engine as engine
+    skills = load_skills()
+    eligible, _ = classify(skills)
+    names = [n for n in eligible if len(body_query(skills[n]["text"], skills[n]["description"]).split()) >= 4][:args.samples]
+    before, after, found = [], [], 0
+    with app_context():
+        for name in names:
+            query = body_query(skills[name]["text"], skills[name]["description"])
+            facts = engine.search(query, 5)
+            response = json.dumps({"evidence": facts})
+            top = facts[0]["name"].removeprefix("skill:") if facts and facts[0]["name"].startswith("skill:") else None
+            found += top == name
+            line = 1
+            if top:
+                match = re.search(r"\(L(\d+)\)", " ".join(f["fact"] for f in facts if f["name"] == f"skill:{top}"))
+                line = int(match.group(1)) if match else 1
+            piece = engine.skill_section(ROOT, top, line, 3000)["text"] if top else ""
+            before.append(tokens(len(skills[name]["text"])))
+            after.append(tokens(len(response) + len(piece)))
+    result = {"queries": len(names), "top1_correct": round(found / max(len(names), 1), 3),
+              "tokens_before_median": int(statistics.median(before)), "tokens_after_median": int(statistics.median(after)),
+              "tokens_before_mean": int(statistics.mean(before)), "tokens_after_mean": int(statistics.mean(after)),
+              "saving_total_pct": round(100 * (1 - sum(after) / sum(before)), 1)}
+    print(json.dumps(result, indent=2))
+
+
+def hidden_names():
+    config = json.loads(CONFIG.read_text())
+    rules = (config.get("permission") or {}).get("skill")
+    return {k for k, v in rules.items() if v == "deny"} if isinstance(rules, dict) else set()
+
+
+def cmd_hide(args):
+    skills = load_skills()
+    eligible, _ = classify(skills)
+    config = json.loads(CONFIG.read_text())
+    permission = config.setdefault("permission", {})
+    rules = permission.get("skill") if isinstance(permission.get("skill"), dict) else {"*": "allow"}
+    rules.update({name: "deny" for name in eligible})
+    permission["skill"] = rules
+    if args.apply:
+        CONFIG.write_text(json.dumps(config, indent=2) + "\n")
+    print(json.dumps({"hidden": len(eligible), "applied": args.apply}))
+
+
+def cmd_restore(args):
+    config = json.loads(CONFIG.read_text())
+    rules = (config.get("permission") or {}).get("skill")
+    if isinstance(rules, dict):
+        for key in [k for k, v in rules.items() if v == "deny"]:
+            del rules[key]
+        if set(rules) <= {"*"}:
+            del config["permission"]["skill"]
+    if args.apply:
+        CONFIG.write_text(json.dumps(config, indent=2) + "\n")
+    print(json.dumps({"restored": True, "applied": args.apply}))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    for name, handler in (("audit", cmd_audit), ("migrate", cmd_migrate), ("eval", cmd_eval), ("verify", cmd_verify), ("measure", cmd_measure), ("hide", cmd_hide), ("restore", cmd_restore)):
+        cmd = sub.add_parser(name)
+        cmd.set_defaults(handler=handler)
+        if name in {"migrate", "hide", "restore"}:
+            cmd.add_argument("--apply", action="store_true")
+        if name == "eval":
+            cmd.add_argument("--min-hit3", type=float, default=0.0)
+        if name == "measure":
+            cmd.add_argument("--samples", type=int, default=120)
+    args = parser.parse_args()
+    args.handler(args)
+
+
+if __name__ == "__main__":
+    main()

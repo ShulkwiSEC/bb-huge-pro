@@ -143,14 +143,14 @@ TOOLS = [
     },
     {
         "name": "bb_knowledge",
-        "description": "Shared reviewed knowledge: search approved facts, submit a source (queues extraction), remember facts, read a job.",
+        "description": "Shared reviewed knowledge. search: approved facts, each with a source (skill:NAME points to a skill; use read with name and line for that section). Also submit, remember, job, context.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["search", "submit", "remember", "job", "context"]},
+                "action": {"type": "string", "enum": ["search", "submit", "remember", "job", "context", "read"]},
                 "query": {"type": "string"}, "limit": {"type": "integer"},
                 "name": {"type": "string"}, "content": {"type": "string"}, "kind": {"type": "string"},
-                "facts": {"type": "array", "items": {"type": "object"}}, "job_id": {"type": "integer"}, "program_id": {"type": "integer"},
+                "facts": {"type": "array", "items": {"type": "object"}}, "job_id": {"type": "integer"}, "program_id": {"type": "integer"}, "line": {"type": "integer"},
             },
             "required": ["action"],
         },
@@ -2371,6 +2371,8 @@ def dispatch(name: str, args: dict) -> Any:
             return _req("GET", f"{base}/jobs/{int(args.get('job_id', 0))}") if args.get("job_id") else _req("GET", base + "/jobs")
         if action == "context":
             return _req("GET", f"{base}/context/{int(args.get('program_id', 0))}")
+        if action == "read":
+            return _req("GET", f"{base}/skills/{urllib.parse.quote(str(args.get('name', '')), safe='')}?line={int(args.get('line', 1))}")
         return {"error": "Unknown action"}
     if name == "bb_knowledge_status":
         path = os.environ.get("BB_KNOWLEDGE_SYNC_STATUS") or os.path.expanduser(

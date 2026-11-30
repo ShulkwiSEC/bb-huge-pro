@@ -581,6 +581,9 @@ def cmd_knowledge(args):
     elif args.action == "remember":
         facts = [dict(zip(("subject", "relationship", "object"), f.split("|", 2))) for f in args.fact]
         emit(req("POST", base + "/memory", {"title": args.title, "facts": facts, "origin": "cli"}), args)
+    elif args.action == "read":
+        data = req("GET", f"{base}/skills/{args.name}?line={args.line}")
+        emit(data, args, data["text"])
     elif args.action == "context":
         emit(req("GET", f"{base}/context/{args.program_id}"), args)
     else:
@@ -807,8 +810,9 @@ def build_parser():
     k_submit = knowledge_actions.add_parser("submit", help="submit files and queue extraction"); k_submit.add_argument("files", nargs="+"); k_submit.add_argument("--no-generate", action="store_true")
     k_remember = knowledge_actions.add_parser("remember", help="contribute facts for review"); k_remember.add_argument("title"); k_remember.add_argument("--fact", action="append", required=True, help="'subject|RELATIONSHIP|object'")
     k_job = knowledge_actions.add_parser("job", help="show one job or the latest jobs"); k_job.add_argument("job_id", nargs="?", type=int)
+    k_read = knowledge_actions.add_parser("read", help="read a bounded slice of a migrated skill"); k_read.add_argument("name"); k_read.add_argument("--line", type=int, default=1)
     k_context = knowledge_actions.add_parser("context", help="approved knowledge linked to a program's technologies and findings"); k_context.add_argument("program_id", type=int)
-    for k_cmd in (k_search, k_submit, k_remember, k_job, k_context):
+    for k_cmd in (k_search, k_submit, k_remember, k_job, k_context, k_read):
         output_flags(k_cmd)
     hunt = sub.add_parser("hunt-graph", help="query the program's typed hunt graph (chains, neighbours, ontology)")
     hunt_actions = hunt.add_subparsers(dest="action", required=True)
