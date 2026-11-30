@@ -8,4 +8,5 @@
   <a class="{{ 'active' if request.endpoint == 'settings.skills' }}" href="{{ url_for('settings.skills') }}">Skills</a>
   <a class="{{ 'active' if request.endpoint == 'settings.agents' }}" href="{{ url_for('settings.agents') }}">Agents</a>
   <a class="{{ 'active' if request.endpoint == 'settings.mcp' }}" href="{{ url_for('settings.mcp') }}">MCP</a>
+  <a class="{{ 'active' if request.blueprint == 'graphrag' }}" href="{{ url_for('graphrag.workspace') }}">Knowledge</a>
 </nav>

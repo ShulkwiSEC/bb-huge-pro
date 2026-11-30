@@ -5,6 +5,7 @@
 | Get hunting in ten minutes | [Hunter Guide](hunter-guide.md) |
 | Understand how it works | [System docs](system/README.md), starting with [Architecture](system/01-architecture.md) |
 | Use or extend the recon engine | [Recon engine](system/20-recon-engine.md) · [Automated reconnaissance](recon/automated-reconnaissance.md) |
+| Build and review a document graph | [GraphRAG Builder](system/graphrag-builder.md) |
 | Use the CLI | [bb CLI manual](bb-cli-manual.md) |
 | See how agents coordinate | [Agent orchestration](agent-orchestration/README.md) · [The referee](referee.md) |
 | Manage test accounts | [Identity subsystem](identity-subsystem/README.md) |

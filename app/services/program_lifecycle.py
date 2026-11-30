@@ -24,6 +24,7 @@ SERVICE_ACCOUNTS = {
     # name: ACL rules after the password hash. Least privilege: each can reach only what it needs.
     "discovery": "-@all ~bb_reference_discovery +info +graph.query",
     "agent": "-@all ~bb_approved_shared ~bb_reference_discovery +info +ping +graph.ro_query +graph.explain",
+    "builder": "-@all ~bb_graphrag_builder +info +graph.query",   # GraphRAG Builder projection writer
     "lifecycle": "-@all +acl|load +info +ping",   # ACL LOAD to provision live; INFO only to read memory use
 }
 
@@ -339,7 +340,7 @@ def verify(root, slug, state=None):
 
 PROBE_READ = "MATCH (n:__NoSuchLabel) RETURN n LIMIT 1"     # touches nothing even where permitted
 PROBE_WRITE = "MATCH (n:__NoSuchLabel) DELETE n"             # a write-class command that changes nothing
-UNIVERSE = ("bb_approved_shared", "bb_reference_discovery", "bb_synthetic_program_1", "bb_synthetic_program_2",
+UNIVERSE = ("bb_approved_shared", "bb_reference_discovery", "bb_graphrag_builder", "bb_synthetic_program_1", "bb_synthetic_program_2",
             "bb_program_zzz_other", "bb_semantic_zzz_other", "bb_insight_zzz_other")
 
 
@@ -348,6 +349,7 @@ def intended_policy(root):
     policy = {"publisher": {"ro": set(), "rw": {"bb_approved_shared"}},
               "discovery": {"ro": set(), "rw": {"bb_reference_discovery"}},
               "agent": {"ro": {"bb_approved_shared", "bb_reference_discovery"}, "rw": set()},
+              "builder": {"ro": set(), "rw": {"bb_graphrag_builder"}},
               "lifecycle": {"ro": set(), "rw": set()}}
     for slug in rd.authorized_programs(root):
         ro, rw = accounts(slug)

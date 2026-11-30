@@ -37,6 +37,43 @@ jobs:
           --deselect tests/test_workspaces.py::WorkspaceTests::test_coordinator_registry_resolves_installed_agents
           --deselect tests/test_workspaces.py::WorkspaceTests::test_restart_repairs_a_mirror_missing_after_a_committed_write
 
+  graphrag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            deployments/knowledge-falkor-requirements.txt
+            deployments/graphrag-sdk-requirements.txt
+      - name: Install builder test dependencies
+        run: |
+          python -m pip install -r requirements.txt -r deployments/knowledge-falkor-requirements.txt
+          if ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
+      - name: Verify builder and FalkorDB sync
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -m unittest discover -s tests -p test_graphrag_builder.py
+          python tests/graphrag_falkor_smoke.py
+      - name: Verify optional FalkorDB SDK strategy
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch==2.15.0'
+          python -m pip install -r deployments/graphrag-sdk-requirements.txt
+          python -c 'from graphrag_sdk import Context, FixedSizeChunking'
+          python -m unittest discover -s tests -p test_graphrag_builder.py -k sdk_chunking
+
   hygiene:
     runs-on: ubuntu-latest
     steps:

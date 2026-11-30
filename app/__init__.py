@@ -49,6 +49,11 @@ def create_app(config_object="config.Config"):
 
     from .routes.knowledge import bp as knowledge_bp
     app.register_blueprint(knowledge_bp)
+    from .routes.graphrag import bp as graphrag_bp, read_bp as graphrag_read_bp
+    app.register_blueprint(graphrag_bp)
+    app.register_blueprint(graphrag_read_bp)
+    from .routes.graphrag import api_bp as graphrag_api_bp
+    app.register_blueprint(graphrag_api_bp)
 
     @app.cli.command("knowledge-publish-shared")
     def knowledge_publish_shared():
@@ -191,5 +196,10 @@ def create_app(config_object="config.Config"):
                 scan_queue.watch_worker(app)
             except Exception:
                 app.logger.exception("could not recover interrupted pipelines")
+            try:
+                from .services import knowledge_engine
+                knowledge_engine.recover(app)
+            except Exception:
+                app.logger.exception("could not recover knowledge jobs")
         scheduler.start(app)
     return app

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}GraphRAG Builder · Settings{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/graphrag.css') }}">{% endblock %}
+{% block content %}
+<div class="container gr-container">
+  {% include "settings/_graphrag_nav.html" %}
+  <header class="gr-heading">
+    <h2>GraphRAG Builder</h2>
+    <span class="st-chip">{{ (config.chat_model or config.model or 'Select a chat model') if config.provider != 'local' and config.provider_generation_enabled else 'Local evidence search' }}</span>
+  </header>
+  <div class="gr-workspace">
+    <section class="gr-panel" aria-labelledby="gr-ingest">
+      <h3 id="gr-ingest">Add a source</h3>
+      <form class="gr-form" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Name <input name="name" maxlength="160" placeholder="Use filename if blank"></label>
+        <label class="gr-drop">Upload a file <input type="file" name="file" accept=".json,.csv,.txt,.md,.pdf"></label>
+        <label>Paste as
+          <select name="kind"><option value="json">Graph JSON</option><option value="csv">CSV relationships</option><option value="text">Document text</option></select>
+        </label>
+        <label>Content <textarea name="content" rows="5" maxlength="60000"></textarea></label>
+        <button class="btn btn-primary" name="action" value="add">Add source</button>
+      </form>
+      <form class="gr-form" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="gr-drop">Bulk upload (up to 25 files) <input type="file" name="files" multiple accept=".json,.csv,.txt,.md,.pdf"></label>
+        <label class="gr-check"><input type="checkbox" name="queue" value="1"> Queue graph generation for text and PDF files</label>
+        <button class="btn" name="action" value="bulk_add">Add files</button>
+      </form>
+      <script src="{{ url_for('static', filename='js/graphrag-jobs.js') }}" defer></script>
+      <div id="gr-jobs" class="gr-example" data-url="{{ url_for('graphrag.job_status') }}" aria-live="polite"></div>
+      <details class="gr-example"><summary>Graph JSON format</summary><pre>{
+  "nodes": [
+    {"id":"a","type":"Person","label":"Ada"}
+  ],
+  "edges": []
+}</pre></details>
+      <details class="gr-example"><summary>CSV format</summary><pre>source,source_type,relationship,target,target_type
+Ada,Person,WORKS_AT,Lab,Place</pre></details>
+      <details class="gr-example">
+        <summary>Import a GraphRAG workspace export</summary>
+        <form class="gr-form" method="post" enctype="multipart/form-data" action="{{ url_for('graphrag.import_workspace_graphify') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label>Workspace JSON <input type="file" name="bundle" accept=".json" required></label>
+          <button class="btn" type="submit">Import for review</button>
+        </form>
+      </details>
+    </section>
+    <section class="gr-panel" aria-labelledby="gr-sources">
+      <h3 id="gr-sources">Sources</h3>
+      <p class="gr-example"><a href="{{ url_for('graphrag.export_workspace_graphify') }}">Export approved graphs</a></p>
+      <form class="gr-form gr-source-filter" method="get" action="{{ url_for('graphrag.workspace') }}">
+        <label>Search source names
+          <input name="source_search" type="search" maxlength="160" value="{{ source_search }}">
+        </label>
+        <label>Review status
+          <select name="source_status">
+            <option value="">All statuses</option>
+            {% for state, label in states.items() %}
+            <option value="{{ state }}" {% if source_status == state %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="gr-actions">
+          <button class="btn" type="submit">Filter sources</button>
+          {% if source_search or source_status %}<a href="{{ url_for('graphrag.workspace') }}">Clear filters</a>{% endif %}
+        </div>
+      </form>
+      {% if rows %}
+      <div class="gr-table-wrap"><table class="gr-table">
+        <thead><tr><th>Source</th><th>Type</th><th>Status</th></tr></thead>
+        <tbody>{% for row in rows %}
+          <tr {% if source and source.id == row.id %}class="gr-selected"{% endif %}>
+            <td><a href="{{ url_for('graphrag.workspace', source=row.id, before=before, source_search=source_search or none, source_status=source_status or none) }}">{{ row.name }}</a></td>
+            <td>{{ row.kind|upper }}</td><td><span class="st-chip {{ 'on' if row.state == 'approved' }}">{{ states.get(row.state, row.state) }}</span></td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="gr-empty">{% if source_search or source_status %}No sources match these filters.{% else %}Add a document or graph export to get started.{% endif %}</p>{% endif %}
+      {% if older or before %}
+      <nav class="gr-actions gr-example" aria-label="Source pages">
+        {% if before %}<a href="{{ url_for('graphrag.workspace', source_search=source_search or none, source_status=source_status or none) }}">Newest sources</a>{% endif %}
+        {% if older %}<a href="{{ url_for('graphrag.workspace', before=older, source_search=source_search or none, source_status=source_status or none) }}">Older sources</a>{% endif %}
+      </nav>
+      {% endif %}
+      {% if source %}
+      <h4>{{ source.name }}</h4>
+      <form class="gr-actions" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="source_id" value="{{ source.id }}">
+        <input type="hidden" name="revision" value="{{ source.revision }}">
+        {% if source.state in ('new', 'rejected') %}<button class="btn btn-primary" name="action" value="queue_generate">Generate graph</button>{% endif %}
+        {% if source.state == 'review' %}
+        <button class="btn btn-primary" name="action" value="approve">Approve graph</button>
+        <button class="btn" name="action" value="reject">Reject</button>
+        {% endif %}
+        {% if source.state == 'approved' %}<button class="btn" name="action" value="unpublish">Return to review</button>{% endif %}
+      </form>
+      {% if source.state == 'approved' %}
+      <p class="gr-example"><a href="{{ url_for('graphrag.export_graphify', source_id=source.id) }}">Export Graphify JSON</a></p>
+      <details class="gr-example">
+        <summary>Read-only client access</summary>
+        {% if config.mcp_read_enabled %}
+        <p>Each token can search this approved revision through MCP.</p>
+        <form class="gr-form" method="post" action="{{ url_for('graphrag.manage_read_grants', source_id=source.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="revision" value="{{ source.revision }}">
+          <label>Client name <input name="label" maxlength="120" required></label>
+          <label>Expires after (days) <input name="grant_days" type="number" min="1" max="365" value="30" required></label>
+          <button class="btn" name="action" value="issue">Create source grant</button>
+        </form>
+        {% else %}
+        <p>Builder MCP access is suspended in GraphRAG Settings.</p>
+        {% endif %}
+        {% for grant in read_grants %}
+        <form class="gr-actions" method="post" action="{{ url_for('graphrag.manage_read_grants', source_id=source.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="revision" value="{{ source.revision }}">
+          <input type="hidden" name="grant_id" value="{{ grant.id }}">
+          <span>{{ grant.label }} · {% if grant.expires_at %}Expires {{ grant.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC{% else %}No expiry{% endif %}</span>
+          <button class="btn" name="action" value="revoke">Revoke access</button>
+        </form>
+        {% endfor %}
+      </details>
+      {% endif %}
+      {% if source.state != 'approved' %}
+      <details class="gr-example">
+        <summary>Replace source content</summary>
+        <p>Replacing the source resets its graph. Generate and review the new graph before approving it.</p>
+        <form class="gr-form" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="source_id" value="{{ source.id }}">
+          <input type="hidden" name="revision" value="{{ source.revision }}">
+          <label>Name <input name="name" maxlength="160" value="{{ source.name }}"></label>
+          <label>Upload replacement <input type="file" name="file" accept=".json,.csv,.txt,.md,.pdf"></label>
+          <label>Paste as
+            <select name="kind">
+              <option value="text">Document text</option><option value="json">Graph JSON</option><option value="csv">CSV relationships</option>
+            </select>
+          </label>
+          <label>Replacement content <textarea name="content" rows="5" maxlength="60000"></textarea></label>
+          <button class="btn" name="action" value="replace_source">Replace content</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if review_events %}
+      <details class="gr-example">
+        <summary>Review history</summary>
+        {% set labels = {'replace_source': 'Replaced source', 'generate': 'Generated graph', 'edit_graph': 'Corrected graph',
+                         'approve': 'Approved graph', 'reject': 'Rejected graph', 'unpublish': 'Returned to review'} %}
+        <ul>{% for event in review_events %}
+          <li>{{ labels[event.action] }} · Revision {{ event.revision }} · {{ event.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</li>
+        {% endfor %}</ul>
+      </details>
+      {% endif %}
+      <details class="gr-example"><summary>Source content</summary><pre>{{ source.content }}</pre></details>
+      {% if source.graph %}
+      {% if source.state == 'review' %}
+      <details class="gr-example" {% if graph_draft is not none %}open{% endif %}>
+        <summary>Edit entities and relationships</summary>
+        <form class="gr-form" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="source_id" value="{{ source.id }}">
+          <input type="hidden" name="revision" value="{{ source.revision }}">
+          <label>Graph JSON
+            <textarea name="graph_json" rows="14" maxlength="300000" required spellcheck="false">{{ graph_draft if graph_draft is not none else source.graph|tojson(indent=2) }}</textarea>
+          </label>
+          <button class="btn" name="action" value="edit_graph">Save corrections</button>
+        </form>
+      </details>
+      {% endif %}
+      <h4>Graph preview</h4>
+      <div class="gr-form gr-inspector" id="gr-inspector" hidden>
+        <label>Inspect entity
+          <select id="gr-entity">
+            <option value="">Show all entities</option>
+            {% for node in source.graph.nodes %}
+            <option value="{{ loop.index }}">{{ node.label }} ({{ node.type }})</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div id="gr-entity-detail" aria-live="polite" hidden>
+          <p id="gr-entity-title"></p>
+          <ul id="gr-entity-relationships"></ul>
+        </div>
+      </div>
+      <canvas id="gr-graph" width="640" height="350" aria-label="Graph preview. Use Inspect entity for keyboard access."></canvas>
+      <script type="application/json" id="gr-data">{{ source.graph|tojson }}</script>
+      <script src="{{ url_for('static', filename='js/graphrag.js') }}" defer></script>
+      <details class="gr-example" open>
+        <summary>{{ source.graph.nodes|length }} entities · {{ source.graph.edges|length }} relationships</summary>
+        <ul>{% for n in source.graph.nodes %}<li>{{ n.label }} <span>({{ n.type }})</span>{% if n.excerpt %}<blockquote>{{ n.excerpt }}</blockquote>{% endif %}</li>{% endfor %}</ul>
+        <ul>{% for e in source.graph.edges %}
+          <li>{{ (source.graph.nodes|selectattr('id','equalto',e.source)|first).label }} → {{ e.type }} → {{ (source.graph.nodes|selectattr('id','equalto',e.target)|first).label }}{% if e.excerpt %}<blockquote>{{ e.excerpt }}</blockquote>{% endif %}</li>
+        {% endfor %}</ul>
+      </details>
+      {% endif %}
+      <details class="gr-example">
+        <summary>Delete source</summary>
+        <form method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="source_id" value="{{ source.id }}">
+          <input type="hidden" name="revision" value="{{ source.revision }}">
+          <button class="btn" name="action" value="delete">Delete source and graph</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    <section class="gr-panel gr-chat" aria-labelledby="gr-chat">
+      <h3 id="gr-chat">GraphRAG Chat</h3>
+      <p>Ask a question about approved sources.</p>
+      <div class="gr-response" aria-live="polite">
+        {% for turn in history %}
+        <article class="gr-turn">
+          <h4>{{ turn.question }}</h4>
+          <p class="gr-answer">{{ turn.answer }}</p>
+          {% if turn.evidence %}<ol>{% for hit in turn.evidence %}
+          <li><a href="{{ url_for('graphrag.workspace', source=hit.source_id) }}">{{ hit.name }}</a><div>{{ hit.fact }}</div></li>
+          {% endfor %}</ol>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      <form class="gr-form" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="chat_redirect" value="1">
+        <label>Question <textarea name="question" rows="3" maxlength="1000" required>{{ question }}</textarea></label>
+        {% if history and history[-1].evidence %}
+        <label class="gr-check">
+          <input type="checkbox" name="use_previous_question" value="1">
+          Use my previous question as context
+        </label>
+        {% endif %}
+        <div class="gr-actions">
+          <button class="btn btn-primary" name="action" value="chat">Ask graph</button>
+          {% if session.get("graphrag_chat") %}<button class="btn" name="action" value="clear_chat" formnovalidate>Clear chat</button>{% endif %}
+        </div>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

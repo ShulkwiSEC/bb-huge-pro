@@ -98,6 +98,52 @@ def programs(apply):
     return {"enabled": enabled, "programs": result, "semantic": detail, "lifecycle": lifecycle, "awaiting_artifact": awaiting}
 
 
+
+def builder_retention(apply, report=None):
+    # The sync worker needs the configured database, without portal startup or migrations.
+    try:
+        from flask import Flask
+        from sqlalchemy import inspect
+        from app import db
+        from app.services import graphrag_builder as builder, graphrag_falkor
+        from config import Config
+
+        app = Flask("knowledge-sync", root_path=str(ROOT), instance_path=str(ROOT / "instance"))
+        app.config.from_object(Config)
+        db.init_app(app)
+        with app.app_context():
+            models = (
+                builder.GraphRAGSettings, builder.GraphRAGSource, builder.GraphRAGReadGrant,
+                builder.GraphRAGReviewEvent, builder.GraphRAGChatTurn, graphrag_falkor.GraphRAGProjectionCredential,
+                graphrag_falkor.GraphRAGProjectionSchedule, builder.GraphRAGSyncOutcome,
+            )
+            tables = [model.__table__ for model in models]
+            actual = inspect(db.engine).get_multi_columns(filter_names=[table.name for table in tables])
+            for table in tables:
+                columns = actual.get((table.schema, table.name), ())
+                if not set(table.columns.keys()).issubset(column["name"] for column in columns):
+                    return {"state": "awaiting-schema"}
+            retention = builder.scheduled_retention(apply)
+            if apply:
+                builder.purge_chat_history()
+                db.session.commit()
+            projection = None
+            if report is not None:
+                try:
+                    projection = graphrag_falkor.sync_projection(apply, scheduled=True)
+                except Exception as error:
+                    db.session.rollback()
+                    projection = {"state": "failed", "error": type(error).__name__}
+                report["builder_projection"] = projection
+            if apply:
+                builder.record_sync_outcome("builder_retention", retention)
+                if projection and projection["state"] != "busy":
+                    builder.record_sync_outcome("builder_projection", projection)
+                db.session.commit()
+            return retention
+    except Exception as error:
+        return {"state": "failed", "error": type(error).__name__}
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--apply", action="store_true")
@@ -110,6 +156,7 @@ def main():
             return
         report = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "discovery": discovery(options.apply),
                   "programs": programs(options.apply)}
+        report["builder_retention"] = builder_retention(options.apply, report)
         stamp = STATE / "isolation.last"
         fresh = stamp.is_file() and time.time() - stamp.stat().st_mtime < 6 * 3600 and "_newly_authorized" not in report["programs"].get("programs", {})
         if options.apply and not fresh:   # boundary probe: after any account change and at least every 6 h

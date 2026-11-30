@@ -1,0 +1,5 @@
+{% include "settings/_nav.html" %}
+<nav class="gr-nav" aria-label="Knowledge">
+  <a href="{{ url_for('graphrag.workspace') }}" {% if request.endpoint == 'graphrag.workspace' %}aria-current="page"{% endif %}>GraphRAG Builder</a>
+  <a href="{{ url_for('graphrag.configuration') }}" {% if request.endpoint == 'graphrag.configuration' %}aria-current="page"{% endif %}>GraphRAG Settings</a>
+</nav>

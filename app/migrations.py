@@ -204,6 +204,169 @@ def run_migrations():
             )
 
 
+def _migration_graphrag_scheduled_retention(conn):
+    schema = inspect(conn)
+    if schema.has_table("graph_rag_settings"):
+        columns = {column["name"] for column in schema.get_columns("graph_rag_settings")}
+        if "scheduled_purge" not in columns:
+            conn.execute(text(
+                "ALTER TABLE graph_rag_settings ADD COLUMN scheduled_purge BOOLEAN NOT NULL DEFAULT FALSE"
+            ))
+
+
+def _migration_graphrag_projection(conn):
+    schema = inspect(conn)
+    if schema.has_table("graph_rag_settings"):
+        columns = {column["name"] for column in schema.get_columns("graph_rag_settings")}
+        if "falkor_projection" not in columns:
+            conn.execute(text(
+                "ALTER TABLE graph_rag_settings ADD COLUMN falkor_projection VARCHAR(16) NOT NULL DEFAULT 'off'"
+            ))
+
+
+
+def _migration_graphrag_projection_socket(conn):
+    schema = inspect(conn)
+    table = "graph_rag_projection_credential"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "socket_path" not in columns:
+            conn.execute(text("ALTER TABLE graph_rag_projection_credential ADD COLUMN socket_path VARCHAR(512)"))
+
+
+
+def _migration_graphrag_retrieval(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "retrieval_mode" not in columns:
+            conn.execute(text(
+                "ALTER TABLE graph_rag_settings ADD COLUMN retrieval_mode VARCHAR(16) NOT NULL DEFAULT 'neighbors'"
+            ))
+        if "search_source_limit" not in columns:
+            conn.execute(text(
+                "ALTER TABLE graph_rag_settings ADD COLUMN search_source_limit INTEGER NOT NULL DEFAULT 250"
+            ))
+
+
+
+def _migration_graphrag_models(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "extraction_model" not in columns:
+            conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN extraction_model VARCHAR(160)"))
+        if "chat_model" not in columns:
+            conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN chat_model VARCHAR(160)"))
+
+
+
+def _migration_graphrag_grant_expiry(conn):
+    schema = inspect(conn)
+    table = "graph_rag_read_grant"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "expires_at" not in columns:
+            conn.execute(text("ALTER TABLE graph_rag_read_grant ADD COLUMN expires_at TIMESTAMP"))
+
+
+
+def _migration_graphrag_provider_credentials(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if not schema.has_table(table) or "credential" not in {col["name"] for col in schema.get_columns(table)}:
+        return
+    conn.execute(text("""
+        INSERT INTO graph_rag_provider_credential (provider, ciphertext)
+        SELECT s.provider, s.credential FROM graph_rag_settings s
+        WHERE s.id = 1 AND s.provider IN ('openai', 'anthropic') AND s.credential IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM graph_rag_provider_credential c WHERE c.provider = s.provider)
+    """))
+    conn.execute(text("UPDATE graph_rag_settings SET credential = NULL WHERE id = 1"))
+
+
+
+def _migration_graphrag_provider_models(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "provider_models" not in columns:
+            conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN provider_models JSON NOT NULL DEFAULT '{}'"))
+
+
+
+def _migration_graphrag_chunking_mode(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table):
+        columns = {column["name"] for column in schema.get_columns(table)}
+        if "chunking_mode" not in columns:
+            conn.execute(text(
+                "ALTER TABLE graph_rag_settings ADD COLUMN chunking_mode VARCHAR(16) NOT NULL DEFAULT 'native'"
+            ))
+
+
+
+def _migration_graphrag_projection_interval(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table) and "projection_minutes" not in {col["name"] for col in schema.get_columns(table)}:
+        conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN projection_minutes INTEGER NOT NULL DEFAULT 0"))
+
+
+
+def _migration_graphrag_mcp_policy(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table) and "mcp_read_enabled" not in {col["name"] for col in schema.get_columns(table)}:
+        conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN mcp_read_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
+
+
+
+def _migration_graphrag_provider_generation(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if schema.has_table(table) and "provider_generation_enabled" not in {
+        col["name"] for col in schema.get_columns(table)
+    }:
+        conn.execute(text(
+            "ALTER TABLE graph_rag_settings ADD COLUMN provider_generation_enabled BOOLEAN NOT NULL DEFAULT TRUE"
+        ))
+
+
+
+def _migration_graphrag_source_origin(conn):
+    schema = inspect(conn)
+    table = "graph_rag_source"
+    if not schema.has_table(table):
+        return
+    columns = {col["name"] for col in schema.get_columns(table)}
+    if "origin" not in columns:
+        conn.execute(text("ALTER TABLE graph_rag_source ADD COLUMN origin VARCHAR(32) NOT NULL DEFAULT 'portal'"))
+    if "content_sha" not in columns:
+        conn.execute(text("ALTER TABLE graph_rag_source ADD COLUMN content_sha VARCHAR(64)"))
+        conn.execute(text("CREATE INDEX IF NOT EXISTS ix_graph_rag_source_content_sha ON graph_rag_source (content_sha)"))
+        import hashlib
+        for row in conn.execute(text("SELECT id, kind, content FROM graph_rag_source")).all():
+            digest = hashlib.sha256(f"{row.kind}\0{row.content}".encode()).hexdigest()
+            conn.execute(text("UPDATE graph_rag_source SET content_sha = :d WHERE id = :i"), {"d": digest, "i": row.id})
+
+
+def _migration_graphrag_limits_and_models(conn):
+    schema = inspect(conn)
+    table = "graph_rag_settings"
+    if not schema.has_table(table):
+        return
+    columns = {col["name"] for col in schema.get_columns(table)}
+    if "projection_limit" not in columns:
+        conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN projection_limit INTEGER NOT NULL DEFAULT 100"))
+    if "discovered_models" not in columns:
+        conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN discovered_models JSON NOT NULL DEFAULT '{}'"))
+
+
 def _migrations():
     return [
         (MIGRATION_V2_FIRST_SLICE, _migration_v2_first_slice),
@@ -245,6 +408,20 @@ def _migrations():
         (MIGRATION_GRAPH_EDGE_DETAILS, _migration_graph_edge_details),
         (MIGRATION_HUNT_LEARNING_EVENTS, _migration_hunt_learning_events),
         (MIGRATION_GRAPH_KG_V5, _migration_graph_kg_v5),
+        ("20261130_graphrag_scheduled_retention", _migration_graphrag_scheduled_retention),
+        ("20261130_graphrag_source_origin", _migration_graphrag_source_origin),
+        ("20261130_graphrag_limits_and_models", _migration_graphrag_limits_and_models),
+        ("20261130_graphrag_falkor_projection", _migration_graphrag_projection),
+        ("20261130_graphrag_projection_socket", _migration_graphrag_projection_socket),
+        ("20261130_graphrag_retrieval", _migration_graphrag_retrieval),
+        ("20261130_graphrag_models", _migration_graphrag_models),
+        ("20261130_graphrag_grant_expiry", _migration_graphrag_grant_expiry),
+        ("20261130_graphrag_provider_credentials", _migration_graphrag_provider_credentials),
+        ("20261130_graphrag_provider_models", _migration_graphrag_provider_models),
+        ("20261130_graphrag_chunking_mode", _migration_graphrag_chunking_mode),
+        ("20261130_graphrag_projection_interval", _migration_graphrag_projection_interval),
+        ("20261130_graphrag_mcp_policy", _migration_graphrag_mcp_policy),
+        ("20261130_graphrag_provider_generation", _migration_graphrag_provider_generation),
     ]
 
 

@@ -1,18 +1,31 @@
 #!/usr/bin/env bash
 # Idempotent installer for the always-on knowledge stack. Safe to re-run; never overwrites existing secrets or ACLs.
-#   scripts/install-knowledge-services [--no-linger] [--no-hooks]
+#   scripts/install-knowledge-services [--no-linger] [--no-hooks] [--dependencies-only]
 # Sets up: state dir + secrets + base ACL (first run only), the Python venv, the pinned FalkorDB image, systemd user
 # services (stack at login/boot, file watcher, sync + heartbeat timer) and the git trigger hooks.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STATE=${BB_BROWSER_STATE_DIR:-$HOME/.local/share/bb-huge-knowledge-browser}
 UNITS=$HOME/.config/systemd/user
-LINGER=1; HOOKS=1
-for a in "$@"; do case "$a" in --no-linger) LINGER=0;; --no-hooks) HOOKS=0;; *) echo "unknown option $a" >&2; exit 2;; esac; done
+LINGER=1
+HOOKS=1
+DEPENDENCIES_ONLY=0
+for a in "$@"; do
+  case "$a" in
+    --no-linger) LINGER=0 ;;
+    --no-hooks) HOOKS=0 ;;
+    --dependencies-only) DEPENDENCIES_ONLY=1 ;;
+    *) echo "unknown option $a" >&2; exit 2 ;;
+  esac
+done
 step() { printf '\n== %s ==\n' "$1"; }
 
 step "prerequisites"
-for c in docker socat systemctl python3; do
+required=(python3)
+if [ "$DEPENDENCIES_ONLY" = 0 ]; then
+  required+=(docker socat systemctl)
+fi
+for c in "${required[@]}"; do
   command -v "$c" >/dev/null 2>&1 && echo "OK   $c" || { echo "MISS $c (required)"; exit 1; }
 done
 
@@ -20,10 +33,12 @@ step "python environment ($STATE/venv)"
 mkdir -p "$STATE"
 if [ ! -x "$STATE/venv/bin/python" ]; then
   python3 -m venv "$STATE/venv"
-  "$STATE/venv/bin/pip" install -q -r "$ROOT/requirements.txt" -r "$ROOT/deployments/knowledge-falkor-requirements.txt"
-  echo "created"
-else echo "present"; fi
+fi
 PY="$STATE/venv/bin/python"
+"$PY" -m pip install -q -r "$ROOT/requirements.txt" -r "$ROOT/deployments/knowledge-falkor-requirements.txt"
+if [ "$DEPENDENCIES_ONLY" = 1 ]; then
+  exit 0
+fi
 
 step "state, secrets, base ACL"
 "$PY" - "$ROOT" "$STATE" <<'PYEOF'

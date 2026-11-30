@@ -91,3 +91,6 @@ live provision → sync → verify → incremental/history → sibling isolation
 - Entities deleted from a program disappear from the graph; their history survives only as counts in the generation record.
 - `Finding` comes only from SQLite findings (no recon observation is promoted). 16 findings across 8 programs are populated; program `sca-gov-sd` has none. About 13 findings belong to programs that have no `GRAPH.graphify.json` yet, so they are in no graph until a HuntGraph rebuild produces that artifact (the standing authorization then picks the program up automatically).
 - Heuristics are labelled: parameter tags (`heuristic: true`), product-to-technology matches (`INFERRED`, `needs_review`).
+
+## GraphRAG Builder in the ecosystem
+Reviewed documents enter through one engine (`knowledge_engine.py`; see [graphrag-builder.md](graphrag-builder.md)): portal, `bb knowledge`, `bb_knowledge` (MCP) and automation share dedup, jobs, ontology and human review. Approved facts are retrieved through the same engine and linked to a program at read time (`bb knowledge context`), labelled observed / inferred / human / structural. SQLite stays authoritative; FalkorDB holds an optional projection.

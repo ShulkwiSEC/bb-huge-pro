@@ -1,0 +1,112 @@
+# GraphRAG Builder
+
+Use **Settings → Knowledge → GraphRAG Builder** to build a graph from operator-supplied sources. The builder uses the portal's authenticated operator session. Its source library is shared by authenticated operators of the same BB-HUGE installation.
+
+## Build and review a graph
+
+In **Sources**, filter by name or select **Needs review** to find pending graphs. Filters remain applied as you page through results or open a source.
+
+1. Upload a TXT, Markdown, CSV, JSON, or text-based PDF file, or paste content into **Add a source**. Text files use UTF-8 and support up to 60 KB. PDF import requires Poppler’s `pdftotext` on the server and supports files up to 900 KB, 20 pages, and 60 KB of extracted text. The builder stores the extracted text as the source.
+2. Select the source and click **Generate graph**. Structured imports accept graph JSON with `nodes` and `edges`, Graphify node-link JSON, or CSV with `source`, `source_type`, `relationship`, `target`, and `target_type` columns. Generating a graph from text requires a provider API key and a model that supports text generation. For longer sources, the builder extracts overlapping passages and combines entities with matching types and normalized names. Review the combined graph before approving it. When the model supplies excerpts, the builder shows those that match the source verbatim next to the corresponding entity or relationship. Check that the excerpt supports the fact before approval. Excerpts stay in the builder and are excluded from Graphify exports, FalkorDB projections, and client search results.
+3. Review the source, graph preview, and list of entities and relationships. Use **Edit entities and relationships** to correct the graph JSON before approval. The builder validates corrections against the current ontology. Click **Approve graph** to make it available to chat and Graphify export. Use **Return to review** to remove it from both surfaces.
+4. Ask about an entity in **GraphRAG Chat**. The response includes links to the source behind each retrieved fact.
+
+Chat shows up to 12 turns from your browser session for 24 hours. It hides answers when any cited source revision stops being available for search. Use **Clear chat** to delete the session transcript. New messages and scheduled sync remove expired turns. Select **Use my previous question as context** for a follow-up. The builder can use the previous question when the new question has no direct results. It searches the current graph and only offers this option when the previous turn still has approved evidence. Each question runs a fresh search against the number of recent approved sources set in **GraphRAG Settings**. Direct retrieval returns matched relationships and entities. Related-entity retrieval also checks adjacent relationships across sources using normalized labels and entity types. Matching labels can represent distinct entities, so check the linked sources before relying on a cross-source inference.
+
+## Configure provider and retention
+
+In **GraphRAG Settings**, choose **Local** for structured imports and evidence search. For model-assisted extraction and answers, select **OpenAI**, **Anthropic** or **Groq** (free tier, OpenAI-compatible), enter the selected provider’s key, and save. BB-HUGE stores a separate encrypted key per provider. Switching providers reuses a saved key when available. The default, extraction, and chat models are saved per provider. After changing providers, save to load its model settings, then select any new models and save again. Use **Remove saved key for the selected provider** to revoke its use in BB-HUGE. Click **Discover models**, choose a default model that supports text generation, and save again. Set separate extraction and chat models if needed. Blank overrides continue to use the default model. The selected provider receives document text during extraction and the question and selected graph facts during chat.
+
+The ontology lists allowed entity and relationship types. Empty lists allow any type. Optionally use `relationship_patterns` to map each relationship to allowed directional pairs, such as `{"WORKS_AT":[["Person","Organization"]]}`. New extraction, corrections, and approvals use the current ontology. Existing approvals stay in effect until returned to review. The evidence limit controls the number of facts returned with each answer. Retention hides expired sources from the builder, export, and chat. To delete their stored content, expand **Remove expired data** and click **Permanently delete expired sources**. To let the existing knowledge sync timer purge expired sources and their grants, enable **Permanently delete expired sources during scheduled knowledge sync**. The timer reads the current policy on each run. A report-only sync counts eligible sources without deleting them. Check the `builder_retention` field in the sync status for the outcome. Consider retention when setting the lifetime of backups and exports.
+
+## Roll out and verify
+
+Install the project's Python requirements and start the updated application. If you use the existing timer, run `scripts/install-knowledge-services --dependencies-only` to upgrade the sync worker’s Python environment without modifying its systemd units or ACLs. The app creates or migrates the builder tables during startup. The credential migration moves the previous encrypted key to the record for its saved provider without decrypting it. Provider, ontology, evidence limit, and retention changes take effect on subsequent requests.
+
+Before enabling the provider, confirm the application's existing signing key is strong and stable. BB-HUGE derives a dedicated credential encryption key from it. When rotating the signing key, re-enter the provider key in settings. Preserve the signing key separately from the database backup and restrict access to both. Documents and derived graph facts are stored in the application database.
+
+Run the focused test suite with:
+
+```sh
+.venv/bin/python -m unittest discover -s tests -p test_graphrag_builder.py -v
+```
+
+The builder uses SQLite as its document and graph store, with Graphify JSON for interchange. Existing knowledge routes, scheduled synchronization, and program graphs have their own configuration and authorization.
+
+## Share one approved source with an MCP client
+
+1. Open an approved source and expand **Read-only client access**.
+2. Enter a client name and a duration from 1 to 365 days, click **Create source grant**, and copy the displayed token. New grants default to 30 days. Existing grants issued before expiry was introduced remain valid until revoked or until the approved revision changes.
+3. Save the token in a private file with mode `0600` and start the MCP process with `--knowledge-token-file PATH --portal-url http://127.0.0.1:5500`. Use the URL of your local portal. Existing clients can continue using `BB_KNOWLEDGE_TOKEN`. Call `bb_knowledge_search` with `scope` set to `builder` and a `query`.
+
+Each token permits evidence search from one approved revision. BB-HUGE stores a hash of the token. To end access, click **Revoke access** on the source. Returning the source to review or deleting it also revokes its grants. Retention hides expired sources from client search.
+
+Under **Builder MCP read access** in GraphRAG Settings, you can suspend all Builder grants and stop issuing new ones. Revocation remains available during suspension. Re-enabling access restores grants on approved revisions whose expiry has not passed. Existing installations keep access enabled after the upgrade. Shared and program-scoped MCP searches continue to use their existing credentials and endpoints.
+
+## Project approved graphs into FalkorDB
+
+Provision a FalkorDB writer with access limited to the `bb_graphrag_builder` graph. In **GraphRAG Settings**, enter the absolute path to the Unix socket as seen by the sync worker and supply the dedicated writer credentials. Select **Publish approved graphs**. BB-HUGE stores the socket path in the database and encrypts the password. Leave the socket blank to use the installation's existing `BB_KNOWLEDGE_FALKOR_SOCKET`. Re-enter the writer password when changing the socket. If a saved writer already uses the installation socket, use **Save installation socket** to persist that same path in the database without rotating the credential.
+
+The sync worker publishes the latest 100 approved, unexpired graphs, including source names, entities, and relationships. The scheduled worker skips rebuilding when the remote generation and node and relationship totals match. A count mismatch triggers a rebuild. Manual sync can rebuild after other direct edits to FalkorDB. When content changes, it replaces the previous projection in one query. SQLite remains authoritative for access, review, and chat. Restrict independent FalkorDB readers because the projection reflects the last successful sync. Select **Clear projection** and confirm that GraphRAG Settings reports a cleared projection after the next sync before removing the writer's access.
+
+
+To verify the full worker path, install the pinned client from `deployments/knowledge-falkor-requirements.txt` and run the smoke check from the repository root on a host with Docker access:
+
+```sh
+.venv/bin/python tests/graphrag_falkor_smoke.py
+```
+
+The check starts a disposable FalkorDB with networking disabled and uses a temporary SQLite database, socket, and writer credential. It verifies that settings changes drive publish and clear through the same worker function used by scheduled sync.
+
+
+To revise a source, return it to review if approved and use **Replace source content**. Replacement keeps the source ID and retention start date, clears its previous graph, and requires fresh generation and approval. **Review history** shows the latest 20 changes and their revision numbers. The builder stores action metadata for changes made after the upgrade.
+
+
+Use **Sync FalkorDB now** to apply the saved mode without waiting for the timer or to force a rebuild of the projection. The web process needs access to the same socket and the pinned FalkorDB client for this action. Install the client in the web environment with `.venv/bin/python -m pip install -r deployments/knowledge-falkor-requirements.txt` or the equivalent command for that environment. Scheduled and on-demand writes use the same lock for a SQLite database file.
+
+
+### Use the FalkorDB GraphRAG SDK chunker
+
+The default paragraph-aware chunker is available in every installation. To use the SDK's fixed-size strategy, install the optional dependencies from `deployments/graphrag-sdk-requirements.txt` in the web application's Python environment. The SDK depends on PyTorch through its extraction dependencies. On CPU-only hosts you can install the CPU PyTorch distribution first. In **GraphRAG Settings**, select **FalkorDB GraphRAG SDK fixed-size chunks** and save. The SDK prepares text passages for extraction. The builder still validates, merges, and queues the resulting graph for review.
+
+Run the focused builder test suite in that environment to exercise the SDK option with a mocked model provider.
+
+
+Use **Export approved graphs** to download a Graphify bundle of the latest 100 approved, unexpired sources. The bundle keeps node IDs distinct across sources and records the source and revision for each fact. Its `truncated` field indicates when additional sources were available. Use **Import a GraphRAG workspace export** to load a bundle up to 24 MB. The Builder validates it against the current ontology and imports its documents as new sources awaiting review. Approval, raw documents, and client grants are outside the bundle. Use the per-source export for a single-source round trip.
+
+
+Set **FalkorDB verification interval** to limit remote checks while the approved graph is unchanged. The default of 0 checks on every worker run. Changes to the approved source set or the configured destination bypass the interval, as do Clear mode and manual sync.
+
+
+GraphRAG Settings reads the latest applied retention and projection outcomes from the database. The settings page can still display the legacy sync report when the database has no outcome for that operation. Report-only runs leave the stored operational status unchanged.
+
+
+Use **Provider data sharing** to pause external extraction and chat generation for the workspace. Chat falls back to local evidence search. If the selected provider cannot generate an answer, chat displays the retrieved approved evidence and a provider error. Structured imports and model discovery remain available. Existing installations keep generation enabled after migration.
+
+
+### Use a local Ollama model
+
+Run Ollama at `127.0.0.1:11434` in the same network namespace as the web app. Select **Ollama**, save, and use **Discover models** to list the models installed on that server. Choose a model and save again. The Builder sends no API key to Ollama. Extraction requests include a JSON schema with the allowed entity and relationship types. The Builder validates the result against the ontology before review. Use an installed local model with Ollama's cloud features disabled if the source must stay on the host. Provider data sharing must be enabled for generation requests to the Ollama process.
+
+
+## One engine for the portal, CLI, MCP and automation
+
+`app/services/knowledge_engine.py` is the single path for adding sources, queueing extraction, reading jobs and searching approved knowledge. The portal, `bb knowledge`, the `bb_knowledge` MCP tool and automation all call it, so validation, the 60 KB limit, ontology, review and retention are the same everywhere.
+
+- **Dedup:** a source is identified by `sha256(kind + content)`. Submitting the same content again returns the existing source (`created: false`).
+- **Jobs:** extraction runs as a persistent job (`queued → running → done | failed`, with chunk progress). Jobs survive restarts: running jobs are re-queued when the app starts. The portal shows live progress in the *Add a source* panel and polls only while a job is active. The in-process worker runs one job at a time.
+- **Bulk ingestion:** *Bulk upload* takes up to 25 files and can queue extraction for all of them. `bb knowledge submit FILE...` does the same from the CLI.
+- **Agent memory:** `bb knowledge remember TITLE --fact 'subject|RELATIONSHIP|object'` (or `bb_knowledge action=remember`) stores explicit facts with no model. They land in **Needs review** and become retrievable only after a human approves them.
+- **Approval is human:** nothing submitted by an agent is searchable until approved in the portal.
+- **External inference:** text submitted by the CLI, MCP or an agent is never sent to OpenAI, Anthropic or Groq automatically. Those jobs fail with *Awaiting operator*; open the source in the portal, check the text, and click **Generate graph**. Local and Ollama providers run automatically.
+- **Providers:** Local, OpenAI, Anthropic, Groq (free tier, OpenAI-compatible) and Ollama. Keys are encrypted per provider in the database and models are discovered from the provider.
+
+| Surface | Command |
+|---|---|
+| CLI | `bb knowledge search "query"`, `submit FILE...`, `remember`, `job [ID]`, `context PROGRAM_ID` |
+| MCP | `bb_knowledge` with `action` = `search`, `submit`, `remember`, `job`, `context` |
+| HTTP (`X-Dev-Key`) | `POST /api/v1/knowledge/builder/{sources,memory,search}`, `GET .../jobs[/ID]`, `GET .../context/PROGRAM_ID` |
+
+### Program context
+
+`bb knowledge context PROGRAM_ID` links a program's technologies (from asset probes) and findings (CWE and title) to approved builder entities whose normalized name matches. It is computed at read time from SQLite, so shared text is stored once and never copied into program graphs. Each link states its provenance: the program entity is `observed`; the name match is `inferred` (confidence 0.5, or 0.7 for an exact name); the related facts come from a source a human approved (`human`); `navigate` opens the source. Programs stay isolated because the view reads only that program's own assets and findings.

@@ -6,6 +6,7 @@ The authoritative excerpt and approval checks remain in knowledge.py.
 import json
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 GRAPH = "bb_approved_shared"
 
@@ -14,7 +15,7 @@ GRAPH = "bb_approved_shared"
 def _client(socket, username, password, version, timeout=2):
     from falkordb import FalkorDB
 
-    return FalkorDB.from_url(f"unix://{socket}", username=username, password=password,
+    return FalkorDB.from_url(f"unix://{quote(socket)}", username=username, password=password,
                              socket_timeout=timeout, socket_connect_timeout=2, max_connections=4)
 
 

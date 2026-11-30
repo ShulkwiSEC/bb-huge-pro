@@ -12,7 +12,9 @@ Configure in your agent:
     opencode:  add to opencode_desktop_config.json -> mcpServers
 """
 
+import argparse
 import json
+import stat
 import sys
 import os
 import urllib.parse
@@ -127,7 +129,7 @@ TOOLS = [
     },
     {
         "name": "bb_knowledge_search",
-        "description": "Search approved shared and authorized program evidence using a scoped credential.",
+        "description": "Search approved knowledge using a scoped credential. Use scope=builder for a GraphRAG Builder source grant.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -137,6 +139,20 @@ TOOLS = [
                 "as_of": {"type": "string"},
             },
             "required": ["query"],
+        },
+    },
+    {
+        "name": "bb_knowledge",
+        "description": "Shared reviewed knowledge: search approved facts, submit a source (queues extraction), remember facts, read a job.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["search", "submit", "remember", "job", "context"]},
+                "query": {"type": "string"}, "limit": {"type": "integer"},
+                "name": {"type": "string"}, "content": {"type": "string"}, "kind": {"type": "string"},
+                "facts": {"type": "array", "items": {"type": "object"}}, "job_id": {"type": "integer"}, "program_id": {"type": "integer"},
+            },
+            "required": ["action"],
         },
     },
     {
@@ -2342,6 +2358,20 @@ def handle_tool_call(msg_id, params):
 def dispatch(name: str, args: dict) -> Any:
     if KNOWLEDGE_TOKEN is not None and name != "bb_knowledge_search":
         return {"error": "Tool unavailable to scoped clients"}
+    if name == "bb_knowledge":
+        action, base = args.get("action"), "/knowledge/builder"
+        if action == "search":
+            return _req("POST", base + "/search", {k: args[k] for k in ("query", "limit") if k in args})
+        if action == "submit":
+            return _req("POST", base + "/sources", {"name": args.get("name"), "kind": args.get("kind", "text"),
+                                                    "content": args.get("content"), "origin": "mcp", "generate": True})
+        if action == "remember":
+            return _req("POST", base + "/memory", {"title": args.get("name") or "agent memory", "facts": args.get("facts"), "origin": "mcp"})
+        if action == "job":
+            return _req("GET", f"{base}/jobs/{int(args.get('job_id', 0))}") if args.get("job_id") else _req("GET", base + "/jobs")
+        if action == "context":
+            return _req("GET", f"{base}/context/{int(args.get('program_id', 0))}")
+        return {"error": "Unknown action"}
     if name == "bb_knowledge_status":
         path = os.environ.get("BB_KNOWLEDGE_SYNC_STATUS") or os.path.expanduser(
             "~/.local/share/bb-huge-knowledge-browser/sync-status.json")
@@ -2358,7 +2388,8 @@ def dispatch(name: str, args: dict) -> Any:
         if (origin.scheme not in ("http", "https") or origin.hostname not in ("127.0.0.1", "::1", "localhost")
                 or origin.username or origin.password or origin.query or origin.fragment):
             return {"error": "Scoped knowledge requires a local portal origin"}
-        return _req("POST", "/knowledge/search", args, headers={
+        path = "/knowledge/builder-search" if args.get("scope") == "builder" else "/knowledge/search"
+        return _req("POST", path, args, headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {KNOWLEDGE_TOKEN}",
         })
@@ -2952,7 +2983,35 @@ def _send(obj: dict) -> None:
         sys.stdout.flush()
 
 
+
+def configure_knowledge_client():
+    global KNOWLEDGE_TOKEN, BASE_URL
+    parser = argparse.ArgumentParser(description="BB-HUGE MCP server")
+    parser.add_argument("--knowledge-token-file", help="Read a scoped token from a private file")
+    parser.add_argument("--portal-url", help="Local portal origin for a scoped client")
+    args = parser.parse_args()
+    if args.knowledge_token_file:
+        try:
+            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            with os.fdopen(os.open(args.knowledge_token_file, flags), "rb") as handle:
+                metadata = os.fstat(handle.fileno())
+                if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o077:
+                    raise ValueError
+                raw = handle.read(258)
+            token = raw.decode("ascii").strip()
+            if len(raw) > 257 or not 1 <= len(token) <= 256 or any(not 33 <= ord(char) <= 126 for char in token):
+                raise ValueError
+            KNOWLEDGE_TOKEN = token
+        except (OSError, ValueError):
+            parser.error("provide a readable private file containing one scoped knowledge token")
+    if args.portal_url:
+        if not KNOWLEDGE_TOKEN:
+            parser.error("--portal-url requires a scoped knowledge credential")
+        BASE_URL = args.portal_url.rstrip("/")
+
+
 def main():
+    configure_knowledge_client()
     # Route stderr to the log file so Flask/urllib noise never hits the JSON-RPC pipe.
     sys.stderr = open(_LOG_FILE, "a", buffering=1)
     # Use binary stdin so we never hit codec/buffering issues on Windows either

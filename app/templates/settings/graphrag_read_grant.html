@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}GraphRAG source grant · Settings{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/graphrag.css') }}">{% endblock %}
+{% block content %}
+<div class="container gr-container">
+  {% include "settings/_graphrag_nav.html" %}
+  <section class="gr-panel gr-settings">
+    <h2>Read-only source grant</h2>
+    <p>Copy this token now. BB-HUGE displays it only at creation. It permits retrieval from the approved revision of {{ source.name }}.</p>
+    <label class="gr-form">Token <input readonly value="{{ token }}" spellcheck="false"></label>
+    <p><a href="{{ url_for('graphrag.workspace', source=source.id) }}">Return to source</a></p>
+  </section>
+</div>
+{% endblock %}

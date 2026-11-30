@@ -558,6 +558,35 @@ def cmd_graph(args):
     emit(data, args, data["result"], ["Open the cited source files; graph results are retrieval leads, not execution approval."])
 
 
+def cmd_knowledge(args):
+    """`bb knowledge search|submit|remember|job`: the shared GraphRAG engine (same path as the portal and MCP).
+
+    submit FILE... queues extraction per file (identical content is stored once); results wait for human review.
+    """
+    base = "/knowledge/builder"
+    if args.action == "search":
+        data = req("POST", base + "/search", {"query": args.query, "limit": args.limit})
+        emit(data, args, "\n".join(f"[{f['source_id']}] {f['fact']}" for f in data["evidence"]) or "No approved evidence.")
+    elif args.action == "submit":
+        out = []
+        for path in args.files:
+            name = path.replace("\\", "/").rsplit("/", 1)[-1]
+            ext = name.rpartition(".")[2].lower()
+            if ext == "pdf":
+                raise ValueError("Upload PDFs through the portal.")
+            with open(path, encoding="utf-8-sig") as handle:
+                out.append(req("POST", base + "/sources", {"name": name, "kind": ext if ext in ("json", "csv") else "text",
+                                                           "content": handle.read(), "origin": "cli", "generate": not args.no_generate}))
+        emit(out, args)
+    elif args.action == "remember":
+        facts = [dict(zip(("subject", "relationship", "object"), f.split("|", 2))) for f in args.fact]
+        emit(req("POST", base + "/memory", {"title": args.title, "facts": facts, "origin": "cli"}), args)
+    elif args.action == "context":
+        emit(req("GET", f"{base}/context/{args.program_id}"), args)
+    else:
+        emit(req("GET", f"{base}/jobs/{args.job_id}" if args.job_id else base + "/jobs"), args)
+
+
 def cmd_hunt_graph(args):
     """`bb hunt-graph chains|query|ontology`: read-only views of the program's typed hunt graph.
 
@@ -772,6 +801,15 @@ def build_parser():
     retrieve.add_argument("question", help="method, target, or attack-path description")
     retrieve.add_argument("--budget", type=int, default=2000, help="maximum Graphify answer tokens")
     output_flags(retrieve)
+    knowledge = sub.add_parser("knowledge", help="shared GraphRAG knowledge: search, submit, remember, job")
+    knowledge_actions = knowledge.add_subparsers(dest="action", required=True)
+    k_search = knowledge_actions.add_parser("search", help="search approved knowledge"); k_search.add_argument("query"); k_search.add_argument("--limit", type=int, default=5)
+    k_submit = knowledge_actions.add_parser("submit", help="submit files and queue extraction"); k_submit.add_argument("files", nargs="+"); k_submit.add_argument("--no-generate", action="store_true")
+    k_remember = knowledge_actions.add_parser("remember", help="contribute facts for review"); k_remember.add_argument("title"); k_remember.add_argument("--fact", action="append", required=True, help="'subject|RELATIONSHIP|object'")
+    k_job = knowledge_actions.add_parser("job", help="show one job or the latest jobs"); k_job.add_argument("job_id", nargs="?", type=int)
+    k_context = knowledge_actions.add_parser("context", help="approved knowledge linked to a program's technologies and findings"); k_context.add_argument("program_id", type=int)
+    for k_cmd in (k_search, k_submit, k_remember, k_job, k_context):
+        output_flags(k_cmd)
     hunt = sub.add_parser("hunt-graph", help="query the program's typed hunt graph (chains, neighbours, ontology)")
     hunt_actions = hunt.add_subparsers(dest="action", required=True)
     hunt_chains = hunt_actions.add_parser("chains", help="attack chains: leaked identifiers feeding the next endpoint's required params")
@@ -845,7 +883,7 @@ def main():
                 "programs": cmd_programs, "init": cmd_init, "doctor": cmd_doctor, "work": cmd_work, "inbox": cmd_inbox,
                 "observation": cmd_resource, "hypothesis": cmd_resource, "workspace": cmd_workspace,
                 "recon": cmd_pipeline, "pipeline": cmd_pipeline,
-                "script": cmd_script, "graph": cmd_graph, "hunt-graph": cmd_hunt_graph,
+                "script": cmd_script, "graph": cmd_graph, "knowledge": cmd_knowledge, "hunt-graph": cmd_hunt_graph,
                 "evaluation": cmd_evaluation, "submission": cmd_submission}
     if args.cmd in RESOURCE_FIELDS:
         args.resource = args.cmd
