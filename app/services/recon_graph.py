@@ -2223,7 +2223,7 @@ def _csv(value) -> list[str]:
 def query_graph(program_id: int, ref: str | None = None, depth: int = 1, direction: str = "out",
                 relation: str | None = None, kind: str | None = None, limit: int = 200,
                 as_of=None, include_invalid: bool = False, predicate: str | None = None,
-                derivation=None, min_confidence=None, typed_only: bool = False) -> dict:
+                derivation=None, min_confidence=None, typed_only: bool = False, knowledge: bool = True) -> dict:
     """Traverse around `ref` (default: the root). direction: out | in | both | lineage.
     `lineage` returns the shortest path(s) back to the program root, walking only predicates marked
     `lineage` in the registry (chain/topology facts such as ENABLES or SATISFIES are not "parents").
@@ -2273,6 +2273,8 @@ def query_graph(program_id: int, ref: str | None = None, depth: int = 1, directi
         return True
 
     nodes, rels = _load(program_id)
+    if ref and ref.startswith("concept:"):
+        return _concept_view(program_id, nodes, ref, limit)
     if not ref:
         found = sorted((graph_entity_dict(n) for n in nodes.values() if not kind or n.kind == kind),
                        key=lambda d: -(d["metadata"].get("tier_score") or 0))[:limit]  # most promising first
@@ -2321,8 +2323,41 @@ def query_graph(program_id: int, ref: str | None = None, depth: int = 1, directi
         keep = set(seen)
         chosen = {r.id: r for n in seen for _x, r in steps.get(direction, steps["out"])(n) if r.source_ref in keep and r.target_ref in keep}
     edges = list(chosen.values()) if direction == "lineage" else sorted(chosen.values(), key=lambda r: (r.source_ref, r.relation, r.target_ref))
-    return {"start": start, "nodes": [graph_entity_dict(nodes[r]) for r in keep if r in nodes], "edges": [r.to_dict() for r in edges],
-            "text": "\n".join(_edge_line(r) for r in edges)}
+    result = {"start": start, "nodes": [graph_entity_dict(nodes[r]) for r in keep if r in nodes], "edges": [r.to_dict() for r in edges],
+              "text": "\n".join(_edge_line(r) for r in edges)}
+    if knowledge and direction != "lineage":
+        _with_knowledge(result)
+    return result
+
+
+def _with_knowledge(result: dict) -> None:
+    """Append the approved-knowledge neighbourhood of the returned nodes (virtual, bounded, read-time; SQLite is untouched)."""
+    from . import knowledge_overlay
+    nodes, edges = knowledge_overlay.expand(result["nodes"])
+    if edges:
+        result["nodes"] += nodes
+        result["edges"] += edges
+        result["text"] = "\n".join(filter(None, [result["text"], *(f"{e['source_ref']} -[{e['predicate']} {e['derivation']}/{e['review_status']}]-> {e['target_ref']}" for e in edges)]))
+        result["knowledge"] = {"virtual_nodes": len(nodes), "virtual_edges": len(edges), "source": "bb_approved_shared"}
+
+
+def _concept_view(program_id: int, nodes: dict, ref: str, limit: int) -> dict:
+    """Start from a shared concept: its neighbourhood plus the program entities that reference it."""
+    from . import knowledge_overlay
+    concept = ref.partition(":")[2]
+    index = knowledge_overlay.neighbourhoods()
+    if concept not in index:
+        return {"error": f"no approved shared concept {concept!r}", "nodes": [], "edges": []}
+    entities = [graph_entity_dict(n) for n in nodes.values() if n.kind in {"tech", "finding", "cve", "vuln"}]
+    entities += [graph_entity_dict(n) for n in list(n for n in nodes.values() if n.kind == "endpoint")[:knowledge_overlay.SCAN_ENDPOINTS]]
+    mine = knowledge_overlay.program_entities_for(concept, entities)[:limit]
+    anchors = [(e["ref"], *ref) for e in mine for ref in knowledge_overlay.concept_refs(e) if ref[0] == concept]
+    # no entity of this program references it: still show the concept's own neighbourhood
+    virtual_nodes, virtual_edges = knowledge_overlay.expand_anchors(anchors or [(None, concept, None, None, None, None)], index)
+    result = {"start": ref, "nodes": mine + virtual_nodes, "edges": virtual_edges,
+              "knowledge": {"virtual_nodes": len(virtual_nodes), "virtual_edges": len(virtual_edges), "source": "bb_approved_shared"}}
+    result["text"] = "\n".join(f"{e['source_ref']} -[{e['predicate']} {e['derivation']}/{e['review_status']}]-> {e['target_ref']}" for e in virtual_edges)
+    return result
 
 
 def query_chains(program_id: int, from_ref: str | None = None, outcome: str | None = None, host: str | None = None,
@@ -2397,7 +2432,8 @@ def neighbor_filters(args) -> dict:
     """
     return {"predicate": args.get("predicate") or None, "derivation": args.get("derivation") or None,
             "min_confidence": args.get("min_confidence") or None, "as_of": args.get("as_of") or None,
-            "include_invalid": _flag(args.get("include_invalid")), "typed_only": _flag(args.get("typed_only"))}
+            "include_invalid": _flag(args.get("include_invalid")), "typed_only": _flag(args.get("typed_only")),
+            "knowledge": str(args.get("knowledge", "1")).lower() not in {"0", "false", "no", "off"}}
 
 
 def chains_from_args(program_id: int, args) -> dict:

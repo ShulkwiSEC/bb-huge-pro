@@ -16,7 +16,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from app.services import knowledge_falkor, reference_discovery as rd
+from app.services import knowledge_falkor, knowledge_neighborhood, reference_discovery as rd
 
 STATE = Path(os.environ.get("BB_BROWSER_STATE_DIR", str(Path.home() / ".local/share/bb-huge-knowledge-browser")))
 PY = os.environ.get("BB_PY", sys.executable)
@@ -58,7 +58,7 @@ def programs(apply):
     if enabled:
         reader = {"KNOWLEDGE_FALKOR_SOCKET": STATE / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
                   "KNOWLEDGE_FALKOR_READER_SECRET": STATE / "operator.secret"}
-        concepts = knowledge_falkor.shared_concept_index(reader)
+        concepts = knowledge_neighborhood.load(STATE / "approved-manifest.json")
         added = lc.auto_authorize(ROOT) if apply else []
         if added:
             result["_newly_authorized"] = added

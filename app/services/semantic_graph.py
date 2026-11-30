@@ -22,9 +22,10 @@ from app.services import knowledge_falkor
 from app.services import reference_discovery as rd
 
 CLASSES = ("Program", "Domain", "Subdomain", "IP", "Service", "Technology", "Endpoint", "Parameter",
-           "Vulnerability", "Observation", "Finding", "EvidenceSource", "ExperienceRef")
+           "Vulnerability", "Observation", "Finding", "EvidenceSource", "ExperienceRef", "SharedConceptReference", "SharedDocumentReference")
+MATERIALISED = 300   # most knowledge nodes a program layer may carry; the shared graph keeps the rest
 ASSET = ("Domain", "Subdomain", "IP")           # supertype Asset = property asset:true (no shared label, so Browser colors differ per class)
-VERSION = 6                                     # bump when derivation changes: sync republishes layers automatically (6: evidence-backed links, strict parameter confirmation)
+VERSION = 7                                     # bump when derivation changes: sync republishes layers automatically (7: bounded materialised knowledge neighbourhoods)
 REL = re.compile(r"[A-Z][A-Z_]{1,40}\Z")
 SEVERITY = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
 CVSS = re.compile(r"CVSS ([\d.]+) \((CRITICAL|HIGH|MEDIUM|LOW)\)")
@@ -353,6 +354,46 @@ def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root
             if concept and known(concept):   # the CWE is data on the record (recon match or human-entered), so this link is not a guess
                 ctx.update(score=None, assertion="human" if labels == ["Finding"] else "observed", review="supported")
                 link(sid, "REFERENCES_SHARED", shared_stub(concept), "cwe-identity", "EXTRACTED", basis="cwe")
+    # contextual materialisation: the bounded neighbourhood of every concept this program references (its documents, the typed
+    # relations to standards or classes, and those concepts' documents), so exploration continues past the stub. Reference nodes
+    # mirror bb_approved_shared; the source stays there, and the budget keeps big programs small.
+    def materialise():
+        budget = MATERIALISED
+        stubs = sorted((k for k in nodes if k.startswith("shared:")), key=lambda k: -((shared_concepts.get(k[7:]) or {}).get("documents") or 0))
+
+        def doc_nodes(stub, docs):
+            nonlocal budget
+            for doc in docs:
+                did = "shareddoc:" + doc["id"]
+                if did not in nodes:
+                    if budget <= 0:
+                        return
+                    budget -= 1
+                    nodes[did] = {"labels": ["SharedDocumentReference"], "props": {
+                        "name": doc["path"].rsplit("/", 1)[-1], "id": doc["id"], "path": doc["path"], "attribution": doc["attribution"][:240],
+                        "shared_graph": "bb_approved_shared", "materialized": True}}
+                ctx.update(score=None, assertion="structural", review="supported")
+                link(did, "ABOUT", stub, "shared-membership", "EXTRACTED")
+
+        for stub in stubs:
+            info = shared_concepts.get(stub[7:]) or {}
+            nodes[stub]["props"]["materialized"] = True
+            doc_nodes(stub, info.get("docs", []))
+            for rel in info.get("related", []):
+                other = "shared:" + rel["id"]
+                if other not in nodes:
+                    if budget <= 0:
+                        continue
+                    budget -= 1
+                    shared_stub(rel["id"])
+                    nodes[other]["props"]["materialized"] = True
+                a, b = (stub, other) if rel["direction"] == "out" else (other, stub)
+                ctx.update(score=None, assertion="human", review="supported")   # typed relations come from the reviewed taxonomy
+                link(a, "RELATES", b, "shared-relation", "EXTRACTED", kind=rel["relation"])
+                doc_nodes(other, rel.get("docs", []))
+
+    if isinstance(shared_concepts, dict):
+        materialise()
     # experience / memory pointers (names and paths only, never content)
     ctx.update(score=None, assertion="inferred", review="needs_review")
     mem = Path(memory_root) if memory_root else None
@@ -416,9 +457,9 @@ def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root
 HUBS = (("Subdomain", "SUBDOMAINS"), ("Technology", "TECH STACK"), ("Parameter", "PARAMETERS"),
         ("Endpoint", "ENDPOINTS"), ("Service", "SERVICES"), ("IP", "IPS"), ("EvidenceSource", "EVIDENCE SOURCES"),
         ("Observation", "OBSERVATIONS"), ("Finding", "FINDINGS"), ("Vulnerability", "CVE MATCHES"),
-        ("ExperienceRef", "EXPERIENCE"))
+        ("ExperienceRef", "EXPERIENCE"), ("SharedConceptReference", "KNOWLEDGE"), ("SharedDocumentReference", "REFERENCES"))
 TOP = {"Subdomain": 30, "Technology": 20, "Parameter": 25, "Service": 15, "IP": 10, "EvidenceSource": 15,
-       "Observation": 10, "Finding": 20, "Vulnerability": 20, "ExperienceRef": 15}
+       "Observation": 10, "Finding": 20, "Vulnerability": 20, "ExperienceRef": 15, "SharedConceptReference": 20, "SharedDocumentReference": 20}
 
 
 def _insight(sem):
@@ -473,7 +514,8 @@ def _insight(sem):
     # concrete cross-links between kept members
     for (a, r, b), e in edges.items():
         if a in out_n and b in out_n and r in ("RUNS", "EXPOSES", "AFFECTED_BY", "HAS_SUBDOMAIN", "MATCHED_PRODUCT",
-                                              "RESOLVES_TO", "CNAME_TO", "EVIDENCED_BY", "AFFECTS", "HAS_EXPERIENCE", "HAS_MEMORY"):
+                                              "RESOLVES_TO", "CNAME_TO", "EVIDENCED_BY", "AFFECTS", "HAS_EXPERIENCE", "HAS_MEMORY",
+                                              "REFERENCES_SHARED", "SUGGESTS_TESTING", "RELATES", "ABOUT"):
             out_e[(a, r, b)] = {"evidence_count": e["evidence_count"]}
     # endpoint path groups: first path segment per host class, aggregated
     groups = collections.Counter()

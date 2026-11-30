@@ -582,6 +582,10 @@ The table below is generated; do not edit it by hand. Regenerate with
 | `cites` | provenance | learning_event -> * | - | - | observed |
 | `recalled` | provenance | learning_event -> knowledge_source | - | - | observed |
 | `reviews` | provenance | learning_event -> relationship | - | - | observed |
+| `REFERENCES_CONCEPT` | knowledge | cve,finding,tech,vuln -> knowledge_concept | - | basis | inferred |
+| `SUGGESTS_TESTING` | knowledge | data_field,endpoint -> knowledge_concept | - | basis, param | inferred |
+| `CLASSIFIED_AS` | knowledge | knowledge_concept -> knowledge_concept | - | kind | human |
+| `DOCUMENTED_BY` | knowledge | knowledge_concept -> knowledge_document | - | - | structural |
 | `resolves_to` | fact | host -> ip | - | - | observed |
 | `cname_to` | fact | host -> host | - | - | observed |
 | `runs` | fact | asset,host -> tech | - | - | observed |

@@ -41,7 +41,7 @@
     "prototype-pollution": {"label": "Prototype pollution", "aliases": ["prototype-pollution"], "cwe": ["CWE-1321"], "owasp": ["A08:2021"]},
     "clickjacking": {"label": "Clickjacking", "aliases": ["clickjacking", "ui-redressing", "tabnabbing"], "cwe": ["CWE-1021"], "owasp": ["A05:2021"]},
     "denial-of-service": {"label": "Denial of service", "aliases": ["denial-of-service", "dos", "redos"], "cwe": ["CWE-400"], "owasp": ["A05:2021"]},
-    "graphql-security": {"label": "GraphQL security", "aliases": ["graphql", "graphql-injection", "graphql-introspection"], "cwe": ["CWE-200"], "owasp": ["A05:2021"]},
+    "graphql-security": {"label": "GraphQL security", "aliases": ["graphql", "graphql-injection", "graphql-introspection"], "cwe": [], "owasp": ["A05:2021"]},
     "dependency-confusion": {"label": "Dependency confusion", "aliases": ["dependency-confusion", "supply-chain"], "cwe": ["CWE-427"], "owasp": ["A06:2021"]},
     "csv-injection": {"label": "CSV and formula injection", "aliases": ["csv-injection", "csv-formula-injection", "formula-injection"], "cwe": ["CWE-1236"], "owasp": ["A03:2021"]},
     "ldap-injection": {"label": "LDAP injection", "aliases": ["ldap-injection"], "cwe": ["CWE-90"], "owasp": ["A03:2021"]}

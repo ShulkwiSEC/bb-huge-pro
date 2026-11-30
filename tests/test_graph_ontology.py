@@ -27,7 +27,8 @@ class RegistryLintTests(unittest.TestCase):
                   "affected_by", "suggests", "targeted_by", "confirmed_by", "supported_by", "has_session",
                   "uses_webhook", "received"}
         self.assertTrue(legacy <= set(ont.PREDICATES), legacy - set(ont.PREDICATES))
-        self.assertEqual(set(ont.PREDICATES), NEW_TYPED | legacy)
+        knowledge = {"REFERENCES_CONCEPT", "SUGGESTS_TESTING", "CLASSIFIED_AS", "DOCUMENTED_BY"}   # virtual links to approved shared knowledge
+        self.assertEqual(set(ont.PREDICATES), NEW_TYPED | legacy | knowledge)
 
     def test_every_entry_is_well_formed(self):
         known = set(ont.KIND_CLASS) | set(ont.KIND_CLASS.values()) | {"*"}

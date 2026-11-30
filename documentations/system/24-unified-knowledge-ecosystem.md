@@ -114,3 +114,18 @@ Browser walk-through (FalkorDB Browser, graph `bb_approved_shared`):
     MATCH (v:KnowledgeConcept {id:'vulnerability:server-side-request-forgery'})-[r:RELATES]->(s) RETURN v,r,s
     MATCH (v:KnowledgeConcept {id:'vulnerability:server-side-request-forgery'})<-[:ABOUT]-(d:KnowledgeDocument) RETURN v,d
 and in a program's semantic graph: `MATCH (p)-[r:SUGGESTS_TESTING|REFERENCES_SHARED]->(c:SharedConceptReference) RETURN p,r,c LIMIT 50`, then run the stub's `browse` string in `bb_approved_shared`.
+
+## Traversable context (FalkorDB Browser and HuntGraph)
+A stub alone is a dead end, so each program layer materialises the **bounded neighbourhood of the concepts that program actually references**, built once from the published manifest (`app/services/knowledge_neighborhood.py`):
+
+| Node / edge in `bb_semantic_<slug>` | Meaning | Provenance |
+|---|---|---|
+| `SharedConceptReference` | canonical concept (id, label, kind, document count) | pointer |
+| `SharedDocumentReference` -`ABOUT`-> concept | up to 4 approved documents per concept (path, attribution, `shared_graph`) | structural |
+| concept -`RELATES {kind:CLASSIFIED_AS}`-> concept | standards and classes, up to 6 per concept, plus 2 documents of each | human (reviewed taxonomy) |
+
+Everything carries `materialized: true`; no document text is copied; at most 300 knowledge nodes per program (`MATERIALISED`); the insight layer gets `KNOWLEDGE` and `REFERENCES` hubs. Programs re-derive once whenever the approved concept set changes. A path therefore continues in one graph: `Finding -> cwe:cwe-79 <- class vulnerability:xss <- documents`, with the original attribution on the last node.
+
+**HuntGraph** (`query_graph`, `bb hunt-graph query`, `bb_graph_query`, `GET /programs/N/graph`) shows the same neighbourhood as a read-time overlay, never stored in SQLite: `REFERENCES_CONCEPT` (tech name inferred; CWE on a finding human, on a CVE observed), `SUGGESTS_TESTING` (endpoint parameter name, inferred), `CLASSIFIED_AS` and `DOCUMENTED_BY`. Virtual nodes have `metadata.virtual: true` and kinds `knowledge_concept` / `knowledge_document`; the result carries a `knowledge` summary and at most 90 virtual nodes. `knowledge=0` turns it off. Start from a concept with `ref=concept:technology:wordpress` to walk back to the program entities that reference it. Inferred edges are `needs_review` and never create or confirm a finding.
+
+Cypher (FalkorDB Browser, program graph): `MATCH p=(f:Finding)-[:REFERENCES_SHARED]->(:SharedConceptReference)<-[:RELATES]-(:SharedConceptReference)<-[:ABOUT]-(d:SharedDocumentReference) RETURN p LIMIT 25`

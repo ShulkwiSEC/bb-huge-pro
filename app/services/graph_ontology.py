@@ -43,6 +43,7 @@ KIND_CLASS: dict[str, str] = {
     "recon_record": "provenance", "source_artifact": "provenance", "collection": "provenance",
     "recon_entry": "provenance", "pipeline_job": "provenance", "pipeline_artifact": "provenance",
     "program": "meta", "learning_event": "meta", "actor": "meta", "knowledge_source": "meta",
+    "knowledge_concept": "meta", "knowledge_document": "provenance",
     "relationship": "meta",
 }
 
@@ -98,6 +99,14 @@ PREDICATES: dict[str, dict] = {
     "cites": _p("provenance", ("learning_event",), _ANY),
     "recalled": _p("provenance", ("learning_event",), ("knowledge_source",)),
     "reviews": _p("provenance", ("learning_event",), ("relationship",)),
+    # ── approved shared knowledge (virtual: resolved at read time from the published corpus, never stored) ──
+    "REFERENCES_CONCEPT": _p("knowledge", ("tech", "finding", "cve", "vuln"), ("knowledge_concept",), derivation="inferred", lineage=False,
+                             props={"basis": "technology-name | cwe"}),
+    "SUGGESTS_TESTING": _p("knowledge", ("endpoint", "data_field"), ("knowledge_concept",), derivation="inferred", lineage=False,
+                           props={"basis": "parameter-name:<tag>", "param": "parameter name"}),
+    "CLASSIFIED_AS": _p("knowledge", ("knowledge_concept",), ("knowledge_concept",), derivation="human", lineage=False,
+                        props={"kind": "relation kind from the reviewed taxonomy"}),
+    "DOCUMENTED_BY": _p("knowledge", ("knowledge_concept",), ("knowledge_document",), derivation="structural", lineage=False),
     # ── legacy facts (semantic) ──────────────────────────────────────────────
     "resolves_to": _p("fact", ("host",), ("ip",)),
     "cname_to": _p("fact", ("host",), ("host",)),
