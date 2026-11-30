@@ -367,6 +367,13 @@ def _migration_graphrag_limits_and_models(conn):
         conn.execute(text("ALTER TABLE graph_rag_settings ADD COLUMN discovered_models JSON NOT NULL DEFAULT '{}'"))
 
 
+def _migration_graphrag_retire_generic_projection(conn):
+    """Approved Builder knowledge now publishes into bb_approved_shared. The generic staging graph is derived data, so
+    installs that still publish to it switch to Clear, and the next sync empties it (nothing canonical is touched)."""
+    if inspect(conn).has_table("graph_rag_settings"):
+        conn.execute(text("UPDATE graph_rag_settings SET falkor_projection = 'clear' WHERE falkor_projection = 'publish'"))
+
+
 def _migrations():
     return [
         (MIGRATION_V2_FIRST_SLICE, _migration_v2_first_slice),
@@ -422,6 +429,7 @@ def _migrations():
         ("20261130_graphrag_projection_interval", _migration_graphrag_projection_interval),
         ("20261130_graphrag_mcp_policy", _migration_graphrag_mcp_policy),
         ("20261130_graphrag_provider_generation", _migration_graphrag_provider_generation),
+        ("20261130_graphrag_retire_generic_projection", _migration_graphrag_retire_generic_projection),
     ]
 
 

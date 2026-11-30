@@ -169,6 +169,7 @@
     if (params.get('source_search')) query.set('search', params.get('source_search'));
     if (params.get('source_status')) query.set('status', params.get('source_status'));
     if (params.get('before')) query.set('before', params.get('before'));
+    if (params.get('collection')) query.set('collection', params.get('collection'));
     let data;
     try { data = await api(`${U.sources}?${query}`); } catch (error) { return; }
     const body = $('tbody', table);
@@ -252,7 +253,8 @@
     const ids = scope === 'selected' ? picks() : scope === 'source' ? [Number(app.dataset.selected)] : [];
     if (scope === 'selected' && !ids.length) { setGraph({ nodes: [], edges: [] }); return empty('Check one or more sources to explore them.'); }
     let data;
-    try { data = await api(`${U.graph}${ids.length ? `?ids=${ids.join(',')}` : ''}`); }
+    const q = ids.length ? `?ids=${ids.join(',')}` : scope === 'skills' ? '?collection=skills' : '';
+    try { data = await api(`${U.graph}${q}`); }
     catch (error) { setGraph({ nodes: [], edges: [] }); return empty(error.message); }
     setGraph(data);
     $('#gr-graph-count').textContent = `${data.nodes.length} entities · ${data.edges.length} relationships${data.truncated ? ' (truncated)' : ''}`;

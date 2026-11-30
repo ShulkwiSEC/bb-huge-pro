@@ -6,6 +6,7 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import secrets
 import subprocess
@@ -635,18 +636,27 @@ def extract(config, source, progress=None):
     return merge_chunk_graphs(graphs, config.ontology, raw)
 
 
+STOPWORDS = frozenset("a an the is are was be to of in on for and or with what who how why when which that this it as by at from "
+                      "do does can i my me we you your".split())
+
+
 def retrieve(question, documents, limit, mode="neighbors"):
-    terms = set(re.findall(r"\w+", question.casefold())) - {"a", "an", "the", "is", "what", "of", "to"}
+    """Fact retrieval. Sources are ranked first by IDF-weighted overlap with the question, then facts within them."""
+    terms = set(re.findall(r"\w+", question.casefold())) - STOPWORDS
+
+    def words(node):
+        return set(re.findall(r"\w+", (node["label"] + " " + node["type"]).casefold()))
+
     def identity(node):
         return node["type"].casefold(), " ".join(node["label"].casefold().split())
 
-    indexed = []
-    expanded = set()
+    indexed, expanded, document_terms = [], set(), []
     for source in documents:
         graph = source.graph
         nodes = {node["id"]: node for node in graph["nodes"]}
-        matches = {key for key, node in nodes.items()
-                   if terms & set(re.findall(r"\w+", (node["label"] + " " + node["type"]).casefold()))}
+        node_words = {key: words(node) for key, node in nodes.items()}
+        matches = {key for key, found in node_words.items() if terms & found}
+        document_terms.append(terms & set().union(*node_words.values()))
         indexed.append((source, nodes, matches))
         if mode == "neighbors":
             for edge in graph["edges"]:
@@ -654,23 +664,27 @@ def retrieve(question, documents, limit, mode="neighbors"):
                     expanded.add(identity(nodes[edge["target"]]))
                 if edge["target"] in matches:
                     expanded.add(identity(nodes[edge["source"]]))
+    frequency = {term: sum(term in found for found in document_terms) for term in terms}
+    total = max(len(documents), 1)
+    weight = {term: math.log(1 + total / count) for term, count in frequency.items() if count}
 
     hits = []
-    for source, nodes, matches in indexed:
+    for (source, nodes, matches), found in zip(indexed, document_terms):
         graph = source.graph
+        rank = sum(weight[term] for term in found)
         neighbors = {key for key, node in nodes.items() if identity(node) in expanded}
         for edge in graph["edges"]:
             endpoints = (edge["source"], edge["target"])
             score = 3 if matches.intersection(endpoints) else 1 if neighbors.intersection(endpoints) else 0
             if score:
                 left, right = (nodes[key]["label"] for key in endpoints)
-                hits.append((score, source, f"{left} — {edge['type']} → {right}"))
+                hits.append((rank, score, source, f"{left} — {edge['type']} → {right}"))
         for key in sorted(matches):
             node = nodes[key]
-            hits.append((2, source, f"{node['label']} ({node['type']})"))
-    hits.sort(key=lambda hit: (-hit[0], hit[1].id, hit[2]))
+            hits.append((rank, 2, source, f"{node['label']} ({node['type']})"))
+    hits.sort(key=lambda hit: (-round(hit[0], 6), -hit[1], hit[2].id, hit[3]))
     return [{"source_id": source.id, "revision": source.revision, "name": source.name, "fact": fact}
-            for _, source, fact in hits[:limit]]
+            for _, _, source, fact in hits[:limit]]
 
 
 def visible_sources(config):

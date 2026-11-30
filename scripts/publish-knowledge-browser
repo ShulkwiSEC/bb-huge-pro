@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from flask import Flask
 
-from app.services import knowledge, knowledge_falkor
+from app.services import graphrag_canonical, knowledge, knowledge_falkor
 
 
 def read_manifest():
@@ -51,10 +51,15 @@ def atomic_write(path, data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="Verify the active projection without publishing")
+    ap.add_argument("--no-builder", action="store_true", help="Publish only the pinned Git corpus (ignore approved GraphRAG Builder sources)")
     options = ap.parse_args()
     state = Path(os.environ.get("BB_BROWSER_STATE_DIR",
                     str(Path.home() / ".local/share/bb-huge-knowledge-browser"))).resolve()
     commit, documents = read_manifest()
+    built = [] if options.no_builder else graphrag_canonical.approved_documents(ROOT / "instance/bb_huge.db", ROOT)
+    built_full = [dict(d) for d in built]
+    builder_text = {d["id"]: d.pop("text").encode() for d in built}
+    documents = documents + built
     root = state / "reviewed-sources" / commit
     manifest = state / "approved-manifest.json"
     app = Flask(__name__)
@@ -70,7 +75,10 @@ def main():
     with app.app_context():
         expected_manifest = json.dumps(documents, indent=2).encode()
         for row in documents:
-            blob = subprocess.check_output(["git", "show", f"{commit}:{row['path']}"], cwd=ROOT)
+            if row["id"] in builder_text:   # approved Builder sources are materialised from SQLite, not Git
+                blob = builder_text[row["id"]]
+            else:
+                blob = subprocess.check_output(["git", "show", f"{commit}:{row['path']}"], cwd=ROOT)
             target = root / row["path"]
             if options.check:
                 if knowledge._approved_file(root, row["path"]) != blob:
@@ -78,6 +86,11 @@ def main():
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 atomic_write(target, blob)
+        if not options.check:   # files of sources that are no longer approved are not part of the corpus
+            keep = {root / row["path"] for row in documents}
+            for stale in (root / "builder").glob("gr-*.md") if (root / "builder").is_dir() else ():
+                if stale not in keep:
+                    stale.unlink()
         projection_time = None
         if options.check:
             if manifest.read_bytes() != expected_manifest:
@@ -99,7 +112,9 @@ def main():
                     or doc["path"] != expected[doc_id]["path"]
                     or doc["attribution"] != expected[doc_id]["attribution"]
                     or doc["concepts"] != sorted(expected[doc_id]["concepts"])
-                    or doc["references"] != sorted(expected[doc_id].get("references", []))):
+                    or doc["references"] != sorted(expected[doc_id].get("references", []))
+                    or doc.get("relations", []) != expected[doc_id].get("relations", [])
+                    or doc.get("entities", {}) != expected[doc_id].get("entities", {})):
                 raise ValueError("Snapshot contains unapproved source properties")
         graph = knowledge_falkor._graph(app.config)
         knowledge_falkor.verified_order(app.config, snapshot)
@@ -122,16 +137,18 @@ def main():
             raise ValueError("Graph links differ from the reviewed allowlist")
         expected_nodes = {"KnowledgeGeneration": 1, "KnowledgeDocument": len(expected),
                           "KnowledgeConcept": len({concept for _, concept in concepts})}
-        if nodes != expected_nodes or relationships != {
-            "CONTAINS": len(expected), "ABOUT": len(concepts), "REFERENCES_DOCUMENT": len(references),
-        }:
+        related = sum(len(row.get("relations", [])) for row in expected.values())
+        expected_relationships = {"CONTAINS": len(expected), "ABOUT": len(concepts), "REFERENCES_DOCUMENT": len(references),
+                                  "RELATES": related}
+        if nodes != expected_nodes or relationships != {k: v for k, v in expected_relationships.items() if v}:
             raise ValueError("Graph contains unexpected nodes or relationships")
         result = knowledge.search("shared", "storage:sqlite")
         if "deployment" not in {row["id"] for row in result["shared"]} or result["shared_freshness"].get("projection") != "current":
             raise ValueError("Application shared retrieval did not use the verified projection")
         print(json.dumps({
             "generation": snapshot["generation"], "publication_ms": indexing_time, "projection_ms": projection_time,
-            "nodes": nodes, "relationships": relationships, "retrieval": "verified",
+            "nodes": nodes, "relationships": relationships, "builder_documents": len(built),
+            "builder_fingerprint": graphrag_canonical.fingerprint(built_full), "retrieval": "verified",
         }, indent=2))
 
 

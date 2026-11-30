@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import subprocess
 import time
 from datetime import datetime, timezone
 import re
@@ -157,19 +158,12 @@ def configuration():
         try:
             if request.form.get("action") == "sync_projection":
                 return sync_builder_now()
-            if request.form.get("action") == "connect_installation":
-                from ..services import program_lifecycle
-                state = program_lifecycle.state_dir()
-                secret, socket = state / "builder.secret", state / "socket/graph.sock"
-                if not secret.is_file() or not socket.is_socket():
-                    raise ValueError("The installation's FalkorDB is not running or has no Builder account. "
-                                     "Run scripts/knowledge-program accounts, then try again.")
-                db.session.merge(writer_model(id=1, username="builder", ciphertext=builder.seal(secret.read_text().strip()),
-                                              socket_path=str(socket)))
-                config.falkor_projection = "publish"
-                db.session.merge(config)
-                db.session.commit()
-                flash("Connected to the installation's FalkorDB and enabled publishing.", "success")
+            if request.form.get("action") == "publish_now":
+                trigger = Path(current_app.root_path).parent / "scripts/knowledge-trigger"
+                if not trigger.is_file():
+                    raise ValueError("The knowledge sync trigger is not installed.")
+                subprocess.Popen([str(trigger)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                flash("Publication requested. Approved sources reach shared knowledge when the sync finishes.", "success")
                 return back("storage")
             if request.form.get("action") == "adopt_socket":
                 if not installation_socket:
@@ -343,9 +337,7 @@ def configuration():
         extra["active_grants"] = db.session.scalar(db.select(db.func.count()).select_from(grants).where(
             db.or_(grants.expires_at.is_(None), grants.expires_at > now)))
     if section == "storage":
-        from ..services import program_lifecycle
-        state = program_lifecycle.state_dir()
-        extra["installation_ready"] = (state / "builder.secret").is_file() and (state / "socket/graph.sock").is_socket()
+        extra["publication"] = publication_status()
     if section == "ingestion":
         from importlib.util import find_spec
         extra["sdk_installed"] = find_spec("graphrag_sdk") is not None
@@ -387,6 +379,22 @@ def chat_answer(config, question, ids, previous_question=None):
     if not citations or any(not 1 <= int(number) <= len(evidence) for number in citations):
         return "The model did not provide valid citations. Review the matching facts below.", evidence
     return answer, evidence
+
+
+def publication_status():
+    """Approved Builder sources vs what the sync worker last published into the shared approved corpus."""
+    from ..services import graphrag_canonical, program_lifecycle
+    database = db.engine.url.database
+    if not database or database == ":memory:":
+        return None
+    docs = graphrag_canonical.approved_documents(database, Path(current_app.root_path).parent)
+    try:
+        last = json.loads((program_lifecycle.state_dir() / "builder-published.json").read_text())
+    except (OSError, ValueError):
+        last = {}
+    return {"approved": len(docs), "published": last.get("documents"), "at": last.get("at"),
+            "current": last.get("fingerprint") == graphrag_canonical.fingerprint(docs),
+            "concepts": len({c for d in docs for c in d["concepts"]}), "relations": sum(len(d["relations"]) for d in docs)}
 
 
 def settings_form_defaults(config, writer):
@@ -600,7 +608,8 @@ def workspace():
                     graph_draft = submitted
             flash(str(error) if isinstance(error, ValueError) else "This source changed. Reload the page and try again.", "error")
     before = request.args.get("before", type=int)
-    page = engine.listing(config, source_search, source_status, before, 50)
+    collection = "skills" if request.args.get("collection") == "skills" else ""
+    page = engine.listing(config, source_search, source_status, before, 50, collection)
     rows, older = page["sources"], page["next"]
     source = db.session.scalar(visible.where(sources.id == selected)) if selected else None
     read_grants = []
@@ -614,7 +623,7 @@ def workspace():
         event = builder.GraphRAGReviewEvent
         review_events = db.session.scalars(db.select(event).where(event.source_id == source.id)
                                            .order_by(event.id.desc()).limit(20)).all()
-    return render_template("settings/graphrag_builder.html", review_events=review_events, read_grants=read_grants, config=config, rows=rows,
+    return render_template("settings/graphrag_builder.html", collection=collection, review_events=review_events, read_grants=read_grants, config=config, rows=rows,
                            stats=engine.stats(config), source=source, older=older, before=before,
                            question=question, graph_draft=graph_draft, states=states,
                            source_search=source_search, source_status=source_status, history=builder.chat_history(thread, config) if thread else [], csrf=csrf_token())
@@ -628,14 +637,15 @@ def sources_json():
     status = request.args.get("status", "")
     return jsonify(engine.listing(builder.settings(), request.args.get("search", "").strip()[:160],
                                   status if status in {"new", "review", "approved", "rejected"} else "",
-                                  request.args.get("before", type=int), min(request.args.get("limit", 50, type=int), 200)))
+                                  request.args.get("before", type=int), min(request.args.get("limit", 50, type=int), 200),
+                                  "skills" if request.args.get("collection") == "skills" else ""))
 
 
 @bp.get("/graphrag-graph.json")
 @login_required
 def graph_json():
     ids = [int(i) for i in request.args.get("ids", "").split(",") if i.isdigit()][:500]
-    return jsonify(engine.graph_view(builder.settings(), ids or None))
+    return jsonify(engine.graph_view(builder.settings(), ids or None, collection="skills" if request.args.get("collection") == "skills" else ""))
 
 
 @bp.post("/graphrag-sources/bulk")
@@ -832,6 +842,16 @@ def api_search():
             or not 1 <= len(question.strip()) <= 1000 or limit is not None and (type(limit) is not int or not 1 <= limit <= 25):
         return jsonify(error="Invalid search parameters"), 400
     return jsonify(scope="approved", evidence=engine.search(question, limit))
+
+
+@api_bp.get("/skills/<name>")
+@api_key_required
+def api_skill_section(name):
+    try:
+        return jsonify(engine.skill_section(Path(current_app.root_path).parent, name,
+                                            request.args.get("line", 1, type=int), request.args.get("chars", 3000, type=int)))
+    except ValueError as error:
+        return jsonify(error=str(error)), 404
 
 
 @api_bp.get("/context/<int:program_id>")

@@ -9,13 +9,13 @@
 - **GraphRAG Chat:** answers cite their sources; choose all approved sources or the checked ones.
 - **Import / export** (advanced) is separate from ingestion.
 
-GraphRAG Settings categories: *Providers & Models* (saved connections, switch with one click, **Test connection**, searchable model lists), *Ingestion & Extraction*, *Ontology* (visual editor), *Graph Enrichment* (cross-source entities, program context preview), *Retrieval & Chat*, *Storage & Sync* (FalkorDB projection, retention), *Agent & MCP Access*, and *Usage & Limits*. Each section saves only its own fields.
+GraphRAG Settings categories: *Providers & Models* (saved connections, switch with one click, **Test connection**, searchable model lists), *Ingestion & Extraction*, *Ontology* (visual editor), *Graph Enrichment* (cross-source entities, program context preview), *Retrieval & Chat*, *Storage & Sync* (shared knowledge publication, retention), *Agent & MCP Access*, and *Usage & Limits*. Each section saves only its own fields.
 
-**Limits you can change:** approved sources searched per question (1–2,000, default 250 on existing installs), graphs published to FalkorDB and exported (1–1,000, default 100). Fixed: 60 KB of text per source, 25 files per upload, 400 entities in the explorer.
+**Limits you can change:** approved sources searched per question (1–2,000, default 250 on existing installs), approved sources published to shared knowledge and exported (1–980, default 100). Fixed: 60 KB of text per source, 25 files per upload, 400 entities in the explorer.
 
 **Extraction reliability:** each passage gets up to 3 attempts; a failed validation is sent back to the model with its reason, so repeated "valid graph JSON" failures usually resolve themselves and otherwise report the exact cause. OpenAI-compatible providers (OpenAI, Groq) use JSON mode when the model supports it. A provider 429 is retried after its Retry-After delay (up to 20 s) before the job fails with a Retry button.
 
-**FalkorDB projection:** *Storage & Sync* shows whether the Builder is connected. The knowledge stack provisions a dedicated `builder` account limited to the `bb_graphrag_builder` graph (`scripts/knowledge-program accounts`); **Connect to this installation's FalkorDB** stores that credential encrypted in the database and turns publishing on. The web environment needs the pinned client from `deployments/knowledge-falkor-requirements.txt`.
+**Shared knowledge publication:** *Storage & Sync* shows how many approved sources are in shared knowledge and whether publication is pending. See *Approved knowledge becomes shared knowledge* below.
 
 Use **Settings → Knowledge → GraphRAG Builder** to build a graph from operator-supplied sources. The builder uses the portal's authenticated operator session. Its source library is shared by authenticated operators of the same BB-HUGE installation.
 
@@ -24,7 +24,7 @@ Use **Settings → Knowledge → GraphRAG Builder** to build a graph from operat
 In **Sources**, filter by name or select **Needs review** to find pending graphs. Filters remain applied as you page through results or open a source.
 
 1. Upload a TXT, Markdown, CSV, JSON, or text-based PDF file, or paste content into **Add a source**. Text files use UTF-8 and support up to 60 KB. PDF import requires Poppler’s `pdftotext` on the server and supports files up to 900 KB, 20 pages, and 60 KB of extracted text. The builder stores the extracted text as the source.
-2. Select the source and click **Generate graph**. Structured imports accept graph JSON with `nodes` and `edges`, Graphify node-link JSON, or CSV with `source`, `source_type`, `relationship`, `target`, and `target_type` columns. Generating a graph from text requires a provider API key and a model that supports text generation. For longer sources, the builder extracts overlapping passages and combines entities with matching types and normalized names. Review the combined graph before approving it. When the model supplies excerpts, the builder shows those that match the source verbatim next to the corresponding entity or relationship. Check that the excerpt supports the fact before approval. Excerpts stay in the builder and are excluded from Graphify exports, FalkorDB projections, and client search results.
+2. Select the source and click **Generate graph**. Structured imports accept graph JSON with `nodes` and `edges`, Graphify node-link JSON, or CSV with `source`, `source_type`, `relationship`, `target`, and `target_type` columns. Generating a graph from text requires a provider API key and a model that supports text generation. For longer sources, the builder extracts overlapping passages and combines entities with matching types and normalized names. Review the combined graph before approving it. When the model supplies excerpts, the builder shows those that match the source verbatim next to the corresponding entity or relationship. Check that the excerpt supports the fact before approval. Excerpts stay in the builder and are excluded from Graphify exports and builder grants' client search results. Shared knowledge publishes the approved source text and reviewed facts.
 3. Review the source, graph preview, and list of entities and relationships. Use **Edit entities and relationships** to correct the graph JSON before approval. The builder validates corrections against the current ontology. Click **Approve graph** to make it available to chat and Graphify export. Use **Return to review** to remove it from both surfaces.
 4. Ask about an entity in **GraphRAG Chat**. The response includes links to the source behind each retrieved fact.
 
@@ -60,26 +60,22 @@ Each token permits evidence search from one approved revision. BB-HUGE stores a 
 
 Under **Builder MCP read access** in GraphRAG Settings, you can suspend all Builder grants and stop issuing new ones. Revocation remains available during suspension. Re-enabling access restores grants on approved revisions whose expiry has not passed. Existing installations keep access enabled after the upgrade. Shared and program-scoped MCP searches continue to use their existing credentials and endpoints.
 
-## Project approved graphs into FalkorDB
+## Approved knowledge becomes shared knowledge
 
-Provision a FalkorDB writer with access limited to the `bb_graphrag_builder` graph. In **GraphRAG Settings**, enter the absolute path to the Unix socket as seen by the sync worker and supply the dedicated writer credentials. Select **Publish approved graphs**. BB-HUGE stores the socket path in the database and encrypts the password. Leave the socket blank to use the installation's existing `BB_KNOWLEDGE_FALKOR_SOCKET`. Re-enter the writer password when changing the socket. If a saved writer already uses the installation socket, use **Save installation socket** to persist that same path in the database without rotating the credential.
+GraphRAG Builder is the acquisition, extraction and review engine for BB-HUGE's one knowledge ecosystem, not a separate store. SQLite stays authoritative for sources and review. Approved, unexpired sources are published by the sync worker into the same pipeline as every other shared document: reviewed document → manifest → snapshot → `bb_approved_shared`.
 
-The sync worker publishes the latest 100 approved, unexpired graphs, including source names, entities, and relationships. The scheduled worker skips rebuilding when the remote generation and node and relationship totals match. A count mismatch triggers a rebuild. Manual sync can rebuild after other direct edits to FalkorDB. When content changes, it replaces the previous projection in one query. SQLite remains authoritative for access, review, and chat. Restrict independent FalkorDB readers because the projection reflects the last successful sync. Select **Clear projection** and confirm that GraphRAG Settings reports a cleared projection after the next sync before removing the writer's access.
+- **Canonical identity.** Entities become shared concepts named `namespace:slug` (`technology:okta`, `cwe:cwe-79`) through one function, `app/services/knowledge_identity.py`, which program linking also uses. The same thing is one node everywhere, however many sources mention it.
+- **Typed relations.** Reviewed relationships become `RELATES` edges between concepts (`kind`, `via` the document, `assertion: human`, `review: approved`). The document's text carries the facts and excerpts, and its attribution names the source and revision.
+- **Program context.** A program's semantic layer references a shared concept when a Technology (or a Finding's CWE) has the same canonical identity: `REFERENCES_SHARED`, marked `inferred` and `needs_review`, pointing at a stub resolved against shared knowledge. No text is copied and programs stay isolated: a program account reads only its own layers and shared knowledge. Publishing new approved knowledge re-derives programs once.
+- **Lifecycle.** `scripts/knowledge-sync` runs retention, then publication, then program linking. Replacing, returning to review, rejecting or deleting a source removes it from shared knowledge on the next run. **Storage & Sync → Publish now** triggers the same sync.
+- **Retrieval.** `bb_knowledge_search` (shared scope) and the `bb_knowledge` tool both return only reviewed knowledge; the FalkorDB MCP can query concepts and relations directly.
 
-
-To verify the full worker path, install the pinned client from `deployments/knowledge-falkor-requirements.txt` and run the smoke check from the repository root on a host with Docker access:
-
-```sh
-.venv/bin/python tests/graphrag_falkor_smoke.py
-```
-
-The check starts a disposable FalkorDB with networking disabled and uses a temporary SQLite database, socket, and writer credential. It verifies that settings changes drive publish and clear through the same worker function used by scheduled sync.
-
+The earlier generic `bb_graphrag_builder` projection is retired. Installs that published to it were switched to *Clear*; the next sync emptied the graph (derived data only, nothing canonical was removed). The Legacy block in Storage & Sync remains for clearing and for installs that still have a writer configured.
 
 To revise a source, return it to review if approved and use **Replace source content**. Replacement keeps the source ID and retention start date, clears its previous graph, and requires fresh generation and approval. **Review history** shows the latest 20 changes and their revision numbers. The builder stores action metadata for changes made after the upgrade.
 
 
-Use **Sync FalkorDB now** to apply the saved mode without waiting for the timer or to force a rebuild of the projection. The web process needs access to the same socket and the pinned FalkorDB client for this action. Install the client in the web environment with `.venv/bin/python -m pip install -r deployments/knowledge-falkor-requirements.txt` or the equivalent command for that environment. Scheduled and on-demand writes use the same lock for a SQLite database file.
+For the legacy staging projection only, use **Sync FalkorDB now** to apply the saved mode without waiting for the timer or to force a rebuild of the projection. The web process needs access to the same socket and the pinned FalkorDB client for this action. Install the client in the web environment with `.venv/bin/python -m pip install -r deployments/knowledge-falkor-requirements.txt` or the equivalent command for that environment. Scheduled and on-demand writes use the same lock for a SQLite database file.
 
 
 ### Use the FalkorDB GraphRAG SDK chunker
@@ -92,7 +88,7 @@ Run the focused builder test suite in that environment to exercise the SDK optio
 Use **Export approved graphs** to download a Graphify bundle of the latest 100 approved, unexpired sources. The bundle keeps node IDs distinct across sources and records the source and revision for each fact. Its `truncated` field indicates when additional sources were available. Use **Import a GraphRAG workspace export** to load a bundle up to 24 MB. The Builder validates it against the current ontology and imports its documents as new sources awaiting review. Approval, raw documents, and client grants are outside the bundle. Use the per-source export for a single-source round trip.
 
 
-Set **FalkorDB verification interval** to limit remote checks while the approved graph is unchanged. The default of 0 checks on every worker run. Changes to the approved source set or the configured destination bypass the interval, as do Clear mode and manual sync.
+For the legacy staging projection, **FalkorDB verification interval** limits remote checks while the approved graph is unchanged. The default of 0 checks on every worker run. Changes to the approved source set or the configured destination bypass the interval, as do Clear mode and manual sync.
 
 
 GraphRAG Settings reads the latest applied retention and projection outcomes from the database. The settings page can still display the legacy sync report when the database has no outcome for that operation. Report-only runs leave the stored operational status unchanged.

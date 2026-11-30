@@ -192,6 +192,17 @@ class AlignmentIdentityTests(unittest.TestCase):
         self.assertEqual(report["classes"]["ExperienceRef"], 2)
         self.assertNotEqual(sg.memory_digest(mem, "demo"), sg.memory_digest(None, "demo"))
 
+    def test_technologies_reference_approved_shared_concepts_by_canonical_identity(self):
+        sem, _, _ = self.run_derive(fixture(), scope="demo", shared_concepts={"technology:apache", "topic:apache", "technology:nginx"})
+        links = {(a, r, b) for a, r, b in sem["edges"] if r == "REFERENCES_SHARED"}
+        self.assertIn(("tech:apache", "REFERENCES_SHARED", "shared:technology:apache"), links)
+        self.assertIn(("tech:apache", "REFERENCES_SHARED", "shared:topic:apache"), links)
+        self.assertNotIn("shared:technology:nginx", sem["nodes"])  # no program entity is called nginx
+        edge = sem["edges"][("tech:apache", "REFERENCES_SHARED", "shared:technology:apache")]
+        self.assertEqual((edge["assertion"], edge["review_status"]), ("inferred", "needs_review"))  # a name match is reviewable
+        quiet, _, _ = self.run_derive(fixture(), scope="demo", shared_concepts=set())
+        self.assertFalse([e for e in quiet["edges"] if e[1] == "REFERENCES_SHARED"])
+
     def test_content_hash_sees_property_only_changes(self):
         sem, _, _ = self.run_derive(fixture())
         first = sg._content_hash(sem["nodes"], sem["edges"])

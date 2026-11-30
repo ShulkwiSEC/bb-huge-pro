@@ -1075,6 +1075,21 @@ class GraphRAGBuilderTests(unittest.TestCase):
         self.assertEqual(failed["state"], "failed")
         self.assertIn("Awaiting operator", failed["message"])
 
+    def test_search_is_bounded_and_skill_reader_cannot_leave_the_skills_folder(self):
+        from app.services import knowledge_engine as engine
+        evidence = [{"source_id": 1, "revision": 1, "name": "n", "fact": "x" * 5000} for _ in range(50)]
+        capped = engine.bounded(evidence)
+        self.assertTrue(all(len(item["fact"]) <= 240 for item in capped))
+        self.assertLessEqual(sum(len(item["fact"]) for item in capped), 3000)
+        root = Path(self.app.root_path).parent
+        key = {"X-Dev-Key": "isolated"}
+        for bad in ("..", "../../etc/passwd", "bb-huge/../../AGENTS", "UPPER", "a" * 200):
+            self.assertRaises(ValueError, engine.skill_section, root, bad)
+        self.assertEqual(self.client.get("/api/v1/knowledge/builder/skills/%2e%2e%2f%2e%2e", headers=key).status_code, 404)
+        part = engine.skill_section(root, "bb-huge", 1, 400)
+        self.assertLessEqual(len(part["text"]), 700)
+        self.assertEqual(part["from_line"], 1)
+
     def test_program_context_links_only_approved_knowledge_to_program_entities(self):
         from app.models import Asset, Program
         key = {"X-Dev-Key": "isolated"}
@@ -1177,6 +1192,90 @@ class GraphRAGBuilderTests(unittest.TestCase):
             tested = self.post_json("/settings/knowledge/graphrag-provider/test", token, {"provider": "openai"}).json
         self.assertTrue(tested["ok"])
         self.assertEqual(self.client.get("/settings/knowledge/graphrag-models.json?provider=openai").json["models"], ["gpt-x"])
+
+    def approve_memory(self, token, title, facts):
+        memory = self.client.post("/api/v1/knowledge/builder/memory", headers={"X-Dev-Key": "isolated"},
+                                  json={"title": title, "facts": facts}).json
+        with self.app.app_context():
+            revision = db.session.get(builder.GraphRAGSource, memory["source_id"]).revision
+        self.client.post(self.url, data={"csrf": token, "action": "approve", "source_id": memory["source_id"], "revision": revision})
+        return memory["source_id"]
+
+    def test_canonical_identity_and_documents_for_approved_knowledge(self):
+        from app.services import graphrag_canonical, knowledge_identity as identity
+        self.assertEqual(identity.concept_id("Technology", "Okta SSO"), "technology:okta-sso")
+        self.assertEqual(identity.concept_id("CWE", "CWE-79"), "cwe:cwe-79")
+        self.assertIsNone(identity.concept_id("Person", "???"))
+        self.assertIsNone(identity.concept_id("1bad", "x"))
+        self.assertEqual(identity.relation_kind("is used by"), "IS_USED_BY")
+        token = self.sign_in()
+        facts = [{"subject": "Okta", "subject_type": "Technology", "relationship": "supports", "object": "SAML", "object_type": "Protocol"}]
+        source_id = self.approve_memory(token, "sso", facts)
+        pending = self.client.post("/api/v1/knowledge/builder/memory", headers={"X-Dev-Key": "isolated"}, json={
+            "title": "unreviewed", "facts": [{"subject": "Secret", "relationship": "IS", "object": "Thing"}]}).json
+        root = Path(self.app.root_path).parent
+        database = Path(self.app.config["SQLALCHEMY_DATABASE_URI"].removeprefix("sqlite:///"))
+        docs = graphrag_canonical.approved_documents(database, root)
+        self.assertEqual([d["id"] for d in docs], [f"gr-{source_id}"])  # unreviewed knowledge is never published
+        doc = docs[0]
+        self.assertEqual(doc["concepts"], ["protocol:saml", "technology:okta"])
+        self.assertEqual(doc["relations"], [["technology:okta", "SUPPORTS", "protocol:saml"]])
+        self.assertEqual(doc["entities"]["technology:okta"], {"label": "Okta", "type": "Technology"})
+        self.assertIn("Okta — supports → SAML", doc["text"])
+        before = graphrag_canonical.fingerprint(docs)
+        self.assertEqual(before, graphrag_canonical.fingerprint(graphrag_canonical.approved_documents(database, root)))
+        with self.app.app_context():
+            source = db.session.get(builder.GraphRAGSource, pending["source_id"])
+            source.state = "approved"
+            db.session.commit()
+        self.assertNotEqual(before, graphrag_canonical.fingerprint(graphrag_canonical.approved_documents(database, root)))
+
+    def test_skill_sources_publish_the_original_skill_text_with_skill_concepts(self):
+        from app.services import graphrag_canonical
+        root = Path(self.app.root_path).parent
+        graph = {"nodes": [{"id": "skill", "type": "Skill", "label": "bb-huge"}, {"id": "c1", "type": "Concept", "label": "workspace"},
+                           {"id": "c2", "type": "Concept", "label": "server"}],
+                 "edges": [{"source": "skill", "target": "c1", "type": "COVERS"}, {"source": "skill", "target": "c2", "type": "COVERS"}]}
+        with self.app.app_context():
+            db.session.add(builder.GraphRAGSource(name="skill:bb-huge", kind="json", content=json.dumps(graph), state="approved", graph=graph))
+            db.session.add(builder.GraphRAGSource(name="skill:../../etc/passwd", kind="json", content=json.dumps(graph), state="approved", graph=graph))
+            db.session.commit()
+        database = Path(self.app.config["SQLALCHEMY_DATABASE_URI"].removeprefix("sqlite:///"))
+        docs = graphrag_canonical.approved_documents(database, root)
+        self.assertEqual(len(docs), 1)  # a name that is not a real skill file is never published
+        self.assertIn("skill:bb-huge", docs[0]["concepts"])
+        self.assertIn("topic:workspace", docs[0]["concepts"])
+        self.assertNotIn("topic:server", docs[0]["concepts"])  # generic words do not become shared concepts
+        self.assertIn((root / ".opencode/skills/bb-huge/SKILL.md").read_text()[:200], docs[0]["text"])
+
+    def test_shared_snapshot_carries_validated_relations_and_entities(self):
+        from app.services import knowledge
+        base = Path(self.app.config["UPLOAD_FOLDER"])
+        root, programs = base / "approved", base / "programs-x"
+        (root / "builder").mkdir(parents=True)
+        programs.mkdir()
+        (root / "builder/gr-1.md").write_text("# Okta\nOkta supports SAML\n")
+        entry = {"id": "gr-1", "path": "builder/gr-1.md", "concepts": ["protocol:saml", "technology:okta"], "attribution": "x",
+                 "relations": [["technology:okta", "SUPPORTS", "protocol:saml"]],
+                 "entities": {"technology:okta": {"label": "Okta", "type": "Technology"}}}
+        manifest = base / "manifest.json"
+        self.app.config.update(KNOWLEDGE_SHARED_ROOT=str(root), KNOWLEDGE_SHARED_MANIFEST=str(manifest),
+                               KNOWLEDGE_SHARED_SNAPSHOT=str(base / "snapshot.json"), PROGRAMS_ROOT=str(programs))
+        with self.app.app_context():
+            manifest.write_text(json.dumps([entry]))
+            knowledge.publish_shared()
+            document = json.loads((base / "snapshot.json").read_text())["documents"]["gr-1"]
+            self.assertEqual(document["relations"], [["technology:okta", "SUPPORTS", "protocol:saml"]])
+            self.assertEqual(document["entities"]["technology:okta"]["label"], "Okta")
+            for bad in ({"relations": [["technology:okta", "supports", "protocol:saml"]]},
+                        {"relations": [["technology:okta", "SUPPORTS", "x:outside"]]},
+                        {"entities": {"x:outside": {"label": "a", "type": "b"}}}):
+                manifest.write_text(json.dumps([{**entry, **bad}]))
+                self.assertRaises(ValueError, knowledge.publish_shared)
+            manifest.write_text(json.dumps([{k: v for k, v in entry.items() if k not in {"relations", "entities"}}]))
+            knowledge.publish_shared()
+            plain = json.loads((base / "snapshot.json").read_text())["documents"]["gr-1"]
+            self.assertNotIn("relations", plain)  # documents without them keep a byte-identical snapshot
 
 
 if __name__ == "__main__":

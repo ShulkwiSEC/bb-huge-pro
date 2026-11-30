@@ -14,6 +14,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from .. import db
 from . import graphrag_builder as builder
+from .knowledge_identity import concept_id
 
 MAX_BYTES = 60_000
 ACTIVE = ("queued", "running")
@@ -197,14 +198,60 @@ def prune_jobs(days=30):
     db.session.execute(db.delete(GraphRAGJob).where(GraphRAGJob.state.notin_(ACTIVE), GraphRAGJob.updated_at < cutoff))
 
 
-def search(question, limit=None):
-    """Approved, unexpired knowledge only; bounded, with a pointer back to each source."""
+def search(question, limit=None, per_source=2):
+    """Approved, unexpired knowledge only; bounded, diversified (at most `per_source` facts each), with a pointer to each source."""
     config = builder.settings()
     sources = builder.GraphRAGSource
     documents = db.session.scalars(builder.visible_sources(config).where(sources.state == "approved")
                                    .order_by(sources.id.desc()).limit(config.search_source_limit)).all()
     limit = min(limit or config.result_limit, 25)
-    return builder.retrieve(question, documents, limit, mode=config.retrieval_mode)
+    ranked = builder.retrieve(question, documents, 400, mode=config.retrieval_mode)
+    seen, picked = {}, []
+    for item in ranked:
+        if seen.get(item["source_id"], 0) < per_source:
+            seen[item["source_id"]] = seen.get(item["source_id"], 0) + 1
+            picked.append(item)
+        if len(picked) >= limit:
+            break
+    return bounded(picked)
+
+
+def bounded(evidence, fact_chars=240, total_chars=3000):
+    """Cap every fact and the whole response so a search can never flood an agent's context."""
+    out, used = [], 0
+    for item in evidence:
+        item = {**item, "fact": item["fact"][:fact_chars]}
+        used += len(item["fact"]) + len(item["name"]) + 30
+        if used > total_chars:
+            break
+        out.append(item)
+    return out
+
+
+SKILL_PREFIX = "skill:"
+
+
+def skill_section(root, name, line=1, chars=3000):
+    """Progressive retrieval, step two: read one bounded slice of a migrated skill (the original file is untouched)."""
+    import re as _re
+    if not _re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,80}", name or ""):
+        raise ValueError("Unknown skill.")
+    path = (root / ".opencode" / "skills" / name / "SKILL.md").resolve()
+    skills = (root / ".opencode" / "skills").resolve()
+    if skills not in path.parents or not path.is_file():
+        raise ValueError("Unknown skill.")
+    lines = path.read_text(errors="replace").splitlines()
+    line = max(1, min(int(line), len(lines) or 1))
+    chars = max(200, min(int(chars), 6000))
+    out, used = [], 0
+    for text in lines[line - 1:]:
+        used += len(text) + 1
+        if used > chars and out:
+            break
+        out.append(text)
+    end = line + len(out) - 1
+    return {"skill": name, "from_line": line, "to_line": end, "total_lines": len(lines), "text": "\n".join(out),
+            "next_line": end + 1 if end < len(lines) else None}
 
 
 def _norm(text):
@@ -247,7 +294,8 @@ def program_context(program_id, limit=20):
                     facts = [f"{nodes[e['source']]['label']} — {e['type']} → {nodes[e['target']]['label']}"
                              for e in source.graph["edges"] if node["id"] in (e["source"], e["target"])][:3]
                     links.append({"program_entity": {**entity, "assertion": "observed"},
-                                  "knowledge": {"entity": node["label"], "type": node["type"], "source_id": source.id,
+                                  "knowledge": {"entity": node["label"], "type": node["type"], "concept": concept_id(node["type"], node["label"]),
+                                                "source_id": source.id,
                                                 "revision": source.revision, "source": source.name, "facts": facts},
                                   "link": {"assertion": "inferred", "confidence": 0.5 if label != term else 0.7,
                                            "review": "approved-source", "fact_assertion": "human",
@@ -279,12 +327,13 @@ def detect_kind(name, content):
     return "text"
 
 
-def listing(config, search="", status="", before=None, limit=50):
+def listing(config, search="", status="", before=None, limit=50, collection=""):
     model = builder.GraphRAGSource
     query = builder.visible_sources(config).with_only_columns(model.id, model.name, model.kind, model.state, model.origin,
                                                               model.created_at, model.revision, model.graph)
     if search:
         query = query.where(model.name.icontains(search, autoescape=True))
+    query = query.where(model.name.startswith(SKILL_PREFIX) if collection == "skills" else ~model.name.startswith(SKILL_PREFIX))
     if status:
         query = query.where(model.state == status)
     if before:
@@ -301,11 +350,13 @@ def listing(config, search="", status="", before=None, limit=50):
     return {"sources": items, "next": rows[limit - 1].id if len(rows) > limit else None}
 
 
-def graph_view(config, ids=None, max_nodes=400):
+def graph_view(config, ids=None, max_nodes=400, collection=""):
     """One merged graph for the visualisation. Entities with the same type and normalised label are drawn once."""
     model = builder.GraphRAGSource
     query = builder.visible_sources(config).where(model.graph.is_not(None))
     query = query.where(model.id.in_(ids)) if ids else query.where(model.state == "approved")
+    if not ids:
+        query = query.where(model.name.startswith(SKILL_PREFIX) if collection == "skills" else ~model.name.startswith(SKILL_PREFIX))
     sources = db.session.scalars(query.order_by(model.id.desc()).limit(config.search_source_limit)).all()
     nodes, edges, truncated = {}, {}, False
     for source in sources:

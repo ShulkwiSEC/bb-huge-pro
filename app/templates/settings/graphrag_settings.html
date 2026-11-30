@@ -174,57 +174,24 @@
 
     {% elif section == 'storage' %}
       <h3>Storage &amp; Sync</h3>
-      <p>SQLite is authoritative. FalkorDB holds an optional, rebuildable projection of approved graphs.</p>
-      <div class="gr-card"><header><h3>FalkorDB projection</h3>
-          <span class="gr-chip" data-state="{{ 'approved' if config.falkor_projection == 'publish' and writer else 'review' if config.falkor_projection != 'off' else '' }}">{{ config.falkor_projection }}{% if config.falkor_projection != 'off' and not writer %} · not connected{% endif %}</span></header>
+      <p>SQLite is authoritative. Approved knowledge becomes part of BB-HUGE's shared knowledge graph; nothing is kept in a separate Builder store.</p>
+      <div class="gr-card"><header><h3>Shared knowledge publication</h3>
+          {% if publication %}<span class="gr-chip" data-state="{{ 'approved' if publication.current else 'review' }}">{{ 'up to date' if publication.current else 'publication pending' }}</span>{% endif %}</header>
         <div class="gr-card-body gr-form">
-          {% if not writer %}
-          <div class="gr-callout" data-tone="warn">The Builder is not connected to FalkorDB, so approved graphs are not projected.
-            {% if installation_ready %}This installation has a FalkorDB with a dedicated Builder account (limited to the <code>bb_graphrag_builder</code> graph).{% else %}Start the knowledge stack and run <code>scripts/knowledge-program accounts</code> to create the Builder account, or enter your own writer below.{% endif %}</div>
-          {% if installation_ready %}<form method="post">{{ hidden('storage') }}<button class="btn btn-primary" name="action" value="connect_installation">Connect to this installation's FalkorDB</button></form>{% endif %}
+          {% if publication %}
+          <dl class="gr-kv">
+            <dt>Approved sources</dt><dd>{{ publication.approved }} (up to {{ config.projection_limit }} are published)</dd>
+            <dt>In shared knowledge</dt><dd>{{ publication.published if publication.published is not none else 'not yet published' }}{% if publication.at %} · {{ publication.at }}{% endif %}</dd>
+            <dt>Concepts · typed relations</dt><dd>{{ publication.concepts }} · {{ publication.relations }}</dd>
+          </dl>
           {% endif %}
-          <form class="gr-form" method="post">
-            {{ hidden('storage') }}
-            <label><span>Projection</span>
-              <select name="falkor_projection">
-                {% if config.falkor_projection == 'off' %}<option value="off">Off</option>{% endif %}
-                <option value="publish" {% if config.falkor_projection == 'publish' %}selected{% endif %}>Publish approved graphs</option>
-                <option value="clear" {% if config.falkor_projection == 'clear' %}selected{% endif %}>Clear projection</option>
-              </select></label>
-            <div class="gr-model-grid">
-              <label><span>Graphs to publish (latest approved)</span><input name="projection_limit" type="number" value="{{ config.projection_limit }}" min="1" max="1000" required></label>
-              <label><span>FalkorDB verification interval (minutes)</span><input name="projection_minutes" type="number" value="{{ config.projection_minutes }}" min="0" max="1440" required></label>
-            </div>
-            <p class="gr-muted">Use 0 to verify at every worker run, or choose 15–1,440 minutes. Source changes and clearing take effect on the next run. The scheduled sync copies the latest {{ config.projection_limit }} approved, unexpired graphs into a dedicated FalkorDB graph; the same limit applies to workspace exports.</p>
-            <details><summary class="gr-muted">Connection details</summary>
-              <div class="gr-form" style="margin-top:8px">
-                <label><span>FalkorDB Unix socket</span><input name="falkor_socket" value="{{ writer.socket_path if writer and writer.socket_path else '' }}" maxlength="512" placeholder="Use installation socket if blank"></label>
-                <label><span>FalkorDB writer username</span><input name="falkor_username" value="{{ writer.username if writer else '' }}" maxlength="120" autocomplete="off"></label>
-                <label><span>FalkorDB writer password ({{ 'stored' if writer else 'empty' }})</span><input name="falkor_password" type="password" maxlength="500" autocomplete="new-password"></label>
-              </div></details>
-            {{ save() }}
-          </form>
-          {% if writer and not writer.socket_path and installation_socket %}
-          <form class="gr-actions" method="post">{{ hidden('storage') }}
-            <button class="btn" name="action" value="adopt_socket">Save installation socket</button><span class="gr-muted">{{ installation_socket }}</span></form>
-          {% endif %}
-          {% if config.falkor_projection != 'off' %}
-          <form class="gr-actions" method="post">{{ hidden('storage') }}
-            <button class="btn" name="action" value="sync_projection">Sync FalkorDB now</button><span class="gr-muted">Uses the saved projection settings.</span></form>
-          {% endif %}
-          {% if projection_status %}
-          <p role="status" class="gr-callout">
-            {% if projection_status.state == 'published' %}Last sync published {{ projection_status.count }} approved graphs to FalkorDB.
-            {% elif projection_status.state == 'unchanged' %}The FalkorDB projection already matched the saved graph at the last sync.
-            {% elif projection_status.state == 'cleared' %}Last sync cleared the FalkorDB projection.
-            {% elif projection_status.state == 'report-only' %}Last sync counted {{ projection_status.count }} graphs eligible for projection.
-            {% elif projection_status.state == 'unconfigured' %}The sync worker could not find the configured FalkorDB socket or writer.
-            {% elif projection_status.state == 'deferred' %}The approved sources were unchanged and remote verification is waiting for the configured interval.
-            {% elif projection_status.state == 'busy' %}The scheduled run skipped projection while another sync was active.
-            {% elif projection_status.state == 'disabled' %}Projection was off at the last sync.
-            {% else %}The last FalkorDB projection failed.{% endif %}
-          </p>
-          {% endif %}
+          <p class="gr-muted">Each approved source becomes a reviewed document in <code>bb_approved_shared</code> with canonical concept ids (<code>technology:okta</code>) and typed relations. Programs link to those concepts by name through their own semantic layer, without copying text, and stay isolated. The sync worker publishes after approval; retention removes expired sources from shared knowledge on the next run.</p>
+          <form method="post">{{ hidden('storage') }}<button class="btn btn-primary" name="action" value="publish_now">Publish now</button></form>
+          <div class="gr-model-grid">
+            <form class="gr-form" method="post">{{ hidden('storage') }}
+              <label><span>Approved sources published (latest first)</span><input name="projection_limit" type="number" value="{{ config.projection_limit }}" min="1" max="980" required></label>
+              {{ save('Save limit') }}</form>
+          </div>
         </div></div>
       <form class="gr-form gr-card" method="post">
         <header><h3>Retention</h3></header>
@@ -248,6 +215,46 @@
       {% if config.retention_days %}
       <details class="gr-card"><summary class="gr-card-body">Remove expired data</summary>
         <form method="post" class="gr-card-body">{{ hidden('storage') }}<button class="btn danger" name="action" value="purge">Permanently delete expired sources</button></form></details>
+      {% endif %}
+
+      {% if config.falkor_projection != 'off' or writer or projection_status %}
+      <details class="gr-card"><summary class="gr-card-body">Legacy staging projection (deprecated) · <span class="gr-chip">{{ config.falkor_projection }}</span></summary>
+        <div class="gr-card-body gr-form">
+          <p class="gr-callout" data-tone="warn">The generic <code>bb_graphrag_builder</code> graph is replaced by shared knowledge. Choose Clear to empty it; the scheduled sync does this once and nothing canonical is touched.</p>
+          <form class="gr-form" method="post">
+            {{ hidden('storage') }}
+            <label><span>Projection</span>
+              <select name="falkor_projection">
+                {% if config.falkor_projection == 'off' %}<option value="off">Off</option>{% endif %}
+                {% if config.falkor_projection == 'publish' %}<option value="publish" selected>Publish approved graphs (deprecated)</option>{% endif %}
+                <option value="clear" {% if config.falkor_projection == 'clear' %}selected{% endif %}>Clear projection</option>
+              </select></label>
+            <label><span>FalkorDB verification interval (minutes)</span><input name="projection_minutes" type="number" value="{{ config.projection_minutes }}" min="0" max="1440" required></label>
+            <label><span>FalkorDB Unix socket</span><input name="falkor_socket" value="{{ writer.socket_path if writer and writer.socket_path else '' }}" maxlength="512" placeholder="Use installation socket if blank"></label>
+            <label><span>FalkorDB writer username</span><input name="falkor_username" value="{{ writer.username if writer else '' }}" maxlength="120" autocomplete="off"></label>
+            <label><span>FalkorDB writer password ({{ 'stored' if writer else 'empty' }})</span><input name="falkor_password" type="password" maxlength="500" autocomplete="new-password"></label>
+            {{ save() }}
+          </form>
+          {% if writer and not writer.socket_path and installation_socket %}
+          <form class="gr-actions" method="post">{{ hidden('storage') }}
+            <button class="btn" name="action" value="adopt_socket">Save installation socket</button><span class="gr-muted">{{ installation_socket }}</span></form>
+          {% endif %}
+          <form class="gr-actions" method="post">{{ hidden('storage') }}
+            <button class="btn" name="action" value="sync_projection">Sync FalkorDB now</button><span class="gr-muted">Uses the saved projection settings.</span></form>
+          {% if projection_status %}
+          <p role="status" class="gr-callout">
+            {% if projection_status.state == 'published' %}Last sync published {{ projection_status.count }} approved graphs to FalkorDB.
+            {% elif projection_status.state == 'unchanged' %}The FalkorDB projection already matched the saved graph at the last sync.
+            {% elif projection_status.state == 'cleared' %}Last sync cleared the FalkorDB projection.
+            {% elif projection_status.state == 'report-only' %}Last sync counted {{ projection_status.count }} graphs eligible for projection.
+            {% elif projection_status.state == 'unconfigured' %}The sync worker could not find the configured FalkorDB socket or writer.
+            {% elif projection_status.state == 'deferred' %}The approved sources were unchanged and remote verification is waiting for the configured interval.
+            {% elif projection_status.state == 'busy' %}The scheduled run skipped projection while another sync was active.
+            {% elif projection_status.state == 'disabled' %}Projection was off at the last sync.
+            {% else %}The last FalkorDB projection failed.{% endif %}
+          </p>
+          {% endif %}
+        </div></details>
       {% endif %}
 
     {% elif section == 'access' %}

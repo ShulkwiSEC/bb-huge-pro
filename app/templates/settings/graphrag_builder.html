@@ -77,11 +77,13 @@
         <input class="gr-input" name="source_search" type="search" maxlength="160" value="{{ source_search }}" placeholder="Search source names" aria-label="Search source names">
         {% if source_status %}<input type="hidden" name="source_status" value="{{ source_status }}">{% endif %}
         <button class="btn sm" type="submit">Filter sources</button>
-        {% if source_search or source_status %}<a class="gr-muted" href="{{ url_for('graphrag.workspace') }}">Clear filters</a>{% endif %}
+        {% if collection %}<input type="hidden" name="collection" value="{{ collection }}">{% endif %}
+        {% if source_search or source_status or collection %}<a class="gr-muted" href="{{ url_for('graphrag.workspace') }}">Clear filters</a>{% endif %}
       </form>
       <nav class="gr-filter-chips" aria-label="Review status">
         <a href="{{ url_for('graphrag.workspace', source_search=source_search or none) }}" {% if not source_status %}aria-current="true"{% endif %}>All statuses</a>
         {% for state, label in states.items() %}<a href="{{ url_for('graphrag.workspace', source_search=source_search or none, source_status=state) }}" {% if source_status == state %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+        <a href="{{ url_for('graphrag.workspace', collection='skills') }}" {% if collection == 'skills' %}aria-current="true"{% endif %} title="OpenCode skills indexed as pointer graphs">Skill library</a>
       </nav>
       <div class="gr-bulk" id="gr-bulk" hidden role="toolbar" aria-label="Actions for selected sources">
         <b id="gr-bulk-n"></b>
@@ -121,6 +123,7 @@
           <select class="gr-input" id="gr-scope" aria-label="Graph scope" style="width:auto">
             <option value="approved">All approved sources</option>
             <option value="selected">Checked sources</option>
+            <option value="skills">Skill library</option>
             {% if source %}<option value="source" {% if source %}selected{% endif %}>Open source: {{ source.name[:30] }}</option>{% endif %}
           </select>
           <button class="btn sm" type="button" id="gr-fit">Fit</button>

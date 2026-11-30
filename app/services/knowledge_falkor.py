@@ -37,24 +37,32 @@ def refresh(config, snapshot):
     rows = [{
         "id": doc_id, "revision": document["revision"], "concepts": document["concepts"],
         "path": document.get("path", ""), "attribution": document.get("attribution", ""),
+        "labels": {k: v["label"] for k, v in document.get("entities", {}).items()},
+        "kinds": {k: v["type"] for k, v in document.get("entities", {}).items()},
     } for doc_id, document in sorted(snapshot["documents"].items())]
+    relations = [{"doc": doc_id, "a": a, "kind": kind, "b": b}
+                 for doc_id, document in sorted(snapshot["documents"].items())
+                 for a, kind, b in document.get("relations", [])]
     references = [{"source": doc_id, "target": target}
                   for doc_id, document in sorted(snapshot["documents"].items())
                   for target in document.get("references", [])]
-    _graph(config, writer=True).query(
+    _graph(config, writer=True, timeout=60).query(   # a full-generation replace can wait for a busy database
         "OPTIONAL MATCH (old) WITH collect(old) AS prior "
         "FOREACH (node IN prior | DETACH DELETE node) "
         "CREATE (g:KnowledgeGeneration {id:$generation, name:'generation'}) "
         "FOREACH (row IN $rows | "
         "CREATE (g)-[:CONTAINS]->(d:KnowledgeDocument {id:row.id, name:row.id, revision:row.revision, "
         "source_path:row.path, attribution:row.attribution}) "
-        "FOREACH (key IN row.concepts | MERGE (c:KnowledgeConcept {id:key}) ON CREATE SET c.name=key "
+        "FOREACH (key IN row.concepts | MERGE (c:KnowledgeConcept {id:key}) "
+        "ON CREATE SET c.name=coalesce(row.labels[key], key), c.kind=row.kinds[key] "
         "CREATE (d)-[:ABOUT]->(c))) "
+        "FOREACH (rel IN $relations | MERGE (a:KnowledgeConcept {id:rel.a}) MERGE (b:KnowledgeConcept {id:rel.b}) "
+        "CREATE (a)-[:RELATES {kind:rel.kind, via:rel.doc, assertion:'human', review:'approved'}]->(b)) "
         "WITH g UNWIND $references AS link "
         "MATCH (a:KnowledgeDocument {id:link.source}),(b:KnowledgeDocument {id:link.target}) "
         "CREATE (a)-[:REFERENCES_DOCUMENT]->(b)",
-        {"generation": snapshot["generation"], "rows": rows, "references": references},
-        timeout=1500,
+        {"generation": snapshot["generation"], "rows": rows, "references": references, "relations": relations},
+        timeout=45000,
     )
 
 

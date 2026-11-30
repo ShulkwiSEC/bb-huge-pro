@@ -144,6 +144,32 @@ def builder_retention(apply, report=None):
     except Exception as error:
         return {"state": "failed", "error": type(error).__name__}
 
+def builder_publication(apply):
+    """Approved GraphRAG Builder sources -> the shared approved corpus (manifest, snapshot, bb_approved_shared)."""
+    from app.services import graphrag_canonical
+    try:
+        docs = graphrag_canonical.approved_documents(ROOT / "instance/bb_huge.db", ROOT)
+    except Exception as error:
+        return {"state": "failed", "error": type(error).__name__}
+    fingerprint = graphrag_canonical.fingerprint(docs)
+    marker = STATE / "builder-published.json"
+    try:
+        last = json.loads(marker.read_text())
+    except (OSError, ValueError):
+        last = {}
+    if last.get("fingerprint") == fingerprint:
+        return {"state": "current", "documents": len(docs)}
+    if not apply:
+        return {"state": "pending", "documents": len(docs)}
+    run = subprocess.run([PY, str(ROOT / "scripts/publish-knowledge-browser")], capture_output=True, text=True, timeout=900)
+    if run.returncode != 0:
+        return {"state": "failed", "documents": len(docs), "error": (run.stderr.strip().splitlines() or ["publish failed"])[-1][:200]}
+    result = json.loads(run.stdout)
+    marker.write_text(json.dumps({"fingerprint": result["builder_fingerprint"], "documents": result["builder_documents"],
+                                  "generation": result["generation"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
+    return {"state": "published", "documents": result["builder_documents"], "generation": result["generation"]}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--apply", action="store_true")
@@ -154,9 +180,10 @@ def main():
         except BlockingIOError:
             print(json.dumps({"skipped": "another sync is running"}))
             return
-        report = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "discovery": discovery(options.apply),
-                  "programs": programs(options.apply)}
-        report["builder_retention"] = builder_retention(options.apply, report)
+        report = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "discovery": discovery(options.apply)}
+        report["builder_retention"] = builder_retention(options.apply, report)   # expired sources leave the corpus first
+        report["builder_publication"] = builder_publication(options.apply)       # then approved knowledge becomes shared
+        report["programs"] = programs(options.apply)                             # then programs link to what is shared
         stamp = STATE / "isolation.last"
         fresh = stamp.is_file() and time.time() - stamp.stat().st_mtime < 6 * 3600 and "_newly_authorized" not in report["programs"].get("programs", {})
         if options.apply and not fresh:   # boundary probe: after any account change and at least every 6 h

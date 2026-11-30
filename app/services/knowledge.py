@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from .. import db
 from ..models import Artifact, Finding, HuntLearningEvent, Hypothesis, Observation, Program, TargetEntity, TargetRelationship
 from .graph_ontology import validate_edge
+from .knowledge_identity import RELATION
 from .recon_graph import graph_entity_dict
 
 CONCEPT = re.compile(r"[a-z][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9._-]{0,95}\Z")
@@ -119,6 +120,20 @@ def publish_shared():
             "attribution": entry["attribution"], "text": data.decode("utf-8"),
             "references": sorted(set(entry.get("references", []))),
         }
+        relations, entities = entry.get("relations", []), entry.get("entities", {})
+        if relations:   # typed relationships between this document's concepts (reviewed by a human before approval)
+            if (not isinstance(relations, list) or len(relations) > 300 or any(
+                    not isinstance(r, list) or len(r) != 3 or r[0] not in concepts or r[2] not in concepts
+                    or not isinstance(r[1], str) or not RELATION.fullmatch(r[1]) for r in relations)):
+                raise ValueError("Invalid concept relations")
+            documents[doc_id]["relations"] = sorted(set(map(tuple, relations)))
+            documents[doc_id]["relations"] = [list(r) for r in documents[doc_id]["relations"]]
+        if entities:    # display label and entity type per concept
+            if (not isinstance(entities, dict) or any(
+                    key not in concepts or not isinstance(v, dict) or set(v) - {"label", "type"}
+                    or any(not isinstance(x, str) or len(x) > 120 for x in v.values()) for key, v in entities.items())):
+                raise ValueError("Invalid concept entities")
+            documents[doc_id]["entities"] = dict(sorted(entities.items()))
     for document in documents.values():
         if any(reference not in documents for reference in document["references"]):
             raise ValueError("Document reference is outside the approved manifest")

@@ -17,13 +17,14 @@ import urllib.parse as urlparse
 from pathlib import Path
 
 from app.services import graph_ontology as hunt
+from app.services.knowledge_identity import concept_id
 from app.services import knowledge_falkor
 from app.services import reference_discovery as rd
 
 CLASSES = ("Program", "Domain", "Subdomain", "IP", "Service", "Technology", "Endpoint", "Parameter",
            "Vulnerability", "Observation", "Finding", "EvidenceSource", "ExperienceRef")
 ASSET = ("Domain", "Subdomain", "IP")           # supertype Asset = property asset:true (no shared label, so Browser colors differ per class)
-VERSION = 3                                     # bump when derivation changes: sync republishes layers automatically
+VERSION = 4                                     # bump when derivation changes: sync republishes layers automatically (4: canonical shared-concept linking)
 REL = re.compile(r"[A-Z][A-Z_]{1,40}\Z")
 SEVERITY = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
 CVSS = re.compile(r"CVSS ([\d.]+) \((CRITICAL|HIGH|MEDIUM|LOW)\)")
@@ -317,6 +318,21 @@ def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root
             if sid in nodes and concept in shared_concepts:
                 nodes.setdefault("shared:" + concept, {"labels": ["SharedConceptReference"], "props": {"name": concept}})
                 link(sid, "REFERENCES_SHARED", "shared:" + concept, "shared_concepts")
+    # canonical identity: a Technology or Finding whose name is an approved shared concept points at it (inferred by name,
+    # so it stays reviewable); no shared content is copied, the stub is resolved against bb_approved_shared by id
+    ctx.update(score=None, assertion="inferred", review="needs_review")
+    for sid, v in list(nodes.items()):
+        if v["labels"] == ["Technology"]:
+            product = v["props"].get("product") or v["props"].get("name") or ""
+            candidates = [concept_id(ns, product) for ns in ("technology", "topic")]
+        elif v["labels"] == ["Finding"] and v["props"].get("cwe"):
+            candidates = [concept_id("cwe", str(v["props"]["cwe"]))]
+        else:
+            continue
+        for concept in dict.fromkeys(c for c in candidates if c):
+            if concept in shared_concepts:
+                nodes.setdefault("shared:" + concept, {"labels": ["SharedConceptReference"], "props": {"name": concept}})
+                link(sid, "REFERENCES_SHARED", "shared:" + concept, "canonical-identity", "INFERRED", basis="name")
     # experience / memory pointers (names and paths only, never content)
     ctx.update(score=None, assertion="inferred", review="needs_review")
     mem = Path(memory_root) if memory_root else None

@@ -454,7 +454,8 @@ def sync_program(config, root, slug, state_dir, shared_concepts, stream_above=ST
         from app.services import semantic_graph
         findings = semantic_graph.sqlite_findings(db_path, workspace_slug or slug)
         memory_root = Path(root) / "memory"
-        combined = digest(f"v{semantic_graph.VERSION}:{semantic_graph.memory_digest(memory_root, slug)}:".encode() + h.hexdigest().encode()
+        concepts = digest("\n".join(sorted(shared_concepts)).encode())   # new approved knowledge must reach already-synced programs
+        combined = digest(f"v{semantic_graph.VERSION}:{semantic_graph.memory_digest(memory_root, slug)}:{concepts}:".encode() + h.hexdigest().encode()
                           + json.dumps(findings, sort_keys=True, default=str).encode())
         sem_marker = state / f"semantic-{slug}.sha256"
         if sem_marker.is_file() and sem_marker.read_text() == combined:
