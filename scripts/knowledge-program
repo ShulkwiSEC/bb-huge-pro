@@ -27,7 +27,7 @@ from app.services import knowledge_falkor, program_lifecycle as lc, reference_di
 def shared_concepts(state):
     cfg = {"KNOWLEDGE_FALKOR_SOCKET": state / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
            "KNOWLEDGE_FALKOR_READER_SECRET": state / "operator.secret"}
-    return {r[0] for r in knowledge_falkor._graph(cfg).ro_query("MATCH (c:KnowledgeConcept) RETURN c.id").result_set}
+    return knowledge_falkor.shared_concept_index(cfg)
 
 
 def sync_one(slug, state, concepts):

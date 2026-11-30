@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from flask import Flask
 
-from app.services import graphrag_canonical, knowledge, knowledge_falkor
+from app.services import knowledge, knowledge_corpus, knowledge_falkor
 
 
 def read_manifest():
@@ -56,8 +56,7 @@ def main():
     state = Path(os.environ.get("BB_BROWSER_STATE_DIR",
                     str(Path.home() / ".local/share/bb-huge-knowledge-browser"))).resolve()
     commit, documents = read_manifest()
-    built = [] if options.no_builder else graphrag_canonical.approved_documents(ROOT / "instance/bb_huge.db", ROOT)
-    built_full = [dict(d) for d in built]
+    built = [] if options.no_builder else knowledge_corpus.generated_documents(ROOT / "instance/bb_huge.db", ROOT)
     builder_text = {d["id"]: d.pop("text").encode() for d in built}
     documents = documents + built
     root = state / "reviewed-sources" / commit
@@ -88,9 +87,10 @@ def main():
                 atomic_write(target, blob)
         if not options.check:   # files of sources that are no longer approved are not part of the corpus
             keep = {root / row["path"] for row in documents}
-            for stale in (root / "builder").glob("gr-*.md") if (root / "builder").is_dir() else ():
-                if stale not in keep:
-                    stale.unlink()
+            for folder in ("builder", "reference", "taxonomy"):
+                for stale in (root / folder).rglob("*.md") if (root / folder).is_dir() else ():
+                    if stale not in keep:
+                        stale.unlink()
         projection_time = None
         if options.check:
             if manifest.read_bytes() != expected_manifest:
@@ -147,8 +147,9 @@ def main():
             raise ValueError("Application shared retrieval did not use the verified projection")
         print(json.dumps({
             "generation": snapshot["generation"], "publication_ms": indexing_time, "projection_ms": projection_time,
-            "nodes": nodes, "relationships": relationships, "builder_documents": len(built),
-            "builder_fingerprint": graphrag_canonical.fingerprint(built_full), "retrieval": "verified",
+            "nodes": nodes, "relationships": relationships, "generated_documents": len(built),
+            "corpus_fingerprint": None if options.no_builder else knowledge_corpus.fingerprint(ROOT / "instance/bb_huge.db", ROOT),
+            "retrieval": "verified",
         }, indent=2))
 
 

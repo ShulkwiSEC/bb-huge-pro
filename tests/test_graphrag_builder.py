@@ -1090,30 +1090,45 @@ class GraphRAGBuilderTests(unittest.TestCase):
         self.assertLessEqual(len(part["text"]), 700)
         self.assertEqual(part["from_line"], 1)
 
-    def test_program_context_links_only_approved_knowledge_to_program_entities(self):
-        from app.models import Asset, Program
+    def test_program_context_resolves_canonical_concepts_from_the_published_manifest(self):
+        from app.models import Asset, Endpoint, Finding, Program
+        from app.services import knowledge_engine as engine
         key = {"X-Dev-Key": "isolated"}
+        manifest = Path(self.app.config["UPLOAD_FOLDER"]) / "manifest.json"
+        manifest.write_text(json.dumps([
+            {"id": "ref-1", "path": "reference/x/ref-1.md", "attribution": "collection x", "concepts": ["technology:cloudflare", "vulnerability:open-redirect"],
+             "entities": {"technology:cloudflare": {"label": "Cloudflare", "type": "Technology"}}},
+            {"id": "ref-3", "path": "reference/x/ref-3.md", "attribution": "collection z", "concepts": ["vulnerability:xss"]},
+            {"id": "knowledge-taxonomy", "path": "taxonomy/t.md", "attribution": "taxonomy", "concepts": ["vulnerability:xss", "cwe:cwe-79", "technology:cloudflare"],
+             "relations": [["vulnerability:xss", "CLASSIFIED_AS", "cwe:cwe-79"]]}]))
         with self.app.app_context():
             program = Program(name="Acme", workspace_slug="acme")
             db.session.add(program)
             db.session.flush()
-            db.session.add(Asset(program_id=program.id, kind="domain", identifier="acme.test",
-                                 technologies_json=json.dumps(["Cloudflare", "Go"])))
+            asset = Asset(program_id=program.id, kind="domain", identifier="acme.test", technologies_json=json.dumps(["Cloudflare", "Nginx"]))
+            db.session.add(asset)
+            db.session.flush()
+            db.session.add(Endpoint(asset_id=asset.id, path="/login?redirect=/home&id=7"))
+            db.session.add(Finding(program_id=program.id, title="Reflected XSS", target="acme.test", cwe="CWE-79"))
             db.session.commit()
             program_id = program.id
-        memory = self.client.post("/api/v1/knowledge/builder/memory", headers=key, json={"title": "cdn", "facts": [
-            {"subject": "Cloudflare", "subject_type": "Concept", "relationship": "BLOCKS", "object": "XSS payloads", "object_type": "Concept"}]}).json
-        url = f"/api/v1/knowledge/builder/context/{program_id}"
-        self.assertEqual(self.client.get(url, headers=key).json["links"], [])
-        token = self.sign_in()
-        with self.app.app_context():
-            revision = db.session.get(builder.GraphRAGSource, memory["source_id"]).revision
-        self.client.post(self.url, data={"csrf": token, "action": "approve", "source_id": memory["source_id"], "revision": revision})
-        links = self.client.get(url, headers=key).json["links"]
-        self.assertEqual(len(links), 1)
-        self.assertEqual(links[0]["program_entity"]["assertion"], "observed")
-        self.assertEqual((links[0]["link"]["assertion"], links[0]["knowledge"]["source_id"]), ("inferred", memory["source_id"]))
-        self.assertIn("Cloudflare — BLOCKS → XSS payloads", links[0]["knowledge"]["facts"])
+        with patch.object(engine, "_manifest_path", return_value=manifest):
+            links = self.client.get(f"/api/v1/knowledge/builder/context/{program_id}", headers=key).json["links"]
+        by_relation = {(l["link"]["relation"], l["knowledge"]["concept"]): l for l in links}
+        tech = by_relation[("REFERENCES_SHARED", "technology:cloudflare")]
+        self.assertEqual((tech["link"]["assertion"], tech["link"]["review"]), ("inferred", "needs_review"))
+        self.assertEqual(tech["knowledge"]["label"], "Cloudflare")
+        self.assertEqual(tech["knowledge"]["documents"][0]["path"], "reference/x/ref-1.md")
+        suggest = by_relation[("SUGGESTS_TESTING", "vulnerability:open-redirect")]
+        self.assertEqual((suggest["program_entity"]["label"], suggest["link"]["assertion"]), ("redirect", "inferred"))
+        cwe = by_relation[("REFERENCES_SHARED", "cwe:cwe-79")]
+        self.assertEqual((cwe["program_entity"]["assertion"], cwe["link"]["review"]), ("human", "supported"))
+        self.assertEqual([d["id"] for d in cwe["knowledge"]["documents"]], ["ref-3"])  # reached through the class; the taxonomy never counts
+        self.assertNotIn("knowledge-taxonomy", [d["id"] for l in links for d in l["knowledge"]["documents"]])
+        self.assertNotIn(("REFERENCES_SHARED", "technology:nginx"), by_relation)   # no approved knowledge: no invented link
+        self.assertTrue(all("MATCH (c:KnowledgeConcept" in l["link"]["browse"] for l in links))
+        with patch.object(engine, "_manifest_path", return_value=manifest.with_name("missing.json")):
+            self.assertEqual(self.client.get(f"/api/v1/knowledge/builder/context/{program_id}", headers=key).json["links"], [])
 
     def post_json(self, url, token, payload):
         return self.client.post(url, json=payload, headers={"X-CSRF-Token": token})
@@ -1230,12 +1245,11 @@ class GraphRAGBuilderTests(unittest.TestCase):
             db.session.commit()
         self.assertNotEqual(before, graphrag_canonical.fingerprint(graphrag_canonical.approved_documents(database, root)))
 
-    def test_skill_sources_publish_the_original_skill_text_with_skill_concepts(self):
+    def test_skill_sources_publish_a_card_that_points_at_the_original_skill(self):
         from app.services import graphrag_canonical
         root = Path(self.app.root_path).parent
-        graph = {"nodes": [{"id": "skill", "type": "Skill", "label": "bb-huge"}, {"id": "c1", "type": "Concept", "label": "workspace"},
-                           {"id": "c2", "type": "Concept", "label": "server"}],
-                 "edges": [{"source": "skill", "target": "c1", "type": "COVERS"}, {"source": "skill", "target": "c2", "type": "COVERS"}]}
+        graph = {"nodes": [{"id": "skill", "type": "Skill", "label": "bb-huge"}, {"id": "c1", "type": "Concept", "label": "workspace"}],
+                 "edges": [{"source": "skill", "target": "c1", "type": "COVERS"}]}
         with self.app.app_context():
             db.session.add(builder.GraphRAGSource(name="skill:bb-huge", kind="json", content=json.dumps(graph), state="approved", graph=graph))
             db.session.add(builder.GraphRAGSource(name="skill:../../etc/passwd", kind="json", content=json.dumps(graph), state="approved", graph=graph))
@@ -1243,10 +1257,31 @@ class GraphRAGBuilderTests(unittest.TestCase):
         database = Path(self.app.config["SQLALCHEMY_DATABASE_URI"].removeprefix("sqlite:///"))
         docs = graphrag_canonical.approved_documents(database, root)
         self.assertEqual(len(docs), 1)  # a name that is not a real skill file is never published
-        self.assertIn("skill:bb-huge", docs[0]["concepts"])
-        self.assertIn("topic:workspace", docs[0]["concepts"])
-        self.assertNotIn("topic:server", docs[0]["concepts"])  # generic words do not become shared concepts
-        self.assertIn((root / ".opencode/skills/bb-huge/SKILL.md").read_text()[:200], docs[0]["text"])
+        doc = docs[0]
+        self.assertIn("skill:bb-huge", doc["concepts"])
+        self.assertFalse([c for c in doc["concepts"] if c.startswith("topic:")])  # no free-text topic words
+        self.assertIn("Original: .opencode/skills/bb-huge/SKILL.md", doc["text"])
+        original = (root / ".opencode/skills/bb-huge/SKILL.md").read_text()
+        self.assertLess(len(doc["text"]), len(original) // 4)  # a pointer, not a second copy of the library
+        self.assertIn("sha256:", doc["attribution"])
+
+    def test_reference_cards_resolve_canonical_classes_and_stay_small(self):
+        from app.services import knowledge_taxonomy as taxonomy, reference_cards
+        self.assertEqual(taxonomy.resolve("classes", "SSRF"), "server-side-request-forgery")
+        self.assertEqual(taxonomy.resolve("classes", "xss-injection"), "xss")
+        self.assertEqual(taxonomy.resolve("technologies", "wordpress:7.1.5"), "wordpress")
+        self.assertEqual(taxonomy.resolve("technologies", "Node.js"), "nodejs")
+        self.assertEqual(taxonomy.cwe_concept("79"), "cwe:cwe-79")
+        self.assertEqual(reference_cards.concepts_for("ssrf", "x"), ["vulnerability:server-side-request-forgery"])
+        self.assertEqual(reference_cards.concepts_for(None, "Java RMI notes"), ["technology:java"])
+        self.assertEqual(reference_cards.concepts_for("web-appsec", "General notes"), [])  # coarse buckets are not classes
+        for tag, name, expected in (("identifier", "useragent", []), ("identifier", "catid", ["insecure-direct-object-references"]),
+                                    ("search-input", "lang", []), ("search-input", "q", ["xss"]), ("file-path", "page", []),
+                                    ("file-path", "filename", ["path-traversal"]), ("redirect", "return_url", ["open-redirect", "server-side-request-forgery"])):
+            self.assertEqual(taxonomy.classes_for_parameter(tag, name), expected, (tag, name))  # loose heuristics do not become suggestions
+        document = taxonomy.taxonomy_document()
+        self.assertIn(["vulnerability:server-side-request-forgery", "CLASSIFIED_AS", "cwe:cwe-918"], document["relations"])
+        self.assertEqual(document["entities"]["cwe:cwe-918"]["type"], "Weakness")
 
     def test_shared_snapshot_carries_validated_relations_and_entities(self):
         from app.services import knowledge

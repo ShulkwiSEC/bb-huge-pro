@@ -94,3 +94,23 @@ live provision → sync → verify → incremental/history → sibling isolation
 
 ## GraphRAG Builder in the ecosystem
 Reviewed documents enter through one engine (`knowledge_engine.py`; see [graphrag-builder.md](graphrag-builder.md)): portal, `bb knowledge`, `bb_knowledge` (MCP) and automation share dedup, jobs, ontology and human review. Approved sources are published into `bb_approved_shared` as reviewed documents with canonical concept ids and typed `RELATES` edges (see graphrag-builder.md); program semantic layers reference those concepts by canonical identity (`REFERENCES_SHARED`, inferred, reviewable). `bb knowledge context` shows the same links at read time, labelled observed / inferred / human / structural. SQLite stays authoritative; there is no separate Builder graph.
+
+## Reference collections, taxonomy and contextual links
+One reviewed vocabulary, `deployments/knowledge-taxonomy.json`, gives shared knowledge its canonical identities: vulnerability classes (`vulnerability:server-side-request-forgery`) with their aliases, CWE and OWASP mappings, technologies (`technology:wordpress`), and the parameter heuristics that suggest a class. It is published as an approved document, so `CLASSIFIED_AS` edges (class to `cwe:` and `owasp:` concepts) are real typed relations in `bb_approved_shared`.
+
+**Reference cards.** The approved collections in `deployments/knowledge-reference-collections.json` (pinned to a Git commit: PayloadsAllTheThings, HowToHunt, AllAboutBugBounty, Sec-88, already ingested under `memory/kb`) and the migrated skills are published as small cards: title, license, original URL, repository path, a short summary, and a section outline with line numbers. The library stays stored once; a card is a navigable, attributed pointer with canonical concepts. HackTricks is not published: its license permits curated synthesis with citations, not a mirror (`scripts/hacktricks_source.py`), so it enters only through curated notes.
+
+**Program links** (semantic layer, `bb_semantic_<slug>`), each with its provenance class:
+| Edge | From | To | Assertion |
+|---|---|---|---|
+| `REFERENCES_SHARED` | Technology | `technology:*` | inferred, needs_review (name match) |
+| `SUGGESTS_TESTING` | Parameter | `vulnerability:*` | inferred, needs_review (name heuristic) |
+| `REFERENCES_SHARED` | Vulnerability | `cwe:*` | observed, supported (CWE on the record) |
+| `REFERENCES_SHARED` | Finding | `cwe:*` | human, supported (CWE entered by a reviewer) |
+
+Inferred edges never create or confirm a Finding. A `SharedConceptReference` stub carries the concept id, label, kind, document count, top document paths, and a ready-to-run `browse` Cypher string for `bb_approved_shared`. Programs stay isolated: their account reads only their own layers plus shared knowledge. The same identities back `bb knowledge context PROGRAM_ID`, the `bb_knowledge` tool and the Settings preview, which resolve concepts from the published manifest.
+
+Browser walk-through (FalkorDB Browser, graph `bb_approved_shared`):
+    MATCH (v:KnowledgeConcept {id:'vulnerability:server-side-request-forgery'})-[r:RELATES]->(s) RETURN v,r,s
+    MATCH (v:KnowledgeConcept {id:'vulnerability:server-side-request-forgery'})<-[:ABOUT]-(d:KnowledgeDocument) RETURN v,d
+and in a program's semantic graph: `MATCH (p)-[r:SUGGESTS_TESTING|REFERENCES_SHARED]->(c:SharedConceptReference) RETURN p,r,c LIMIT 50`, then run the stub's `browse` string in `bb_approved_shared`.

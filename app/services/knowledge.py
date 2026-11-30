@@ -92,8 +92,8 @@ def _shared_inputs():
     if len(manifest) > 1024 * 1024:
         raise ValueError("Approved manifest exceeds the size limit")
     entries = json.loads(manifest)
-    if not isinstance(entries, list) or len(entries) > 1000:
-        raise ValueError("Expected a manifest containing at most 1000 approved documents")
+    if not isinstance(entries, list) or len(entries) > 5000:
+        raise ValueError("Expected a manifest containing at most 5000 approved documents")
     return root, manifest, entries
 
 

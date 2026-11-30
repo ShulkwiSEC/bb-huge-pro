@@ -192,16 +192,29 @@ class AlignmentIdentityTests(unittest.TestCase):
         self.assertEqual(report["classes"]["ExperienceRef"], 2)
         self.assertNotEqual(sg.memory_digest(mem, "demo"), sg.memory_digest(None, "demo"))
 
-    def test_technologies_reference_approved_shared_concepts_by_canonical_identity(self):
-        sem, _, _ = self.run_derive(fixture(), scope="demo", shared_concepts={"technology:apache", "topic:apache", "technology:nginx"})
-        links = {(a, r, b) for a, r, b in sem["edges"] if r == "REFERENCES_SHARED"}
-        self.assertIn(("tech:apache", "REFERENCES_SHARED", "shared:technology:apache"), links)
-        self.assertIn(("tech:apache", "REFERENCES_SHARED", "shared:topic:apache"), links)
-        self.assertNotIn("shared:technology:nginx", sem["nodes"])  # no program entity is called nginx
-        edge = sem["edges"][("tech:apache", "REFERENCES_SHARED", "shared:technology:apache")]
-        self.assertEqual((edge["assertion"], edge["review_status"]), ("inferred", "needs_review"))  # a name match is reviewable
-        quiet, _, _ = self.run_derive(fixture(), scope="demo", shared_concepts=set())
-        self.assertFalse([e for e in quiet["edges"] if e[1] == "REFERENCES_SHARED"])
+    def test_program_entities_reference_approved_shared_concepts_by_canonical_identity(self):
+        info = {"technology:apache-http": {"name": "Apache HTTP Server", "kind": "Technology", "documents": 3, "top": ["a.md"]},
+                "vulnerability:open-redirect": {"name": "Open redirect", "kind": "Vulnerability", "documents": 2, "top": []},
+                "vulnerability:insecure-direct-object-references": {"name": "IDOR", "kind": "Vulnerability", "documents": 1, "top": []},
+                "cwe:cwe-79": {"name": "CWE-79", "kind": "Weakness", "documents": 2, "top": []}, "technology:nginx": {}, "technology:java": {"name": "Java", "documents": 0, "top": []}}
+        findings = [{"id": 5, "title": "Reflected XSS", "severity": "high", "status": "open", "cwe": "79", "target": "https://api.demo.gov/x"}]
+        sem, _, _ = self.run_derive(fixture(), findings=findings, scope="demo", shared_concepts=info)
+        edges = sem["edges"]
+        tech = edges[("tech:apache", "REFERENCES_SHARED", "shared:technology:apache-http")]
+        self.assertEqual((tech["assertion"], tech["review_status"]), ("inferred", "needs_review"))  # a name match stays reviewable
+        suggest = [k for k in edges if k[1] == "SUGGESTS_TESTING"]
+        self.assertTrue(any(k[2] == "shared:vulnerability:open-redirect" and k[0].startswith("param:") for k in suggest))
+        self.assertTrue(all(edges[k]["assertion"] == "inferred" and edges[k]["review_status"] == "needs_review" for k in suggest))
+        cwe = edges[("finding:5", "REFERENCES_SHARED", "shared:cwe:cwe-79")]
+        self.assertEqual((cwe["assertion"], cwe["review_status"]), ("human", "supported"))  # data on a reviewed record, not a guess
+        stub = sem["nodes"]["shared:technology:apache-http"]["props"]
+        self.assertEqual((stub["shared_graph"], stub["documents"], stub["top_documents"]), ("bb_approved_shared", 3, ["a.md"]))
+        self.assertIn("technology:apache-http", stub["browse"])
+        self.assertNotIn("shared:technology:nginx", sem["nodes"])  # no program entity is nginx
+        self.assertNotIn("shared:technology:java", sem["nodes"])  # a concept with no approved document behind it is never linked
+        self.assertEqual([n for n in sem["nodes"] if n.startswith("finding:")], ["finding:5"])  # inference never creates findings
+        quiet, _, _ = self.run_derive(fixture(), findings=findings, scope="demo", shared_concepts={})
+        self.assertFalse([e for e in quiet["edges"] if e[1] in {"REFERENCES_SHARED", "SUGGESTS_TESTING"}])
 
     def test_content_hash_sees_property_only_changes(self):
         sem, _, _ = self.run_derive(fixture())

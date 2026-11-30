@@ -7,6 +7,7 @@ until a human approves it.
 
 import hashlib
 import json
+from pathlib import Path
 import threading
 from datetime import datetime, timedelta, timezone
 
@@ -258,49 +259,90 @@ def _norm(text):
     return " ".join(str(text).casefold().replace("-", " ").replace("_", " ").split())
 
 
+def _manifest_path():
+    from . import program_lifecycle
+    return program_lifecycle.state_dir() / "approved-manifest.json"
+
+
+def shared_index(path=None):
+    """concept id -> approved shared documents about it (directly, or through a typed relation), from the published manifest."""
+    from .knowledge_taxonomy import TAXONOMY_ID
+    try:
+        entries = json.loads(Path(path or _manifest_path()).read_text())
+    except (OSError, ValueError):
+        return {}, {}
+    direct, labels, incoming = {}, {}, {}
+    for entry in entries:
+        for concept, entity in entry.get("entities", {}).items():
+            labels.setdefault(concept, entity)
+        for source, _, target in entry.get("relations", []):
+            incoming.setdefault(target, set()).add(source)
+        if entry["id"] != TAXONOMY_ID:
+            for concept in entry.get("concepts", []):
+                direct.setdefault(concept, []).append({"id": entry["id"], "path": entry["path"], "attribution": entry["attribution"]})
+    index = {}
+    for concept in set(direct) | set(incoming):
+        documents = list(direct.get(concept, []))
+        for source in sorted(incoming.get(concept, ())):
+            documents += [d for d in direct.get(source, []) if d not in documents]
+        if documents:
+            index[concept] = documents
+    return index, labels
+
+
 def _program_entities(program_id):
-    from ..models import Asset, Finding, _load_json
-    seen = {}
-    for asset in db.session.scalars(db.select(Asset).where(Asset.program_id == program_id, Asset.active.is_(True))):
+    """What SQLite knows about a program: technologies from probes, CWEs on findings, parameter names on endpoints."""
+    from urllib.parse import parse_qsl, urlsplit
+    from ..models import Asset, Endpoint, Finding, _load_json
+    from . import knowledge_taxonomy as taxonomy
+    from .semantic_graph import param_tags
+    found = {}
+    assets = db.session.scalars(db.select(Asset).where(Asset.program_id == program_id, Asset.active.is_(True))).all()
+    for asset in assets:
         for tech in _load_json(asset.technologies_json, []):
             name = tech.get("name") if isinstance(tech, dict) else tech
-            if isinstance(name, str) and len(_norm(name)) >= 3:
-                seen.setdefault(("Technology", _norm(name)), {"kind": "Technology", "label": name, "from": f"asset:{asset.id}"})
-    for finding in db.session.scalars(db.select(Finding).where(Finding.program_id == program_id)):
-        for label in filter(None, (finding.cwe, finding.title)):
-            if len(_norm(label)) >= 3:
-                seen.setdefault(("Vulnerability", _norm(label)), {"kind": "Vulnerability", "label": label, "from": f"finding:{finding.id}"})
-    return list(seen.values())
+            key = taxonomy.resolve("technologies", name) if isinstance(name, str) else None
+            if key:
+                found.setdefault(("tech", key), {"concept": taxonomy.tech_concept(key), "relation": "REFERENCES_SHARED", "kind": "Technology",
+                                                 "label": name, "from": f"asset:{asset.id}", "assertion": "inferred", "basis": "technology-name"})
+    for finding in db.session.scalars(db.select(Finding).where(Finding.program_id == program_id, Finding.cwe.is_not(None))):
+        concept = taxonomy.cwe_concept(finding.cwe)
+        if concept:
+            found.setdefault(("cwe", concept), {"concept": concept, "relation": "REFERENCES_SHARED", "kind": "Finding", "label": finding.title,
+                                                "from": f"finding:{finding.id}", "assertion": "human", "basis": "cwe"})
+    ids = [a.id for a in assets]
+    for endpoint in db.session.scalars(db.select(Endpoint).where(Endpoint.asset_id.in_(ids)).limit(5000)) if ids else ():
+        for name, _ in parse_qsl(urlsplit(endpoint.path).query, keep_blank_values=True):
+            for tag in param_tags(name):
+                for cls in taxonomy.classes_for_parameter(tag, name):
+                    found.setdefault(("param", name.casefold(), cls), {
+                        "concept": taxonomy.class_concept(cls), "relation": "SUGGESTS_TESTING", "kind": "Parameter", "label": name,
+                        "from": f"endpoint:{endpoint.id}", "assertion": "inferred", "basis": "parameter-name:" + tag})
+    return list(found.values())
 
 
-def program_context(program_id, limit=20):
-    """Approved knowledge relevant to one program, computed at read time so shared text is stored once.
+def program_context(program_id, limit=20, manifest=None):
+    """Approved shared knowledge relevant to one program, resolved by canonical identity at read time (nothing is copied).
 
-    Provenance classes: the program side is `observed` (probes, findings); a name match is `inferred` (0.5, the HuntGraph
-    ceiling for inference); facts inside an approved source were `human`-reviewed; containment is `structural`.
+    The same identities the semantic layer uses: observed or human records point at a concept, a name or parameter heuristic
+    only suggests one (`inferred`, `needs_review`), and no inference ever becomes a finding.
     """
-    config = builder.settings()
-    sources = builder.GraphRAGSource
-    approved = db.session.scalars(builder.visible_sources(config).where(sources.state == "approved")
-                                  .order_by(sources.id.desc()).limit(config.search_source_limit)).all()
+    index, labels = shared_index(manifest)
     links = []
     for entity in _program_entities(program_id):
-        term = _norm(entity["label"])
-        for source in approved:
-            nodes = {n["id"]: n for n in source.graph["nodes"]}
-            for node in nodes.values():
-                label = _norm(node["label"])
-                if len(label) >= 3 and (label == term or f" {label} " in f" {term} " or f" {term} " in f" {label} "):
-                    facts = [f"{nodes[e['source']]['label']} — {e['type']} → {nodes[e['target']]['label']}"
-                             for e in source.graph["edges"] if node["id"] in (e["source"], e["target"])][:3]
-                    links.append({"program_entity": {**entity, "assertion": "observed"},
-                                  "knowledge": {"entity": node["label"], "type": node["type"], "concept": concept_id(node["type"], node["label"]),
-                                                "source_id": source.id,
-                                                "revision": source.revision, "source": source.name, "facts": facts},
-                                  "link": {"assertion": "inferred", "confidence": 0.5 if label != term else 0.7,
-                                           "review": "approved-source", "fact_assertion": "human",
-                                           "navigate": f"/settings/knowledge/graphrag-builder?source={source.id}"}})
-    links.sort(key=lambda link: (-link["link"]["confidence"], link["knowledge"]["source_id"]))
+        documents = index.get(entity["concept"])
+        if not documents:
+            continue
+        info = labels.get(entity["concept"], {})
+        reviewed = entity["assertion"] != "inferred"
+        links.append({
+            "program_entity": {k: entity[k] for k in ("kind", "label", "from")} | {"assertion": "human" if entity["assertion"] == "human" else "observed"},
+            "knowledge": {"concept": entity["concept"], "label": info.get("label", entity["concept"]), "type": info.get("type"),
+                          "documents": documents[:4], "document_count": len(documents)},
+            "link": {"relation": entity["relation"], "assertion": entity["assertion"], "basis": entity["basis"],
+                     "review": "supported" if reviewed else "needs_review", "confidence": 0.95 if reviewed else 0.5,
+                     "browse": "MATCH (c:KnowledgeConcept {id:'%s'})<-[:ABOUT]-(d:KnowledgeDocument) RETURN c,d" % entity["concept"]}})
+    links.sort(key=lambda link: (-link["link"]["confidence"], link["knowledge"]["concept"], link["program_entity"]["label"]))
     return links[:min(limit, 100)]
 
 

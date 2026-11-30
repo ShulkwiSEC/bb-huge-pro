@@ -17,14 +17,14 @@ import urllib.parse as urlparse
 from pathlib import Path
 
 from app.services import graph_ontology as hunt
-from app.services.knowledge_identity import concept_id
+from app.services import knowledge_taxonomy as taxonomy
 from app.services import knowledge_falkor
 from app.services import reference_discovery as rd
 
 CLASSES = ("Program", "Domain", "Subdomain", "IP", "Service", "Technology", "Endpoint", "Parameter",
            "Vulnerability", "Observation", "Finding", "EvidenceSource", "ExperienceRef")
 ASSET = ("Domain", "Subdomain", "IP")           # supertype Asset = property asset:true (no shared label, so Browser colors differ per class)
-VERSION = 4                                     # bump when derivation changes: sync republishes layers automatically (4: canonical shared-concept linking)
+VERSION = 6                                     # bump when derivation changes: sync republishes layers automatically (6: evidence-backed links, strict parameter confirmation)
 REL = re.compile(r"[A-Z][A-Z_]{1,40}\Z")
 SEVERITY = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
 CVSS = re.compile(r"CVSS ([\d.]+) \((CRITICAL|HIGH|MEDIUM|LOW)\)")
@@ -318,21 +318,41 @@ def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root
             if sid in nodes and concept in shared_concepts:
                 nodes.setdefault("shared:" + concept, {"labels": ["SharedConceptReference"], "props": {"name": concept}})
                 link(sid, "REFERENCES_SHARED", "shared:" + concept, "shared_concepts")
-    # canonical identity: a Technology or Finding whose name is an approved shared concept points at it (inferred by name,
-    # so it stays reviewable); no shared content is copied, the stub is resolved against bb_approved_shared by id
-    ctx.update(score=None, assertion="inferred", review="needs_review")
+    # canonical identity: program entities point at approved shared concepts. Nothing is copied: a stub carries the concept id plus
+    # navigation pointers, and resolves against bb_approved_shared. Inference stays inference: it never becomes a Finding.
+    def known(concept):   # evidence-backed only: a concept with no approved document behind it is not linked
+        info = shared_concepts.get(concept) if isinstance(shared_concepts, dict) else None
+        return bool(info.get("documents")) if isinstance(info, dict) else concept in shared_concepts
+
+    def shared_stub(concept):
+        info = shared_concepts.get(concept) if isinstance(shared_concepts, dict) else None
+        info = info or {}
+        nodes.setdefault("shared:" + concept, {"labels": ["SharedConceptReference"], "props": {
+            "name": info.get("name") or concept, "id": concept, "kind": info.get("kind"), "documents": info.get("documents"),
+            "top_documents": info.get("top", []), "shared_graph": "bb_approved_shared",
+            "browse": "MATCH (c:KnowledgeConcept {id:'%s'})<-[:ABOUT]-(d:KnowledgeDocument) RETURN c,d" % concept}})
+        return "shared:" + concept
+
     for sid, v in list(nodes.items()):
-        if v["labels"] == ["Technology"]:
-            product = v["props"].get("product") or v["props"].get("name") or ""
-            candidates = [concept_id(ns, product) for ns in ("technology", "topic")]
-        elif v["labels"] == ["Finding"] and v["props"].get("cwe"):
-            candidates = [concept_id("cwe", str(v["props"]["cwe"]))]
-        else:
-            continue
-        for concept in dict.fromkeys(c for c in candidates if c):
-            if concept in shared_concepts:
-                nodes.setdefault("shared:" + concept, {"labels": ["SharedConceptReference"], "props": {"name": concept}})
-                link(sid, "REFERENCES_SHARED", "shared:" + concept, "canonical-identity", "INFERRED", basis="name")
+        props, labels = v["props"], v["labels"]
+        if labels == ["Technology"]:
+            key = taxonomy.resolve("technologies", props.get("product") or props.get("name") or "")
+            concept = taxonomy.tech_concept(key) if key else None
+            if concept and known(concept):
+                ctx.update(score=None, assertion="inferred", review="needs_review")
+                link(sid, "REFERENCES_SHARED", shared_stub(concept), "canonical-identity", "INFERRED", basis="technology-name")
+        elif labels == ["Parameter"]:
+            for tag in props.get("tags", []):
+                for cls in taxonomy.classes_for_parameter(tag, props.get("name", "")):
+                    concept = taxonomy.class_concept(cls)
+                    if known(concept):
+                        ctx.update(score=None, assertion="inferred", review="needs_review")
+                        link(sid, "SUGGESTS_TESTING", shared_stub(concept), "parameter-heuristic", "INFERRED", basis="parameter-name:" + tag)
+        elif labels in (["Vulnerability"], ["Finding"]) and props.get("cwe"):
+            concept = taxonomy.cwe_concept(props["cwe"])
+            if concept and known(concept):   # the CWE is data on the record (recon match or human-entered), so this link is not a guess
+                ctx.update(score=None, assertion="human" if labels == ["Finding"] else "observed", review="supported")
+                link(sid, "REFERENCES_SHARED", shared_stub(concept), "cwe-identity", "EXTRACTED", basis="cwe")
     # experience / memory pointers (names and paths only, never content)
     ctx.update(score=None, assertion="inferred", review="needs_review")
     mem = Path(memory_root) if memory_root else None

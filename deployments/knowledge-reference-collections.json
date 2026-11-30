@@ -1,0 +1,10 @@
+{
+  "commit": "86df4a3d82d01f5ba28c7afb4d7d6dd15088ba10",
+  "note": "Operator-approved reference collections already ingested under memory/kb. Cards point at the originals (title, license, URL, path, short summary, section outline); the libraries are not copied. HackTricks is deliberately absent: its license (CC BY-NC) allows curated synthesis with citations, not a mirror (scripts/hacktricks_source.py).",
+  "collections": [
+    {"name": "payloadsallthethings", "root": "memory/kb/payloadsallthethings", "license": "MIT License"},
+    {"name": "howtohunt", "root": "memory/kb/howtohunt", "license": "GNU GENERAL PUBLIC LICENSE"},
+    {"name": "allaboutbugbounty", "root": "memory/kb/allaboutbugbounty", "license": "unknown (see source repo)"},
+    {"name": "sec-88", "root": "memory/kb/sec-88", "license": "unknown (see source repo)"}
+  ]
+}

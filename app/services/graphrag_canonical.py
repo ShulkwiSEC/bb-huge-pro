@@ -13,28 +13,14 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import reference_cards
 from .knowledge_identity import concept_id, relation_kind
 
 SKILL_PREFIX = "skill:"
 MAX_CONCEPTS = 80
 MAX_RELATIONS = 300
 MAX_TEXT = 200_000
-MAX_DOCUMENTS = 980   # the shared manifest holds at most 1000 documents, a few belong to the pinned git corpus
-
-
-# words that describe the work, not the subject: as a shared concept they would link unrelated programs to skills
-GENERIC = frozenset("""server client servers clients test tests testing skill skills tool tools guide guides user users data code system
-systems security secure application applications app apps web project projects build builds check checks review audit
-workflow process report reports analysis analyze create generate generation run runs management manager based using
-framework assessment practice practices pattern patterns technique techniques general advanced basic quality
-engineering development developer""".split())
-
-
-def _skill_text(root, name):
-    path = (Path(root) / ".opencode" / "skills" / name / "SKILL.md")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,80}", name) or not path.is_file():
-        return None
-    return path.read_text(errors="replace")
+MAX_DOCUMENTS = 2500   # the shared manifest holds at most 5000 documents; the rest is the pinned corpus, taxonomy and reference cards
 
 
 def _document(row, root):
@@ -47,18 +33,10 @@ def _document(row, root):
     name = row["name"]
     entities, concepts, relations = {}, [], []
     if name.startswith(SKILL_PREFIX):
-        skill = name[len(SKILL_PREFIX):]
-        body = _skill_text(root, skill)
-        if body is None:
+        card = reference_cards.skill_card(root, name[len(SKILL_PREFIX):])
+        if card is None:
             return None
-        own = concept_id("skill", skill)
-        topics = [concept_id("topic", n["label"]) for n in graph["nodes"]
-                  if n["type"] == "Concept" and n["label"] not in GENERIC and not n["label"].isdigit()][:8]
-        concepts = [c for c in dict.fromkeys([own, *topics]) if c]
-        entities = {own: {"label": skill, "type": "Skill"}} if own else {}
-        text = body[:MAX_TEXT]
-        attribution = f"BB-HUGE skill library .opencode/skills/{skill}/SKILL.md sha256:{hashlib.sha256(body.encode()).hexdigest()[:16]}"
-        title = f"Skill {skill}"
+        concepts, entities, text, attribution, title = card["concepts"], card["entities"], card["text"], card["attribution"], None
     else:
         ids = {}
         for key in sorted(nodes, key=lambda k: (-degree[k], k)):
@@ -83,7 +61,7 @@ def _document(row, root):
         title = name
     if not concepts or not text.strip():
         return None
-    body = f"# {title}\n\n{text}\n"
+    body = text if title is None else f"# {title}\n\n{text}\n"
     return {"id": f"gr-{row['id']}", "path": f"builder/gr-{row['id']}.md", "concepts": concepts,
             "relations": sorted(relations), "entities": {k: entities[k] for k in sorted(entities)},
             "attribution": attribution[:240], "text": body}

@@ -189,7 +189,7 @@
           <form method="post">{{ hidden('storage') }}<button class="btn btn-primary" name="action" value="publish_now">Publish now</button></form>
           <div class="gr-model-grid">
             <form class="gr-form" method="post">{{ hidden('storage') }}
-              <label><span>Approved sources published (latest first)</span><input name="projection_limit" type="number" value="{{ config.projection_limit }}" min="1" max="980" required></label>
+              <label><span>Approved sources published (latest first)</span><input name="projection_limit" type="number" value="{{ config.projection_limit }}" min="1" max="2500" required></label>
               {{ save('Save limit') }}</form>
           </div>
         </div></div>

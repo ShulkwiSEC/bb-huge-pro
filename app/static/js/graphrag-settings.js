@@ -148,12 +148,12 @@
     let data;
     try { data = await (await fetch(url, { credentials: 'same-origin' })).json(); } catch (error) { return out.replaceChildren(h('p', { class: 'gr-muted' }, 'Could not load context.')); }
     out.replaceChildren(...(data.links.length ? [h('table', { class: 'gr-table' },
-      h('thead', {}, h('tr', {}, ['Program entity', 'Approved knowledge', 'Link', 'Evidence'].map(t => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Program entity', 'Shared concept', 'Relationship', 'Documents'].map(t => h('th', {}, t)))),
       h('tbody', {}, data.links.map(l => h('tr', {},
-        h('td', {}, `${l.program_entity.label}`, h('div', { class: 'gr-muted' }, `${l.program_entity.kind} · ${l.program_entity.assertion}`)),
-        h('td', {}, `${l.knowledge.entity}`, h('div', { class: 'gr-muted' }, l.knowledge.type)),
-        h('td', {}, h('span', { class: 'gr-chip' }, `${l.link.assertion} ${l.link.confidence}`)),
-        h('td', {}, h('a', { href: l.link.navigate }, l.knowledge.source), l.knowledge.facts.map(f => h('div', { class: 'gr-muted' }, f)))))))]
-      : [h('p', { class: 'gr-empty' }, 'No approved knowledge matches this program\'s technologies or findings yet.')]));
+        h('td', {}, l.program_entity.label, h('div', { class: 'gr-muted' }, `${l.program_entity.kind} · ${l.program_entity.assertion}`)),
+        h('td', {}, l.knowledge.label, h('div', { class: 'gr-muted' }, l.knowledge.concept)),
+        h('td', {}, h('span', { class: 'gr-chip' }, `${l.link.relation} · ${l.link.assertion}`), h('div', { class: 'gr-muted' }, `${l.link.review} · ${l.link.basis}`)),
+        h('td', {}, `${l.knowledge.document_count} `, l.knowledge.documents.slice(0, 3).map(d => h('div', { class: 'gr-muted' }, d.path)))))))]
+      : [h('p', { class: 'gr-empty' }, 'No approved shared concept matches this program\'s technologies, CWEs or parameter names yet.')]));
   });
 })();

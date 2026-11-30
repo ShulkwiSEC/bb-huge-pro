@@ -58,7 +58,7 @@ def programs(apply):
     if enabled:
         reader = {"KNOWLEDGE_FALKOR_SOCKET": STATE / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
                   "KNOWLEDGE_FALKOR_READER_SECRET": STATE / "operator.secret"}
-        concepts = {r[0] for r in knowledge_falkor._graph(reader).ro_query("MATCH (c:KnowledgeConcept) RETURN c.id").result_set}
+        concepts = knowledge_falkor.shared_concept_index(reader)
         added = lc.auto_authorize(ROOT) if apply else []
         if added:
             result["_newly_authorized"] = added
@@ -146,28 +146,27 @@ def builder_retention(apply, report=None):
 
 def builder_publication(apply):
     """Approved GraphRAG Builder sources -> the shared approved corpus (manifest, snapshot, bb_approved_shared)."""
-    from app.services import graphrag_canonical
+    from app.services import knowledge_corpus
     try:
-        docs = graphrag_canonical.approved_documents(ROOT / "instance/bb_huge.db", ROOT)
+        fingerprint = knowledge_corpus.fingerprint(ROOT / "instance/bb_huge.db", ROOT)
     except Exception as error:
         return {"state": "failed", "error": type(error).__name__}
-    fingerprint = graphrag_canonical.fingerprint(docs)
     marker = STATE / "builder-published.json"
     try:
         last = json.loads(marker.read_text())
     except (OSError, ValueError):
         last = {}
     if last.get("fingerprint") == fingerprint:
-        return {"state": "current", "documents": len(docs)}
+        return {"state": "current", "documents": last.get("documents")}
     if not apply:
-        return {"state": "pending", "documents": len(docs)}
+        return {"state": "pending"}
     run = subprocess.run([PY, str(ROOT / "scripts/publish-knowledge-browser")], capture_output=True, text=True, timeout=900)
     if run.returncode != 0:
-        return {"state": "failed", "documents": len(docs), "error": (run.stderr.strip().splitlines() or ["publish failed"])[-1][:200]}
+        return {"state": "failed", "error": (run.stderr.strip().splitlines() or ["publish failed"])[-1][:200]}
     result = json.loads(run.stdout)
-    marker.write_text(json.dumps({"fingerprint": result["builder_fingerprint"], "documents": result["builder_documents"],
+    marker.write_text(json.dumps({"fingerprint": result["corpus_fingerprint"], "documents": result["generated_documents"],
                                   "generation": result["generation"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
-    return {"state": "published", "documents": result["builder_documents"], "generation": result["generation"]}
+    return {"state": "published", "documents": result["generated_documents"], "generation": result["generation"]}
 
 
 def main():

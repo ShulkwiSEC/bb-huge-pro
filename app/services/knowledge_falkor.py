@@ -55,6 +55,7 @@ def refresh(config, snapshot):
         "source_path:row.path, attribution:row.attribution}) "
         "FOREACH (key IN row.concepts | MERGE (c:KnowledgeConcept {id:key}) "
         "ON CREATE SET c.name=coalesce(row.labels[key], key), c.kind=row.kinds[key] "
+        "ON MATCH SET c.name=coalesce(row.labels[key], c.name), c.kind=coalesce(row.kinds[key], c.kind) "
         "CREATE (d)-[:ABOUT]->(c))) "
         "FOREACH (rel IN $relations | MERGE (a:KnowledgeConcept {id:rel.a}) MERGE (b:KnowledgeConcept {id:rel.b}) "
         "CREATE (a)-[:RELATES {kind:rel.kind, via:rel.doc, assertion:'human', review:'approved'}]->(b)) "
@@ -123,3 +124,19 @@ def verify_private(config, scope, snapshot):
     for key in ("nodes", "edges"):
         if sorted(groups[key], key=lambda row: row["id"]) != sorted(snapshot[key], key=lambda row: row["id"]):
             raise ValueError("Private projection contents differ from SQLite")
+
+
+def shared_concept_index(config):
+    """Approved shared concepts with the pointers a program graph keeps (name, kind, document count, top document paths).
+
+    A document counts when it is about the concept or about a concept that relates to it (a CWE reaches the documents of its
+    class); the taxonomy document defines the vocabulary and is not knowledge about a concept, so it never counts.
+    """
+    rows = _graph(config).ro_query(
+        "MATCH (c:KnowledgeConcept) "
+        "OPTIONAL MATCH (c)<-[:ABOUT]-(d1:KnowledgeDocument) WHERE d1.id <> 'knowledge-taxonomy' "
+        "OPTIONAL MATCH (c)<-[:RELATES]-(:KnowledgeConcept)<-[:ABOUT]-(d2:KnowledgeDocument) WHERE d2.id <> 'knowledge-taxonomy' "
+        "WITH c, collect(DISTINCT d1.source_path) AS direct, collect(DISTINCT d2.source_path) AS related "
+        "RETURN c.id, c.name, c.kind, size(direct) + size(related), (direct + related)[0..3] ORDER BY c.id",
+        timeout=30000).result_set
+    return {row[0]: {"name": row[1], "kind": row[2], "documents": row[3], "top": row[4]} for row in rows}

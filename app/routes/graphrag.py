@@ -252,8 +252,8 @@ def configuration():
                 if mode not in {"direct", "neighbors"} or not 1 <= source_limit <= 2000:
                     raise ValueError("Choose a retrieval mode and a source limit from 1 to 2,000.")
                 projection_limit = int(form.get("projection_limit", config.projection_limit))
-                if not 1 <= projection_limit <= 1000:
-                    raise ValueError("Publish between 1 and 1,000 approved graphs to FalkorDB.")
+                if not 1 <= projection_limit <= 2500:
+                    raise ValueError("Publish between 1 and 2,500 approved sources.")
                 retention_days = int(form.get("retention_days", config.retention_days))
                 if not 0 <= retention_days <= 3650:
                     raise ValueError("Use a retention period of 0–3,650 days.")
@@ -383,17 +383,19 @@ def chat_answer(config, question, ids, previous_question=None):
 
 def publication_status():
     """Approved Builder sources vs what the sync worker last published into the shared approved corpus."""
-    from ..services import graphrag_canonical, program_lifecycle
+    from ..services import graphrag_canonical, knowledge_corpus, program_lifecycle
     database = db.engine.url.database
     if not database or database == ":memory:":
         return None
-    docs = graphrag_canonical.approved_documents(database, Path(current_app.root_path).parent)
+    root = Path(current_app.root_path).parent
+    docs = graphrag_canonical.approved_documents(database, root)
     try:
         last = json.loads((program_lifecycle.state_dir() / "builder-published.json").read_text())
     except (OSError, ValueError):
         last = {}
     return {"approved": len(docs), "published": last.get("documents"), "at": last.get("at"),
-            "current": last.get("fingerprint") == graphrag_canonical.fingerprint(docs),
+            "current": last.get("fingerprint") == knowledge_corpus.fingerprint(database, root),
+            "generated": last.get("documents"),
             "concepts": len({c for d in docs for c in d["concepts"]}), "relations": sum(len(d["relations"]) for d in docs)}
 
 
