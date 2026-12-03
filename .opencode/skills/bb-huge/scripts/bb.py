@@ -566,7 +566,12 @@ def cmd_knowledge(args):
     base = "/knowledge/builder"
     if args.action == "search":
         data = req("POST", base + "/search", {"query": args.query, "limit": args.limit})
-        emit(data, args, "\n".join(f"[{f['source_id']}] {f['fact']}" for f in data["evidence"]) or "No approved evidence.")
+        lines = [
+            f"[{fact.get('document_id', fact['source_id'])} revision {fact['revision']}] "
+            f"{fact['name']}: {fact['fact']}"
+            for fact in data["evidence"]
+        ]
+        emit(data, args, "\n".join(lines) or "No approved evidence.")
     elif args.action == "submit":
         out = []
         for path in args.files:

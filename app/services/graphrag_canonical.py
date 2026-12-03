@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import reference_cards
-from .knowledge_identity import concept_id, relation_kind
+from .knowledge_identity import builder_document_id, concept_id, relation_kind
 
 SKILL_PREFIX = "skill:"
 MAX_CONCEPTS = 80
@@ -62,7 +62,7 @@ def _document(row, root):
     if not concepts or not text.strip():
         return None
     body = text if title is None else f"# {title}\n\n{text}\n"
-    return {"id": f"gr-{row['id']}", "path": f"builder/gr-{row['id']}.md", "concepts": concepts,
+    return {"id": builder_document_id(row["id"]), "path": f"builder/gr-{row['id']}.md", "concepts": concepts,
             "relations": sorted(relations), "entities": {k: entities[k] for k in sorted(entities)},
             "attribution": attribution[:240], "text": body}
 

@@ -222,7 +222,7 @@ def bounded(evidence, fact_chars=240, total_chars=3000):
     out, used = [], 0
     for item in evidence:
         item = {**item, "fact": item["fact"][:fact_chars]}
-        used += len(item["fact"]) + len(item["name"]) + 30
+        used += len(item["fact"]) + len(item["name"]) + len(item.get("document_id", "")) + 30
         if used > total_chars:
             break
         out.append(item)

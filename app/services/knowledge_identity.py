@@ -35,3 +35,7 @@ def document_title(document_id, lines):
     title = next((line[2:].strip() for line in lines[:30]
                   if line.startswith("# ") and line[2:].strip()), document_id)
     return title[:160]
+
+
+def builder_document_id(source_id):
+    return f"gr-{source_id}"

@@ -1007,4 +1007,4 @@ def builder_search():
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1000 or type(limit) is not int or not 1 <= limit <= 25:
         return jsonify(error="Invalid search parameters"), 400
     facts = builder.retrieve(question, [source], min(config.result_limit, limit), mode=config.retrieval_mode)
-    return jsonify(scope="builder", revision=source.revision, evidence=facts)
+    return jsonify(scope="builder", revision=source.revision, evidence=engine.bounded(facts))

@@ -5,6 +5,7 @@ import hashlib
 import io
 from importlib.util import find_spec
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -77,6 +78,50 @@ class GraphRAGBuilderTests(unittest.TestCase):
             **settings, "watch_poll_seconds": "", "watch_quiet_seconds": "",
         })
         self.assertEqual(watch_policy(database), (None, None))
+
+    def test_neutral_document_search_carries_identity_across_cli_and_portal(self):
+        from app.services.graphrag_canonical import approved_documents
+
+        with self.app.app_context():
+            db.session.add(builder.GraphRAGSource(
+                name="Archive Policy", kind="text", content="Keep the archive index.",
+                state="approved", graph={
+                    "nodes": [{"id": "archive", "type": "Policy", "label": "Archive retention"}],
+                    "edges": [],
+                },
+            ))
+            db.session.commit()
+            database = Path(db.engine.url.database)
+        csrf = self.sign_in()
+        chat = self.client.post("/settings/knowledge/graphrag-chat", json={"question": "archive"},
+                                headers={"X-CSRF-Token": csrf})
+        page = self.client.get(self.url)
+        server = make_server("127.0.0.1", 0, self.app)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        root = Path(__file__).resolve().parents[1]
+        try:
+            response = subprocess.check_output(
+                [sys.executable, root / ".opencode/skills/bb-huge/scripts/bb.py",
+                 "knowledge", "search", "archive", "--json"],
+                env={**os.environ, "BB_HUGE_URL": f"http://127.0.0.1:{server.server_port}",
+                     "DEV_KEY": "isolated", "NO_PROXY": "127.0.0.1"},
+                text=True, timeout=10,
+            )
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+            server.server_close()
+        evidence, = json.loads(response)["data"]["evidence"]
+        canonical, = approved_documents(database, root)
+        self.assertEqual(evidence["document_id"], canonical["id"])
+        self.assertEqual(evidence["name"], "Archive Policy")
+        self.assertEqual(evidence["revision"], 1)
+        hit, = chat.json["evidence"]
+        self.assertEqual(hit["document_id"], evidence["document_id"])
+        self.assertIn("?source=1", hit["url"])
+        self.assertIn(b"gr-1", page.data)
+        self.assertIn(b"Archive Policy", page.data)
 
     def test_review_flow(self):
         token = self.sign_in()
@@ -670,6 +715,7 @@ class GraphRAGBuilderTests(unittest.TestCase):
             self.assertEqual([tool["name"] for tool in responses[1]["tools"]], ["bb_knowledge_search"])
             result = json.loads(responses[2]["content"][0]["text"])
             self.assertEqual(result["evidence"][0]["fact"], "Ada (Person)")
+            self.assertEqual(result["evidence"][0]["document_id"], "gr-1")
             self.assertNotIn("Private source text", outcome.stdout)
             self.assertNotIn(token, outcome.stdout)
 

@@ -154,7 +154,7 @@
               <h4>{{ turn.question }}</h4>
               <p class="gr-answer">{{ turn.answer }}</p>
               {% if turn.evidence %}<ol>{% for hit in turn.evidence %}
-              <li><a href="{{ url_for('graphrag.workspace', source=hit.source_id) }}">{{ hit.name }}</a><div>{{ hit.fact }}</div></li>
+              <li><a href="{{ url_for('graphrag.workspace', source=hit.source_id) }}">{{ hit.name }}</a> <small>{{ hit.document_id or ('gr-' ~ hit.source_id) }} · revision {{ hit.revision }}</small><div>{{ hit.fact }}</div></li>
               {% endfor %}</ol>{% endif %}
             </article>
             {% endfor %}

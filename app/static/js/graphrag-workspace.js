@@ -453,7 +453,9 @@
     try {
       const r = await api(U.chat, { json: { question, ids, previous: !!$('#gr-prev')?.checked } });
       pending.replaceChildren(h('h4', {}, r.question), h('p', { class: 'gr-answer' }, r.answer),
-        r.evidence.length ? h('ol', {}, r.evidence.map(hit => h('li', {}, h('a', { href: hit.url }, hit.name), h('div', {}, hit.fact)))) : null);
+        r.evidence.length ? h('ol', {}, r.evidence.map(hit => h('li', {}, h('a', { href: hit.url }, hit.name), ' ',
+          h('small', {}, `${hit.document_id || `gr-${hit.source_id}`} · revision ${hit.revision}`),
+          h('div', {}, hit.fact)))) : null);
       $('#gr-question').value = '';
     } catch (error) { pending.replaceChildren(h('h4', {}, question), h('p', { class: 'gr-answer' }, error.message)); }
     e.submitter.disabled = false; box.scrollTop = box.scrollHeight;

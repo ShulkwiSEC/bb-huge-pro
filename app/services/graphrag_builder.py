@@ -20,6 +20,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from flask import current_app
 
 from .. import db
+from .knowledge_identity import builder_document_id
 
 
 class GraphRAGSettings(db.Model):
@@ -685,7 +686,8 @@ def retrieve(question, documents, limit, mode="neighbors"):
             node = nodes[key]
             hits.append((rank, 2, source, f"{node['label']} ({node['type']})"))
     hits.sort(key=lambda hit: (-round(hit[0], 6), -hit[1], hit[2].id, hit[3]))
-    return [{"source_id": source.id, "revision": source.revision, "name": source.name, "fact": fact}
+    return [{"source_id": source.id, "document_id": builder_document_id(source.id),
+             "revision": source.revision, "name": source.name, "fact": fact}
             for _, _, source, fact in hits[:limit]]
 
 
