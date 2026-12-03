@@ -168,7 +168,7 @@ def builder_publication(apply):
         last = json.loads(marker.read_text())
     except (OSError, ValueError):
         last = {}
-    same_content = last.get("fingerprint") == fingerprint
+    same_content = isinstance(last, dict) and last.get("fingerprint") == fingerprint
     if same_content and last.get("projection_metadata_version") == knowledge_falkor.METADATA_VERSION:
         return {"state": "current", "documents": last.get("documents")}
     if not apply:
@@ -176,10 +176,23 @@ def builder_publication(apply):
     command = [PY, str(ROOT / "scripts/publish-knowledge-browser")]
     if same_content:
         command.append("--reconcile-metadata")
-    run = subprocess.run(command, capture_output=True, text=True, timeout=900)
+    try:
+        run = subprocess.run(command, capture_output=True, text=True, timeout=900)
+    except (OSError, subprocess.SubprocessError) as error:
+        return {"state": "failed", "error": type(error).__name__}
     if run.returncode != 0:
-        return {"state": "failed", "error": (run.stderr.strip().splitlines() or ["publish failed"])[-1][:200]}
-    result = json.loads(run.stdout)
+        return {"state": "failed", "error": "publisher-exit", "returncode": run.returncode}
+    try:
+        result = json.loads(run.stdout)
+        if (not isinstance(result, dict) or result.get("retrieval") != "verified"
+                or result.get("projection_metadata_version") != knowledge_falkor.METADATA_VERSION
+                or type(result.get("generated_documents")) is not int or result["generated_documents"] < 0
+                or not isinstance(result.get("generation"), str) or not result["generation"]):
+            return {"state": "failed", "error": "invalid-publication-receipt"}
+        if result.get("corpus_fingerprint") != fingerprint:
+            return {"state": "failed", "error": "approved-inputs-changed"}
+    except ValueError:
+        return {"state": "failed", "error": "invalid-publication-receipt"}
     write_status(marker, {"fingerprint": result["corpus_fingerprint"], "documents": result["generated_documents"],
                                   "generation": result["generation"], "projection_metadata_version": result["projection_metadata_version"],
                                   "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})

@@ -57,8 +57,12 @@ def main():
     options = ap.parse_args()
     state = Path(os.environ.get("BB_BROWSER_STATE_DIR",
                     str(Path.home() / ".local/share/bb-huge-knowledge-browser"))).resolve()
+    database = ROOT / "instance/bb_huge.db"
+    fingerprint = None if options.no_builder else knowledge_corpus.fingerprint(database, ROOT)
     commit, documents = read_manifest()
-    built = [] if options.no_builder else knowledge_corpus.generated_documents(ROOT / "instance/bb_huge.db", ROOT)
+    built = [] if options.no_builder else knowledge_corpus.generated_documents(database, ROOT)
+    if not options.no_builder and knowledge_corpus.fingerprint(database, ROOT) != fingerprint:
+        raise ValueError("Approved inputs changed while preparing publication")
     builder_text = {d["id"]: d.pop("text").encode() for d in built}
     documents = documents + built
     root = state / "reviewed-sources" / commit
@@ -151,10 +155,12 @@ def main():
         result = knowledge.search("shared", "storage:sqlite")
         if "deployment" not in {row["id"] for row in result["shared"]} or result["shared_freshness"].get("projection") != "current":
             raise ValueError("Application shared retrieval did not use the verified projection")
+        if not options.no_builder and knowledge_corpus.fingerprint(database, ROOT) != fingerprint:
+            raise ValueError("Approved inputs changed during publication")
         print(json.dumps({
             "generation": snapshot["generation"], "publication_ms": indexing_time, "projection_ms": projection_time,
             "nodes": nodes, "relationships": relationships, "generated_documents": len(built),
-            "corpus_fingerprint": None if options.no_builder else knowledge_corpus.fingerprint(ROOT / "instance/bb_huge.db", ROOT),
+            "corpus_fingerprint": fingerprint,
             "retrieval": "verified", "projection_metadata_version": knowledge_falkor.METADATA_VERSION,
         }, indent=2))
 
