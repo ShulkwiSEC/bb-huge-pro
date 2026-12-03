@@ -6,6 +6,8 @@ place decides what is published, so the portal, the sync worker and the publish 
 
 import hashlib
 import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from . import graphrag_canonical, reference_cards
@@ -34,3 +36,25 @@ def fingerprint(db_path, root):
         manifest = Path(root) / name
         parts.append(hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else "")
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+WATCH_BOUNDS = {"watch_poll_seconds": (5, 300), "watch_quiet_seconds": (5, 900)}
+
+
+def watch_policy(db_path):
+    """Read overrides without starting the portal or creating a database."""
+    if not db_path.is_file():
+        return None, None
+    with closing(sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)) as connection:
+        try:
+            row = connection.execute(
+                "SELECT watch_poll_seconds, watch_quiet_seconds FROM graph_rag_settings WHERE id=1"
+            ).fetchone()
+        except sqlite3.OperationalError as error:
+            if not str(error).startswith(("no such table:", "no such column:")):
+                raise
+            row = None
+    return tuple(
+        value if type(value) is int and lower <= value <= upper else None
+        for value, (lower, upper) in zip(row or (None, None), WATCH_BOUNDS.values())
+    )

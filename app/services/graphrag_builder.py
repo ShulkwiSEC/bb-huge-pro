@@ -34,6 +34,8 @@ class GraphRAGSettings(db.Model):
     retention_days = db.Column(db.Integer, nullable=False, default=0)
     provider_generation_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     mcp_read_enabled = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
+    watch_poll_seconds = db.Column(db.Integer)
+    watch_quiet_seconds = db.Column(db.Integer)
     projection_minutes = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     falkor_projection = db.Column(db.String(16), nullable=False, default="off", server_default="off")
     scheduled_purge = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())

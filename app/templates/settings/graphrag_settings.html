@@ -194,6 +194,16 @@
           </div>
         </div></div>
       <form class="gr-form gr-card" method="post">
+        <header><h3>Change detection</h3></header>
+        <div class="gr-card-body gr-form">
+          {{ hidden('storage') }}
+          <label><span>Poll interval in seconds</span><input name="watch_poll_seconds" type="number" min="5" max="300" value="{{ config.watch_poll_seconds if config.watch_poll_seconds is not none else '' }}"></label>
+          <label><span>Quiet period in seconds</span><input name="watch_quiet_seconds" type="number" min="5" max="900" value="{{ config.watch_quiet_seconds if config.watch_quiet_seconds is not none else '' }}"></label>
+          <p class="gr-muted">Leave a field blank to use the service default.</p>
+          {{ save('Save change detection') }}
+        </div>
+      </form>
+      <form class="gr-form gr-card" method="post">
         <header><h3>Retention</h3></header>
         <div class="gr-card-body gr-form">
           {{ hidden('storage') }}

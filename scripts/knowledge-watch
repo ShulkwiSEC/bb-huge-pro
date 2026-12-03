@@ -94,6 +94,13 @@ def run_sync():
     return ok
 
 
+def timing():
+    from app.services.knowledge_corpus import watch_policy
+
+    poll, quiet = watch_policy(ROOT / "instance/bb_huge.db")
+    return poll or POLL, quiet or QUIET
+
+
 def main():
     if "--once" in sys.argv:
         print(len(signature()), "watched entries")
@@ -104,17 +111,19 @@ def main():
     except FileNotFoundError:
         completed = None
     last, changed_at = completed, time.monotonic()
-    print(f"knowledge-watch: polling every {POLL:.0f}s (quiet {QUIET:.0f}s)", flush=True)
+    poll, quiet = timing()
+    print(f"knowledge-watch: polling every {poll:.0f}s (quiet {quiet:.0f}s)", flush=True)
     while True:
-        time.sleep(POLL)
+        time.sleep(poll)
         try:
+            poll, quiet = timing()
             now_sig = sha256(json.dumps(signature()).encode()).hexdigest()
         except (OSError, sqlite3.Error) as error:
             print(f"knowledge-watch: input check failed ({type(error).__name__})", flush=True)
             continue
         if now_sig != last:
             last, changed_at = now_sig, time.monotonic()
-        if last != completed and time.monotonic() - changed_at >= QUIET:
+        if last != completed and time.monotonic() - changed_at >= quiet:
             if run_sync():
                 receipt(path, last)
                 completed = last

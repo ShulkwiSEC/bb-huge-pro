@@ -374,6 +374,16 @@ def _migration_graphrag_retire_generic_projection(conn):
         conn.execute(text("UPDATE graph_rag_settings SET falkor_projection = 'clear' WHERE falkor_projection = 'publish'"))
 
 
+def _migration_graphrag_watch_policy(conn):
+    schema = inspect(conn)
+    if not schema.has_table("graph_rag_settings"):
+        return
+    fields = {col["name"] for col in schema.get_columns("graph_rag_settings")}
+    for field in ("watch_poll_seconds", "watch_quiet_seconds"):
+        if field not in fields:
+            conn.execute(text(f"ALTER TABLE graph_rag_settings ADD COLUMN {field} INTEGER"))
+
+
 def _migrations():
     return [
         (MIGRATION_V2_FIRST_SLICE, _migration_v2_first_slice),
@@ -430,6 +440,7 @@ def _migrations():
         ("20261130_graphrag_mcp_policy", _migration_graphrag_mcp_policy),
         ("20261130_graphrag_provider_generation", _migration_graphrag_provider_generation),
         ("20261130_graphrag_retire_generic_projection", _migration_graphrag_retire_generic_projection),
+        ("20261203_graphrag_watch_policy", _migration_graphrag_watch_policy),
     ]
 
 

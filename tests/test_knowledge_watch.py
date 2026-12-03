@@ -38,7 +38,7 @@ def test_watcher_retries_without_another_file_change(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", [str(WATCHER)])
     monkeypatch.setattr("time.sleep", sleep)
     monkeypatch.setattr("time.monotonic", lambda: clock[0])
-    for name, value in {"signature": lambda: (), "run_sync": sync, "POLL": 1, "QUIET": 2, "STATE": tmp_path}.items():
+    for name, value in {"signature": lambda: (), "run_sync": sync, "POLL": 1, "QUIET": 2, "STATE": tmp_path, "timing": lambda: (1, 2)}.items():
         monkeypatch.setitem(main.__globals__, name, value)
 
     with pytest.raises(StopIteration):

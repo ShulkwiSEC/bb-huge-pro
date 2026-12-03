@@ -53,6 +53,31 @@ class GraphRAGBuilderTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             return session["graphrag_csrf"]
 
+    def test_watch_policy_uses_database_overrides_and_preserves_retention(self):
+        from app.services.knowledge_corpus import watch_policy
+
+        csrf = self.sign_in()
+        database = Path(self.app.config["SQLALCHEMY_DATABASE_URI"].removeprefix("sqlite:///"))
+        settings = {"csrf": csrf, "section": "storage"}
+        self.assertEqual(watch_policy(database), (None, None))
+        response = self.client.post(self.settings_url, data={
+            **settings, "retention_days": "30", "scheduled_purge": "1",
+        })
+        self.assertEqual(response.status_code, 303)
+        response = self.client.post(self.settings_url, data={
+            **settings, "watch_poll_seconds": "10", "watch_quiet_seconds": "60",
+        })
+        self.assertEqual(response.status_code, 303)
+        self.assertEqual(watch_policy(database), (10, 60))
+        with self.app.app_context():
+            self.assertTrue(builder.settings().scheduled_purge)
+        self.client.post(self.settings_url, data={**settings, "watch_poll_seconds": "1"})
+        self.assertEqual(watch_policy(database), (10, 60))
+        self.client.post(self.settings_url, data={
+            **settings, "watch_poll_seconds": "", "watch_quiet_seconds": "",
+        })
+        self.assertEqual(watch_policy(database), (None, None))
+
     def test_review_flow(self):
         token = self.sign_in()
         graph = {

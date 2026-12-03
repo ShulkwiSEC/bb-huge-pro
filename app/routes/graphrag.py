@@ -15,6 +15,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from .. import db
 from ..services import graphrag_builder as builder
 from ..services import graphrag_falkor, knowledge_engine as engine
+from ..services.knowledge_corpus import WATCH_BOUNDS
 from .auth import login_required
 from .api import api_key_required
 
@@ -210,7 +211,7 @@ def configuration():
                     form = MultiDict(settings_form_defaults(config, writer))
                     for key in request.form:
                         form.setlist(key, request.form.getlist(key))
-                    if request.form["section"] != "storage":
+                    if "retention_days" not in request.form:
                         form.pop("scheduled_purge", None)
                         if config.scheduled_purge:
                             form["scheduled_purge"] = "1"
@@ -254,6 +255,13 @@ def configuration():
                 projection_limit = int(form.get("projection_limit", config.projection_limit))
                 if not 1 <= projection_limit <= 2500:
                     raise ValueError("Publish between 1 and 2,500 approved sources.")
+                watch_values = {}
+                for key, (lower, upper) in WATCH_BOUNDS.items():
+                    raw = form.get(key, getattr(config, key))
+                    value = None if raw in (None, "") else int(raw)
+                    if value is not None and not lower <= value <= upper:
+                        raise ValueError(f"Use a watcher interval between {lower} and {upper} seconds.")
+                    watch_values[key] = value
                 retention_days = int(form.get("retention_days", config.retention_days))
                 if not 0 <= retention_days <= 3650:
                     raise ValueError("Use a retention period of 0–3,650 days.")
@@ -308,6 +316,8 @@ def configuration():
                 config.retention_days = retention_days
                 config.falkor_projection = projection
                 config.projection_minutes = interval
+                for key, value in watch_values.items():
+                    setattr(config, key, value)
                 config.provider_generation_enabled = generation == "1"
                 config.mcp_read_enabled = mcp_access == "1"
                 config.scheduled_purge = bool(retention_days and form.get("scheduled_purge") == "1")
