@@ -41,3 +41,27 @@ def test_shared_projection_uses_source_title_without_altering_identity(monkeypat
             "text": "# Archive Retention\n\nReviewed archive policy.",
         }},
     })
+
+
+def test_projection_metadata_mismatch_disallows_verified_order(monkeypatch):
+    from types import SimpleNamespace
+
+    import pytest
+
+    from app.services import knowledge_falkor
+
+    rows = [[knowledge_falkor.METADATA_VERSION, "archive", "r1", "archive", "a.md", "Archive"]]
+
+    class Graph:
+        def ro_query(self, *args, **kwargs):
+            return SimpleNamespace(result_set=rows)
+
+    monkeypatch.setattr(knowledge_falkor, "_graph", lambda *_: Graph())
+    snapshot = {"generation": "synthetic", "documents": {"archive": {
+        "revision": "r1", "text": "# Archive notes", "path": "a.md", "attribution": "Archive",
+    }}}
+    with pytest.raises(ValueError, match="document metadata"):
+        knowledge_falkor.verified_order({}, snapshot)
+    assert knowledge_falkor.verified_order({}, snapshot, check_metadata=False) == ["archive"]
+    rows[0][3] = "Archive notes"
+    assert knowledge_falkor.reconcile_metadata({}, snapshot) == 1

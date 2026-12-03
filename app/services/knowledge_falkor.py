@@ -11,6 +11,7 @@ from urllib.parse import quote
 from .knowledge_identity import document_title
 
 GRAPH = "bb_approved_shared"
+METADATA_VERSION = 1
 
 
 @lru_cache(maxsize=2)
@@ -52,7 +53,7 @@ def refresh(config, snapshot):
     _graph(config, writer=True, timeout=60).query(   # a full-generation replace can wait for a busy database
         "OPTIONAL MATCH (old) WITH collect(old) AS prior "
         "FOREACH (node IN prior | DETACH DELETE node) "
-        "CREATE (g:KnowledgeGeneration {id:$generation, name:'generation'}) "
+        "CREATE (g:KnowledgeGeneration {id:$generation, name:'generation', metadata_version:$metadata_version}) "
         "FOREACH (row IN $rows | "
         "CREATE (g)-[:CONTAINS]->(d:KnowledgeDocument {id:row.id, name:row.title, revision:row.revision, "
         "source_path:row.path, attribution:row.attribution}) "
@@ -65,23 +66,67 @@ def refresh(config, snapshot):
         "WITH g UNWIND $references AS link "
         "MATCH (a:KnowledgeDocument {id:link.source}),(b:KnowledgeDocument {id:link.target}) "
         "CREATE (a)-[:REFERENCES_DOCUMENT]->(b)",
-        {"generation": snapshot["generation"], "rows": rows, "references": references, "relations": relations},
+        {"generation": snapshot["generation"], "metadata_version": METADATA_VERSION,
+         "rows": rows, "references": references, "relations": relations},
         timeout=45000,
     )
 
 
-def verified_order(config, snapshot):
+def verified_order(config, snapshot, *, check_metadata=True):
     result = _graph(config).ro_query(
         "MATCH (g:KnowledgeGeneration) WHERE g.id=$generation "
         "OPTIONAL MATCH (g)-[:CONTAINS]->(d:KnowledgeDocument) "
-        "RETURN g.id,d.id,d.revision ORDER BY d.id",
+        "RETURN g.metadata_version,d.id,d.revision,d.name,d.source_path,d.attribution ORDER BY d.id",
         {"generation": snapshot["generation"]}, timeout=1500,
     ).result_set
-    expected = {key: document["revision"] for key, document in snapshot["documents"].items()}
-    projected = [(row[1], row[2]) for row in result if row[1] is not None]
-    if not result or len(projected) != len(expected) or dict(projected) != expected:
+    expected = [
+        (key, doc["revision"], document_title(key, doc["text"].splitlines()),
+         doc.get("path", ""), doc.get("attribution", ""))
+        for key, doc in sorted(snapshot["documents"].items())
+    ]
+    projected = [tuple(row[1:]) for row in result if row[1] is not None]
+    if not result or [r[:2] for r in projected] != [r[:2] for r in expected]:
         raise ValueError("FalkorDB generation differs from the approved snapshot")
-    return [row[1] for row in result if row[1] is not None]
+    if check_metadata and (result[0][0] != METADATA_VERSION or projected != expected):
+        raise ValueError("FalkorDB document metadata differs from the approved snapshot")
+    return [row[0] for row in projected]
+
+
+def reconcile_metadata(config, snapshot):
+    """Update only derived titles and metadata version on the exact approved graph."""
+    try:
+        return len(verified_order(config, snapshot))
+    except ValueError:
+        verified_order(config, snapshot, check_metadata=False)
+    rows = [
+        {"id": key, "revision": doc["revision"], "title": document_title(key, doc["text"].splitlines()),
+         "path": doc["path"], "attribution": doc["attribution"]}
+        for key, doc in sorted(snapshot["documents"].items())
+    ]
+    result = _graph(config, writer=True).query(
+        "MATCH (g:KnowledgeGeneration) WHERE g.id=$generation "
+        "OPTIONAL MATCH (d:KnowledgeDocument) "
+        "WITH g, collect(d) AS documents "
+        "WHERE size(documents)=size($rows) "
+        "UNWIND $rows AS row "
+        "MATCH (g)-[:CONTAINS]->(d:KnowledgeDocument {id:row.id,revision:row.revision,"
+        "source_path:row.path,attribution:row.attribution}) "
+        "WITH g, collect(d) AS matched, collect({doc:d,title:row.title}) AS updates "
+        "WHERE size(matched)=size($rows) "
+        "WITH g, matched, updates, reduce(ids=[], d IN matched | "
+        "CASE WHEN d.id IN ids THEN ids ELSE ids + [d.id] END) AS distinct_ids "
+        "WHERE size(distinct_ids)=size($rows) "
+        "SET g.metadata_version=$metadata_version "
+        "WITH updates UNWIND updates AS entry WITH entry.doc AS doc, entry.title AS title "
+        "SET doc.name=title RETURN count(doc)",
+        {"generation": snapshot["generation"], "metadata_version": METADATA_VERSION, "rows": rows},
+        timeout=1500,
+    ).result_set
+    if result != [[len(rows)]]:
+        raise ValueError("FalkorDB metadata reconciliation requires an exact approved graph")
+    verified_order(config, snapshot)
+    return len(rows)
+
 
 def _private_graph(scope):
     if type(scope) is not int or scope < 1:

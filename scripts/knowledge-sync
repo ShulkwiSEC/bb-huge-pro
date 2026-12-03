@@ -144,6 +144,18 @@ def builder_retention(apply, report=None):
     except Exception as error:
         return {"state": "failed", "error": type(error).__name__}
 
+def write_status(path, data):
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as writer:
+        temporary = Path(writer.name)
+        try:
+            json.dump(data, writer)
+            writer.flush()
+            os.fsync(writer.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
 def builder_publication(apply):
     """Approved GraphRAG Builder sources -> the shared approved corpus (manifest, snapshot, bb_approved_shared)."""
     from app.services import knowledge_corpus
@@ -156,16 +168,21 @@ def builder_publication(apply):
         last = json.loads(marker.read_text())
     except (OSError, ValueError):
         last = {}
-    if last.get("fingerprint") == fingerprint:
+    same_content = last.get("fingerprint") == fingerprint
+    if same_content and last.get("projection_metadata_version") == knowledge_falkor.METADATA_VERSION:
         return {"state": "current", "documents": last.get("documents")}
     if not apply:
-        return {"state": "pending"}
-    run = subprocess.run([PY, str(ROOT / "scripts/publish-knowledge-browser")], capture_output=True, text=True, timeout=900)
+        return {"state": "pending", "metadata_only": same_content}
+    command = [PY, str(ROOT / "scripts/publish-knowledge-browser")]
+    if same_content:
+        command.append("--reconcile-metadata")
+    run = subprocess.run(command, capture_output=True, text=True, timeout=900)
     if run.returncode != 0:
         return {"state": "failed", "error": (run.stderr.strip().splitlines() or ["publish failed"])[-1][:200]}
     result = json.loads(run.stdout)
-    marker.write_text(json.dumps({"fingerprint": result["corpus_fingerprint"], "documents": result["generated_documents"],
-                                  "generation": result["generation"], "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
+    write_status(marker, {"fingerprint": result["corpus_fingerprint"], "documents": result["generated_documents"],
+                                  "generation": result["generation"], "projection_metadata_version": result["projection_metadata_version"],
+                                  "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
     return {"state": "published", "documents": result["generated_documents"], "generation": result["generation"]}
 
 
@@ -194,9 +211,7 @@ def main():
                     stamp.touch()
             except Exception as error:
                 report["isolation"] = {"ok": False, "error": type(error).__name__}
-        with tempfile.NamedTemporaryFile("w", dir=STATE, delete=False) as w:
-            json.dump(report, w)
-        os.replace(w.name, STATE / "sync-status.json")
+        write_status(STATE / "sync-status.json", report)
         print(json.dumps(report, indent=2))
 
 

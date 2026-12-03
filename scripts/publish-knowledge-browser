@@ -50,7 +50,9 @@ def atomic_write(path, data):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--check", action="store_true", help="Verify the active projection without publishing")
+    action = ap.add_mutually_exclusive_group()
+    action.add_argument("--reconcile-metadata", action="store_true", help="Update only derived graph metadata")
+    action.add_argument("--check", action="store_true", help="Verify the active projection without publishing")
     ap.add_argument("--no-builder", action="store_true", help="Publish only the pinned Git corpus (ignore approved GraphRAG Builder sources)")
     options = ap.parse_args()
     state = Path(os.environ.get("BB_BROWSER_STATE_DIR",
@@ -79,20 +81,20 @@ def main():
             else:
                 blob = subprocess.check_output(["git", "show", f"{commit}:{row['path']}"], cwd=ROOT)
             target = root / row["path"]
-            if options.check:
+            if options.check or options.reconcile_metadata:
                 if knowledge._approved_file(root, row["path"]) != blob:
                     raise ValueError("Staged approved document differs from its Git source")
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 atomic_write(target, blob)
-        if not options.check:   # files of sources that are no longer approved are not part of the corpus
+        if not (options.check or options.reconcile_metadata):   # files of sources that are no longer approved are not part of the corpus
             keep = {root / row["path"] for row in documents}
             for folder in ("builder", "reference", "taxonomy"):
                 for stale in (root / folder).rglob("*.md") if (root / folder).is_dir() else ():
                     if stale not in keep:
                         stale.unlink()
         projection_time = None
-        if options.check:
+        if options.check or options.reconcile_metadata:
             if manifest.read_bytes() != expected_manifest:
                 raise ValueError("Active manifest differs from the reviewed allowlist")
         else:
@@ -101,7 +103,7 @@ def main():
             projection_start = perf_counter()
             knowledge.refresh_shared_projection()
             projection_time = round((perf_counter() - projection_start) * 1000, 2)
-        indexing_time = None if options.check else round((perf_counter() - start) * 1000, 2)
+        indexing_time = None if (options.check or options.reconcile_metadata) else round((perf_counter() - start) * 1000, 2)
         snapshot = knowledge._json_file(app.config["KNOWLEDGE_SHARED_SNAPSHOT"])
         expected = {row["id"]: row for row in documents}
         if set(snapshot["documents"]) != set(expected):
@@ -117,6 +119,10 @@ def main():
                     or doc.get("entities", {}) != expected[doc_id].get("entities", {})):
                 raise ValueError("Snapshot contains unapproved source properties")
         graph = knowledge_falkor._graph(app.config)
+        if options.reconcile_metadata:
+            started = perf_counter()
+            knowledge_falkor.reconcile_metadata(app.config, snapshot)
+            projection_time = round((perf_counter() - started) * 1000, 2)
         knowledge_falkor.verified_order(app.config, snapshot)
         rows = graph.ro_query(
             "MATCH (d:KnowledgeDocument) RETURN d.id,d.source_path,d.attribution ORDER BY d.id"
@@ -149,7 +155,7 @@ def main():
             "generation": snapshot["generation"], "publication_ms": indexing_time, "projection_ms": projection_time,
             "nodes": nodes, "relationships": relationships, "generated_documents": len(built),
             "corpus_fingerprint": None if options.no_builder else knowledge_corpus.fingerprint(ROOT / "instance/bb_huge.db", ROOT),
-            "retrieval": "verified",
+            "retrieval": "verified", "projection_metadata_version": knowledge_falkor.METADATA_VERSION,
         }, indent=2))
 
 
