@@ -18,14 +18,15 @@ SCAN_ENDPOINTS = 5000
 
 
 @functools.lru_cache(maxsize=2)
-def _load(path, mtime):
+def _load(path, mtime, snapshot_mtime):
     return hood.load(path)
 
 
 def neighbourhoods():
     path = hood._manifest_path()
     try:
-        return _load(str(path), path.stat().st_mtime_ns)
+        snapshot = path.with_name("approved-snapshot.json")
+        return _load(str(path), path.stat().st_mtime_ns, snapshot.stat().st_mtime_ns if snapshot.is_file() else None)
     except OSError:
         return {}
 
@@ -65,8 +66,9 @@ def _concept_node(concept, info):
 
 
 def _doc_node(doc):
-    return {"ref": "knowledge_doc:" + doc["id"], "kind": "knowledge_document", "canonical_key": doc["id"], "label": doc["path"].rsplit("/", 1)[-1],
-            "metadata": {"path": doc["path"], "attribution": doc["attribution"], "virtual": True, "source": "bb_approved_shared"}}
+    return {"ref": "knowledge_doc:" + doc["id"], "kind": "knowledge_document", "canonical_key": doc["id"], "label": doc.get("title") or doc["path"].rsplit("/", 1)[-1],
+            "metadata": {"path": doc["path"], "attribution": doc["attribution"], "virtual": True,
+                         "source": "bb_approved_shared", **({"revision": doc["revision"]} if "revision" in doc else {})}}
 
 
 def expand(program_nodes, index=None):

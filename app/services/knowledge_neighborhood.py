@@ -5,9 +5,12 @@ same documents, standards and relations everywhere. Only what a program actually
 capped; the libraries themselves stay in bb_approved_shared and the repository.
 """
 
+from functools import lru_cache
+from hashlib import sha256
 import json
 from pathlib import Path
 
+from .knowledge_identity import document_title
 from .knowledge_taxonomy import TAXONOMY_ID
 
 MAX_DOCS = 4          # documents shown per concept
@@ -20,12 +23,41 @@ def _manifest_path():
     return program_lifecycle.state_dir() / "approved-manifest.json"
 
 
-def load(path=None):
+def document_metadata(path=None):
+    manifest = Path(path or _manifest_path())
+    snapshot = manifest.with_name("approved-snapshot.json")
+    try:
+        return _document_metadata(manifest, snapshot, manifest.stat().st_mtime_ns, snapshot.stat().st_mtime_ns)
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+
+
+@lru_cache(maxsize=2)
+def _document_metadata(manifest, snapshot, manifest_mtime, snapshot_mtime):
+    data = json.loads(snapshot.read_text())
+    if data["manifest"] != sha256(manifest.read_bytes()).hexdigest():
+        return {}
+    return {
+        key: {"title": document_title(key, doc["text"].splitlines()), "revision": doc["revision"],
+              "path": doc["path"], "attribution": doc["attribution"]}
+        for key, doc in data["documents"].items()
+    }
+
+
+def display_metadata(ref, metadata):
+    doc = metadata.get(ref["id"])
+    if doc and (ref["path"], ref["attribution"]) == (doc["path"], doc["attribution"]):
+        return {"title": doc["title"], "revision": doc["revision"]}
+    return {}
+
+
+def load(path=None, *, include_metadata=True):
     """concept id -> {name, kind, documents, top, docs, related}; empty when nothing is published yet."""
     try:
         entries = json.loads(Path(path or _manifest_path()).read_text())
     except (OSError, ValueError):
         return {}
+    metadata = document_metadata(path) if include_metadata else {}
     labels, direct, edges = {}, {}, set()
     for entry in entries:
         for concept, entity in entry.get("entities", {}).items():
@@ -34,7 +66,8 @@ def load(path=None):
             edges.add((a, kind, b))
         if entry["id"] != TAXONOMY_ID:   # the taxonomy defines the vocabulary; it is not knowledge about a concept
             for concept in entry.get("concepts", []):
-                direct.setdefault(concept, []).append({"id": entry["id"], "path": entry["path"], "attribution": entry["attribution"]})
+                ref = {"id": entry["id"], "path": entry["path"], "attribution": entry["attribution"]}
+                direct.setdefault(concept, []).append({**ref, **display_metadata(ref, metadata)})
     out_of, into = {}, {}
     for a, kind, b in sorted(edges):
         out_of.setdefault(a, []).append((kind, b))

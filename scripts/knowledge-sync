@@ -58,7 +58,7 @@ def programs(apply):
     if enabled:
         reader = {"KNOWLEDGE_FALKOR_SOCKET": STATE / "socket/graph.sock", "KNOWLEDGE_FALKOR_READER": "operator",
                   "KNOWLEDGE_FALKOR_READER_SECRET": STATE / "operator.secret"}
-        concepts = knowledge_neighborhood.load(STATE / "approved-manifest.json")
+        concepts = knowledge_neighborhood.load(STATE / "approved-manifest.json", include_metadata=False)
         added = lc.auto_authorize(ROOT) if apply else []
         if added:
             result["_newly_authorized"] = added

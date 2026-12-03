@@ -451,7 +451,8 @@ def sync_program(config, root, slug, state_dir, shared_concepts, stream_above=ST
         marker.write_text(h.hexdigest())  # written only after a verified publish
         outcome = "published"
     if layers:
-        from app.services import semantic_graph
+        from app.services import knowledge_neighborhood, semantic_graph
+        document_metadata = knowledge_neighborhood.document_metadata(state / "approved-manifest.json")
         findings = semantic_graph.sqlite_findings(db_path, workspace_slug or slug)
         memory_root = Path(root) / "memory"
         # new or changed approved knowledge (including its document counts and pointers) must reach already-synced programs
@@ -463,10 +464,18 @@ def sync_program(config, root, slug, state_dir, shared_concepts, stream_above=ST
             sem_marker.touch()
         else:
             report = semantic_graph.publish_layers(config, slug, path, findings=findings, shared_concepts=shared_concepts,
-                                                   memory_root=memory_root, meta={"artifact_sha": h.hexdigest()})
+                                                   memory_root=memory_root, meta={"artifact_sha": h.hexdigest()},
+                                                   document_metadata=document_metadata)
             (state / f"semantic-{slug}.json").write_text(json.dumps(report, default=str))
             sem_marker.write_text(combined)
             outcome = "published" if outcome == "published" else "layers-updated"
+        if document_metadata:
+            for graph in layer_names(slug):
+                metadata_result = semantic_graph.reconcile_document_references(config, graph, document_metadata, apply=True)
+                if metadata_result["invalid"]:
+                    raise ValueError("Derived document references do not match the approved snapshot")
+                if metadata_result["stale"] and outcome == "unchanged":
+                    outcome = "metadata-updated"
     return outcome
 
 

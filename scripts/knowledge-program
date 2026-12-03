@@ -7,6 +7,7 @@
   accounts                      create/refresh the shared service accounts (discovery, agent, lifecycle)
   provision SLUG                scoped accounts for an authorized program, loaded live (no restart)
   sync [SLUG|--all]             import changed artifacts into raw + semantic + insight graphs
+  document-metadata [--apply]   audit or refresh approved reference labels and revisions in place
   status [SLUG]                 lifecycle state per program
   verify SLUG | --all           integrity and isolation checks for one program, or a table for every authorized one (exit 1 on failure)
   isolation                     probe every service/program account against every graph vs the intended policy (exit 1 on violation)
@@ -14,6 +15,7 @@
   purge SLUG                    delete graphs, accounts and secrets now (SQLite and the workspace are untouched)
 """
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -25,7 +27,7 @@ from app.services import knowledge_falkor, knowledge_neighborhood, program_lifec
 
 
 def shared_concepts(state):
-    return knowledge_neighborhood.load(state / "approved-manifest.json")
+    return knowledge_neighborhood.load(state / "approved-manifest.json", include_metadata=False)
 
 
 def sync_one(slug, state, concepts):
@@ -40,6 +42,32 @@ def sync_one(slug, state, concepts):
     return rd.sync_program(lc.program_config(slug, state), ROOT, slug, state, concepts, db_path=ROOT / "instance/bb_huge.db")
 
 
+def document_metadata(state, apply):
+    from app.services.semantic_graph import reconcile_document_references
+
+    metadata = knowledge_neighborhood.document_metadata(state / "approved-manifest.json")
+    if not metadata:
+        raise ValueError("The current approved snapshot is unavailable")
+    counts = {"graphs": 0, "references": 0, "stale": 0, "invalid": 0, "failed": 0}
+    for slug in sorted(rd.authorized_programs(ROOT)):
+        if not lc.provisioned(slug, state):
+            continue
+        for graph in rd.layer_names(slug):
+            try:
+                if not rd.program_import_allowed(lc.program_config(slug, state), ROOT, slug):
+                    counts["failed"] += 1
+                    continue
+                result = reconcile_document_references(lc.program_config(slug, state), graph, metadata, apply=apply)
+            except Exception as error:
+                print(f"{graph}: {type(error).__name__}", file=sys.stderr)
+                counts["failed"] += 1
+                continue
+            counts["graphs"] += 1
+            for key, value in result.items():
+                counts[key] += value
+    return counts
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -50,6 +78,7 @@ def main():
         sub.add_parser(name).add_argument("slug")
     v = sub.add_parser("verify"); v.add_argument("slug", nargs="?"); v.add_argument("--all", action="store_true")
     s = sub.add_parser("sync"); s.add_argument("slug", nargs="?"); s.add_argument("--all", action="store_true")
+    dm = sub.add_parser("document-metadata"); dm.add_argument("--apply", action="store_true")
     st = sub.add_parser("status"); st.add_argument("slug", nargs="?")
     r = sub.add_parser("revoke"); r.add_argument("slug"); r.add_argument("--purge-now", action="store_true")
     o = ap.parse_args()
@@ -86,6 +115,12 @@ def main():
         slugs = sorted(rd.authorized_programs(ROOT), key=lambda x: rd.program_artifact(ROOT, x).stat().st_size) if (o.all or not o.slug) else [o.slug]
         concepts = shared_concepts(state)
         print(json.dumps({s_: sync_one(s_, state, concepts) for s_ in slugs}, indent=1))
+    elif o.cmd == "document-metadata":
+        with (state / "sync.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            counts = document_metadata(state, o.apply)
+        print(json.dumps(counts))
+        sys.exit(1 if counts["failed"] or counts["invalid"] or (counts["stale"] and not o.apply) else 0)
     elif o.cmd == "status":
         rows = [r_ for r_ in lc.discover(ROOT, state) if not o.slug or r_["slug"] == o.slug]
         print(json.dumps(rows, indent=1))

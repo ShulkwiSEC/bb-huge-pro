@@ -18,7 +18,7 @@ from pathlib import Path
 
 from app.services import graph_ontology as hunt
 from app.services import knowledge_taxonomy as taxonomy
-from app.services import knowledge_falkor
+from app.services import knowledge_falkor, knowledge_neighborhood
 from app.services import reference_discovery as rd
 
 CLASSES = ("Program", "Domain", "Subdomain", "IP", "Service", "Technology", "Endpoint", "Parameter",
@@ -91,7 +91,7 @@ def memory_digest(memory_root, slug):
     return h.hexdigest()[:16]
 
 
-def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root=None):
+def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root=None, document_metadata=None):
     """Stream the artifact once for nodes and once for links. Returns (semantic, insight, report)."""
     cnt = collections.Counter()
     sc = rd.scrub
@@ -369,9 +369,12 @@ def derive(path, findings=(), scope="", shared_concepts=frozenset(), memory_root
                     if budget <= 0:
                         return
                     budget -= 1
+                    display = knowledge_neighborhood.display_metadata(doc, document_metadata or {})
                     nodes[did] = {"labels": ["SharedDocumentReference"], "props": {
-                        "name": doc["path"].rsplit("/", 1)[-1], "id": doc["id"], "path": doc["path"], "attribution": doc["attribution"][:240],
-                        "shared_graph": "bb_approved_shared", "materialized": True}}
+                        "name": display.get("title") or doc["path"].rsplit("/", 1)[-1],
+                        "id": doc["id"], "path": doc["path"], "attribution": doc["attribution"][:240],
+                        "shared_graph": "bb_approved_shared", "materialized": True,
+                        **({"revision": display["revision"]} if display else {})}}
                 ctx.update(score=None, assertion="structural", review="supported")
                 link(did, "ABOUT", stub, "shared-membership", "EXTRACTED")
 
@@ -548,7 +551,11 @@ def _content_hash(nodes, edges):
     """Hash of everything a reader can see (ids, labels, properties, edge properties): property-only changes republish."""
     h = hashlib.sha256()
     for k in sorted(nodes):
-        h.update(json.dumps([k, nodes[k]["labels"], nodes[k]["props"]], sort_keys=True, default=str).encode())
+        labels, props = nodes[k]["labels"], nodes[k]["props"]
+        if labels == ["SharedDocumentReference"]:
+            props = {**props, "name": props["path"].rsplit("/", 1)[-1]}
+            props.pop("revision", None)
+        h.update(json.dumps([k, labels, props], sort_keys=True, default=str).encode())
     for k in sorted(edges, key=str):
         h.update(json.dumps([k, {a: (sorted(v) if isinstance(v, set) else v) for a, v in edges[k].items()}], sort_keys=True, default=str).encode())
     return h.hexdigest()[:32]
@@ -631,8 +638,10 @@ def sqlite_findings(db_path, workspace_slug):
         con.close()
 
 
-def publish_layers(config, slug, path, findings=(), shared_concepts=frozenset(), memory_root=None, meta=None):
-    sem, insight, report = derive(path, findings, scope=slug, shared_concepts=shared_concepts, memory_root=memory_root)
+def publish_layers(config, slug, path, findings=(), shared_concepts=frozenset(), memory_root=None, meta=None,
+                   document_metadata=None):
+    sem, insight, report = derive(path, findings, scope=slug, shared_concepts=shared_concepts, memory_root=memory_root,
+                                  document_metadata=document_metadata)
     sg, ig = rd.layer_names(slug)
     meta = {**(meta or {}), "derivation_version": VERSION}
     report["semantic_import"] = replace_graph(config, sg, "semantic", sem["nodes"], sem["edges"], meta)
@@ -640,3 +649,36 @@ def publish_layers(config, slug, path, findings=(), shared_concepts=frozenset(),
     report["findings_from_sqlite"] = len(findings)
     report["layers"] = {"raw": rd.program_graph(slug), "semantic": sg, "insight": ig}
     return report
+
+
+def reconcile_document_references(config, graph_name, metadata, *, apply=False):
+    """Compare a single scoped layer with the approved snapshot; update display metadata only."""
+    reader = knowledge_falkor._graph(config, graph=graph_name)
+    rows = reader.ro_query(
+        "MATCH (d:SharedDocumentReference) "
+        "RETURN d.id,d.name,d.path,d.attribution,d.revision,d.shared_graph LIMIT $limit",
+        {"limit": MATERIALISED + 1}, timeout=1500,
+    ).result_set
+    if len(rows) > MATERIALISED or len({row[0] for row in rows}) != len(rows):
+        raise ValueError("Derived document references exceed their identity or size budget")
+    invalid, updates = 0, []
+    for key, title, path, attribution, revision, graph in rows:
+        doc_id = key.removeprefix("shareddoc:") if isinstance(key, str) and key.startswith("shareddoc:") else None
+        doc = metadata.get(doc_id)
+        if (not doc or graph != knowledge_falkor.GRAPH or
+                (path, attribution) != (doc["path"], doc["attribution"])):
+            invalid += 1
+            continue
+        if (title, revision) != (doc["title"], doc["revision"]):
+            updates.append({"id": key, **doc})
+    if updates and apply:
+        writer = knowledge_falkor._graph(config, writer=True, graph=graph_name)
+        result = writer.query(
+            "UNWIND $rows AS row MATCH (d:SharedDocumentReference {id:row.id,path:row.path,"
+            "attribution:row.attribution,shared_graph:$shared_graph}) "
+            "SET d.name=row.title,d.revision=row.revision RETURN count(d)",
+            {"rows": updates, "shared_graph": knowledge_falkor.GRAPH}, timeout=1500,
+        ).result_set
+        if result != [[len(updates)]]:
+            raise ValueError("Derived document references changed during metadata reconciliation")
+    return {"references": len(rows), "stale": len(updates), "invalid": invalid}
