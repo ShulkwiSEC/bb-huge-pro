@@ -12,12 +12,15 @@ export default {
   id: "bb-knowledge-sync",
   async setup() {
     // Resolve the canonical module before looking up the trigger in linked workspaces.
+    const started = Date.now()
     await realpath(fileURLToPath(import.meta.url))
       .then(module => exec(resolve(dirname(module), "../../../scripts/knowledge-trigger"), ["--min-interval", "300"], {
         timeout: 5000,
       }))
+      .then(() => console.error(`[bb-knowledge-sync] trigger_finished duration_ms=${Date.now() - started}`))
       .catch(error => {
-        console.error(`[bb-knowledge-sync] Could not start the local sync trigger: ${error.code ?? "unknown error"}`)
+        const reason = error.killed ? "timeout" : error.code === "ENOENT" ? "missing-trigger" : "trigger-failed"
+        console.error(`[bb-knowledge-sync] ${reason} duration_ms=${Date.now() - started}`)
       })
   },
 }

@@ -2334,6 +2334,8 @@ def handle_initialize(msg_id, params):
 def handle_tools_list(msg_id):
     tools = [t for t in TOOLS if (t["name"] == "bb_knowledge_search") == (KNOWLEDGE_TOKEN is not None)
              and (t["name"] != "bb_knowledge_status" or KNOWLEDGE_TOKEN is None)]
+    logging.info("mcp capability_advertisement mode=%s total=%d",
+                 "scoped" if KNOWLEDGE_TOKEN is not None else "operator", len(tools))
     return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": tools}}
 
 
@@ -2359,7 +2361,7 @@ def handle_tool_call(msg_id, params):
             if code is not None or result.get("error_code") == "transport_error":
                 message = {400: "Invalid knowledge request", 401: "Knowledge authentication required",
                            403: "Knowledge scope unavailable", 404: "Approved knowledge is unavailable"}.get(
-                               code, "Knowledge service unavailable")
+                               code if type(code) is int else None, "Knowledge service unavailable")
                 method_outcome_unknown = result.get("outcome_unknown") is True
                 result = {"error": message, **({"status_code": code} if type(code) is int else {})}
                 if method_outcome_unknown:

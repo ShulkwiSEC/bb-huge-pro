@@ -31,3 +31,26 @@ python3 scripts/knowledge-skills plan-neutral
 ```
 
 The planner checks the candidate against the current approved revision, executable files, core skill list, and instruction references. It reports declared instruction files separately from request-level injection evidence. The preview contains a forward patch and a guarded inverse for the named neutral skill. It cannot apply either patch. Before a later rollout, verify the quality gate with a real model, compare the current configuration digest with the preview, and verify the effective policy in an isolated OpenCode fixture. If the configuration changes, regenerate the plan. Preserve the original approved source and its references.
+
+## Check runtime access and task ownership
+
+Use the authenticated Builder operator interfaces to locate an approved neutral source passage. CLI, MCP, and Portal return the same canonical document ID, snapshot revision, Builder source revision, and original line range. The Portal endpoint is `/settings/knowledge/graphrag-neutral-reference?query=...`. A rejected or expired Builder source returns unavailable even if the previous snapshot is on disk.
+
+```sh
+python3 .opencode/skills/bb-huge/scripts/bb.py knowledge locate-neutral 'How do I format an Obsidian callout?' --json
+```
+
+In an operator MCP session, call `bb_knowledge` with action `locate-neutral` and the same question. In a scoped session, `bb_knowledge_search` remains the only advertised BB-HUGE tool. A failed locator or scoped request uses the MCP error flag. Retrieval still requires the appropriate Portal credential.
+
+Check task ownership from the local OpenCode database with the active session ID and the reported task ID. This command reads at most 50 recent records and prints counts and ownership categories. A task ID from a different parent in the same project is historical for this session. A missing or different-project ID is unavailable. Use the task in its original session, or create a new task from the current session. The diagnostic never edits or resumes tasks.
+
+```sh
+python3 scripts/opencode-session-diagnostics --session "$SESSION_ID" --task "$TASK_ID"
+```
+
+An OpenCode configuration entry and a successful plugin setup do not show which schemas the selected agent receives. The neutral runtime fixture checks the actual outgoing model request and the actual scoped MCP call through a loopback provider. Run it with the plugin, ownership, and citation checks inside an isolated network namespace. The test provider needs no model account.
+
+```sh
+uv run --offline --no-project --python .venv/bin/python3 --with pytest --with-requirements requirements.txt \
+  unshare -Urn sh -c 'ip link set lo up && python3 -m pytest -q tests/test_opencode_neutral_runtime.py tests/test_opencode_knowledge_plugin.py tests/test_opencode_session_diagnostics.py tests/test_graphrag_builder.py -k "neutral or opencode or administrative"'
+```
