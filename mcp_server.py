@@ -124,7 +124,7 @@ def _qs(params: dict) -> str:
 TOOLS = [
     {
         "name": "bb_knowledge_status",
-        "description": "Freshness of the derived knowledge graphs (reference discovery generation, pending reviews, program sync). Read-only.",
+        "description": "Read-only summary of knowledge graph freshness, pending reviews, and program sync totals. The portal shows program details.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -2379,9 +2379,39 @@ def dispatch(name: str, args: dict) -> Any:
             "~/.local/share/bb-huge-knowledge-browser/sync-status.json")
         try:
             with open(path) as handle:
-                return json.load(handle)
+                report = json.load(handle)
+            discovery = report["discovery"]
+            programs = report.get("programs") or {}
+            isolation = report.get("isolation") or {}
+            return {
+                "checked_at": report["checked_at"],
+                "discovery": {
+                    "state": discovery["state"],
+                    "pending_review": discovery.get("pending_review"),
+                    "generation": discovery.get("generation"),
+                    "reasons": [reason[:200] for reason in discovery.get("reasons", [])[:5]],
+                },
+                "programs": {
+                    "enabled": programs.get("enabled"),
+                    "reported": len(programs.get("programs", {})),
+                    "semantic": len(programs.get("semantic", {})),
+                    "awaiting_artifact": len(programs.get("awaiting_artifact", [])),
+                },
+                "isolation": {
+                    "ok": isolation.get("ok"),
+                    "probes": isolation.get("probes"),
+                    "reported_violations": len(isolation.get("violations", [])),
+                } if isolation else None,
+                "builder": {
+                    key: report[key].get("state")
+                    for key in ("builder_projection", "builder_retention", "builder_publication")
+                    if key in report
+                },
+            }
         except (OSError, ValueError):
             return {"error": "No sync status yet; run scripts/knowledge-sync"}
+        except (AttributeError, KeyError, TypeError):
+            return {"error": "Invalid sync status cache"}
     if name == "bb_knowledge_search":
         if not KNOWLEDGE_TOKEN:
             return {"error": "Configure a scoped knowledge credential"}

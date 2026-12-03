@@ -179,6 +179,28 @@ def test_portal_surfaces_scoped_result(lab):
     assert b"Mulch can improve soil moisture" in response.data
 
 
+def test_operator_mcp_status_summarizes_program_details(monkeypatch, tmp_path):
+    import mcp_server
+
+    status = tmp_path / "sync-status.json"
+    monkeypatch.setenv("BB_KNOWLEDGE_SYNC_STATUS", str(status))
+    monkeypatch.setattr(mcp_server, "KNOWLEDGE_TOKEN", None)
+    details = {f"program-{i}": {"details": "soil measurements " * 100} for i in range(50)}
+    status.write_text(json.dumps({
+        "checked_at": "2026-12-03T12:00:00Z",
+        "discovery": {"state": "current", "pending_review": 2},
+        "programs": {"enabled": True, "programs": details, "semantic": details,
+                     "awaiting_artifact": [{"slug": "example"}]},
+        "isolation": {"ok": False, "probes": 5, "violations": ["internal detail"]},
+    }))
+    result = mcp_server.dispatch("bb_knowledge_status", {})
+    assert result["programs"] == {"enabled": True, "reported": 50, "semantic": 50, "awaiting_artifact": 1}
+    assert result["isolation"] == {"ok": False, "probes": 5, "reported_violations": 1}
+    assert len(json.dumps(result)) < 500
+    monkeypatch.setattr(mcp_server, "KNOWLEDGE_TOKEN", "scoped")
+    assert "error" in mcp_server.dispatch("bb_knowledge_status", {})
+
+
 def test_portal_shows_cached_graph_freshness_only_when_configured(lab, tmp_path):
     app, _ = lab
     client = app.test_client()
