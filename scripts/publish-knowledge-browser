@@ -20,7 +20,7 @@ from app.services import knowledge, knowledge_corpus, knowledge_falkor
 
 
 def read_manifest():
-    approval = json.loads((ROOT / "deployments/knowledge-browser-sources.json").read_text())
+    approval = json.loads((ROOT / knowledge_corpus.PINNED_SOURCES).read_text())
     commit = approval["commit"]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError("Approval must name an exact Git commit")

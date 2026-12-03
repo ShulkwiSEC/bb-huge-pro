@@ -2,7 +2,7 @@
 """Watch what feeds the knowledge graphs and run knowledge-sync when it changes (debounced). Runs forever as a service.
 
 Watched (stat only, no reads): every programs/*/recon/GRAPH.graphify.json (HuntGraph rebuilds write these), the set of
-program workspaces, memory/technologies and memory/programs directories, and the authorization file.
+program workspaces, memory/technologies and memory/programs directories, and the approval inputs.
 Environment: KNOWLEDGE_WATCH_POLL (default 20 s), KNOWLEDGE_WATCH_QUIET (default 45 s of no change before syncing).
 """
 import os
@@ -34,26 +34,38 @@ def signature():
         except OSError:
             continue
         parts.append((str(artifact), st.st_mtime_ns, st.st_size))
-    auth = ROOT / "deployments/program-graph-authorizations.json"
-    parts.append(("auth", auth.stat().st_mtime_ns if auth.is_file() else 0))
+    for name in ("program-graph-authorizations.json", "knowledge-browser-sources.json",
+                 "knowledge-reference-collections.json", "knowledge-taxonomy.json"):
+        try:
+            st = (ROOT / "deployments" / name).stat()
+            parts.append((name, st.st_ino, st.st_mtime_ns, st.st_size))
+        except FileNotFoundError:
+            continue
     for sub in ("technologies", "programs"):
         parts += tree_mtimes(ROOT / "memory" / sub, 3)
     return tuple(parts)
 
 
 def run_sync():
-    started = time.time()
+    started = time.monotonic()
     # `start` on a oneshot waits for it to finish; systemd serializes overlapping requests.
-    result = subprocess.run(["systemctl", "--user", "start", "knowledge-sync.service"], capture_output=True, text=True)
-    print(f"knowledge-watch: sync {'ok' if result.returncode == 0 else 'failed rc=' + str(result.returncode)} "
-          f"in {time.time() - started:.0f}s", flush=True)
+    try:
+        result = subprocess.run(["systemctl", "--user", "start", "knowledge-sync.service"],
+                                capture_output=True, text=True)
+    except OSError as error:
+        print(f"knowledge-watch: cannot invoke systemctl ({type(error).__name__})", flush=True)
+        return False
+    ok = result.returncode == 0
+    print(f"knowledge-watch: sync {'ok' if ok else 'failed rc=' + str(result.returncode)} "
+          f"in {time.monotonic() - started:.0f}s", flush=True)
+    return ok
 
 
 def main():
     if "--once" in sys.argv:
         print(len(signature()), "watched entries")
         return
-    last, pending, changed_at = signature(), True, time.time()   # catch up once at start: changes may predate us
+    last, pending, changed_at = signature(), True, time.monotonic()   # catch up once at start: changes may predate us
     print(f"knowledge-watch: watching {len(last)} entries (poll {POLL:.0f}s, quiet {QUIET:.0f}s)", flush=True)
     while True:
         time.sleep(POLL)
@@ -62,10 +74,10 @@ def main():
         except OSError:
             continue
         if now_sig != last:
-            last, pending, changed_at = now_sig, True, time.time()
-        if pending and time.time() - changed_at >= QUIET:
-            pending = False
-            run_sync()
+            last, pending, changed_at = now_sig, True, time.monotonic()
+        if pending and time.monotonic() - changed_at >= QUIET:
+            pending = not run_sync()
+            changed_at = time.monotonic()
 
 
 if __name__ == "__main__":

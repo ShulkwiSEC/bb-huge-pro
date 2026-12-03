@@ -12,6 +12,7 @@ from . import graphrag_canonical, reference_cards
 from .knowledge_taxonomy import PATH as TAXONOMY_PATH, taxonomy_document
 
 COLLECTIONS = "deployments/knowledge-reference-collections.json"
+PINNED_SOURCES = "deployments/knowledge-browser-sources.json"
 
 
 def generated_documents(db_path, root, *, cards=True):
@@ -26,9 +27,10 @@ def generated_documents(db_path, root, *, cards=True):
 
 
 def fingerprint(db_path, root):
-    """Cheap change detector: approved sources, the taxonomy and the pinned collection allowlist (cards are immutable per commit)."""
-    manifest = Path(root) / COLLECTIONS
+    """Identify the approved rows, taxonomy, and both pinned source allowlists."""
     parts = [graphrag_canonical.fingerprint(graphrag_canonical.approved_documents(db_path, root)),
-             hashlib.sha256(TAXONOMY_PATH.read_bytes()).hexdigest(),
-             hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else ""]
+             hashlib.sha256(TAXONOMY_PATH.read_bytes()).hexdigest()]
+    for name in (COLLECTIONS, PINNED_SOURCES):
+        manifest = Path(root) / name
+        parts.append(hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.is_file() else "")
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
