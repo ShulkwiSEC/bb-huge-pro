@@ -78,6 +78,9 @@ opencode-session-*.md
 .opencode/skills/.system/**
 !.opencode/prompts/
 !.opencode/prompts/**
+# Source exceptions above must not unignore generated Python bytecode.
+__pycache__/
+*.py[cod]
 app/static/logos/
 
 # tool-runner run outputs (generated)
