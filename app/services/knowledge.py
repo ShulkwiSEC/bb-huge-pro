@@ -221,8 +221,10 @@ def _shared_results(query, concepts, limit, citation=None, line_number=None):
         index = (line_number - 1) if line_number is not None else next(
             (i for i, line in enumerate(lines) if query.casefold() in line.casefold()), 0
         )
+        title = next((line[2:].strip() for line in lines[:30]
+                      if line.startswith("# ") and line[2:].strip()), doc_id)
         results.append({
-            "scope": "shared", "id": doc_id, "revision": document["revision"],
+            "scope": "shared", "id": doc_id, "title": title[:160], "revision": document["revision"],
             "attribution": document["attribution"][:240], "concepts": document["concepts"][:12],
             "locator": f"L{index + 1}", "text": lines[index][:600] if lines else "",
         })

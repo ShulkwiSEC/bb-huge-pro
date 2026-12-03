@@ -38,7 +38,7 @@
     {% if result.state == "no_evidence" %}<p role="status">No evidence matched the query.</p>{% endif %}
     {% for item in result.shared %}
     <article>
-      <h2>{{ item.id }}</h2>
+      <h2>{{ item.title }}</h2>
       <p>{{ item.text }}</p>
       <a href="{{ url_for('knowledge.citation', document=item.id, revision=item.revision, locator=item.locator) }}">Shared source {{ item.locator }}</a>
       <small>{{ item.attribution }}</small>

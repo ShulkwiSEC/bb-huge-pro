@@ -169,14 +169,24 @@ def test_scoped_mcp_transport_does_not_dispatch_operator_tools(lab, monkeypatch)
 
 
 def test_portal_surfaces_scoped_result(lab):
-    app, _ = lab
+    app, source = lab
     client = app.test_client()
     assert client.get("/knowledge").status_code == 403
+    assert query(client).json["shared"][0]["title"] == "mulch"
+    source.write_text("# Soil Moisture Guide\n\nMulch can improve soil moisture.\n")
+    with app.app_context():
+        publish_shared()
     with client.session_transaction() as session:
         session["authenticated"] = True
-    response = client.post("/knowledge", data={"query":"Soil note", "scope":"1"})
+    response = client.post("/knowledge", data={"query":"improve soil moisture", "scope":"1"})
     assert response.status_code == 200
     assert b"Mulch can improve soil moisture" in response.data
+    assert b"<h2>Soil Moisture Guide</h2>" in response.data
+    item = query(client, query="improve soil moisture").json["shared"][0]
+    locator = f"/api/v1/knowledge/shared/{item['id']}/{item['revision']}?locator={item['locator']}"
+    cited = client.get(locator).json
+    assert cited["title"] == item["title"] == "Soil Moisture Guide"
+    assert cited["locator"] == "L3"
 
 
 def test_operator_mcp_status_summarizes_program_details(monkeypatch, tmp_path):
