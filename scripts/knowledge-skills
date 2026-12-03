@@ -18,6 +18,7 @@ instructions, rules or agents name explicitly are kept visible. Tokens are estim
 """
 
 import argparse
+from datetime import datetime, timezone
 import glob
 import hashlib
 import json
@@ -27,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from uuid import uuid4
 from urllib.parse import urlsplit
 from pathlib import Path
 
@@ -422,38 +424,178 @@ def cmd_locate_neutral(args):
     }, ensure_ascii=False))
 
 
-def measured_open_code(project, env, model, prompt, answer_pattern, citation_pattern, lines, visible_lines):
-    start = time.monotonic()
-    result = subprocess.run(
-        ["opencode", "--standalone", "run", "--archived", "--title", "Neutral documentation benchmark",
-         "--agent", "neutral-benchmark", "--model", model, "--format", "json", prompt],
-        cwd=project, env=env, text=True, capture_output=True, timeout=120,
-    )
-    elapsed = round(time.monotonic() - start, 3)
-    events = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
-    usage = [event["part"]["tokens"] for event in events
-             if event["type"] == "step_finish" and "tokens" in event["part"]]
-    errors = [event["error"].get("type") for event in events if event["type"] == "error"]
-    if not usage:
-        return {"seconds": elapsed, "error": errors or ["missing model usage"], "completed": False}
-    raw = "".join(event["part"]["text"] for event in events if event["type"] == "text").strip()
+def safe_identifier(value):
+    if isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9._:/# -]{1,120}", value):
+        return value
+    return "unknown"
+
+
+def usage_counters(tokens):
+    """Keep reported counts only. Missing usage stays missing."""
+    scalar = ("input", "output", "reasoning")
+    counters = {key: tokens[key] for key in scalar
+                if type(tokens.get(key)) is int and tokens[key] >= 0}
+    if isinstance(tokens.get("cache"), dict):
+        counters["cache"] = {key: tokens["cache"][key] for key in ("read", "write")
+                             if type(tokens["cache"].get(key)) is int and tokens["cache"][key] >= 0}
+    return counters
+
+
+def benchmark_events(stdout, returncode, answer_pattern, citation_pattern, lines, visible_lines, timed_out=False):
+    usage, errors, text_by_message = [], [], {}
+    invalid_events = 0
+    if isinstance(stdout, bytes):
+        stdout = stdout.decode(errors="replace")
+    for line in (stdout or "").splitlines():
+        if not line.lstrip().startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+            kind = event["type"]
+            if kind == "error":
+                errors.append(safe_identifier(event["error"].get("type")))
+            elif kind == "step_finish":
+                tokens = event.get("part", {}).get("tokens")
+                if isinstance(tokens, dict):
+                    counters = usage_counters(tokens)
+                    if counters:
+                        usage.append(counters)
+            elif kind == "text":
+                part = event["part"]
+                if not isinstance(part["text"], str):
+                    raise TypeError
+                text_by_message.setdefault(part.get("messageID", ""), []).append(part["text"])
+        except (ValueError, TypeError, KeyError, AttributeError):
+            invalid_events += 1
+    if timed_out:
+        errors.append("timeout")
+    if invalid_events:
+        errors.append("invalid-event")
+    raw = "".join(next(reversed(text_by_message.values()), [])).strip()
+    answer_ok = citation_ok = False
     try:
         response = json.loads(raw.removeprefix("```json").removesuffix("```").strip())
+        answer_ok = isinstance(response["answer"], str) and bool(re.fullmatch(answer_pattern, response["answer"], re.IGNORECASE))
         line = response["line"]
-        correct = (not errors and not result.returncode and isinstance(response["answer"], str)
-                   and bool(re.fullmatch(answer_pattern, response["answer"], re.IGNORECASE))
-                   and type(line) is int and line in visible_lines
-                   and bool(re.search(citation_pattern, lines[line - 1], re.IGNORECASE)))
-    except (ValueError, KeyError, TypeError):
-        correct = False
-    return {"seconds": elapsed, "usage": usage, "completed": correct,
-            "errors": errors, "response": raw[:240]}
+        citation_ok = (type(line) is int and line in visible_lines and
+                       bool(re.search(citation_pattern, lines[line - 1], re.IGNORECASE)))
+        response_status = "parsed"
+    except (ValueError, KeyError, TypeError, IndexError):
+        response_status = "invalid" if raw else "empty"
+    status = "measured" if usage else "no-usage"
+    return {"status": status, "usage": usage, "response_status": response_status,
+            "answer_correct": answer_ok, "citation_correct": citation_ok,
+            "completed": bool(usage) and not errors and returncode == 0 and answer_ok and citation_ok,
+            "errors": errors or (["missing-model-usage"] if not usage else [])}
+
+
+def measured_open_code(project, env, model, prompt, answer_pattern, citation_pattern, lines, visible_lines):
+    command = ["opencode", "--standalone", "run", "--archived", "--title", "Neutral documentation benchmark",
+               "--agent", "neutral-benchmark", "--model", model, "--format", "json", prompt]
+    start = time.monotonic()
+    try:
+        result = subprocess.run(command, cwd=project, env=env, text=True, capture_output=True, timeout=120)
+        stdout, returncode, timed_out = result.stdout, result.returncode, False
+    except subprocess.TimeoutExpired as error:
+        stdout, returncode, timed_out = error.stdout, None, True
+    result = benchmark_events(stdout, returncode, answer_pattern, citation_pattern, lines, visible_lines, timed_out)
+    result["seconds"] = round(time.monotonic() - start, 3)
+    return result
+
+
+def benchmark_summary(results):
+    summary = {}
+    for variant in ("full", "progressive"):
+        attempts = [row[variant] for row in results if variant in row]
+        counts = [step for attempt in attempts for step in attempt["usage"]]
+        totals = {}
+        for key in ("input", "output", "reasoning", "cache_read", "cache_write"):
+            values = [step.get("cache", {}).get(key[6:]) if key.startswith("cache_") else step.get(key)
+                      for step in counts]
+            totals[key] = sum(values) if values and all(value is not None for value in values) else None
+        summary[variant] = {"attempts": len(attempts), "correct": sum(v["completed"] for v in attempts),
+                            "measured_steps": len(counts), "tokens": totals,
+                            "seconds": round(sum(v["seconds"] for v in attempts), 3)}
+    full, progressive = (summary[v] for v in ("full", "progressive"))
+    cost_fields = ("input", "cache_read", "cache_write")
+    measured_costs = [sum(s["tokens"][k] for k in cost_fields)
+                      if all(s["tokens"][k] is not None for k in cost_fields) else None
+                      for s in (full, progressive)]
+    before, after = measured_costs
+    complete = all(s["correct"] == len(NEUTRAL_TASKS) == s["attempts"] and s["tokens"]["output"] is not None
+                   for s in (full, progressive))
+    return {"variants": summary, "context_input_reduction_pct":
+            round((before - after) * 100 / before, 2) if before and after is not None else None,
+            "accepted": complete and before is not None and after is not None and after < before}
+
+
+def save_benchmark_report(report, directory):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    destination = directory / f"{report['run_id']}.json"
+    report["report_path"] = str(destination)
+    payload = json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, delete=False) as writer:
+        temporary = Path(writer.name)
+        try:
+            writer.write(payload)
+            writer.flush()
+            os.fsync(writer.fileno())
+            os.replace(temporary, destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+    print(payload, end="")
+
+
+def current_benchmark_version(*command):
+    try:
+        result = subprocess.check_output(command, cwd=ROOT, text=True, stderr=subprocess.DEVNULL, timeout=10)
+        return safe_identifier(result.strip())
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
 
 
 def cmd_benchmark_neutral(args):
+    started = datetime.now(timezone.utc)
+    report = {"schema_version": 1, "run_id": started.strftime("%Y%m%dT%H%M%S") + "-" + uuid4().hex[:12],
+              "started_at": started.isoformat(), "model": safe_identifier(args.model),
+              "runtime_label": safe_identifier(args.runtime_label),
+              "opencode_version": current_benchmark_version("opencode", "--version"),
+              "repository_revision": current_benchmark_version("git", "rev-parse", "HEAD"),
+              "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+              "results": []}
+    try:
+        run_benchmark_neutral(args, report)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        report["failure"] = type(error).__name__
+    report["finished_at"] = datetime.now(timezone.utc).isoformat()
+    report["summary"] = benchmark_summary(report["results"])
+    try:
+        save_benchmark_report(report, args.results_dir)
+    except OSError as error:
+        report.pop("report_path", None)
+        report["persistence_failure"] = type(error).__name__
+        print(json.dumps(report, indent=2, allow_nan=False))
+        sys.exit(1)
+    succeeded = bool(report["results"]) and all(
+        row.get(variant, {}).get("completed") for row in report["results"] for variant in ("full", "progressive"))
+    if "failure" in report or not succeeded or (args.accept and not report["summary"]["accepted"]):
+        sys.exit(1)
+
+
+def run_benchmark_neutral(args, report):
+    if args.accept and (args.steps != 2 or args.task):
+        raise ValueError("Acceptance requires every task and a normal first model turn")
     start = time.monotonic()
     key, revision, lines, card = neutral_reference()
     source_resolution_ms = round((time.monotonic() - start) * 1000, 2)
+    report.update(document_id=key, revision=revision, source_resolution_ms=source_resolution_ms,
+                  fixture={"transport": "loopback" if args.local_url else "configured-provider",
+                           "configured_instruction_files": 0, "custom_agents": 1, "mcp_servers": 0,
+                           "disabled_builtin_plugins": ["opencode.tool.skill"],
+                           "tool_permission": "deny", "agent_steps": args.steps,
+                           "context_limit": 4096 if args.local_url else None,
+                           "output_limit": 96 if args.local_url else None,
+                           "sampling_and_cache": "provider-managed", "source_delivery": "numbered-prompt-text"})
     full = [f"{i}: {line}" for i, line in enumerate(lines, 1)]
     with tempfile.TemporaryDirectory(prefix="bb-neutral-context-") as folder:
         directory = Path(folder)
@@ -463,6 +605,7 @@ def cmd_benchmark_neutral(args):
         project.mkdir()
         config = {
             "permission": {"*": "deny"},
+            "plugins": ["-opencode.tool.skill"],
             "compaction": {"auto": False},
             "agents": {"neutral-benchmark": {
                 "mode": "primary", "steps": args.steps,
@@ -486,9 +629,11 @@ def cmd_benchmark_neutral(args):
             }}
         (project / "opencode.json").write_text(json.dumps(config))
         env = {"HOME": str(home), "PATH": os.environ["PATH"], "XDG_RUNTIME_DIR": str(home)}
+        if args.local_url:
+            env["OPENCODE_DISABLE_MODELS_FETCH"] = "1"
         if args.configured_auth:
             env["XDG_DATA_HOME"] = os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))
-        results = []
+        results = report["results"]
         for task, question, answer, citation in NEUTRAL_TASKS:
             if args.task and args.task != task:
                 continue
@@ -508,17 +653,10 @@ def cmd_benchmark_neutral(args):
                 )
                 row[variant] = measured_open_code(project, env, args.model, prompt, answer, citation, lines,
                                                   range(first_line, first_line + len(source)))
-                if "error" in row[variant]:
-                    break
-            if any("error" in item for item in row.values() if isinstance(item, dict)):
-                break
-        print(json.dumps({"model": args.model, "document_id": key, "revision": revision,
-                          "source_resolution_ms": source_resolution_ms,
-                          "fixture": {"configured_instruction_files": 0, "custom_agents": 1, "mcp_servers": 0,
-                                      "tool_permission": "deny", "agent_steps": args.steps},
-                          "results": results}, indent=2))
-        if any(not row.get(variant, {}).get("completed") for row in results for variant in ("full", "progressive")):
-            sys.exit(1)
+                if row[variant]["status"] == "no-usage" or any(
+                    error.startswith("provider.") for error in row[variant]["errors"]
+                ):
+                    return
 
 
 def hidden_names():
@@ -570,6 +708,10 @@ def main():
         if name == "benchmark-neutral":
             cmd.add_argument("--model", required=True)
             cmd.add_argument("--task", choices=[task[0] for task in NEUTRAL_TASKS])
+            cmd.add_argument("--accept", action="store_true", help="Require all paired tasks and lower measured input")
+            cmd.add_argument("--results-dir", type=Path, default=Path(os.environ.get(
+                "XDG_STATE_HOME", Path.home() / ".local/state")) / "bb-huge" / "neutral-benchmarks")
+            cmd.add_argument("--runtime-label", default="unspecified", help="Non-secret model/runtime reproducibility label")
             cmd.add_argument("--steps", type=int, choices=(1, 2), default=2)
             cmd.add_argument("--local-url", help="Loopback OpenAI-compatible HTTP /v1 endpoint")
             cmd.add_argument("--configured-auth", action="store_true",
