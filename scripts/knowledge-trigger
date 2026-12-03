@@ -1,18 +1,39 @@
 #!/bin/sh
-# Non-blocking, throttled trigger for the knowledge sync. Cheap enough to call from git hooks, opencode and Claude Code.
+# Request knowledge-sync.service without waiting for its work to complete.
 #   knowledge-trigger [--min-interval SECONDS]
-# It starts knowledge-sync.service (a oneshot; starting it while it runs is a no-op) and returns immediately.
 interval=0
-[ "${1:-}" = "--min-interval" ] && interval=${2:-0}
+if [ "$#" -ne 0 ]; then
+  if [ "$#" -ne 2 ] || [ "$1" != "--min-interval" ]; then
+    echo "usage: knowledge-trigger [--min-interval SECONDS]" >&2
+    exit 2
+  fi
+  interval=$2
+  case $interval in
+    ''|*[!0-9]*) echo "knowledge-trigger: invalid minimum interval" >&2; exit 2 ;;
+  esac
+fi
+
 state=${BB_BROWSER_STATE_DIR:-$HOME/.local/share/bb-huge-knowledge-browser}
 [ -d "$state" ] || exit 0
 stamp="$state/trigger.last"
+
+# Serialize the throttle check and submission across hooks. A process holding
+# the lock already handles the request, so other callers can return promptly.
+exec 9>"$state/trigger.lock" || exit 1
+flock -n -E 75 9
+case $? in
+  0) ;;
+  75) exit 0 ;;
+  *) exit 1 ;;
+esac
+
 if [ "$interval" -gt 0 ] && [ -f "$stamp" ]; then
-  age=$(( $(date +%s) - $(stat -c %Y "$stamp" 2>/dev/null || echo 0) ))
-  [ "$age" -lt "$interval" ] && exit 0
+  mtime=$(stat -c %Y "$stamp") || exit 1
+  age=$(( $(date +%s) - mtime ))
+  [ "$age" -ge 0 ] && [ "$age" -lt "$interval" ] && exit 0
 fi
-touch "$stamp" 2>/dev/null || true
-if command -v systemctl >/dev/null 2>&1 && systemctl --user cat knowledge-sync.service >/dev/null 2>&1; then
-  systemctl --user start --no-block knowledge-sync.service >/dev/null 2>&1 || true
-fi
-exit 0
+
+# Preserve the manager error and retry on the next trigger if it did not
+# accept the job. An accepted request is distinct from a successful sync.
+systemctl --user start --no-block knowledge-sync.service || exit $?
+touch "$stamp"
