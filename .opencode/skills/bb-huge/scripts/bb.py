@@ -33,10 +33,22 @@ class CliError(Exception):
         self.code, self.fix, self.exit_code, self.transient = code, fix, exit_code, transient
 
 
-def req(method, path, body=None):
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, url):
+        return None
+
+
+def req(method, path, body=None, *, local_only=False):
     data = json.dumps(body).encode() if body is not None else None
     request = urllib.request.Request(f"{BASE_URL}/api/v1{path}", data=data, headers=HEADERS, method=method)
-    with urllib.request.urlopen(request, timeout=10) as response:
+    open_request = urllib.request.urlopen
+    if local_only:
+        origin = urllib.parse.urlsplit(BASE_URL)
+        if (origin.scheme not in ("http", "https") or origin.hostname not in ("127.0.0.1", "::1", "localhost")
+                or origin.username or origin.password or origin.query or origin.fragment):
+            raise CliError("KNOWLEDGE_ORIGIN", "Neutral reference lookup requires a local portal origin", None)
+        open_request = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect()).open
+    with open_request(request, timeout=10) as response:
         return json.loads(response.read())
 
 
@@ -564,7 +576,21 @@ def cmd_knowledge(args):
     submit FILE... queues extraction per file (identical content is stored once); results wait for human review.
     """
     base = "/knowledge/builder"
-    if args.action == "search":
+    if args.action == "locate-neutral":
+        if not 1 <= len(args.query.strip()) <= 240:
+            raise CliError("INVALID_INPUT", "Provide a question of up to 240 characters", None, 2)
+        path = base + "/neutral-reference?" + urllib.parse.urlencode({"query": args.query})
+        try:
+            data = req("GET", path, local_only=True)
+        except urllib.error.HTTPError as error:
+            messages = {401: "Knowledge authentication required", 403: "Knowledge scope unavailable",
+                        404: "Approved neutral reference is unavailable"}
+            raise CliError("NEUTRAL_REFERENCE", messages.get(error.code, "Knowledge service unavailable"),
+                           None, 3 if error.code == 404 else 4) from None
+        except (TimeoutError, urllib.error.URLError):
+            raise CliError("PORTAL_UNAVAILABLE", "Local knowledge service unavailable", None, 75, True) from None
+        emit(data, args, f"[{data['document_id']} {data['revision']} {data['locator']}]\n{data['text']}")
+    elif args.action == "search":
         data = req("POST", base + "/search", {"query": args.query, "limit": args.limit})
         lines = [
             f"[{fact.get('document_id', fact['source_id'])} revision {fact['revision']}] "
@@ -817,7 +843,9 @@ def build_parser():
     k_job = knowledge_actions.add_parser("job", help="show one job or the latest jobs"); k_job.add_argument("job_id", nargs="?", type=int)
     k_read = knowledge_actions.add_parser("read", help="read a bounded slice of a migrated skill"); k_read.add_argument("name"); k_read.add_argument("--line", type=int, default=1)
     k_context = knowledge_actions.add_parser("context", help="approved knowledge linked to a program's technologies and findings"); k_context.add_argument("program_id", type=int)
-    for k_cmd in (k_search, k_submit, k_remember, k_job, k_context, k_read):
+    k_locate = knowledge_actions.add_parser("locate-neutral", help="resolve an approved neutral citation")
+    k_locate.add_argument("query")
+    for k_cmd in (k_search, k_submit, k_remember, k_job, k_context, k_read, k_locate):
         output_flags(k_cmd)
     hunt = sub.add_parser("hunt-graph", help="query the program's typed hunt graph (chains, neighbours, ontology)")
     hunt_actions = hunt.add_subparsers(dest="action", required=True)

@@ -856,6 +856,43 @@ def api_search():
     return jsonify(scope="approved", evidence=engine.search(question, limit))
 
 
+def approved_neutral_reference():
+    from ..services import neutral_documents
+    from ..services.program_lifecycle import state_dir
+
+    question = request.args.get("query", "")
+    if not 1 <= len(question.strip()) <= 240:
+        return jsonify(error="Provide a question of up to 240 characters"), 400
+    try:
+        result = neutral_documents.locate(Path(current_app.root_path).parent, state_dir(), question)
+        document = re.fullmatch(r"gr-([1-9][0-9]{0,17})", result["document_id"])
+        source = builder.GraphRAGSource
+        row = db.session.scalar(builder.visible_sources(builder.settings()).where(
+            source.id == int(document[1]),
+            source.name == f"skill:{neutral_documents.NEUTRAL_SKILL}",
+            source.state == "approved",
+        )) if document else None
+        if row is None:
+            return jsonify(error="Approved neutral reference is unavailable"), 404
+    except (OSError, ValueError, KeyError, TypeError):
+        return jsonify(error="Approved neutral reference is unavailable"), 404
+    result["source_revision"] = row.revision
+    current_app.logger.info("knowledge neutral_reference outcome=found")
+    return jsonify(result)
+
+
+@api_bp.get("/neutral-reference")
+@api_key_required
+def api_neutral_reference():
+    return approved_neutral_reference()
+
+
+@bp.get("/graphrag-neutral-reference")
+@login_required
+def portal_neutral_reference():
+    return approved_neutral_reference()
+
+
 @api_bp.get("/skills/<name>")
 @api_key_required
 def api_skill_section(name):

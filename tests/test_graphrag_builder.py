@@ -123,6 +123,68 @@ class GraphRAGBuilderTests(unittest.TestCase):
         self.assertIn(b"gr-1", page.data)
         self.assertIn(b"Archive Policy", page.data)
 
+    def test_neutral_citation_parity_and_live_revocation(self):
+        from app.services.reference_cards import skill_card
+
+        root = Path(__file__).resolve().parents[1]
+        state = Path(self.app.config["UPLOAD_FOLDER"])
+        card = skill_card(root, "obsidian-markdown")
+        manifest = json.dumps([{"id": "gr-1", "attribution": card["attribution"]}]).encode()
+        (state / "approved-manifest.json").write_bytes(manifest)
+        (state / "approved-snapshot.json").write_text(json.dumps({
+            "manifest": hashlib.sha256(manifest).hexdigest(),
+            "documents": {"gr-1": {**card, "revision": hashlib.sha256(card["text"].encode()).hexdigest()}},
+        }))
+        with self.app.app_context():
+            db.session.add(builder.GraphRAGSource(
+                name="skill:obsidian-markdown", kind="text", content="Reviewed",
+                state="approved", graph={"nodes": [], "edges": []},
+            ))
+            db.session.commit()
+        question = "How do I format an Obsidian callout?"
+        api = "/api/v1/knowledge/builder/neutral-reference"
+        portal = "/settings/knowledge/graphrag-neutral-reference"
+        key = {"X-Dev-Key": "isolated"}
+        query = {"query": question}
+        with patch.dict(os.environ, {"BB_BROWSER_STATE_DIR": str(state)}):
+            self.assertEqual(self.client.get(api, query_string=query).status_code, 401)
+            self.sign_in()
+            expected = self.client.get(portal, query_string=query).json
+            self.assertEqual(self.client.get(api, query_string=query, headers=key).json, expected)
+            self.assertEqual((expected["document_id"], expected["locator"], expected["source_revision"]), ("gr-1", "L59", 1))
+
+            server = make_server("127.0.0.1", 0, self.app)
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                env = {**os.environ, "BB_HUGE_URL": f"http://127.0.0.1:{server.server_port}", "DEV_KEY": "isolated"}
+                env.pop("BB_KNOWLEDGE_TOKEN", None)
+                cli = subprocess.check_output(
+                    [sys.executable, root / ".opencode/skills/bb-huge/scripts/bb.py", "knowledge",
+                     "locate-neutral", question, "--json"], env=env, text=True, timeout=10,
+                )
+                self.assertEqual(json.loads(cli)["data"], expected)
+                rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                    "name": "bb_knowledge", "arguments": {"action": "locate-neutral", **query},
+                }}
+                def mcp():
+                    response = subprocess.check_output([sys.executable, root / "mcp_server.py"], env=env,
+                                                       input=json.dumps(rpc) + "\n", text=True, timeout=10)
+                    return json.loads(response)["result"]
+
+                self.assertEqual(json.loads(mcp()["content"][0]["text"]), expected)
+                with self.app.app_context():
+                    db.session.get(builder.GraphRAGSource, 1).state = "rejected"
+                    db.session.commit()
+                self.assertEqual(self.client.get(portal, query_string=query).status_code, 404)
+                result = mcp()
+                self.assertTrue(result["isError"])
+                self.assertEqual(json.loads(result["content"][0]["text"])["status_code"], 404)
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+                server.server_close()
+
     def test_review_flow(self):
         token = self.sign_in()
         graph = {

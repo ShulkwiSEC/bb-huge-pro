@@ -350,7 +350,7 @@ def cmd_measure(args):
     print(json.dumps(result, indent=2))
 
 
-NEUTRAL_SKILL = "obsidian-markdown"
+from app.services.neutral_documents import NEUTRAL_SKILL, neutral_locator
 NEUTRAL_TASKS = (
     ("callout", "Write the first Markdown line of a collapsed Obsidian FAQ callout.",
      r">\s*\[!faq\]-", r"\[!faq\]-"),
@@ -362,67 +362,17 @@ NEUTRAL_TASKS = (
 
 
 def neutral_reference():
-    """Resolve one reviewed neutral source and verify its published digest before reading."""
+    from app.services.neutral_documents import neutral_reference as read_reviewed
     from app.services.program_lifecycle import state_dir
 
-    state = state_dir()
-    manifest = (state / "approved-manifest.json").read_bytes()
-    snapshot = json.loads((state / "approved-snapshot.json").read_bytes())
-    if snapshot["manifest"] != hashlib.sha256(manifest).hexdigest():
-        raise ValueError("The approved snapshot is stale")
-    relative = f".opencode/skills/{NEUTRAL_SKILL}/SKILL.md"
-    path = ROOT / relative
-    text = path.read_text(encoding="utf-8")
-    digest = hashlib.sha256(text.encode()).hexdigest()[:16]
-    attribution = f"BB-HUGE skill library {relative} sha256:{digest}"
-    accepted = {row["id"] for row in json.loads(manifest) if row["attribution"] == attribution}
-    matches = [(key, row) for key, row in snapshot["documents"].items()
-               if key in accepted and row["attribution"] == attribution]
-    if len(matches) != 1:
-        raise ValueError("The benchmark source is not approved at its current revision")
-    key, row = matches[0]
-    if row["revision"] != hashlib.sha256(row["text"].encode()).hexdigest():
-        raise ValueError("The approved benchmark card revision does not match its contents")
-    return key, row["revision"], text.splitlines(), row["text"]
-
-
-def neutral_locator(question, card, lines):
-    """Rank the published outline against the question, then verify the line locator."""
-    generic = STOP | {"obsidian", "markdown", "note", "notes", "key", "names"}
-    terms = {word.removesuffix("s") for word in re.findall(r"[a-z]{3,}", question.casefold()) if word not in generic}
-    sections = next((line.removeprefix("Sections: ") for line in card.splitlines()
-                     if line.startswith("Sections: ")), "")
-    ranked = []
-    for name, number in re.findall(r"(?:^|; )([^;]+?) \(L([0-9]+)\)", sections):
-        words = {word.removesuffix("s") for word in re.findall(r"[a-z]+", name.casefold())}
-        index = int(number) - 1
-        overlap = terms & words
-        if overlap and 0 <= index < len(lines) and lines[index].startswith("#") and name in lines[index]:
-            ranked.append((len(overlap), -index, index))
-    if not ranked:
-        raise ValueError("No approved heading matched the task question")
-    start = max(ranked)[2]
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    excerpt = []
-    remaining = 1200
-    for i in range(start, end):
-        line = f"{i + 1}: {lines[i]}"
-        if len(line) + 1 > remaining:
-            break
-        excerpt.append(line)
-        remaining -= len(line) + 1
-    return start + 1, excerpt
+    return read_reviewed(ROOT, state_dir())
 
 
 def cmd_locate_neutral(args):
-    key, revision, lines, card = neutral_reference()
-    line, excerpt = neutral_locator(args.question, card, lines)
-    print(json.dumps({
-        "document_id": key, "revision": revision, "locator": f"L{line}",
-        "original": f".opencode/skills/{NEUTRAL_SKILL}/SKILL.md",
-        "from_line": line, "to_line": line + len(excerpt) - 1,
-        "text": "\n".join(excerpt),
-    }, ensure_ascii=False))
+    from app.services.neutral_documents import locate
+    from app.services.program_lifecycle import state_dir
+
+    print(json.dumps(locate(ROOT, state_dir(), args.question), ensure_ascii=False))
 
 
 def safe_identifier(value):

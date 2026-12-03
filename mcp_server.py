@@ -143,11 +143,11 @@ TOOLS = [
     },
     {
         "name": "bb_knowledge",
-        "description": "Shared reviewed knowledge. search: approved facts, each with a source (skill:NAME points to a skill; use read with name and line for that section). Also submit, remember, job, context.",
+        "description": "Shared reviewed knowledge. search: approved facts, each with a source (skill:NAME points to a skill; use read with name and line for that section). locate-neutral resolves a reviewed neutral citation. Also submit, remember, job, context.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["search", "submit", "remember", "job", "context", "read"]},
+                "action": {"type": "string", "enum": ["search", "submit", "remember", "job", "context", "read", "locate-neutral"]},
                 "query": {"type": "string"}, "limit": {"type": "integer"},
                 "name": {"type": "string"}, "content": {"type": "string"}, "kind": {"type": "string"},
                 "facts": {"type": "array", "items": {"type": "object"}}, "job_id": {"type": "integer"}, "program_id": {"type": "integer"}, "line": {"type": "integer"},
@@ -2337,22 +2337,51 @@ def handle_tools_list(msg_id):
     return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": tools}}
 
 
+KNOWLEDGE_TOOLS = frozenset({"bb_knowledge", "bb_knowledge_search", "bb_knowledge_status"})
+
+
 def handle_tool_call(msg_id, params):
     name = params.get("name", "")
     args = params.get("arguments", {})
+    started = time.monotonic()
+    knowledge_call = isinstance(name, str) and name in KNOWLEDGE_TOOLS
 
     try:
         result = dispatch(name, args)
-    except Exception as e:
-        result = {"error": str(e)}
+    except Exception as error:
+        result = {"error": "Knowledge request failed"} if knowledge_call else {"error": str(error)}
 
-    return {
-        "jsonrpc": "2.0",
-        "id": msg_id,
-        "result": {
-            "content": [{"type": "text", "text": json.dumps(result, indent=2)}],
-        },
-    }
+    response = {"content": [{"type": "text", "text": json.dumps(result, indent=2)}]}
+    if knowledge_call:
+        failed = isinstance(result, dict) and "error" in result
+        if failed:
+            code = result.get("status_code")
+            if code is not None or result.get("error_code") == "transport_error":
+                message = {400: "Invalid knowledge request", 401: "Knowledge authentication required",
+                           403: "Knowledge scope unavailable", 404: "Approved knowledge is unavailable"}.get(
+                               code, "Knowledge service unavailable")
+                method_outcome_unknown = result.get("outcome_unknown") is True
+                result = {"error": message, **({"status_code": code} if type(code) is int else {})}
+                if method_outcome_unknown:
+                    result["outcome_unknown"] = True
+            elif result["error"] not in (
+                "Tool unavailable to scoped clients", "Configure a scoped knowledge credential",
+                "Neutral reference lookup requires a local portal origin", "Scoped knowledge requires a local portal origin",
+                "Provide a question of up to 240 characters", "Unknown action",
+                "No sync status yet; run scripts/knowledge-sync", "Invalid sync status cache",
+            ):
+                result = {"error": "Knowledge request failed"}
+            response["content"][0]["text"] = json.dumps(result)
+            response["isError"] = True
+        logging.info("knowledge tool=%s outcome=%s duration_ms=%.1f", name,
+                     "failed" if failed else "ok", (time.monotonic() - started) * 1000)
+    return {"jsonrpc": "2.0", "id": msg_id, "result": response}
+
+
+def local_knowledge_origin():
+    origin = urllib.parse.urlsplit(BASE_URL)
+    return (origin.scheme in ("http", "https") and origin.hostname in ("127.0.0.1", "::1", "localhost")
+            and not (origin.username or origin.password or origin.query or origin.fragment))
 
 
 def dispatch(name: str, args: dict) -> Any:
@@ -2360,6 +2389,13 @@ def dispatch(name: str, args: dict) -> Any:
         return {"error": "Tool unavailable to scoped clients"}
     if name == "bb_knowledge":
         action, base = args.get("action"), "/knowledge/builder"
+        if action == "locate-neutral":
+            if not local_knowledge_origin():
+                return {"error": "Neutral reference lookup requires a local portal origin"}
+            query = args.get("query")
+            if not isinstance(query, str) or not 1 <= len(query.strip()) <= 240:
+                return {"error": "Provide a question of up to 240 characters"}
+            return _req("GET", base + "/neutral-reference?" + urllib.parse.urlencode({"query": query}), headers=HEADERS)
         if action == "search":
             return _req("POST", base + "/search", {k: args[k] for k in ("query", "limit") if k in args})
         if action == "submit":
@@ -2415,10 +2451,7 @@ def dispatch(name: str, args: dict) -> Any:
     if name == "bb_knowledge_search":
         if not KNOWLEDGE_TOKEN:
             return {"error": "Configure a scoped knowledge credential"}
-        from urllib.parse import urlsplit
-        origin = urlsplit(BASE_URL)
-        if (origin.scheme not in ("http", "https") or origin.hostname not in ("127.0.0.1", "::1", "localhost")
-                or origin.username or origin.password or origin.query or origin.fragment):
+        if not local_knowledge_origin():
             return {"error": "Scoped knowledge requires a local portal origin"}
         path = "/knowledge/builder-search" if args.get("scope") == "builder" else "/knowledge/search"
         return _req("POST", path, args, headers={
