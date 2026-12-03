@@ -8,6 +8,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote
 
+from .knowledge_identity import document_title
+
 GRAPH = "bb_approved_shared"
 
 
@@ -36,6 +38,7 @@ def refresh(config, snapshot):
     """Publish a complete generation in one database query. Canonical data is never written here."""
     rows = [{
         "id": doc_id, "revision": document["revision"], "concepts": document["concepts"],
+        "title": document_title(doc_id, document["text"].splitlines()),
         "path": document.get("path", ""), "attribution": document.get("attribution", ""),
         "labels": {k: v["label"] for k, v in document.get("entities", {}).items()},
         "kinds": {k: v["type"] for k, v in document.get("entities", {}).items()},
@@ -51,7 +54,7 @@ def refresh(config, snapshot):
         "FOREACH (node IN prior | DETACH DELETE node) "
         "CREATE (g:KnowledgeGeneration {id:$generation, name:'generation'}) "
         "FOREACH (row IN $rows | "
-        "CREATE (g)-[:CONTAINS]->(d:KnowledgeDocument {id:row.id, name:row.id, revision:row.revision, "
+        "CREATE (g)-[:CONTAINS]->(d:KnowledgeDocument {id:row.id, name:row.title, revision:row.revision, "
         "source_path:row.path, attribution:row.attribution}) "
         "FOREACH (key IN row.concepts | MERGE (c:KnowledgeConcept {id:key}) "
         "ON CREATE SET c.name=coalesce(row.labels[key], key), c.kind=row.kinds[key] "

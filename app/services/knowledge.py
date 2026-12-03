@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from .. import db
 from ..models import Artifact, Finding, HuntLearningEvent, Hypothesis, Observation, Program, TargetEntity, TargetRelationship
 from .graph_ontology import validate_edge
-from .knowledge_identity import RELATION
+from .knowledge_identity import RELATION, document_title
 from .recon_graph import graph_entity_dict
 
 CONCEPT = re.compile(r"[a-z][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9._-]{0,95}\Z")
@@ -221,10 +221,8 @@ def _shared_results(query, concepts, limit, citation=None, line_number=None):
         index = (line_number - 1) if line_number is not None else next(
             (i for i, line in enumerate(lines) if query.casefold() in line.casefold()), 0
         )
-        title = next((line[2:].strip() for line in lines[:30]
-                      if line.startswith("# ") and line[2:].strip()), doc_id)
         results.append({
-            "scope": "shared", "id": doc_id, "title": title[:160], "revision": document["revision"],
+            "scope": "shared", "id": doc_id, "title": document_title(doc_id, lines), "revision": document["revision"],
             "attribution": document["attribution"][:240], "concepts": document["concepts"][:12],
             "locator": f"L{index + 1}", "text": lines[index][:600] if lines else "",
         })
@@ -525,7 +523,7 @@ def shared_citation(doc_id, revision, locator):
 
 def graphify_view(result):
     """Export the already-authorized result as a bounded Graphify node-link view."""
-    nodes = [{"id": f"shared:{row['id']}@{row['revision']}", "label": row["id"],
+    nodes = [{"id": f"shared:{row['id']}@{row['revision']}", "label": row.get("title", row["id"]),
               "source_location": row["locator"], "file_type": "document"} for row in result["shared"]]
     refs = set()
     for row in result["records"]:

@@ -19,3 +19,25 @@ def test_publication_fingerprint_tracks_pinned_source_approval(tmp_path, monkeyp
 
     approval.unlink()
     assert knowledge_corpus.fingerprint(db_path, tmp_path) != second
+
+
+def test_shared_projection_uses_source_title_without_altering_identity(monkeypatch):
+    from app.services import knowledge_falkor
+
+    class Graph:
+        def query(self, query, params, **_):
+            assert "name:row.title" in query
+            row, = params["rows"]
+            assert (row["id"], row["revision"], row["title"]) == (
+                "archive-note", "revision", "Archive Retention"
+            )
+
+    monkeypatch.setattr(knowledge_falkor, "_graph", lambda *_, **__: Graph())
+    knowledge_falkor.refresh({}, {
+        "generation": "synthetic",
+        "documents": {"archive-note": {
+            "revision": "revision",
+            "concepts": [],
+            "text": "# Archive Retention\n\nReviewed archive policy.",
+        }},
+    })

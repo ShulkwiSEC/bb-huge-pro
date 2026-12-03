@@ -27,3 +27,11 @@ def concept_id(kind, label):
 def relation_kind(text):
     kind = re.sub(r"[^A-Z0-9]+", "_", str(text).upper()).strip("_")[:40]
     return kind if RELATION.fullmatch(kind) else None
+
+
+
+def document_title(document_id, lines):
+    """Use a bounded heading from the approved source, with a stable fallback."""
+    title = next((line[2:].strip() for line in lines[:30]
+                  if line.startswith("# ") and line[2:].strip()), document_id)
+    return title[:160]
