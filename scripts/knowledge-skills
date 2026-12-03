@@ -7,6 +7,7 @@
     knowledge-skills verify                review gate: pointers match the originals, canonical documents exist
     knowledge-skills measure              estimated tokens for whole skills and bounded slices
     knowledge-skills locate-neutral QUESTION  resolve an approved neutral document excerpt
+    knowledge-skills plan-neutral             print a reversible neutral visibility preview
     knowledge-skills benchmark-neutral --model PROVIDER/MODEL [--configured-auth]
                                           measured OpenCode usage on approved documentation
     knowledge-skills hide [--apply]        hide migrated skills from the OpenCode skill list (permission.skill deny)
@@ -168,7 +169,7 @@ def cmd_audit(_):
         response = mcp.handle_tools_list(1)
         wire[profile] = {"tools": len(response["result"]["tools"]),
                          "bytes": len((json.dumps(response) + "\n").encode())}
-    instructions = sum((ROOT / p).stat().st_size for p in (".opencode/AGENTS.md", ".opencode/context.md", "PROGRESS.md") if (ROOT / p).is_file())
+    configured_instructions = sum(path.stat().st_size for path in instruction_paths if path.is_file())
     hidden = hidden_names()
     visible_desc = sum(len(n) + len(s["description"]) for n, s in skills.items() if n not in hidden)
     report = {
@@ -180,7 +181,7 @@ def cmd_audit(_):
         },
         "static_bytes": {
             "skill_files": sum(path.stat().st_size for path in paths),
-            "configured_root_instructions": sum(path.stat().st_size for path in instruction_paths if path.is_file()),
+            "configured_root_instructions": configured_instructions,
             "agent_definition_files": sum(path.stat().st_size for path in agent_paths),
             "agent_memory": (ROOT / ".opencode/agent-memory.json").stat().st_size,
             "mcp_tools_list": wire,
@@ -191,7 +192,7 @@ def cmd_audit(_):
         "skill_bodies_tokens_on_demand": tokens(md),
         "skill_list_tokens_all": tokens(desc), "skill_list_tokens_now": tokens(visible_desc), "hidden_now": len(hidden),
         "mcp_tools": len(mcp.TOOLS), "mcp_schema_tokens": tokens(schema),
-        "always_loaded_instruction_tokens": tokens(instructions),
+        "configured_instruction_token_estimate": tokens(configured_instructions),
     }
     print(json.dumps(report, indent=2))
 
@@ -659,6 +660,72 @@ def run_benchmark_neutral(args, report):
                     return
 
 
+def neutral_visibility_patch(config):
+    """Preview the narrow deny and its inverse without changing any defaults."""
+    permission = config.get("permission")
+    if "permission" in config and not isinstance(permission, dict):
+        return {"status": "unsupported-permission-shape", "forward": [], "rollback": []}
+    skill_rules = (permission or {}).get("skill")
+    if permission is not None and "skill" in permission and not isinstance(skill_rules, dict):
+        return {"status": "unsupported-skill-shape", "forward": [], "rollback": []}
+    if permission is None:
+        path, value = "/permission", {"skill": {NEUTRAL_SKILL: "deny"}}
+    elif skill_rules is None:
+        path, value = "/permission/skill", {NEUTRAL_SKILL: "deny"}
+    else:
+        path, value = f"/permission/skill/{NEUTRAL_SKILL}", "deny"
+    if skill_rules is not None and NEUTRAL_SKILL in skill_rules:
+        previous = skill_rules[NEUTRAL_SKILL]
+        if previous == "deny":
+            return {"status": "already-denied-in-project", "forward": [], "rollback": []}
+        return {"status": "preview",
+                "forward": [{"op": "test", "path": path, "value": previous},
+                            {"op": "replace", "path": path, "value": value}],
+                "rollback": [{"op": "test", "path": path, "value": value},
+                             {"op": "replace", "path": path, "value": previous}]}
+    return {"status": "preview", "forward": [{"op": "add", "path": path, "value": value}],
+            "rollback": [{"op": "test", "path": path, "value": value}, {"op": "remove", "path": path}]}
+
+
+def neutral_instruction_inventory(config):
+    declared = config.get("instructions", [])
+    paths = sorted({match for item in declared if isinstance(item, str) and not item.startswith(("http:", "https:", "/"))
+                    and ".." not in Path(item).parts for match in ROOT.glob(item)
+                    if match.is_file() and match.resolve().is_relative_to(ROOT)})
+    locations = {}
+    for path in paths:
+        for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            normalized = " ".join(line.casefold().split())
+            if len(normalized) >= 50 and re.search(r"\b(markdown|archive|wikilinks?|documentation)\b", normalized):
+                locations.setdefault(normalized, []).append([str(path.relative_to(ROOT)), number])
+    recall = ROOT / ".bb-huge-skills-recalls.md"
+    return {"declared_local_files": [str(path.relative_to(ROOT)) for path in paths],
+            "neutral_duplicate_locations": [group for group in locations.values()
+                                            if len({path for path, _ in group}) > 1],
+            "recall_catalog_mentions_skill": recall.is_file() and NEUTRAL_SKILL in recall.read_text(errors="replace"),
+            "recall_catalog_declared": recall in paths,
+            "evidence": "disk and declared configuration only; request injection requires a trace"}
+
+
+def cmd_plan_neutral(_):
+    key, revision, _, _ = neutral_reference()
+    config_bytes = CONFIG.read_bytes()
+    config = json.loads(config_bytes)
+    skill = load_skills()[NEUTRAL_SKILL]
+    eligible, kept = classify({NEUTRAL_SKILL: skill})
+    source_dir = SKILLS / NEUTRAL_SKILL
+    executable = any(path.is_file() and (path.stat().st_mode & 0o111)
+                     for path in source_dir.rglob("*"))
+    preview = (neutral_visibility_patch(config) if eligible and not executable
+               else {"status": "protected", "forward": [], "rollback": []})
+    print(json.dumps({"skill": NEUTRAL_SKILL, "document_id": key, "revision": revision,
+                      "eligible": bool(eligible) and not executable, "kept_reason": kept.get(NEUTRAL_SKILL),
+                      "has_executable_files": executable,
+                      "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+                      "instructions": neutral_instruction_inventory(config), "visibility": preview,
+                      "apply_available": False}, indent=2))
+
+
 def hidden_names():
     config = json.loads(CONFIG.read_text())
     rules = (config.get("permission") or {}).get("skill")
@@ -694,7 +761,7 @@ def cmd_restore(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name, handler in (("audit", cmd_audit), ("migrate", cmd_migrate), ("eval", cmd_eval), ("verify", cmd_verify), ("measure", cmd_measure), ("locate-neutral", cmd_locate_neutral), ("benchmark-neutral", cmd_benchmark_neutral), ("hide", cmd_hide), ("restore", cmd_restore)):
+    for name, handler in (("audit", cmd_audit), ("migrate", cmd_migrate), ("eval", cmd_eval), ("verify", cmd_verify), ("measure", cmd_measure), ("locate-neutral", cmd_locate_neutral), ("plan-neutral", cmd_plan_neutral), ("benchmark-neutral", cmd_benchmark_neutral), ("hide", cmd_hide), ("restore", cmd_restore)):
         cmd = sub.add_parser(name)
         cmd.set_defaults(handler=handler)
         if name in {"migrate", "hide", "restore"}:

@@ -169,3 +169,40 @@ def test_neutral_acceptance_command_uses_real_opencode_and_loopback_usage_fixtur
     assert report["summary"]["accepted"]
     assert len(requests) == 6
     assert all(roles == ["system", "user"] and not tools for roles, tools, _ in requests)
+
+
+def test_neutral_visibility_preview_guards_rollback_and_preserves_existing_rules():
+    plan = runpy.run_path(str(SCRIPT))["neutral_visibility_patch"]
+    current = {"permission": {"skill": {"*": "ask", "obsidian-markdown": "allow", "example": "deny"}}}
+    before = json.dumps(current)
+    result = plan(current)
+    assert json.dumps(current) == before
+    assert result["forward"] == [
+        {"op": "test", "path": "/permission/skill/obsidian-markdown", "value": "allow"},
+        {"op": "replace", "path": "/permission/skill/obsidian-markdown", "value": "deny"},
+    ]
+    assert result["rollback"][-1]["value"] == "allow"
+    assert plan({"permission": {"skill": "ask"}})["forward"] == []
+    empty = plan({})
+    assert empty["forward"][0]["value"] == {"skill": {"obsidian-markdown": "deny"}}
+    assert empty["rollback"][0]["op"] == "test"
+
+
+def test_quota_error_stops_the_pair_without_retry(monkeypatch):
+    run = runpy.run_path(str(SCRIPT))["run_benchmark_neutral"]
+    globals_ = run.__globals__
+    calls = []
+
+    def exhausted(*_):
+        calls.append(1)
+        return {"status": "no-usage", "usage": [], "errors": ["provider.quota"], "completed": False, "seconds": 1}
+
+    monkeypatch.setitem(globals_, "neutral_reference", lambda: ("fixture", "revision", ["aliases"], "card"))
+    monkeypatch.setitem(globals_, "neutral_locator", lambda *_: (1, ["1: aliases"]))
+    monkeypatch.setitem(globals_, "measured_open_code", exhausted)
+    args = SimpleNamespace(accept=True, steps=2, task=None, local_url=None, model="fixture", configured_auth=False)
+    report = {"results": []}
+    run(args, report)
+    assert calls == [1]
+    assert report["results"][0]["full"]["errors"] == ["provider.quota"]
+    assert "progressive" not in report["results"][0]
