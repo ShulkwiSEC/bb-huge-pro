@@ -16,6 +16,7 @@ instructions, rules or agents name explicitly are kept visible. Tokens are estim
 
 import argparse
 import glob
+import hashlib
 import json
 import re
 import sys
@@ -62,7 +63,8 @@ def load_skills():
 def referenced(names):
     """Skills named by the OpenCode instructions, rules, modes, agents, hooks or plugins stay visible."""
     patterns = [".opencode/AGENTS.md", ".opencode/context.md", "PROGRESS.md", ".opencode/rules/*", ".opencode/modes/*",
-                ".opencode/*.json", ".opencode/oh-my-opencode-slim/**/*", ".opencode/hooks/*", ".opencode/plugins/*.js"]
+                ".opencode/*.json", ".opencode/oh-my-opencode-slim/**/*", ".opencode/hooks/*", ".opencode/plugins/*.js",
+                ".opencode/integrations/**/*.js"]
     blob = ""
     for pattern in patterns:
         for name in glob.glob(str(ROOT / pattern), recursive=True):
@@ -71,8 +73,9 @@ def referenced(names):
     return {n for n in names if re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", blob)}
 
 
-def classify(skills):
-    keep_named = referenced(skills)
+def classify(skills, *, keep_named=None):
+    if keep_named is None:
+        keep_named = referenced(skills)
     eligible, kept = [], {}
     for name, skill in skills.items():
         reason = ("core" if name in CORE else "has scripts" if skill["scripts"] else
@@ -130,7 +133,17 @@ def app_context():
 
 def cmd_audit(_):
     skills = load_skills()
-    eligible, kept = classify(skills)
+    named = referenced(skills)
+    eligible, kept = classify(skills, keep_named=named)
+    paths = sorted(SKILLS.rglob("SKILL.md"))
+    digests = {}
+    for path in paths:
+        data = path.read_bytes()
+        key = hashlib.sha256(data).hexdigest()
+        digests[key] = digests.get(key, 0) + 1
+    instruction_paths = [ROOT / name for name in json.loads(CONFIG.read_text()).get("instructions", [])]
+    agent_paths = [path for pattern in (".opencode/agents/**/*.md", ".opencode/oh-my-opencode-slim/**/*.md")
+                   for path in ROOT.glob(pattern) if path.is_file()]
     md = sum(len(s["text"]) for s in skills.values())
     desc = sum(len(n) + len(s["description"]) for n, s in skills.items())
     sys.argv = ["x"]
@@ -139,10 +152,30 @@ def cmd_audit(_):
     mcp = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mcp)
     schema = len(json.dumps(mcp.TOOLS))
+    wire = {}
+    for profile, credential in (("operator", None), ("scoped", "audit-only")):
+        mcp.KNOWLEDGE_TOKEN = credential
+        response = mcp.handle_tools_list(1)
+        wire[profile] = {"tools": len(response["result"]["tools"]),
+                         "bytes": len((json.dumps(response) + "\n").encode())}
     instructions = sum((ROOT / p).stat().st_size for p in (".opencode/AGENTS.md", ".opencode/context.md", "PROGRESS.md") if (ROOT / p).is_file())
     hidden = hidden_names()
     visible_desc = sum(len(n) + len(s["description"]) for n, s in skills.items() if n not in hidden)
     report = {
+        "inventory": {
+            "files": len(paths), "direct": len(skills), "nested": len(paths) - len(skills),
+            "identical_duplicate_files": sum(count - 1 for count in digests.values()),
+            "direct_with_scripts": sum(s["scripts"] for s in skills.values()),
+            "direct_core": len(CORE & skills.keys()), "direct_instruction_references": len(named),
+        },
+        "static_bytes": {
+            "skill_files": sum(path.stat().st_size for path in paths),
+            "configured_root_instructions": sum(path.stat().st_size for path in instruction_paths if path.is_file()),
+            "agent_definition_files": sum(path.stat().st_size for path in agent_paths),
+            "agent_memory": (ROOT / ".opencode/agent-memory.json").stat().st_size,
+            "mcp_tools_list": wire,
+        },
+        "token_estimate_method": "characters divided by four, not measured model usage",
         "skills": len(skills), "eligible_knowledge_only": len(eligible), "kept": len(kept),
         "kept_reasons": {r: sum(1 for v in kept.values() if v == r) for r in set(kept.values())},
         "skill_bodies_tokens_on_demand": tokens(md),
