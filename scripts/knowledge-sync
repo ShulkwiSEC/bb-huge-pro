@@ -195,10 +195,13 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             print(json.dumps({"skipped": "another sync is running"}))
-            return
+            return int(options.apply)
         report = {"checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "discovery": discovery(options.apply)}
         report["builder_retention"] = builder_retention(options.apply, report)   # expired sources leave the corpus first
-        report["builder_publication"] = builder_publication(options.apply)       # then approved knowledge becomes shared
+        try:
+            report["builder_publication"] = builder_publication(options.apply)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            report["builder_publication"] = {"state": "failed", "error": type(error).__name__}
         report["programs"] = programs(options.apply)                             # then programs link to what is shared
         stamp = STATE / "isolation.last"
         fresh = stamp.is_file() and time.time() - stamp.stat().st_mtime < 6 * 3600 and "_newly_authorized" not in report["programs"].get("programs", {})
@@ -213,7 +216,11 @@ def main():
                 report["isolation"] = {"ok": False, "error": type(error).__name__}
         write_status(STATE / "sync-status.json", report)
         print(json.dumps(report, indent=2))
+        return int(options.apply and any(
+            report.get(stage, {}).get("state") == "failed"
+            for stage in ("builder_retention", "builder_projection", "builder_publication")
+        ))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

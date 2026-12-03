@@ -74,8 +74,10 @@ def approved_documents(db_path, repo_root, *, now=None):
     try:
         try:
             settings = connection.execute("SELECT retention_days, projection_limit FROM graph_rag_settings WHERE id = 1").fetchone()
-        except sqlite3.OperationalError:
-            return []
+        except sqlite3.OperationalError as error:
+            if "no such table: graph_rag_settings" in str(error):
+                return []
+            raise
         retention = settings["retention_days"] if settings else 0
         limit = min((settings["projection_limit"] if settings else 100) or 100, MAX_DOCUMENTS)
         query = "SELECT id, name, kind, content, graph, revision, created_at FROM graph_rag_source WHERE state = 'approved' AND graph IS NOT NULL"

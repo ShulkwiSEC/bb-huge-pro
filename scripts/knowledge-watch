@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 """Watch what feeds the knowledge graphs and run knowledge-sync when it changes (debounced). Runs forever as a service.
 
-Watched (stat only, no reads): every programs/*/recon/GRAPH.graphify.json (HuntGraph rebuilds write these), the set of
+Watched: approved SQLite documents, every programs/*/recon/GRAPH.graphify.json (HuntGraph rebuilds write these), the set of
 program workspaces, memory/technologies and memory/programs directories, and the approval inputs.
 Environment: KNOWLEDGE_WATCH_POLL (default 20 s), KNOWLEDGE_WATCH_QUIET (default 45 s of no change before syncing).
 """
+from functools import lru_cache
+from hashlib import sha256
+import json
 import os
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+STATE = Path(os.environ.get("BB_BROWSER_STATE_DIR", str(Path.home() / ".local/share/bb-huge-knowledge-browser")))
 POLL = float(os.environ.get("KNOWLEDGE_WATCH_POLL", "20"))
 QUIET = float(os.environ.get("KNOWLEDGE_WATCH_QUIET", "45"))
 
@@ -26,24 +33,50 @@ def tree_mtimes(base, depth):
     return out
 
 
-def signature():
-    parts = []
-    for artifact in sorted((ROOT / "programs").glob("*/recon/GRAPH.graphify.json")):
+def file_signature(path):
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+@lru_cache(maxsize=1)
+def approved_signature(database, database_signature, wal_signature):
+    # A WAL change asks us to recheck SQLite. Changes to unrelated tables
+    # resolve to the same digest and do not schedule a new indexing pass.
+    if database_signature is None:
+        return None
+    from app.services.graphrag_canonical import approved_documents, fingerprint
+
+    return fingerprint(approved_documents(database, ROOT))
+
+
+def receipt(path, signature):
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as writer:
+        temporary = Path(writer.name)
         try:
-            st = artifact.stat()
-        except OSError:
-            continue
-        parts.append((str(artifact), st.st_mtime_ns, st.st_size))
+            writer.write(signature + "\n")
+            writer.flush()
+            os.fsync(writer.fileno())
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def signature():
+    database = ROOT / "instance/bb_huge.db"
+    parts = [("approved", approved_signature(
+        database, file_signature(database), file_signature(database.with_suffix(".db-wal"))
+    ))]
+    for artifact in sorted((ROOT / "programs").glob("*/recon/GRAPH.graphify.json")):
+        parts.append((str(artifact), file_signature(artifact)))
     for name in ("program-graph-authorizations.json", "knowledge-browser-sources.json",
                  "knowledge-reference-collections.json", "knowledge-taxonomy.json"):
-        try:
-            st = (ROOT / "deployments" / name).stat()
-            parts.append((name, st.st_ino, st.st_mtime_ns, st.st_size))
-        except FileNotFoundError:
-            continue
+        parts.append((name, file_signature(ROOT / "deployments" / name)))
     for sub in ("technologies", "programs"):
         parts += tree_mtimes(ROOT / "memory" / sub, 3)
-    return tuple(parts)
+    return tuple(sorted(parts))
 
 
 def run_sync():
@@ -65,18 +98,26 @@ def main():
     if "--once" in sys.argv:
         print(len(signature()), "watched entries")
         return
-    last, pending, changed_at = signature(), True, time.monotonic()   # catch up once at start: changes may predate us
-    print(f"knowledge-watch: watching {len(last)} entries (poll {POLL:.0f}s, quiet {QUIET:.0f}s)", flush=True)
+    path = STATE / "watch-synced.sha256"
+    try:
+        completed = path.read_text().strip()
+    except FileNotFoundError:
+        completed = None
+    last, changed_at = completed, time.monotonic()
+    print(f"knowledge-watch: polling every {POLL:.0f}s (quiet {QUIET:.0f}s)", flush=True)
     while True:
         time.sleep(POLL)
         try:
-            now_sig = signature()
-        except OSError:
+            now_sig = sha256(json.dumps(signature()).encode()).hexdigest()
+        except (OSError, sqlite3.Error) as error:
+            print(f"knowledge-watch: input check failed ({type(error).__name__})", flush=True)
             continue
         if now_sig != last:
-            last, pending, changed_at = now_sig, True, time.monotonic()
-        if pending and time.monotonic() - changed_at >= QUIET:
-            pending = not run_sync()
+            last, changed_at = now_sig, time.monotonic()
+        if last != completed and time.monotonic() - changed_at >= QUIET:
+            if run_sync():
+                receipt(path, last)
+                completed = last
             changed_at = time.monotonic()
 
 
