@@ -50,6 +50,48 @@ https://github.com/user-attachments/assets/9a091824-f30e-41ad-8db4-56454d36d880
 |Add a program with OpenCode (run it inside `programs/`) or with ADD PROGRAM in the portal. Give it the exact program URL.|https://github.com/user-attachments/assets/4e2ede57-f93d-4175-b569-31fbfdb6280b|
 |Live hunting|https://github.com/user-attachments/assets/2fca9180-5bcc-43c6-b650-ea9b4caf9ac1|
 
+## Install via Claude
+
+Paste this block into a fresh Claude Code session to set bb-huge up
+end-to-end — clone, dependencies, the `.env`/`DEV_KEY` wizard, platform
+tokens, the `doctor` self-check, the portal, and your first program:
+
+````text
+Set up bb-huge end-to-end on this machine.
+
+1. If this repo isn't already cloned, run:
+   git clone https://github.com/ShulkwiSEC/bb-huge.git && cd bb-huge
+2. Run `./setup.sh` and walk me through it interactively: it installs the
+   Python deps (via uv or a venv) and the .opencode orchestration harness,
+   links the `bb-huge` CLI into ~/.local/bin, creates .env from .env.example
+   with a random SECRET_KEY, and asks for a DEV_KEY (the password every
+   agent/script/MCP server on this box will use to talk to the portal).
+3. When it lists bug-bounty platforms (HackerOne, Bugcrowd, Intigriti,
+   Hackenproof, YesWeHack, Inspectiv, Postimages/Imgur/YourImageShare for
+   PoC media), ask me which ones I have accounts for and collect those
+   tokens — all of them are optional, skip the rest.
+4. Let it run the `doctor` self-diagnostic at the end and fix anything it
+   flags. If it offers the FalkorDB knowledge stack (needs docker/socat/
+   systemd), ask me whether to install it.
+5. Start the portal: `python run.py` (leave it running, e.g. in a separate
+   terminal or background job).
+6. In a new terminal/session at the repo root, run `opencode`, then send:
+   /bb-huge init
+   Create a new program named <NAME>. Platform: <PLATFORM>. Program URL: <URL>.
+   Authorized in-scope assets: <SCOPE>. Out-of-scope rules: <EXCLUSIONS>.
+7. Once the workspace is generated, `cd programs/<workspace-slug>`, run
+   `opencode` again, and send:
+   /bb-huge
+   Start an authorized bug bounty hunt for <NAME>. Read PROGRESS.md and
+   scope.generated.yaml, query the program brief, and work the attack
+   surface toward a confirmed finding.
+8. Optional: connect your own agent via `.mcp.example.json`, and run
+   `./scripts/setup_platform_mcps.sh` for the community platform MCP servers.
+````
+
+Nothing in that block runs until you paste it to an agent and it executes
+each step — it won't clone, install, or touch tokens on its own.
+
 ## Docs and community
 
 The [system docs](documentations/system/README.md) cover architecture, lifecycles, and deployment. If you want to contribute code, the two pages to read are [adding a platform](documentations/system/17-adding-a-platform.md) and the [recon stage guide](CONTRIBUTING.md#add-a-recon-stage). There's also a [scope-safe agent checklist](documentations/launch/scope-safe-checklist.md) that applies to any agent, not only this one.
