@@ -78,3 +78,20 @@ fi
 
 step "done"
 echo "Triggers: file watcher, git hooks, opencode plugin (.opencode/plugins), 15 min heartbeat. Nothing to run by hand."
+
+step "knowledge browser + example queries"
+echo "Browser UI: http://127.0.0.1:13000 (started by knowledge-stack.service; start by hand with: scripts/knowledge-browser start)"
+echo "Programmatic access (opencode's FalkorDB MCP server): 127.0.0.1:16379, read-only, scoped per program."
+if [ -r "$STATE/operator.secret" ]; then
+  echo "If the Browser's own connect screen asks for credentials, your read-only operator account is scoped to"
+  echo "every program's bb_semantic_*/bb_insight_*/bb_approved_shared graphs; its password is in: $STATE/operator.secret"
+fi
+echo
+echo "Example queries:"
+slug=$(ls "$ROOT/programs" 2>/dev/null | grep -v '^\.' | head -1)
+if [ -n "$slug" ]; then
+  echo "  GRAPH.QUERY bb_semantic_${slug} \"MATCH (n) RETURN labels(n), count(*) LIMIT 10\""
+  echo "  In opencode: bb_graph_query(program_id=<id of '${slug}' — see: bb programs --json>, mode=\"chains\")"
+else
+  echo "  No programs installed yet — add one first, then re-run this script for examples using your own program."
+fi

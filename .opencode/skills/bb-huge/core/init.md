@@ -85,6 +85,12 @@ Read every field. This is your ground truth.
 
 ### Step 4 — Load Context or Autofill (NO Q&A on known platforms)
 
+**One question is always allowed here** — it doesn't count as the Q&A
+proliferation this step otherwise forbids: ask once, before running the
+Autofill Protocol, "Import your recent reports/recon/hypotheses for this
+program, or start fresh?" Fresh skips the disclosed-reports/history import
+in the protocols below; scope and tech stack still autofill either way.
+
 ```
 bb_get_context(program_id)
 ```
@@ -244,6 +250,14 @@ Never re-import duplicates (the tool deduplicates automatically).
    - Tech stack (if known)
    - Context saved (yes/no)
    - Ready to hunt (yes/no)
+4. Give the operator a ≤100-word prompt they can reuse for their *next*
+   program, filled in with what you just created:
+   ```
+   Hello bb-huge, please install the following program <NAME> from <PLATFORM>.
+   Please load and register all my recent reports/recon/hypothesis/observations
+   into bb-huge. Ping me once you're done with the next steps from inside the
+   program workspace: programs/<slug>/
+   ```
 
 ---
 
@@ -257,3 +271,24 @@ Init is complete when ALL of the following are true:
 - [ ] Shared script library resolves from the workspace
 - [ ] Recon imported (if available)
 - [ ] Verification summary delivered
+
+## Hunting Kickoff
+
+Once init is complete and `tech_stack` is known (from `bb_get_context` or the
+autofill protocol), don't hand the operator a generic "start hunting" prompt —
+build one `/goal` prompt that names the most promising known asset and the
+stack-specific vulnerability classes worth chasing first. Example, stack =
+WordPress:
+
+```
+/goal Let's start hunting. Start by focusing on asset <xxx>. Use the JS
+subagents to enumerate the surface and use WordPress subagents, WordPress
+knowledge, and tools to gain at least medium, critical, and high
+vulnerabilities, e.g. SQL Injection (SQLi), exposed metadata, outdated
+plugins and themes that could lead to RCE / file upload / PHP2SHELL, etc.
+```
+
+Swap in the real stack's common vulnerability classes when it isn't
+WordPress (e.g. a Java/Spring stack → deserialization/SSRF/actuator
+exposure; a GraphQL API → introspection/batching/authz). If `tech_stack` is
+unknown, fall back to the generic hunt prompt instead of guessing a stack.

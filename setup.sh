@@ -37,11 +37,73 @@ else
 fi
 
 echo
-echo "== installing oh-my-opencode-slim + orchestration harness deps (.opencode/) =="
+echo "== .opencode orchestration harness deps (.opencode/) =="
 if command -v npm >/dev/null 2>&1; then
     npm install --prefix .opencode --silent
 else
     echo "skip: npm not found — install Node.js to use the .opencode orchestration harness"
+fi
+
+echo
+echo "== opencode toolchain =="
+if command -v opencode >/dev/null 2>&1; then
+    echo "OK   opencode CLI ($(opencode --version 2>/dev/null | head -1))"
+else
+    echo "MISS opencode CLI — installing"
+    set +e
+    curl -fsSL https://opencode.ai/install | bash
+    if ! command -v opencode >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+        npm install -g opencode-ai@latest
+    fi
+    set -e
+    if command -v opencode >/dev/null 2>&1; then
+        echo "OK   opencode CLI (installed)"
+    else
+        echo "FAIL opencode CLI — install manually: https://opencode.ai/install"
+    fi
+fi
+
+if [ -s .opencode/oh-my-opencode-slim.json ]; then
+    echo "OK   oh-my-opencode-slim (already configured)"
+elif command -v bunx >/dev/null 2>&1 || command -v npx >/dev/null 2>&1; then
+    echo "MISS oh-my-opencode-slim — installing"
+    set +e
+    if command -v bunx >/dev/null 2>&1; then
+        bunx oh-my-opencode-slim@latest install
+    else
+        npx -y oh-my-opencode-slim@latest install
+    fi
+    set -e
+    if [ -s .opencode/oh-my-opencode-slim.json ]; then
+        echo "OK   oh-my-opencode-slim (installed)"
+    else
+        echo "FAIL oh-my-opencode-slim — run manually: bunx oh-my-opencode-slim@latest install"
+    fi
+else
+    echo "SKIP oh-my-opencode-slim (needs bun or npm)"
+fi
+
+if [ -f .cortexkit/magic-context.jsonc ] && grep -q '@cortexkit/opencode-magic-context' .opencode/opencode.json 2>/dev/null; then
+    echo "OK   magic-context (configured in .opencode/opencode.json)"
+else
+    echo "MISS magic-context — add \"@cortexkit/opencode-magic-context@latest\" to .opencode/opencode.json's plugin list and a .cortexkit/magic-context.jsonc (docs: https://github.com/cortexkit/magic-context/blob/master/CONFIGURATION.md)"
+fi
+
+if grep -q '@prevalentware/opencode-goal-plugin' .opencode/opencode.json .opencode/tui.json 2>/dev/null; then
+    echo "OK   opencode goal plugin (configured)"
+else
+    echo "MISS opencode goal plugin — add \"@prevalentware/opencode-goal-plugin\" to .opencode/opencode.json and .opencode/tui.json"
+fi
+
+echo
+echo "== opencode final check =="
+if command -v opencode >/dev/null 2>&1; then
+    set +e
+    opencode --version >/dev/null 2>&1 && echo "OK   opencode --version" || echo "FAIL opencode --version"
+    opencode debug config >/dev/null 2>&1 && echo "OK   opencode debug config (config parses cleanly)" || echo "WARN opencode debug config (couldn't confirm automatically — check by hand: opencode debug config)"
+    set -e
+else
+    echo "SKIP opencode final check (opencode CLI not installed)"
 fi
 
 echo
@@ -111,6 +173,7 @@ PLATFORM_LABELS=(
     "Hackenproof"
     "YesWeHack"
     "Inspectiv"
+    "BugBounty.sa"
     "Postimages (PoC media hosting)"
     "Imgur (fallback media host)"
     "YourImageShare (preferred media host)"
@@ -122,6 +185,7 @@ PLATFORM_FIELDS=(
     "HACKENPROOF_API_KEY|Hackenproof API key|1"
     "YWH_PAT|YesWeHack personal access token (ywh_pat_...)|1"
     "INSPECTIV_API_TOKEN|Inspectiv researcher API token|1"
+    "BUGBOUNTY_SA_TOKEN|BugBounty.sa API token|1"
     "POSTIMAGES_EMAIL|Postimages.cc account email|0;POSTIMAGES_PASSWORD|Postimages.cc account password|1;POSTIMAGES_GALLERY|Postimages.cc gallery name|0"
     "IMGUR_CLIENT_ID|Imgur anonymous Client-ID|0"
     "YOURIMAGESHARE_API_KEY|YourImageShare API key|1"
@@ -151,6 +215,8 @@ for idx in "${selected_indices[@]}"; do
     IFS=';' read -ra fields <<< "${PLATFORM_FIELDS[$idx]}"
     for field in "${fields[@]}"; do
         IFS='|' read -r key prompt_text secret <<< "$field"
+        hint="$(grep -B1 "^${key}=" .env.example 2>/dev/null | grep '^#' | sed 's/^# \{0,1\}//')"
+        [ -n "$hint" ] && echo "  $hint"
         existing="$(get_env_var "$key")"
         field_suffix=""
         [ -n "$existing" ] && field_suffix=" [already set, Enter to keep]"
