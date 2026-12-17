@@ -3012,12 +3012,28 @@ def create_asset(pid):
 @api_bp.post("/programs/<int:pid>/assets/batch")
 @api_key_required
 def create_assets_batch(pid):
-    """Batch-create multiple assets under a program."""
+    """Batch-create multiple assets under a program.
+
+    Accepts `assets` (list of asset objects) or `text` (a plain host-per-line
+    block, '#' comments allowed — same shape as assets.generated.txt/Scope.txt,
+    for pasting a scope-like list straight in; kind is inferred).
+    """
     _require_program(pid)
     data = request.get_json(force=True) or {}
-    assets_data = data.get("assets", [])
+    assets_data = list(data.get("assets") or [])
+    text = data.get("text") or ""
+    if text:
+        from ..pipelines.checkpoint import _normalize_host
+
+        for line in text.splitlines():
+            token = line.strip()
+            if not token or token.startswith("#"):
+                continue
+            host = _normalize_host(token)
+            if host and "." in host:
+                assets_data.append({"identifier": host, "kind": "subdomain" if host.count(".") > 1 else "domain"})
     if not assets_data or not isinstance(assets_data, list):
-        return jsonify({"error": "assets list is required"}), 400
+        return jsonify({"error": "assets list or text is required"}), 400
 
     created, errors, skipped, updated = _import_assets(pid, assets_data)
 

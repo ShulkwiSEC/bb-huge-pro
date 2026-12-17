@@ -913,6 +913,18 @@
             <span>Define forbidden test types (e.g. DoS, physical testing, phishing) and excluded third-party assets.</span>
           </div>
         </div>
+
+        <!-- Asset Inventory (separate from scope above) -->
+        <div class="form-group" style="margin-top:24px">
+          <label for="assets">Add Assets (one host per line, optional)</label>
+          <div class="editor-wrapper">
+            <textarea id="assets" name="assets" rows="4"></textarea>
+          </div>
+          <div class="helper-callout">
+            <i class="fa fa-server"></i>
+            <span>This is the asset inventory, not the scope above — one validated host per line, added to the program's Asset table (mirrored to <code>assets.generated.txt</code>). Bare scope roots are seeded automatically; use this only for specific hosts the scope text above doesn't already cover.</span>
+          </div>
+        </div>
       </div>
 
       <!-- ══════════════════════════════════════════════════════

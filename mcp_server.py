@@ -1343,10 +1343,10 @@ TOOLS = [
     },
     {
         "name": "bb_batch_add_assets",
-        "description": "Batch-create multiple assets under a program's asset inventory in one call. Use instead of multiple bb_add_asset calls when bulk-importing recon results or seeding the initial inventory — this is the asset table, not the program's scope_in/scope_out text.",
+        "description": "Batch-create multiple assets under a program's asset inventory in one call. Use instead of multiple bb_add_asset calls when bulk-importing recon results or seeding the initial inventory — this is the asset table, not the program's scope_in/scope_out text. Give either `assets` (typed objects) or `text` (a plain host-per-line block, '#' comments allowed, same shape as assets.generated.txt — for pasting a scope-like list straight in); kind is inferred (subdomain if it has >1 dot, else domain).",
         "inputSchema": {
             "type": "object",
-            "required": ["program_id", "assets"],
+            "required": ["program_id"],
             "properties": {
                 "program_id": {"type": "integer"},
                 "assets": {
@@ -1369,6 +1369,10 @@ TOOLS = [
                             "active": {"type": "boolean", "default": True},
                         },
                     },
+                },
+                "text": {
+                    "type": "string",
+                    "description": "Plain host-per-line block (one identifier per line, '#' comments allowed) as an alternative to `assets`.",
                 },
             },
         },

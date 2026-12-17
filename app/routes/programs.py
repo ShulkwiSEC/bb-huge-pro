@@ -884,6 +884,8 @@ def add_program():
         workspace = ensure_program_workspace(p)
         if seed_assets_from_scope(p, workspace):
             db.session.commit()
+        from ..workspaces import import_asset_lines
+        import_asset_lines(p, request.form.get("assets", ""))
         sync_program_workspace(p)
         flash(f"Program '{p.name}' created ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
@@ -918,10 +920,11 @@ def edit_program(pid):
         p.active      = request.form.get("active") == "on"
         p.updated_at  = datetime.now(timezone.utc)
         db.session.commit()
-        from ..workspaces import ensure_program_workspace, sync_program_workspace
+        from ..workspaces import ensure_program_workspace, import_asset_lines, sync_program_workspace
         workspace = ensure_program_workspace(p)
         if seed_assets_from_scope(p, workspace):
             db.session.commit()
+        import_asset_lines(p, request.form.get("assets", ""))
         sync_program_workspace(p)
         flash("Program updated ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))

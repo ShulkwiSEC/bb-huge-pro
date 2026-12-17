@@ -982,6 +982,19 @@ class V2ApiTests(unittest.TestCase):
             self.assertIn("boom", job.error)
             self.assertIsNotNone(job.finished_at)
 
+    def test_assets_batch_accepts_a_plain_text_host_list(self):
+        """bb_batch_add_assets' `text` path: paste a Scope.txt-shaped block, not typed objects."""
+        program = self._post_json("/api/v1/programs", {"name": "Text Batch Co"}).get_json()
+        pid = program["id"]
+        resp = self._post_json(f"/api/v1/programs/{pid}/assets/batch", {
+            "text": "# comment\napi.textbatch.test\nwww.textbatch.test\n\nhttps://scheme.textbatch.test/path\n",
+        })
+        self.assertEqual(resp.status_code, 201)
+        data = resp.get_json()
+        self.assertEqual(data["total_created"], 3)
+        identifiers = sorted(a["identifier"] for a in data["created"])
+        self.assertEqual(identifiers, ["api.textbatch.test", "scheme.textbatch.test", "www.textbatch.test"])
+
     def test_coverage_is_resumable_blocks_repeats_and_defines_exhaustion(self):
         program = self._post_json("/api/v1/programs", {"name": "Coverage Co"}).get_json()
         pid = program["id"]

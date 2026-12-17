@@ -758,6 +758,43 @@ def _sync_generated_markdown(directory: Path, prefix: str, records, render) -> l
     return written
 
 
+def import_asset_lines(program, text) -> int:
+    """Create one Asset per new, host-validated line in `text`.
+
+    Plain list format — blanks and `#` comments ignored, one identifier per line,
+    same shape as Scope.txt/assets.generated.txt. Used both ways: pasted straight
+    into the add/edit-program form, and to pull manual edits of
+    `assets.generated.txt` back into the DB so the mirror is a real two-way
+    editing surface, not a dead end that silently discards hand edits on the
+    next sync. Reuses `_normalize_host`, so a scheme/URL/markup on a line never
+    reaches `Asset.identifier` unvalidated — same guarantee `scope_targets` gives
+    recon pipelines.
+    """
+    from . import db
+    from .models import Asset
+    from .pipelines.checkpoint import _normalize_host
+
+    existing = {asset.identifier for asset in program.assets}
+    count = 0
+    for line in (text or "").splitlines():
+        token = line.strip()
+        if not token or token.startswith("#"):
+            continue
+        host = _normalize_host(token)
+        if not host or "." not in host or host in existing:
+            continue
+        kind = "subdomain" if host.count(".") > 1 else "domain"
+        db.session.add(Asset(
+            program_id=program.id, kind=kind, identifier=host,
+            environment="unknown", notes="Added via assets file/form", active=True,
+        ))
+        existing.add(host)
+        count += 1
+    if count:
+        db.session.commit()
+    return count
+
+
 def sync_program_workspace(program) -> dict:
     import threading
     lock = current_app.extensions.setdefault("workspace_export_lock", threading.RLock())
@@ -772,9 +809,17 @@ def _sync_program_workspace(program) -> dict:
         Asset, CoverageCheck, Endpoint, Finding, Hypothesis, Observation,
         ReconEntry, PipelineJob, VulnerabilityEvaluation,
     )
+    from .pipelines.checkpoint import ASSETS_FILENAME
 
     workspace = ensure_program_workspace(program)
     ensure_handwritten_files(program, workspace)
+
+    # Reconcile hand edits of assets.generated.txt into the DB before regenerating
+    # it — otherwise a manual addition gets silently overwritten on the next sync.
+    existing_mirror = workspace / ASSETS_FILENAME
+    if existing_mirror.is_file():
+        import_asset_lines(program, existing_mirror.read_text(encoding="utf-8", errors="replace"))
+
     observations = Observation.query.filter_by(program_id=program.id).order_by(Observation.id).all()
     hypotheses = Hypothesis.query.filter_by(program_id=program.id).order_by(Hypothesis.id).all()
     findings = Finding.query.filter_by(program_id=program.id).order_by(Finding.id).all()
@@ -822,8 +867,10 @@ def _sync_program_workspace(program) -> dict:
     asset_lines = "\n".join(sorted({row.identifier for row in assets if row.active}))
     _atomic_write(
         workspace / ASSETS_FILENAME,
-        "# Asset inventory — regenerated from the DB on every sync. Edits here are overwritten;\n"
-        "# add/remove assets through the portal, the API, or bb_add_asset/bb_delete_asset.\n"
+        "# Asset inventory, synced with the DB. You can edit this directly: add one\n"
+        "# validated host per line and it's imported into the Asset table on the next\n"
+        "# sync (new program/recon activity, an API or MCP call, or bb_sync_workspace).\n"
+        "# Deleting a line here does NOT delete the Asset — use bb_delete_asset/the portal for that.\n"
         "# This is NOT the bounty scope — see Scope.txt / Out-of-Scope.txt / scope.yaml for that.\n"
         + (asset_lines + "\n" if asset_lines else ""),
     )

@@ -567,6 +567,35 @@ class AssetInventorySeedTest(unittest.TestCase):
             self.assertIn("mirrored.test", (workspace / "Scope.txt").read_text())
             self.assertNotIn("api.mirrored.test", (workspace / "Scope.txt").read_text())
 
+    def test_hand_edit_of_the_mirror_is_imported_on_the_next_sync(self):
+        """The file is a real two-way editing surface, not a dead end: a manually
+        added line survives the next sync because it gets promoted into the DB
+        before the mirror is rewritten — never silently discarded."""
+        from app.models import Asset, Program
+        from app.pipelines.checkpoint import ASSETS_FILENAME
+        from app.workspaces import ensure_program_workspace, sync_program_workspace
+
+        with self.app.app_context():
+            program = Program(name="HandEdited", workspace_slug="hand-edited")
+            db.session.add(program)
+            db.session.commit()
+            workspace = ensure_program_workspace(program)
+            sync_program_workspace(program)  # materialize the (empty) mirror
+
+            (workspace / ASSETS_FILENAME).write_text(
+                "# comment\nhand-added.hand-edited.test\n\nhttps://scheme.hand-edited.test/x\n"
+            )
+            sync_program_workspace(program)
+
+            identifiers = sorted(a.identifier for a in Asset.query.filter_by(program_id=program.id).all())
+            self.assertEqual(identifiers, ["hand-added.hand-edited.test", "scheme.hand-edited.test"])
+            mirror = (workspace / ASSETS_FILENAME).read_text()
+            self.assertIn("hand-added.hand-edited.test", mirror)
+
+            # re-syncing again must not duplicate the now-DB-backed rows
+            sync_program_workspace(program)
+            self.assertEqual(Asset.query.filter_by(program_id=program.id).count(), 2)
+
     def test_create_scope_runs_prefers_the_asset_inventory_over_scope_roots(self):
         from app.pipelines.checkpoint import ASSETS_FILENAME, create_scope_runs
 
@@ -576,6 +605,24 @@ class AssetInventorySeedTest(unittest.TestCase):
             (workspace / ASSETS_FILENAME).write_text("# header\nfound.pipeline-seed.test\n")
             runs = create_scope_runs(workspace, 1, "*.pipeline-seed.test")
             self.assertEqual([state["target"] for _, state, _ in runs], ["found.pipeline-seed.test"])
+
+    def test_add_program_form_combines_scope_seed_with_the_manual_assets_field(self):
+        """The add-program form's `assets` textarea is additive to the automatic
+        scope-root seed — both land in the Asset table from one submission."""
+        from app.models import Asset, Program
+
+        self.client.post("/login", data={"dev_key": "test"})
+        resp = self.client.post("/programs/add", data={
+            "name": "Form Seeded Co",
+            "scope_in": "*.formseeded.test",
+            "assets": "extra.formseeded.test\n",
+        }, follow_redirects=True)
+        self.assertEqual(resp.status_code, 200)
+        with self.app.app_context():
+            program = Program.query.filter_by(name="Form Seeded Co").first()
+            self.assertIsNotNone(program)
+            identifiers = sorted(a.identifier for a in Asset.query.filter_by(program_id=program.id).all())
+            self.assertEqual(identifiers, ["extra.formseeded.test", "formseeded.test"])
 
 
 if __name__ == "__main__":
