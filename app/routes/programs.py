@@ -855,7 +855,7 @@ def add_program():
         tech_stack_raw = request.form.get("tech_stack", "")
         tech_stack = [t.strip() for t in tech_stack_raw.split(",") if t.strip()]
         
-        from ..workspaces import choose_workspace_slug, ensure_program_workspace
+        from ..workspaces import choose_workspace_slug, ensure_program_workspace, sync_program_workspace
         try:
             workspace_slug = choose_workspace_slug(
                 request.form["name"], request.form.get("workspace_slug")
@@ -881,7 +881,10 @@ def add_program():
         )
         db.session.add(p)
         db.session.commit()
-        ensure_program_workspace(p)
+        workspace = ensure_program_workspace(p)
+        if seed_assets_from_scope(p, workspace):
+            db.session.commit()
+        sync_program_workspace(p)
         flash(f"Program '{p.name}' created ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 
@@ -915,8 +918,11 @@ def edit_program(pid):
         p.active      = request.form.get("active") == "on"
         p.updated_at  = datetime.now(timezone.utc)
         db.session.commit()
-        from ..workspaces import ensure_program_workspace
-        ensure_program_workspace(p)
+        from ..workspaces import ensure_program_workspace, sync_program_workspace
+        workspace = ensure_program_workspace(p)
+        if seed_assets_from_scope(p, workspace):
+            db.session.commit()
+        sync_program_workspace(p)
         flash("Program updated ✓", "success")
         return redirect(url_for("programs.detail", pid=p.id))
 
@@ -2084,214 +2090,33 @@ def delete_recon(rid):
     return redirect(url_for("programs.detail", pid=pid) + "#" + _recon_tab(r.category))
 
 
-def _sync_inspectiv_assets(program, scope_in_text):
-    """Upsert one Asset per in-scope domain for a synced Inspectiv program."""
-    seen = {a.identifier: a for a in program.assets}
+def seed_assets_from_scope(program, workspace):
+    """One-time asset-inventory seed for a brand-new program: one Asset per
+    bare root host already authorized by scope.yaml/Scope.txt/scope_in.
+
+    Only fires while the program has zero assets, so it never overwrites or
+    duplicates real recon findings — this is purely "give a fresh program a
+    starting inventory," not a standing scope-to-asset sync (that pattern,
+    formerly Inspectiv-only, is what caused scope and asset data to conflict).
+    Hosts go through `scope_entries`/`scope_targets`, the same hostname
+    normalization recon pipelines rely on, so no scheme/markup ever reaches
+    `Asset.identifier` unvalidated.
+    """
+    from ..pipelines.checkpoint import scope_entries, scope_targets
+
+    if Asset.query.filter_by(program_id=program.id).first() is not None:
+        return 0
+    entries = scope_entries(program.scope_in or "", workspace)
     count = 0
-    for line in (scope_in_text or "").splitlines():
-        domain = line.strip()
-        if not domain:
-            continue
-        kind = "subdomain" if domain.count(".") > 1 else "domain"
-        existing = seen.get(domain)
-        if existing:
-            if not existing.active:
-                existing.active = True
-                existing.deprecated_at = None
-            continue
+    for host in scope_targets(entries):
+        kind = "subdomain" if host.count(".") > 1 else "domain"
         db.session.add(Asset(
             program_id=program.id,
             kind=kind,
-            identifier=domain,
+            identifier=host,
             environment="prod",
-            notes="Imported from Inspectiv program scope",
+            notes="Seeded from program scope",
             active=True,
         ))
         count += 1
     return count
-
-
-# ── Inspectiv program sync ────────────────────────────────────────────────────
-
-_LOGO_CONTENT_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/svg+xml": ".svg",
-    "image/x-icon": ".ico",
-    "image/vnd.microsoft.icon": ".ico",
-}
-def _self_host_inspectiv_logo(program, image_url):
-    """Give program a same-origin logo at /static/logos/<slug>.<ext>.
-
-    Remote listing URLs are never stored (same reason as the bugbounty.sa
-    avatar: signed/expiring links go stale). Operator/agent-provided art for
-    the slug is reused as-is. Download failures leave the row untouched.
-    """
-    import requests
-
-    dest_dir = Path(current_app.root_path) / "static" / "logos"
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    slug = program.workspace_slug
-    existing = sorted(p for p in dest_dir.glob(f"{slug}.*") if p.is_file())
-    if existing:
-        if not program.logo_url:
-            program.logo_url = f"/static/logos/{existing[0].name}"
-        return
-    if not image_url:
-        return
-    try:
-        resp = requests.get(image_url, timeout=15)
-        resp.raise_for_status()
-        if len(resp.content) > 3 * 1024 * 1024:
-            return
-        ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        ext = _LOGO_CONTENT_TYPES.get(ctype, ".png")
-    except Exception:
-        return
-    dest = dest_dir / f"{slug}{ext}"
-    dest.write_bytes(resp.content)
-    program.logo_url = f"/static/logos/{dest.name}"
-
-
-@programs_bp.route("/programs/sync/inspectiv", methods=["POST"])
-@login_required
-def sync_inspectiv():
-    """Pull every Inspectiv program (and its scope) into local Program rows.
-
-    Upsert key: program name. A same-named program on another platform is left
-    untouched and reported as skipped. Runs a couple of requests per program
-    (~10-20 s for the full catalog); scope_in is refreshed on re-sync.
-    """
-    import time as _time
-
-    from .. import inspectiv as inspectiv_api
-    from ..workspaces import ensure_handwritten_files, ensure_program_workspace
-
-    try:
-        summaries = list(inspectiv_api.iter_all_programs())
-    except inspectiv_api.InspectivError as e:
-        flash(str(e), "error")
-        return redirect(url_for("programs.list_programs"))
-
-    def listing_name(row):
-        """Program name = listing title without the '(Updated …)' suffix;
-        company_name is only the parent org (Razer has 7 distinct programs)."""
-        import re as _re
-
-        title = _re.sub(r"\s*\(Updated[^)]*\)\s*$", "", (row.get("title") or "").strip())
-        return title or (row.get("company_name") or "").strip()
-
-    created = updated = skipped = failed = 0
-    for row in summaries:
-        name = listing_name(row)
-        uuid = row.get("uuid") or ""
-        if not name or not uuid:
-            continue
-
-        existing = Program.query.filter_by(name=name).first()
-        if existing and (existing.platform or "").lower() != "inspectiv":
-            skipped += 1
-            continue
-
-        scope_in = ""
-        detail = {}
-        try:
-            detail = inspectiv_api.get_program_detail(uuid)
-            scope_in = "\n".join(detail.get("domains") or [])
-        except inspectiv_api.InspectivError:
-            failed += 1  # still record the program, just without scope
-        _time.sleep(0.12)  # stay under the 10 req/s cap
-
-        payout = detail.get("payout_range") or row.get("payout_range") or ""
-        notes = (
-            f"Inspectiv UUID: {uuid}\n"
-            f"Company: {row.get('company_name')}\n"
-            f"Listing: {row.get('title')}\n"
-            f"Payout range: {payout}\n"
-            f"Status: {row.get('status')}\n"
-            f"Bounties — critical {detail.get('critical')} / high {detail.get('high')}"
-            f" / medium {detail.get('medium')} / low {detail.get('low')}"
-        )
-        program_url = f"https://app.inspectiv.com/programs/{uuid}"
-        summary = (row.get("short_description") or "").strip()
-        # Pre-signed S3 logo URL from the program detail; self-hosted below.
-        logo = detail.get("image") or ""
-
-        if existing:
-            existing.program_url = program_url
-            # Keep the stored scope when the detail fetch failed (empty
-            # scope_in) so a re-sync never wipes curated scope data.
-            if scope_in:
-                existing.scope_in = scope_in
-            existing.summary = summary
-            existing.notes = notes
-            existing.active = bool(row.get("active")) and not row.get("frozen")
-            _self_host_inspectiv_logo(existing, logo)
-            _sync_inspectiv_assets(existing, existing.scope_in)
-            ensure_handwritten_files(existing, Path(current_app.config["PROGRAMS_ROOT"]) / existing.workspace_slug)
-            updated += 1
-            continue
-
-        program = Program(
-            name=name,
-            workspace_slug=choose_sync_workspace_slug(name),
-            platform="Inspectiv",
-            program_url=program_url,
-            scope_in=scope_in,
-            summary=summary,
-            notes=notes,
-            active=bool(row.get("active")) and not row.get("frozen"),
-        )
-        db.session.add(program)
-        try:
-            db.session.commit()
-            _self_host_inspectiv_logo(program, logo)
-            _sync_inspectiv_assets(program, scope_in)
-            workspace = ensure_program_workspace(program)
-            ensure_handwritten_files(program, workspace)
-            db.session.commit()
-            created += 1
-        except Exception:
-            db.session.rollback()
-            failed += 1
-
-    # Logo backfill: fill program rows created by older syncs (logo_url empty)
-    # from already-self-hosted art or the listing image. Never overwrites.
-    _backfilled_logos = 0
-    for existing in Program.query.filter(Program.logo_url == "").all():
-        if (existing.platform or "").lower() != "inspectiv":
-            continue
-        before = existing.logo_url
-        _self_host_inspectiv_logo(existing, "")
-        if existing.logo_url and existing.logo_url != before:
-            _backfilled_logos += 1
-    db.session.commit()
-
-    flash(
-        f"Inspectiv sync: {created} new, {updated} updated, "
-        f"{skipped} skipped (name used by another platform), {failed} failed"
-        + (f", {_backfilled_logos} logo(s) backfilled" if _backfilled_logos else "")
-        + ".",
-        "success" if not failed else "error",
-    )
-    return redirect(url_for("programs.list_programs"))
-
-
-def choose_sync_workspace_slug(name):
-    """Unique kebab slug for a synced program (falls back to -2, -3, …)."""
-    from ..workspaces import choose_workspace_slug
-
-    base = slugify_sync(name) or "inspectiv-program"
-    candidate = base
-    n = 2
-    while Program.query.filter_by(workspace_slug=candidate).first():
-        candidate = f"{base}-{n}"
-        n += 1
-    return candidate
-
-
-def slugify_sync(name):
-    import re as _re
-
-    return _re.sub(r"-{2,}", "-", _re.sub(r"[^a-z0-9]+", "-", name.lower())).strip("-")

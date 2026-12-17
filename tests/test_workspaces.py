@@ -507,5 +507,76 @@ class ReportPathResolutionTests(unittest.TestCase):
         self.assertIsNone(error)
 
 
+class AssetInventorySeedTest(unittest.TestCase):
+    """`seed_assets_from_scope` + the `assets.generated.txt` DB mirror.
+
+    Scope and asset inventory are deliberately separate files: this is the one-time
+    "give a fresh program a starting inventory" seed, not a standing scope-to-asset
+    sync (that pattern used to live in Inspectiv's portal sync and is why mixing the
+    two caused confusion/conflicts).
+    """
+
+    setUp = WorkspaceTests.setUp
+    tearDown = WorkspaceTests.tearDown
+
+    def test_seed_is_hostname_validated_and_only_fires_once(self):
+        from app.models import Asset, Program
+        from app.routes.programs import seed_assets_from_scope
+        from app.workspaces import ensure_program_workspace
+
+        with self.app.app_context():
+            program = Program(
+                name="Seeded", workspace_slug="seeded",
+                scope_in="1. **https://api.seeded.test** main\n2. **\\*.seeded.test** (wildcard)",
+            )
+            db.session.add(program)
+            db.session.commit()
+            workspace = ensure_program_workspace(program)
+
+            created = seed_assets_from_scope(program, workspace)
+            db.session.commit()
+            self.assertEqual(created, 1)  # the wildcard root covers api.seeded.test
+            identifiers = sorted(a.identifier for a in Asset.query.filter_by(program_id=program.id).all())
+            self.assertEqual(identifiers, ["seeded.test"])
+
+            # re-running (e.g. on edit_program) must not duplicate or re-derive
+            again = seed_assets_from_scope(program, workspace)
+            self.assertEqual(again, 0)
+            self.assertEqual(Asset.query.filter_by(program_id=program.id).count(), 1)
+
+    def test_mirror_is_db_authoritative_plain_text_separate_from_scope_files(self):
+        from app.models import Asset, Program
+        from app.pipelines.checkpoint import ASSETS_FILENAME, asset_targets
+        from app.workspaces import ensure_program_workspace, sync_program_workspace
+
+        with self.app.app_context():
+            program = Program(name="Mirrored", workspace_slug="mirrored", scope_in="mirrored.test")
+            db.session.add(program)
+            db.session.commit()
+            workspace = ensure_program_workspace(program)
+            db.session.add(Asset(program_id=program.id, kind="subdomain", identifier="api.mirrored.test", active=True))
+            db.session.add(Asset(program_id=program.id, kind="domain", identifier="old.mirrored.test", active=False))
+            db.session.commit()
+
+            sync_program_workspace(program)
+            mirror = (workspace / ASSETS_FILENAME).read_text()
+            self.assertIn("api.mirrored.test", mirror)
+            self.assertNotIn("old.mirrored.test", mirror)  # deactivated assets drop out of the inventory
+            self.assertEqual(asset_targets(workspace), ["api.mirrored.test"])
+            # the vulnerability scope file is untouched by the asset mirror
+            self.assertIn("mirrored.test", (workspace / "Scope.txt").read_text())
+            self.assertNotIn("api.mirrored.test", (workspace / "Scope.txt").read_text())
+
+    def test_create_scope_runs_prefers_the_asset_inventory_over_scope_roots(self):
+        from app.pipelines.checkpoint import ASSETS_FILENAME, create_scope_runs
+
+        with self.app.app_context():
+            workspace = self.root / "programs" / "pipeline-seed"
+            workspace.mkdir(parents=True)
+            (workspace / ASSETS_FILENAME).write_text("# header\nfound.pipeline-seed.test\n")
+            runs = create_scope_runs(workspace, 1, "*.pipeline-seed.test")
+            self.assertEqual([state["target"] for _, state, _ in runs], ["found.pipeline-seed.test"])
+
+
 if __name__ == "__main__":
     unittest.main()

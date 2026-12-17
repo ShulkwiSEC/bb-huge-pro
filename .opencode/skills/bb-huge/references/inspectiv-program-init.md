@@ -27,8 +27,10 @@ tok = next(l.split("=",1)[1].strip() for l in open(".env") if l.startswith("INSP
 h = {"Authorization": f"Token {tok}", "User-Agent": "Mozilla/5.0"}
 ```
 
-(The portal's own `app/inspectiv.py` client uses `requests` server-side and works;
-the MCP server `inspectiv` exposes the same endpoints as tools if connected.)
+(The `mcp__inspectiv__*` tools, if connected, expose the same endpoints —
+`list_programs`/`get_program_scope`/`get_submission_template`/etc. Inspectiv has
+no portal-side integration code; this MCP server is the only Inspectiv-specific
+surface, exactly like YesWeHack/Bugcrowd/Intigriti/h1-brain.)
 
 ## 1. Find the program UUID
 Given a name, search the short-list; given a UUID, skip to step 2:
@@ -41,9 +43,9 @@ r = requests.get(f"{base}/programs/short-list/", headers=h,
 
 `company_name` is the PARENT ORG, not the program name (e.g. ftrack's company is
 "Backlight"; Razer has 7 distinct listings). The program **name** is the `title`
-with the trailing `(Updated M.DD)` suffix stripped — match the portal sync's
-`listing_name()` rule so a later "Sync Inspectiv" upserts cleanly instead of
-duplicating.
+with the trailing `(Updated M.DD)` suffix stripped. Check `bb_list_programs` for
+an existing row with that name before creating — there's no re-sync step, so a
+duplicate here just sits as a duplicate.
 
 ## 2. Pull full detail in ONE call
 ```python
@@ -107,11 +109,9 @@ bb_create_program(
   tech_stack="[...]",
   notes="Inspectiv UUID: <uuid>\nCompany: <company_name>\nListing: <title>\nPayout range: <...>\nStatus: <...>\nBounties — critical <c>/high <h>/medium <m>/low <l>\n\n<RoE: header, VPN y/n, signup, creds email+subject, prod caveats, report reqs>")
 ```
-Match the portal sync's `notes` shape (`Inspectiv UUID:` / `Company:` / `Listing:`
-/ `Payout range:` / `Status:` / `Bounties —`) so a later Programs-page "Sync
-Inspectiv" updates this row instead of skipping it. `bb_create_program` has **no
-`logo_url` param** — set it in a follow-up `bb_update_program` (step 6). Creating
-the program auto-scaffolds the *managed* workspace at `programs/<slug>/`.
+`bb_create_program` has **no `logo_url` param** — set it in a follow-up
+`bb_update_program` (step 6). Creating the program auto-scaffolds the *managed*
+workspace at `programs/<slug>/`.
 
 ## 6. Logo + assets + context
 ```
@@ -156,6 +156,8 @@ normal token — don't rely on it.)
 - `programs/<slug>/scope.yaml` has clean host entries (not raw markdown).
 - `bb-init-workspace.py --workspace programs/<slug> --check` → `OK`.
 - `bb_get_program_brief(<pid>)` shows scope + assets + context + logo_url.
+- `programs/<slug>/assets.generated.txt` lists every asset you just added — it's
+  the DB-generated inventory mirror, regenerated on every sync; never hand-edit it.
 - Logo note: the running dev server (Werkzeug) 404s `/static/logos/*` for EVERY
   program (committed logos too) — it's a dev-server static quirk, not a bad path;
   it serves correctly under waitress/prod. Don't chase it as a per-program bug.

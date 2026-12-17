@@ -18,6 +18,13 @@ layout of every existing program workspace (e.g. programs/nournet/). It is
 idempotent: existing hand-written files are left untouched unless --force is
 passed.
 
+Separately, `app/workspaces.py::sync_program_workspace` writes
+`assets.generated.txt` straight from the `Asset` table on every DB mutation —
+it is NOT part of this script's hand-written set, is always overwritten, and
+is never a source of scope (Scope.txt/scope.yaml/scope_in stay the sole
+authorization boundary; assets.generated.txt is the living "what's been
+found" inventory recon pipelines seed from).
+
 Usage:
     python bb-init-workspace.py <program_id>
     python bb-init-workspace.py <program_id> --force

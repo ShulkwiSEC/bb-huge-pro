@@ -588,7 +588,7 @@ TOOLS = [
     },
     {
         "name": "bb_create_program",
-        "description": "Create a new bug bounty program entry with scope and platform info.",
+        "description": "Create a new bug bounty program entry with scope and platform info. If scope_in has bare root hosts, one Asset per root is auto-seeded once (empty inventory only) — add precise assets after with bb_add_asset/bb_batch_add_assets rather than re-pasting scope text.",
         "inputSchema": {
             "type": "object",
             "required": ["name"],
@@ -981,7 +981,7 @@ TOOLS = [
     },
     {
         "name": "bb_list_assets",
-        "description": "List assets (domains, subdomains, API hosts, etc.) for a program.",
+        "description": "List assets (domains, subdomains, API hosts, etc.) for a program — the asset inventory (what has actually been found/added), not the bounty scope text (scope_in/scope_out on the program). Also mirrored read-only to programs/<slug>/assets.generated.txt.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id"],
@@ -997,7 +997,7 @@ TOOLS = [
     },
     {
         "name": "bb_add_asset",
-        "description": "Add an asset (domain, subdomain, API host, etc.) to a program.",
+        "description": "Add an asset (domain, subdomain, API host, etc.) to a program's asset inventory — a validated hostname/identifier, not raw scope text. Mirrored shortly after into programs/<slug>/assets.generated.txt.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "kind", "identifier"],
@@ -1343,7 +1343,7 @@ TOOLS = [
     },
     {
         "name": "bb_batch_add_assets",
-        "description": "Batch-create multiple assets under a program in one call. Use instead of multiple bb_add_asset calls when initializing scope or bulk-importing recon results.",
+        "description": "Batch-create multiple assets under a program's asset inventory in one call. Use instead of multiple bb_add_asset calls when bulk-importing recon results or seeding the initial inventory — this is the asset table, not the program's scope_in/scope_out text.",
         "inputSchema": {
             "type": "object",
             "required": ["program_id", "assets"],

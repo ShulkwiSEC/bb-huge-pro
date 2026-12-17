@@ -22,7 +22,6 @@
   </section>
 </div>
 {% include "findings/_share_modal.html" %}
-{% if finding.program and (finding.program.platform or "")|lower == "inspectiv" %}{% include "findings/_inspectiv_modal.html" %}{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}

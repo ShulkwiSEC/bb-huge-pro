@@ -322,6 +322,34 @@ def scope_entries(scope_text: str, workspace: str | Path) -> list[str]:
     return []
 
 
+ASSETS_FILENAME = "assets.generated.txt"
+
+
+def asset_targets(workspace: str | Path) -> list[str]:
+    """Pipeline seed hosts from the program's DB-generated asset inventory
+    (`assets.generated.txt`, written by `app.workspaces.sync_program_workspace`).
+
+    Deliberately separate from `scope_entries`/`scope_targets`: scope.yaml/Scope.txt
+    state what a program *authorizes* testing on and barely ever changes; this file is
+    the living list of what recon has actually found, regenerated from the `Asset`
+    table on every sync. Mixing the two (writing Asset rows straight out of scope text)
+    is what used to make Inspectiv's "domains" sync silently create assets with no
+    hostname validation — this loader only ever reads the DB-validated mirror.
+    """
+    path = Path(workspace) / ASSETS_FILENAME
+    if not path.is_file():
+        return []
+    hosts = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        text = line.strip()
+        if not text or text.startswith("#"):
+            continue
+        host = _normalize_host(text)
+        if host and host not in hosts:
+            hosts.append(host)
+    return sorted(hosts)
+
+
 def scope_targets(entries: Iterable[str]) -> list[str]:
     """Turn in-scope wildcard/domain/URL entries into unique pipeline seed hosts.
 
@@ -351,10 +379,18 @@ def create_scope_runs(
     selected_tool: str | None = None,
     exclude: Iterable[str] = (),
 ) -> list[tuple[Path, dict, bool]]:
-    """Create or attach runs for every domain and URL already authorized by scope."""
+    """Create or attach runs for every domain and URL already authorized by scope.
+
+    Seed hosts come from the asset inventory (`assets.generated.txt`) when the program
+    already has one — it's the living "what have we found" list. A brand-new program
+    has none yet, so this falls back to the bare roots parsed out of scope text itself.
+    Either way, `guard` (built from scope.yaml/Scope.txt/Out-of-Scope.txt alone) is the
+    sole authority on what's actually allowed to run.
+    """
     entries = scope_entries(scope_text, workspace)
     guard = ScopeGuard(entries, exclude)
-    targets = [target for target in scope_targets(entries) if guard.allows(target)]
+    seeds = asset_targets(workspace) or scope_targets(entries)
+    targets = [target for target in seeds if guard.allows(target)]
     if not targets:
         raise ScopeBlocked("No in-scope wildcard domains or URLs are available for this pipeline.")
     return [create_run(workspace, program_id, target, entries, workflow=workflow, force_new=force_new, selected_tool=selected_tool, exclude=exclude)

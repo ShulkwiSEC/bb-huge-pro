@@ -779,11 +779,16 @@ def _sync_program_workspace(program) -> dict:
     hypotheses = Hypothesis.query.filter_by(program_id=program.id).order_by(Hypothesis.id).all()
     findings = Finding.query.filter_by(program_id=program.id).order_by(Finding.id).all()
     assets = Asset.query.filter_by(program_id=program.id).order_by(Asset.id).all()
+    asset_by_id = {asset.id: asset for asset in assets}
     endpoints = Endpoint.query.join(Asset).filter(Asset.program_id == program.id).order_by(Endpoint.id).all()
-    endpoint_ids = [endpoint.id for endpoint in endpoints]
+    # Joined rather than `endpoint_id.in_(endpoint_ids)`: a program with enough endpoints blows
+    # past SQLite's bound-parameter limit ("too many SQL variables") with an IN-list.
     coverage = (
-        CoverageCheck.query.filter(CoverageCheck.endpoint_id.in_(endpoint_ids)).order_by(CoverageCheck.id).all()
-        if endpoint_ids else []
+        CoverageCheck.query.join(Endpoint, CoverageCheck.endpoint_id == Endpoint.id)
+        .join(Asset, Endpoint.asset_id == Asset.id)
+        .filter(Asset.program_id == program.id)
+        .order_by(CoverageCheck.id)
+        .all()
     )
     evaluations = VulnerabilityEvaluation.query.filter_by(program_id=program.id).order_by(
         VulnerabilityEvaluation.created_at, VulnerabilityEvaluation.id
@@ -812,6 +817,18 @@ def _sync_program_workspace(program) -> dict:
         ]),
     )
 
+    from .pipelines.checkpoint import ASSETS_FILENAME
+
+    asset_lines = "\n".join(sorted({row.identifier for row in assets if row.active}))
+    _atomic_write(
+        workspace / ASSETS_FILENAME,
+        "# Asset inventory — regenerated from the DB on every sync. Edits here are overwritten;\n"
+        "# add/remove assets through the portal, the API, or bb_add_asset/bb_delete_asset.\n"
+        "# This is NOT the bounty scope — see Scope.txt / Out-of-Scope.txt / scope.yaml for that.\n"
+        + (asset_lines + "\n" if asset_lines else ""),
+    )
+    written.append(str(workspace / ASSETS_FILENAME))
+
     context = program.target_context.to_dict()["data"] if program.target_context else {}
     surface = workspace / "surface"
     generated = {
@@ -835,8 +852,10 @@ def _sync_program_workspace(program) -> dict:
             row.to_dict() for row in ReconEntry.query.filter_by(program_id=program.id).order_by(ReconEntry.id).yield_per(5000)
         ),
         "portal-assets.generated.jsonl": (row.to_dict() for row in assets),
+        # `asset_by_id` lookup instead of `row.asset.identifier`: that lazy-loads one
+        # query per endpoint, which times out on programs with 100k+ endpoints.
         "portal-endpoints.generated.jsonl": (
-            {**row.to_dict(), "identifier": row.asset.identifier} for row in endpoints
+            {**row.to_dict(), "identifier": asset_by_id[row.asset_id].identifier} for row in endpoints
         ),
     }
     for name, rows in portal_mirrors.items():

@@ -3,6 +3,7 @@
 from .state import (
     ACTIVE_JOB_STATES,
     ACTIVE_RUN_STATES,
+    ASSETS_FILENAME,
     OK_STAGE_STATES,
     STAGE_REQUIRES,
     STAGE_SOFT,
@@ -29,6 +30,7 @@ from .state import (
     _run_dir,
     _sha256_file,
     _state_lock_path,
+    asset_targets,
     check_stop,
     control_run,
     create_run,
@@ -53,6 +55,8 @@ from .state import (
 from .executor import STAGE_EXECUTE, STAGE_TOOLS, SystemExecutor, execute_run
 
 __all__ = [
+    "ASSETS_FILENAME",
+    "asset_targets",
     "ACTIVE_JOB_STATES",
     "OK_STAGE_STATES",
     "STAGE_REQUIRES",

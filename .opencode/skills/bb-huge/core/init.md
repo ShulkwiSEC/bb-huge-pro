@@ -175,8 +175,10 @@ scope.yaml, report-import check). Read it before running an Inspectiv init. Summ
    programs@inspectiv.com), tiers, and program-specific exclusions AND inverted
    inclusions (classes normally OOS that are IN scope for this program).
 5. Self-host the `image` logo now — the signed S3 URL expires (~30 min).
-6. Create (match sync notes shape) → logo → assets → context → workspace, then
-   OVERWRITE the script-generated scope.yaml with clean host entries.
+6. Create → logo → assets → context → workspace, then OVERWRITE the
+   script-generated scope.yaml with clean host entries. Inspectiv has no portal
+   sync/submit UI — onboard it exactly like any other platform, via these MCP
+   calls only.
 7. GET /api/submissions/list/?program=<uuid> → count>0 means ask before importing.
 ```
 ```
