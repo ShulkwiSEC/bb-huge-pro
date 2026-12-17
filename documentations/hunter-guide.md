@@ -11,8 +11,8 @@ tags:
 
 How to run bb-huge day to day as a bug bounty hunter — from starting the portal and initializing scoped programs to promoting observations, attaching HTTP evidence, and exporting submission-ready reports.
 
-!!! tip "First time installing bb-huge?"
-    Start with **[2. Install & Setup](guide/setup.md)** to run `./setup.sh` or paste the one-click Claude setup prompt.
+!!! tip "First time installing BB-Huge Pro?"
+    Start with **[Install & Setup (via Claude)](guide/setup.md)** — paste one prompt into Claude Code to install and configure everything interactively.
 
 ---
 

@@ -57,17 +57,15 @@ https://github.com/user-attachments/assets/9a091824-f30e-41ad-8db4-56454d36d880
 |Setup: prerequisites, dependencies, CLI, the `.env` and `DEV_KEY` wizard, platform tokens, `doctor`|https://github.com/user-attachments/assets/b12b576f-8bdc-4f8f-91f5-009eb2bd1743|
 |Add a program with OpenCode (run it inside `programs/`) or with ADD PROGRAM in the portal. Give it the exact program URL.|https://github.com/user-attachments/assets/4e2ede57-f93d-4175-b569-31fbfdb6280b|
 
-## Install via Claude
+## Quick Start (Install via Claude)
 
-Paste this block into a fresh Claude Code session to set bb-huge up
-end-to-end — clone, the opencode toolchain, the `.env`/`DEV_KEY` wizard,
-platform tokens, the FalkorDB knowledge stack, and your first program:
+Paste this prompt into a fresh **Claude Code** session to set up **BB-Huge Pro** end-to-end — clone, toolchain, `.env`/`DEV_KEY` wizard, platform tokens, FalkorDB knowledge stack, portal startup, and your first program:
 
 ````text
 Set up bb-huge pro end-to-end on this machine.
 
 1. If this repo isn't already cloned, run:
-   git clone https://github.com/ShulkwiSEC/bb-huge-pro.git && cd bb-huge
+   git clone https://github.com/ShulkwiSEC/bb-huge-pro.git && cd bb-huge-pro
 2. Run `./setup.sh` and walk me through it interactively. In order, it:
    - installs Python deps (via uv or a venv) and the .opencode harness deps
    - installs/verifies the opencode CLI, oh-my-opencode-slim, the
@@ -122,7 +120,7 @@ The [system docs](documentations/system/README.md) cover architecture, lifecycle
 Questions and setups go in [Discussions](../../discussions), bugs in [Issues](../../issues). Security problems in bb-huge itself belong in [SECURITY.md](SECURITY.md), privately, please. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
-[..More (Full Presentation Slides)](https://shulkwisec.github.io/bb-huge-pro/slides/)
+[Full Documentation](https://shulkwisec.github.io/bb-huge-pro/) · [Presentation Slides](https://shulkwisec.github.io/bb-huge-pro/slides/)
 
 ## License
 

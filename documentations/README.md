@@ -15,7 +15,7 @@ The official **BB-Huge Pro** documentation site is published at **[https://shulk
 | 5. 24-Stage Recon & Ranked Leads | [guide/recon-and-leads.md](guide/recon-and-leads.md) |
 | 6. Web App Tour (7 interactive screens) | [guide/web-app.md](guide/web-app.md) |
 | 7. Dual Identities & Platform Reports | [guide/reports.md](guide/reports.md) |
-| 8. Install & Setup (`./setup.sh`) | [guide/setup.md](guide/setup.md) |
+| 8. Install & Setup (via Claude) | [guide/setup.md](guide/setup.md) |
 | 9. Your Daily Hunt Loop | [guide/daily-hunt.md](guide/daily-hunt.md) |
 | 10. Policy Gate & Scope Guardrail | [guide/rules-and-scope.md](guide/rules-and-scope.md) |
 

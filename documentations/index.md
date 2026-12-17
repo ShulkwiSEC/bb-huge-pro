@@ -77,13 +77,16 @@ tags:
 
 ---
 
-## Quick start
+## Quick start (via Claude)
 
-```bash
-git clone https://github.com/ShulkwiSEC/bb-huge-pro.git
-cd bb-huge-pro
-./setup.sh
-python run.py
+Paste this prompt into a fresh **Claude Code** session — Claude clones **BB-Huge Pro**, walks you through `./setup.sh` (deps, CLI, `.env`/`DEV_KEY`, optional platform keys & FalkorDB), verifies diagnostics, starts the portal, and initializes your first program:
+
+```text
+Set up BB-Huge Pro end-to-end on this machine:
+1. Clone https://github.com/ShulkwiSEC/bb-huge-pro.git and cd bb-huge-pro.
+2. Run ./setup.sh interactively — install Python & harness deps, link bb-huge CLI, create .env + DEV_KEY, ask which optional platform API keys I want to configure, and run doctor.
+3. Ask whether to install the FalkorDB Knowledge Graph stack and print my Browser URL + credentials if enabled.
+4. Start the local portal (`python run.py`) and help me initialize my first scoped program with `/bb-huge init`.
 ```
 
-- **[Install & Setup](guide/setup.md)** · **[All 121 Portal MCP Tools](reference/mcp-tools.md)** · **[All 24 Recon Stages](reference/recon-stages.md)** · **[Topic Explorer & Tags](tags.md)**
+- **[Full Install via Claude Prompt](guide/setup.md)** · **[All 121 Portal MCP Tools](reference/mcp-tools.md)** · **[All 24 Recon Stages](reference/recon-stages.md)** · **[Topic Explorer & Tags](tags.md)**

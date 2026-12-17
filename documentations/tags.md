@@ -45,7 +45,7 @@ Jump straight to a topic below, or browse the complete tag index underneath.
 
     ---
 
-    `./setup.sh` installation, daily hunt loop, dual-session Identity Subsystem, and pre-submission evaluation for 6 bounty platforms.
+    Quick start via Claude Code, daily hunt loop, dual-session Identity Subsystem, and pre-submission evaluation for 6 bounty platforms.
 
     [:octicons-arrow-right-24: Setup](guide/setup.md) · [:octicons-arrow-right-24: Daily Hunt](guide/daily-hunt.md) · [:octicons-arrow-right-24: Reports](guide/reports.md)
 

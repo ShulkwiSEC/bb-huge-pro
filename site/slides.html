@@ -859,40 +859,42 @@ ORDER BY r.confidence DESC LIMIT 10;</pre>
 
     <!-- 20. Deploy Locally & Explore -->
     <section class="slide" data-sec="Setup" data-title="Deploy Locally & Explore" data-comp="H P">
-      <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-        <img src="assets/bb-huge-mark.webp" alt="BB-Huge Pro" style="height:44px;width:auto;margin:0;">
+      <div style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+        <img src="assets/bb-huge-mark.webp" alt="BB-Huge Pro" style="height:42px;width:auto;margin:0;">
         <span class="pro-tag" style="font-size:12px;padding:3px 10px;">BB-HUGE PRO</span>
       </div>
-      <h2>Deploy locally &amp; start hunting</h2>
-      <pre>git clone {{REPO}}.git
-cd bb-huge-pro
-./setup.sh          # Python deps, CLI, DEV_KEY, optional FalkorDB
-python run.py       # Starts Portal + {{N_MCP_TOOLS}} MCP tools on localhost</pre>
+      <h2>Quick start via Claude — zero manual setup</h2>
+      <pre>Paste into a fresh Claude Code session:
+
+Set up BB-Huge Pro end-to-end on this machine:
+1. Clone {{REPO}}.git &amp;&amp; cd bb-huge-pro, then walk me through ./setup.sh interactively
+   (deps, CLI link, .env + DEV_KEY, optional platform API keys &amp; FalkorDB stack, doctor).
+2. Start the portal (python run.py) and help me initialize my first target with /bb-huge init.</pre>
       <div class="grid-3" style="margin-top:12px;">
-        <div class="box">
-          <span class="step-num">1 · VERIFY RUNTIME</span>
-          <h3>Harness doctor</h3>
-          <p><code>python scripts/harness_doctor.py --install-opencode-mcp</code> &amp; <code>opencode mcp list</code>.</p>
+        <div class="box accent">
+          <span class="step-num">1 · PASTE INTO CLAUDE</span>
+          <h3>Guided installation</h3>
+          <p>Claude handles dependencies, <code>.env</code>/<code>DEV_KEY</code>, platform key walkthroughs, FalkorDB, and <code>doctor</code> fixes interactively.</p>
         </div>
         <div class="box">
           <span class="step-num">2 · BENCHMARK FIRST</span>
           <h3>Run the Practice Lab</h3>
-          <p><code>python scripts/bb_gym.py --list</code> to validate your model + skills against seeded targets.</p>
+          <p><code>python scripts/bb_gym.py --list</code> validates your model and skills against seeded targets before live hunts.</p>
         </div>
         <div class="box run">
           <span class="step-num run">3 · LIVE TARGET</span>
           <h3><code>/bb-huge init</code></h3>
-          <p>Create program workspace, launch 24-stage recon, inspect Knowledge Graph chains, and hunt.</p>
+          <p>Generate scoped workspace, launch {{N_STAGES}}-stage recon, inspect Knowledge Graph chains, and hunt.</p>
         </div>
       </div>
       <div class="cta-row">
-        <a class="cta-link primary" href="../guide/case-studies/">Real Hunt Cases</a>
+        <a class="cta-link primary" href="../guide/setup/">Full Claude Setup Prompt</a>
+        <a class="cta-link" href="../guide/case-studies/">Real Hunt Cases</a>
         <a class="cta-link" href="../guide/knowledge-graph/">Knowledge Graph Docs</a>
-        <a class="cta-link" href="../reference/mcp-tools/">{{N_MCP_TOOLS}} MCP Tools</a>
         <a class="cta-link" href="{{REPO}}" target="_blank" rel="noopener">GitHub · bb-huge-pro</a>
       </div>
-      <p style="font:500 14px var(--mono);margin-top:16px;">Shortcuts: <code>O</code> overview · <code>S</code> speaker notes · <code>T</code> light/dark · <code>1–4</code> live gate check</p>
-      <aside class="notes"><p>Everything runs one hundred percent self-hosted on your own machine. Clone bb-huge-pro, run setup.sh to configure Python dependencies, your local key, and optional FalkorDB, launch python run.py, verify the MCP bridge with harness_doctor.py, and test your setup on the local Practice Lab before running /bb-huge init on an authorized bounty program. Thank you — happy to dive into the Knowledge Graph schema, real hunt cases, or Harness architecture in Q&amp;A!</p></aside>
+      <p style="font:500 14px var(--mono);margin-top:14px;">Shortcuts: <code>O</code> overview · <code>S</code> speaker notes · <code>T</code> light/dark · <code>1–4</code> live gate check</p>
+      <aside class="notes"><p>Everything runs one hundred percent self-hosted on your own machine, and you do not have to babysit manual install steps. Just paste our setup prompt into a fresh Claude Code session — Claude clones bb-huge-pro, walks you interactively through setup.sh, configures your local key, optional platform tokens, and FalkorDB, verifies doctor, starts the portal with all {{N_MCP_TOOLS}} MCP tools, and helps you launch /bb-huge init. Thank you — happy to dive into the Knowledge Graph schema, real hunt cases, or Harness architecture in Q&amp;A!</p></aside>
     </section>
 
   </div>
