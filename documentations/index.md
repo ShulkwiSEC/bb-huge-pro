@@ -20,50 +20,7 @@ tags:
 [Knowledge Graph :material-graph-outline:](guide/knowledge-graph.md){ .md-button }
 [Open Slides :material-presentation-play:](slides/){ .md-button }
 
-## Battlefield telemetry (live workbench numbers)
-
-<div class="grid cards" markdown>
-
--   :material-radar:{ .lg .middle } **1,063,392 Endpoints · 11,063 Assets**
-
-    ---
-
-    Mapped across **84 programs** and **2,218 recon jobs** (`22,004` recon entries) with zero LLM tokens burned on discovery.
-
--   :material-filter-variant:{ .lg .middle } **2,270 → 122 → 34 Funnel**
-
-    ---
-
-    Real signal-to-bug discipline: **2,270** raw observations narrowed to **122** hypotheses and **34** logged findings (`291` proof artifacts, `37` test identities).
-
--   :material-bug-check:{ .lg .middle } **14 Confirmed · 2 Reported**
-
-    ---
-
-    Full unfiltered breakdown of `34` findings: **3 Critical · 8 High · 19 Medium · 4 Low** (`11` in review, `1` duplicate, `6` N/A).
-
--   :material-shield-check:{ .lg .middle } **525 / 763 Active Stages Blocked**
-
-    ---
-
-    Across **882 evaluated runs** (`23` programs), code-enforced `tool_policy.py` stopped **68.8%** of disallowed active probes before traffic left the box.
-
--   :material-flask-outline:{ .lg .middle } **8/8 Gym Caught · 0/58 False Alarms**
-
-    ---
-
-    Content-proof detection eliminated all **58/58** wildcard catch-all false positives, verified across **488** automated tests and **49** evaluation runs.
-
--   :material-graph-outline:{ .lg .middle } **1,690 KB Sources · 545 Graph Reviews**
-
-    ---
-
-    Typed Hunt Graph v9 (**52** predicates), **423** on-demand skills, **121** MCP tools, and **110** human-in-the-loop Operator Inbox handoffs.
-
-</div>
-
-!!! note "Where these numbers come from (zero simulated stats)"
-    Every figure above is an exact aggregate count from our live workbench database (`bb_huge.db`, including duplicates and N/A closures with nothing hidden) and the committed operational evaluation dataset (`site/data/evaluation.json`, measured `2026-10-07` → `2026-11-24`). No client target names are disclosed.
+![BB-Huge Pro battlefield telemetry: 1,063,392 endpoints, 11,063 assets, 84 programs, 2,270 observations to 34 findings (14 confirmed, 2 reported), 525 of 763 active stages blocked, 8 of 8 gym bugs caught with 0 of 58 false alarms](assets/battlefield-frame.svg)
 
 ---
 
