@@ -48,7 +48,6 @@ https://github.com/user-attachments/assets/9a091824-f30e-41ad-8db4-56454d36d880
 | :--- | :--- |
 |Setup: prerequisites, dependencies, CLI, the `.env` and `DEV_KEY` wizard, platform tokens, `doctor`|https://github.com/user-attachments/assets/b12b576f-8bdc-4f8f-91f5-009eb2bd1743|
 |Add a program with OpenCode (run it inside `programs/`) or with ADD PROGRAM in the portal. Give it the exact program URL.|https://github.com/user-attachments/assets/4e2ede57-f93d-4175-b569-31fbfdb6280b|
-|Live hunting|https://github.com/user-attachments/assets/2fca9180-5bcc-43c6-b650-ea9b4caf9ac1|
 
 ## Install via Claude
 
@@ -89,7 +88,7 @@ Set up bb-huge pro end-to-end on this machine.
    `./scripts/setup_platform_mcps.sh` for the community platform MCP servers.
 ````
 
-Nothing in that block runs until you paste it to an agent and it executes
+Nothing in that block runs until you paste it into an agent and it executes
 each step — it won't clone, install, or touch tokens on its own.
 
 ## Docs and community
