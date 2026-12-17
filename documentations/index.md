@@ -20,7 +20,42 @@ tags:
 [Knowledge Graph :material-graph-outline:](guide/knowledge-graph.md){ .md-button }
 [Open Slides :material-presentation-play:](slides/){ .md-button }
 
-![BB-Huge Pro battlefield telemetry: 1,063,392 endpoints, 11,063 assets, 84 programs, 2,270 observations to 34 findings (14 confirmed, 2 reported), 525 of 763 active stages blocked, 8 of 8 gym bugs caught with 0 of 58 false alarms](assets/battlefield-frame.svg)
+=== "Capabilities & Findings (34)"
+
+    | Capability | CWE / Peak CVSS | Battlefield Status | Verified Proof Pattern |
+    |---|---|---|---|
+    | **Pre-Auth RCE & CVE Exploitation** | `CWE-290` · `CWE-78` · **9.8** | **1** confirmed · `2` logged | Pre-auth Exchange RPS chain (`CVE-2021-34473` / `CVE-2021-34523`) & command injection |
+    | **SQL Injection (Auth & Anon)** | `CWE-89` · **8.8** | **2** confirmed · `2` logged | Error-based + boolean-blind HSQLDB extraction & anonymous SQLi PoC |
+    | **Auth Bypass & Missing Auth** | `CWE-306` · `CWE-862` · `CWE-798` · **8.2** | **3** confirmed · **1** reported · `6` logged | Anon-minted JWT API bypass, canary+readback unauth CMS file write, hardcoded creds |
+    | **Path Traversal & File Upload** | `CWE-22` · `CWE-434` · **7.5** | **2** confirmed · `1` dup · `3` logged | `CVE-2019-14322` credential read, source-code path traversal, unrestricted upload |
+    | **IDOR & Broken Access Control** | `CWE-639` · **5.3** | **2** confirmed · `3` logged | Dual-session Attacker/Victim object access (`129` access-control signals) |
+    | **OAuth & Session Flaws** | `CWE-601` · `CWE-384` · `CWE-614` · **6.1** | **3** confirmed · `4` logged | `redirect_uri` auth-code theft, zero-click session fixation, cookie flags |
+    | **Business Logic & State Abuse** | `CWE-841` · `CWE-770` · **7.5** | `21` signals · `2` logged | Live `sandbox_payment` cookie flip (`is_sandbox` state mutation) & workflow probes |
+    | **Subdomain Takeover & Info Leaks** | `CWE-650` · `CWE-200` · `CWE-532` · `CWE-209` · **6.5** | **1** confirmed · **1** reported · `9` logged | Dangling Unbounce takeover, unpublished CMS drafts, Zimbra/SMTP & log leaks |
+
+=== "Pipeline & Agent Benchmarks"
+
+    | Capability | Battlefield Scale | Control / Verification |
+    |---|---|---|
+    | **Deterministic Reconnaissance** | **1,063,392** endpoints · **11,063** assets · **84** programs | **2,218** recon jobs (`22,004` entries) · **0 LLM tokens** |
+    | **Content-Proof Signal Filtering** | **0 / 58** false alarms on wildcard catch-alls | vs **58 / 58** false positives on status-code scanners |
+    | **Signal-to-Finding Discipline** | **2,270** obs → **122** hypotheses → **34** findings | **14** confirmed · **2** reported · `11` open · `1` dup · `6` N/A |
+    | **Knowledge Graph & Inference** | **52** typed predicates · **545** GraphRAG reviews | **1,690** KB sources · **423** skills · **121** MCP tools |
+    | **Policy & Scope Guardrail** | **525 / 763** (`68.8%`) disallowed active stages blocked | Measured across **882** evaluated runs (**23** programs) |
+    | **Practice Lab (`gym/`) & Eval** | **8 / 8** seeded bugs caught · **49** eval runs | **488** automated tests · **37** test identities · **110** inbox handoffs |
+
+=== "Signal Categories (2,270)"
+
+    | Observation Category | Signals Captured | Share |
+    |---|---:|---:|
+    | **Reconnaissance & Surface (`recon`)** | **1,857** | `81.8%` |
+    | **Access Control (`access_control`)** | **129** | `5.7%` |
+    | **Authentication (`auth`)** | **124** | `5.5%` |
+    | **Input Handling (`input_handling`)** | **82** | `3.6%` |
+    | **Other / Misc (`other`)** | **32** | `1.4%` |
+    | **Application Behavior (`behavior`)** | **23** | `1.0%` |
+    | **Business Logic (`business_logic`)** | **21** | `0.9%` |
+    | **Rate Limiting (`rate_limit`)** | **2** | `0.1%` |
 
 ---
 
