@@ -1,5 +1,19 @@
 <div align="center">
 
+<!-- HUNTING SESSION HUD TIMELINE BAR -->
+<a href="#hunting-cadence">
+  <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=14&duration=3000&pause=1000&color=06D6A0&background=0D1117&center=true&vCenter=true&width=920&height=50&lines=%E2%96%B6+%5B00m-20m%5D+OP_AUTO_RECON+%E2%9E%A2+1+Wildcard+Mapped+%7C+Target+leads+discovered;%E2%96%B6+%5B20m-30m%5D+SUBAGENT%3A+js-recon-hunter+%E2%9E%A2+Found+%2Fv2%2Fapi-docs+Swagger+API%21;%E2%96%B6+%5B30m-40m%5D+DELEGATED%3A+api-subagent+%E2%9E%A2+Loading+skill+swagger-analyzer...;%E2%96%B6+%5B40m-50m%5D+HUNTER_SWARM+%E2%9E%A2+access-control-hunter+%2B+injection-hunter+probes;%E2%96%B6+%5B50m-60m%5D+EVALUATING+%E2%9E%A2+triage-agent+%E2%9E%A2+Dual-session+verification+SOP-2;%E2%96%B6+%5B60m-70m%5D+VULN_LOCKED+%E2%9E%A2+VERDICT%3A+CONFIRMED+%5BPoC+Generated%5D+%E2%98%85" alt="bb-huge Hunting Cadence Terminal HUD" />
+</a>
+
+<!-- COMPACT VISUAL TRACK -->
+<p align="center">
+  <code>00m</code> <kbd><b>RECON</b></kbd> ──▶ <code>20m</code> <kbd><b>JS-RECON</b></kbd> ──▶ <code>30m</code> <kbd><b>API-DELEGATE (Swagger)</b></kbd> ──▶ <code>40m</code> <kbd><b>HUNTERS</b></kbd> ──▶ <code>50m</code> <kbd><b>TRIAGE</b></kbd> ──▶ <code>60m</code> <kbd><b>CONFIRMED (PoC)</b></kbd> ──▶ <code>70m</code>
+</p>
+
+</div>
+
+<div align="center">
+
 <a href="https://github.com/ShulkwiSEC/bb-huge">
   <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=500&size=36&duration=3000&pause=1000&color=ffffff&center=true&vCenter=true&width=800&height=65&lines=BB-Huge+%F0%9F%A4%97;Bug+Bounty+Findings+Hub;Multi-Agent+MCP+Orchestrator;Opencode;Claude;Codex;PI%20package;Hermes;Deepseek" alt="BB-Huge Header" />
 </a>
