@@ -1,3 +1,10 @@
+---
+title: "Disposable Email Backend (`app/services/mailclient.py`)"
+tags:
+  - Identity
+  - Tooling
+---
+
 # Disposable Email Backend (`app/services/mailclient.py`)
 
 The only genuinely new external dependency of the subsystem: a small client for a

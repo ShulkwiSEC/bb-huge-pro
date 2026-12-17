@@ -1,3 +1,10 @@
+---
+title: "Automated reconnaissance"
+tags:
+  - Recon
+  - Tooling
+---
+
 # Automated reconnaissance
 
 How bb-huge turns a program's scope into assets, findings leads and a per-asset result page.

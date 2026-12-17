@@ -1,3 +1,10 @@
+---
+title: "09 — Deployment architecture"
+tags:
+  - Operations
+  - Setup
+---
+
 # 09 — Deployment architecture
 
 Owner: **`deployment-architect`** (`.opencode/agents/deployment-architect.md`). How bb-huge is

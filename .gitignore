@@ -88,6 +88,7 @@ app/static/logos/
 
 # build outputs
 _site/
+.cache/
 index.html
 
 # Local operational state: which programs this machine imports (slugs are private).

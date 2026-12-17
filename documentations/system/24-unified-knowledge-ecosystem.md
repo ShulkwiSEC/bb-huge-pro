@@ -1,3 +1,11 @@
+---
+title: "24 — Unified knowledge ecosystem (architecture and runbook)"
+tags:
+  - Knowledge Graph
+  - GraphRAG
+  - Memory
+---
+
 # 24 — Unified knowledge ecosystem (architecture and runbook)
 
 One canonical model, several synchronized representations. Nothing here uses an LLM, and nothing is imported for a

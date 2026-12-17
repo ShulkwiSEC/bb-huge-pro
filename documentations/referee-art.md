@@ -1,3 +1,11 @@
+---
+title: "Referee Art"
+tags:
+  - Harness
+  - Multi-Agent
+  - Architecture
+---
+
 ```
           ┌───────────────── ORCHESTRATOR (Just a referee) ────────────────────────┐
           │dispatches one contract at a time · reads every report before judging   │

@@ -1,3 +1,9 @@
+---
+title: "12 — Troubleshooting: symptom → cause → fix"
+tags:
+  - Operations
+---
+
 # 12 — Troubleshooting: symptom → cause → fix
 
 The known failure modes, most-hit first. Debugging technique (logs, tracing, DB inspection) is in

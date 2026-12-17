@@ -1,3 +1,10 @@
+---
+title: "15 — Platform-specific report rules"
+tags:
+  - Reports
+  - Policy & Scope
+---
+
 # 15 — Platform-specific report rules
 
 bb-huge keeps finding evidence platform-neutral until the report-writing stage.

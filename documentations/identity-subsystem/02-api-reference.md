@@ -1,3 +1,10 @@
+---
+title: "REST API Reference"
+tags:
+  - Identity
+  - Reference
+---
+
 # REST API Reference
 
 All endpoints live in `app/routes/api.py`, are under `/api/v1`, and require the

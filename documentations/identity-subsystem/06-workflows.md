@@ -1,3 +1,10 @@
+---
+title: "Workflows"
+tags:
+  - Identity
+  - Playbook
+---
+
 # Workflows
 
 Concrete end-to-end recipes for humans (portal UI) and agents (MCP).

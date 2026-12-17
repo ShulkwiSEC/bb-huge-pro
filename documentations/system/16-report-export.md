@@ -1,3 +1,9 @@
+---
+title: "16 — Finding HTML report export"
+tags:
+  - Reports
+---
+
 # 16 — Finding HTML report export
 
 Every finding can be downloaded as one self-contained, bb-huge-branded HTML

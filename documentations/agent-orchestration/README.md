@@ -1,3 +1,11 @@
+---
+title: "Agent orchestration"
+tags:
+  - Harness
+  - Multi-Agent
+  - Architecture
+---
+
 # Agent orchestration
 
 The interactive provider session owns reasoning. Durable facts and resumable work live outside the

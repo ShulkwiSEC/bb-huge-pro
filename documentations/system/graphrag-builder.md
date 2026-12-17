@@ -1,3 +1,11 @@
+---
+title: "GraphRAG Builder"
+tags:
+  - Knowledge Graph
+  - GraphRAG
+  - Tooling
+---
+
 # GraphRAG Builder
 
 **Settings → Knowledge → GraphRAG Builder** is a workspace; **GraphRAG Settings** is organised by category.

@@ -1,3 +1,11 @@
+---
+title: "MCP Tools Reference"
+tags:
+  - Identity
+  - MCP
+  - Reference
+---
+
 # MCP Tools Reference
 
 Seven tools in `mcp_server.py` (definitions in `TOOLS`, routing in the dispatch

@@ -1,3 +1,11 @@
+---
+title: "Current Work State and context assembly"
+tags:
+  - Harness
+  - Memory
+  - Multi-Agent
+---
+
 # Current Work State and context assembly
 
 Status: target architecture implemented as a compact state file plus bounded context assembler.

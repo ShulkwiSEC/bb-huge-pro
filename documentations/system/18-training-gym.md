@@ -1,3 +1,11 @@
+---
+title: "Training & evaluation gym"
+tags:
+  - Practice Lab
+  - Evaluation
+  - Harness
+---
+
 # Training & evaluation gym
 
 The gym trains and scores the three provider harnesses (opencode, opencode, OpenCode)

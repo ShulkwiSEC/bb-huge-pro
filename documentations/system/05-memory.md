@@ -1,3 +1,11 @@
+---
+title: "05 — Memory architecture (and how to upgrade it)"
+tags:
+  - Memory
+  - Knowledge Graph
+  - Architecture
+---
+
 # 05 — Memory architecture (and how to upgrade it)
 
 Rule of the house (`.opencode/opencode.md`, `.opencode/rules/memory.md`): **recall before you read;

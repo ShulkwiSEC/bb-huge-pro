@@ -1,3 +1,10 @@
+---
+title: "Upgrading & Extending"
+tags:
+  - Identity
+  - Operations
+---
+
 # Upgrading & Extending
 
 Extension points, ordered by how likely you'll need them. Every schema change goes

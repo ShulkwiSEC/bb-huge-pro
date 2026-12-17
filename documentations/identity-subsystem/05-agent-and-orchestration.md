@@ -1,3 +1,11 @@
+---
+title: "Agent, Orchestration & Context Wiring"
+tags:
+  - Identity
+  - Harness
+  - Multi-Agent
+---
+
 # Agent, Orchestration & Context Wiring
 
 How the subsystem plugs into how opencode actually works in this repo — the specialist

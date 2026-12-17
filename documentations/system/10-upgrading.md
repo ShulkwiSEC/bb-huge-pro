@@ -1,3 +1,9 @@
+---
+title: "10 — Upgrading & extension points"
+tags:
+  - Operations
+---
+
 # 10 — Upgrading & extension points
 
 Every place the system is designed to grow, and the smallest correct way to grow it. Follow the

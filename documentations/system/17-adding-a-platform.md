@@ -1,3 +1,10 @@
+---
+title: "17 — Adding a bug bounty platform (end-to-end runbook)"
+tags:
+  - Reports
+  - Operations
+---
+
 # 17 — Adding a bug bounty platform (end-to-end runbook)
 
 The repeatable procedure for onboarding a new platform (e.g. HackerOne, Bugcrowd,

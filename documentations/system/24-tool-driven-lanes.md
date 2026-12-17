@@ -1,3 +1,11 @@
+---
+title: "24 — Tool-driven lanes: policy-gated offensive tooling"
+tags:
+  - Tooling
+  - Harness
+  - Policy & Scope
+---
+
 # 24 — Tool-driven lanes: policy-gated offensive tooling
 
 Built after the operator's observation that the harness underuses common

@@ -1,3 +1,10 @@
+---
+title: "bb-huge system documentation"
+tags:
+  - Architecture
+  - Reference
+---
+
 # bb-huge system documentation
 
 bb-huge is the shared portal, REST API, MCP server, workflow library, and memory
@@ -25,12 +32,11 @@ not launch or manage provider SDK sessions.
 16. [Training & evaluation gym](18-training-gym.md)
 17. [Recon engine (deterministic, resumable pipeline)](20-recon-engine.md)
 18. [OpenCode-only persona roster](21-opencode-persona-roster.md)
-19. [Hunt retro — Ezviz 2026-11-03](22-hunt-retro-ezviz-2026-11-03.md)
-20. [Roster, brief tooling, and new hunting agents](23-roster-and-brief-tooling.md)
-21. [Tool-driven lanes (policy-gated offensive tooling)](24-tool-driven-lanes.md)
+19. [Roster, brief tooling, and new hunting agents](23-roster-and-brief-tooling.md)
+20. [Tool-driven lanes (policy-gated offensive tooling)](24-tool-driven-lanes.md)
 
 For resuming a hunt in a fresh interactive provider session, use
-[`interactive-session-resume.md`](../../.opencode/skills/bb-huge/references/interactive-session-resume.md).
+[`interactive-session-resume.md`](https://github.com/ShulkwiSEC/bb-huge-pro/blob/main/.opencode/skills/bb-huge/references/interactive-session-resume.md).
 
 ## Source of truth
 

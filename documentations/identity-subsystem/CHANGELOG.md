@@ -1,3 +1,10 @@
+---
+title: "Changelog / File Inventory"
+tags:
+  - Identity
+  - Reference
+---
+
 # Changelog / File Inventory
 
 Feature: **Identity subsystem — self-managed target accounts.** Built 2026-09-06

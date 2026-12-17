@@ -122,7 +122,7 @@ The [system docs](documentations/system/README.md) cover architecture, lifecycle
 Questions and setups go in [Discussions](../../discussions), bugs in [Issues](../../issues). Security problems in bb-huge itself belong in [SECURITY.md](SECURITY.md), privately, please. Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ---
-[..More (Full Presentation)](https://shulkwisec.github.io/bb-huge-pro/7e05dd77-4a2e-4514-a7b0-0304d0bbfbc8/#1)
+[..More (Full Presentation Slides)](https://shulkwisec.github.io/bb-huge-pro/slides/)
 
 ## License
 

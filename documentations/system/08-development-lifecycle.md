@@ -1,3 +1,10 @@
+---
+title: "08 — Development lifecycle (building bb-huge itself)"
+tags:
+  - Operations
+  - Architecture
+---
+
 # 08 — Development lifecycle (building bb-huge itself)
 
 Owner: **`dev-lifecycle-architect`** (`.opencode/agents/dev-lifecycle-architect.md`). This is the SDLC

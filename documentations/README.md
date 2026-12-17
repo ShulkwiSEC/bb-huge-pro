@@ -1,20 +1,26 @@
-# bb-huge documentation
+# BB-Huge Pro Documentation
 
-| I want to... | Read |
+The official **BB-Huge Pro** documentation site is published at **[https://shulkwisec.github.io/bb-huge-pro/](https://shulkwisec.github.io/bb-huge-pro/)** and the presentation slides at **[/slides/](https://shulkwisec.github.io/bb-huge-pro/slides/)**.
+
+> Looking for the normal public version? See [ShulkwiSEC/bb-huge](https://github.com/ShulkwiSEC/bb-huge/). This repository is **BB-Huge Pro**.
+
+## Guide (Bug Bounty Hunters & AI Security Engineers)
+
+| Step | Page |
 |---|---|
-| Get hunting in ten minutes | [Hunter Guide](hunter-guide.md) |
-| Understand how it works | [System docs](system/README.md), starting with [Architecture](system/01-architecture.md) |
-| Use or extend the recon engine | [Recon engine](system/20-recon-engine.md) · [Automated reconnaissance](recon/automated-reconnaissance.md) |
-| Build and review a document graph | [GraphRAG Builder](system/graphrag-builder.md) |
-| Use the CLI | [bb CLI manual](bb-cli-manual.md) |
-| See how agents coordinate | [Agent orchestration](agent-orchestration/README.md) · [The referee](referee.md) |
-| Manage test accounts | [Identity subsystem](identity-subsystem/README.md) |
-| Evaluate a finding before submitting | [Vulnerability evaluation](vulnerability-evaluation/README.md) |
-| Report to a specific platform | [Platform reporting](system/15-platform-reporting.md) · [Adding a platform](system/17-adding-a-platform.md) |
-| Measure my agents | [Training gym](system/18-training-gym.md) |
-| Fix a problem | [Troubleshooting](system/12-troubleshooting.md) · [Debugging](system/11-debugging.md) |
-| Understand why it exists and how we talk about it | [Positioning](launch/positioning.md) · [Launch kit](launch/launch-kit.md) |
-| Contribute | [CONTRIBUTING](../CONTRIBUTING.md) |
+| 1. Why BB-Huge Pro | [guide/why.md](guide/why.md) |
+| 2. Real Hunt Cases & Proof | [guide/case-studies.md](guide/case-studies.md) |
+| 3. Knowledge Graph & Chain Inference | [guide/knowledge-graph.md](guide/knowledge-graph.md) |
+| 4. The Agent Harness & 423 Skills | [guide/agents-and-memory.md](guide/agents-and-memory.md) |
+| 5. 24-Stage Recon & Ranked Leads | [guide/recon-and-leads.md](guide/recon-and-leads.md) |
+| 6. Web App Tour (7 interactive screens) | [guide/web-app.md](guide/web-app.md) |
+| 7. Dual Identities & Platform Reports | [guide/reports.md](guide/reports.md) |
+| 8. Install & Setup (`./setup.sh`) | [guide/setup.md](guide/setup.md) |
+| 9. Your Daily Hunt Loop | [guide/daily-hunt.md](guide/daily-hunt.md) |
+| 10. Policy Gate & Scope Guardrail | [guide/rules-and-scope.md](guide/rules-and-scope.md) |
 
-The wiki pages in [`wiki/`](wiki/) are short, friendly entry points that link back here. They are published to the
-GitHub wiki with `scripts/publish_wiki.sh`.
+## Live Reference & Deep Docs
+
+- [All 121 Portal MCP Tools](reference/mcp-tools.md) · [All 24 Recon Stages](reference/recon-stages.md) · [CLI Commands](bb-cli-manual.md) · [Topic Explorer & Tags](tags.md)
+- [System Internals](system/README.md) · [The Referee](referee.md) · [Identity Subsystem](identity-subsystem/README.md) · [Pre-Submission Evaluation](vulnerability-evaluation/README.md)
+- [CONTRIBUTING](https://github.com/ShulkwiSEC/bb-huge-pro/blob/main/CONTRIBUTING.md)

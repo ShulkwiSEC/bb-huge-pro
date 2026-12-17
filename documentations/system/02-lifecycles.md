@@ -1,3 +1,10 @@
+---
+title: "02 — Lifecycles (the biggest workflows)"
+tags:
+  - Architecture
+  - Playbook
+---
+
 # 02 — Lifecycles (the biggest workflows)
 
 A lifecycle is the largest unit of work: a long-running, re-entrant process with a start state,

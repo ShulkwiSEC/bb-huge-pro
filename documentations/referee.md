@@ -1,3 +1,11 @@
+---
+title: "The core idea: an orchestrator that never hunts"
+tags:
+  - Harness
+  - Multi-Agent
+  - Architecture
+---
+
 # The core idea: an orchestrator that never hunts
 
 This is based on the collected data out of the experience and researching, not an invention from

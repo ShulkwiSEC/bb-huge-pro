@@ -1,3 +1,11 @@
+---
+title: "23 — Roster, brief tooling, and new hunting agents (2026-11-03)"
+tags:
+  - Harness
+  - Multi-Agent
+  - Tooling
+---
+
 # 23 — Roster, brief tooling, and new hunting agents (2026-11-03)
 
 Built from the Ezviz hunt retro (`22-hunt-retro-ezviz-2026-11-03.md`).

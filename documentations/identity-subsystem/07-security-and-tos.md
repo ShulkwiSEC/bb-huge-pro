@@ -1,3 +1,10 @@
+---
+title: "Security, Legal & ToS"
+tags:
+  - Identity
+  - Policy & Scope
+---
+
 # Security, Legal & ToS
 
 This subsystem creates accounts on third-party targets and stores their credentials.

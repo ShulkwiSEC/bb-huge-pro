@@ -1,3 +1,9 @@
+---
+title: "01 — Architecture: how everything works"
+tags:
+  - Architecture
+---
+
 # 01 — Architecture: how everything works
 
 Status: current. Verify against code; update when an ownership boundary changes. This is the whole-system view; smaller units are in

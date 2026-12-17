@@ -1,3 +1,10 @@
+---
+title: "03 — Workflows: biggest to smallest"
+tags:
+  - Playbook
+  - Multi-Agent
+---
+
 # 03 — Workflows: biggest to smallest
 
 A workflow is a bounded, repeatable sequence inside a lifecycle. This file zooms from the largest

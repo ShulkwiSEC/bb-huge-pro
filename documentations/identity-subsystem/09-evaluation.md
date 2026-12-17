@@ -1,3 +1,11 @@
+---
+title: "Evaluation & Verification"
+tags:
+  - Identity
+  - Evaluation
+  - Practice Lab
+---
+
 # Evaluation & Verification
 
 How to confirm the subsystem works, and the acceptance criteria to evaluate it

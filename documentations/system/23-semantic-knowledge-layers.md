@@ -1,3 +1,11 @@
+---
+title: "23 — Semantic knowledge layers (raw → entities → map)"
+tags:
+  - Knowledge Graph
+  - GraphRAG
+  - Memory
+---
+
 # 23 — Semantic knowledge layers (raw → entities → map)
 
 Per authorized program, three FalkorDB graphs, all derived from the program's explicit artifact

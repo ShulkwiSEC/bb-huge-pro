@@ -1,3 +1,11 @@
+---
+title: "Harness engineering research → bb-huge decisions"
+tags:
+  - Harness
+  - Practice Lab
+  - Architecture
+---
+
 # Harness engineering research → bb-huge decisions
 
 This is the evidence-backed synthesis of the harness, opencode-pattern, and

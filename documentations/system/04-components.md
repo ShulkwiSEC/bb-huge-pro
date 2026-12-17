@@ -1,3 +1,9 @@
+---
+title: "04 — Components: the smallest units"
+tags:
+  - Architecture
+---
+
 # 04 — Components: the smallest units
 
 The primitives everything else composes from: the data model, the packages that own it, the REST

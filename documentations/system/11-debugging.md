@@ -1,3 +1,9 @@
+---
+title: "11 — Debugging: where to look, how to trace"
+tags:
+  - Operations
+---
+
 # 11 — Debugging: where to look, how to trace
 
 Owner (for system issues): `deployment-architect` / `dev-lifecycle-architect`. This is the "trace a

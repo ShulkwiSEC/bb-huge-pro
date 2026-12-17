@@ -1,3 +1,10 @@
+---
+title: "14 — UX & interfaces (human + agent, both at once)"
+tags:
+  - Web App
+  - Architecture
+---
+
 # 14 — UX & interfaces (human + agent, both at once)
 
 bb-huge has two interfaces and **two audiences on each**: the human operator and interactive
@@ -103,7 +110,7 @@ Poll only visible tabs while the browser document is visible, avoid overlapping
 requests, and back off on errors. Use 4 seconds for running pipeline/log panels
 and 20 seconds for idle/list panels. An ETag is usable only while that exact
 URL/fragment is still rendered; returning to an earlier filter needs its content.
-See [the performance report](../performance/2026-10-03-portal-performance.md)
+See [the performance report](https://github.com/ShulkwiSEC/bb-huge-pro/blob/main/documentations/performance/2026-10-03-portal-performance.md)
 for the fixture browser check and known test-suite limitations.
 
 ### Findings table

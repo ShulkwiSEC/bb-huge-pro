@@ -1,3 +1,10 @@
+---
+title: "OpenCode-only persona roster (bb-explorer/bb-librarian/bb-oracle/bb-designer/bb-fixer/bb-observer + recon/vuln-analysis/poc-verification/reports-management)"
+tags:
+  - Harness
+  - Multi-Agent
+---
+
 # OpenCode-only persona roster (bb-explorer/bb-librarian/bb-oracle/bb-designer/bb-fixer/bb-observer + recon/vuln-analysis/poc-verification/reports-management)
 
 OpenCode has a second, smaller agent roster beside the shared bug-bounty

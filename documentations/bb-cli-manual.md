@@ -1,3 +1,11 @@
+---
+title: "bb CLI manual (for humans)"
+tags:
+  - CLI
+  - Reference
+  - Tooling
+---
+
 # bb CLI manual (for humans)
 > Creaet symlink by `sudo ln -s /data/Work/bb-huge/.opencode/skills/bb-huge/scripts/bb.py /usr/bin/bb-huge` and `chmod +x /data/Work/bb-huge/.opencode/skills/bb-huge/scripts/bb.py`
 

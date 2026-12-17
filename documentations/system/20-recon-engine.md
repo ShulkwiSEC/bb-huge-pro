@@ -1,3 +1,11 @@
+---
+title: "20 — Recon engine (deterministic, resumable pipeline)"
+tags:
+  - Recon
+  - Policy & Scope
+  - Architecture
+---
+
 # 20 — Recon engine (deterministic, resumable pipeline)
 
 The full design lived in `tmp/recon-engine-specs/00-*.md` through `04-*.md` during

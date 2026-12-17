@@ -1,3 +1,10 @@
+---
+title: "Identity Subsystem — Documentation"
+tags:
+  - Identity
+  - Architecture
+---
+
 # Identity Subsystem — Documentation
 
 Self-managed target accounts for bb-huge: let an agent **self-register, log in, and

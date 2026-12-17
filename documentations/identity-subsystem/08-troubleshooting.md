@@ -1,3 +1,10 @@
+---
+title: "Troubleshooting"
+tags:
+  - Identity
+  - Operations
+---
+
 # Troubleshooting
 
 Symptom → cause → fix. Server-side logs: the portal logs normally; the MCP server

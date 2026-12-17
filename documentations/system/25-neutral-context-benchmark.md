@@ -1,3 +1,11 @@
+---
+title: "Neutral OpenCode context acceptance"
+tags:
+  - Practice Lab
+  - Evaluation
+  - Harness
+---
+
 # Neutral OpenCode context acceptance
 
 Run this check from the BB-HUGE repository with its Python environment active and OpenCode v2 installed. The benchmark resolves the reviewed Obsidian Markdown document from the approved snapshot. It checks the card revision and original source digest, then selects source lines from the published outline.

@@ -1,0 +1,189 @@
+[project]
+site_name = "BB-Huge Pro Docs"
+site_description = "Official documentation for BB-Huge Pro — a self-hosted bug bounty workbench built for hunters and AI security engineers, combining a typed Knowledge Graph (v9) with exploit-chain inference, a multi-agent Harness, 24-stage recon, and a Practice Lab."
+site_url = "https://shulkwisec.github.io/bb-huge-pro/"
+repo_name = "ShulkwiSEC/bb-huge-pro"
+repo_url = "https://github.com/ShulkwiSEC/bb-huge-pro"
+edit_uri = "edit/main/documentations/"
+copyright = "BB-Huge Pro · Built by ShulkwiSEC & w4llz"
+
+docs_dir = "documentations"
+site_dir = "_site"
+
+exclude_docs = """
+/README.md
+wiki/
+launch/
+tasks/
+performance/
+bb-platfroms-docs/
+system/22-hunt-retro-ezviz-2026-11-03.md
+"""
+
+nav = [
+  { "Home" = "index.md" },
+  { "Guide" = [
+    { "Why BB-Huge Pro" = "guide/why.md" },
+    { "Real Hunt Cases & Results" = "guide/case-studies.md" },
+    { "Knowledge Graph & Chain Inference" = "guide/knowledge-graph.md" },
+    { "The Agent Harness & Training Lab" = "guide/agents-and-memory.md" },
+    { "24-Stage Recon & Ranked Leads" = "guide/recon-and-leads.md" },
+    { "Web App Tour" = "guide/web-app.md" },
+    { "Identities, Proof & Reports" = "guide/reports.md" },
+    { "Install & Setup" = "guide/setup.md" },
+    { "Daily Hunt Loop" = "guide/daily-hunt.md" },
+    { "Policy Gate & Scope Guardrails" = "guide/rules-and-scope.md" },
+  ]},
+  { "Reference" = [
+    { "All 121 Portal MCP Tools" = "reference/mcp-tools.md" },
+    { "All 24 Recon Stages" = "reference/recon-stages.md" },
+    { "CLI Commands" = "bb-cli-manual.md" },
+    { "Full Playbook & REST API" = "hunter-guide.md" },
+    { "Topic Explorer & Tags" = "tags.md" },
+  ]},
+  { "Deep Docs" = [
+    { "Multi-Agent Design (The Referee)" = [
+      { "The core idea" = "referee.md" },
+      { "Visual map" = "referee-art.md" },
+      { "Agent orchestration" = "agent-orchestration/README.md" },
+      { "Session handoff & context" = "agent-continuity/README.md" },
+    ]},
+    { "System Internals" = [
+      { "Overview" = "system/README.md" },
+      { "01 — Architecture" = "system/01-architecture.md" },
+      { "02 — Lifecycles" = "system/02-lifecycles.md" },
+      { "03 — Workflows" = "system/03-workflows.md" },
+      { "04 — Components" = "system/04-components.md" },
+      { "05 — Memory" = "system/05-memory.md" },
+      { "08 — Development lifecycle" = "system/08-development-lifecycle.md" },
+      { "09 — Deployment" = "system/09-deployment.md" },
+      { "10 — Upgrading & extension points" = "system/10-upgrading.md" },
+      { "11 — Debugging" = "system/11-debugging.md" },
+      { "12 — Troubleshooting" = "system/12-troubleshooting.md" },
+      { "14 — UX & interfaces" = "system/14-ux-and-interfaces.md" },
+      { "15 — Platform-specific report rules" = "system/15-platform-reporting.md" },
+      { "16 — Report export" = "system/16-report-export.md" },
+      { "17 — Adding a platform" = "system/17-adding-a-platform.md" },
+      { "18 — Practice Lab (Training Gym)" = "system/18-training-gym.md" },
+      { "19 — Harness research" = "system/19-harness-research.md" },
+      { "20 — Recon engine" = "system/20-recon-engine.md" },
+      { "21 — OpenCode persona roster" = "system/21-opencode-persona-roster.md" },
+      { "23 — Roster & brief tooling" = "system/23-roster-and-brief-tooling.md" },
+      { "23 — Semantic knowledge layers" = "system/23-semantic-knowledge-layers.md" },
+      { "24 — Tool-driven lanes" = "system/24-tool-driven-lanes.md" },
+      { "24 — Unified knowledge ecosystem" = "system/24-unified-knowledge-ecosystem.md" },
+      { "25 — Neutral context benchmark" = "system/25-neutral-context-benchmark.md" },
+      { "GraphRAG Builder" = "system/graphrag-builder.md" },
+    ]},
+    { "Test Accounts (Identity)" = [
+      { "Overview" = "identity-subsystem/README.md" },
+      { "Architecture" = "identity-subsystem/01-architecture.md" },
+      { "REST API" = "identity-subsystem/02-api-reference.md" },
+      { "MCP tools" = "identity-subsystem/03-mcp-tools.md" },
+      { "Disposable email backend" = "identity-subsystem/04-email-backend.md" },
+      { "Agent wiring" = "identity-subsystem/05-agent-and-orchestration.md" },
+      { "Workflows" = "identity-subsystem/06-workflows.md" },
+      { "Security, legal & ToS" = "identity-subsystem/07-security-and-tos.md" },
+      { "Troubleshooting" = "identity-subsystem/08-troubleshooting.md" },
+      { "Verification" = "identity-subsystem/09-evaluation.md" },
+      { "Extending" = "identity-subsystem/10-upgrading.md" },
+      { "Changelog" = "identity-subsystem/CHANGELOG.md" },
+    ]},
+    { "Pre-Submission Evaluation" = [
+      { "Overview" = "vulnerability-evaluation/README.md" },
+      { "Architecture" = "vulnerability-evaluation/01-architecture.md" },
+      { "Evaluation contract" = "vulnerability-evaluation/02-evaluation-contract.md" },
+      { "UX & interfaces" = "vulnerability-evaluation/03-ux-and-interfaces.md" },
+      { "Delivery plan" = "vulnerability-evaluation/04-delivery-plan.md" },
+    ]},
+    { "Recon Notes" = [
+      { "Automated reconnaissance" = "recon/automated-reconnaissance.md" },
+      { "Notes and methods" = "recon/bb-notes-and-methods.md" },
+    ]},
+  ]},
+]
+
+[project.theme]
+variant = "modern"
+language = "en"
+logo = "assets/bb-huge-mark.webp"
+favicon = "assets/favicon.ico"
+features = [
+  "announce.dismiss",
+  "content.action.edit",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.code.select",
+  "content.footnote.tooltips",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.instant.prefetch",
+  "navigation.instant.progress",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.tabs.sticky",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[project.theme.icon]
+repo = "fontawesome/brands/github"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to dark mode"
+
+[[project.extra.social]]
+icon = "fontawesome/brands/github"
+link = "https://github.com/ShulkwiSEC/bb-huge-pro"
+name = "BB-Huge Pro on GitHub"
+
+[[project.extra.social]]
+icon = "material/presentation-play"
+link = "https://shulkwisec.github.io/bb-huge-pro/slides/"
+name = "BB-Huge Pro Slides"
+
+[[project.extra.social]]
+icon = "material/shield-search"
+link = "https://w4llz.me"
+name = "w4llz-labs"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.mark = {}
+pymdownx.snippets = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true

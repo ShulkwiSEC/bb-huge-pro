@@ -1,3 +1,10 @@
+---
+title: "Notes and methods"
+tags:
+  - Recon
+  - Playbook
+---
+
 # Notes and methods
 
 ## Open items
