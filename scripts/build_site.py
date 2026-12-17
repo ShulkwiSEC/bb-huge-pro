@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Build the talk: a single-page slide deck, written to ./_site/index.html.
+"""Build the slides: a Reveal.js presentation, written to ./_site/slides/index.html.
 
-    python scripts/build_site.py [--out _site]
+The docs site (mkdocs-material) is the Pages root; these slides are published at /slides/ alongside it.
+
+    python scripts/build_site.py [--out _site/slides]
 
 The deck is site/slides.html. Everything on it that could drift is computed here instead of typed:
 
@@ -26,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 REPO_URL = "https://github.com/ShulkwiSEC/bb-huge-pro"
-SITE_URL = "https://shulkwisec.github.io/bb-huge-pro/"  # where Pages serves it once the repository is public
+SITE_URL = "https://shulkwisec.github.io/bb-huge-pro/slides/"  # docs (mkdocs-material) is root; slides live at /slides/
 # Images the public site may use. Demo data only (reserved .test domains). Add to this list deliberately.
 PUBLIC_IMAGES = ("social-preview.jpg", "hunt-graph.jpg")
 
@@ -200,8 +202,6 @@ def fill(template: str, values: dict[str, str]) -> str:
 
 
 def build(out: Path, use_local_slugs: bool = True, prefix: str | None = None) -> Path:
-    """With a prefix the talk is written to out/<prefix>/ and the site root is a bare 404, so the page is only
-    reachable by someone who has the full link. The prefix is passed in by CI from a secret, never committed."""
     if prefix is not None and not re.fullmatch(r"[A-Za-z0-9-]{16,}", prefix):
         raise SystemExit("--prefix must be at least 16 letters, digits or dashes")
     words = blocked_words(use_local_slugs)
@@ -226,7 +226,7 @@ def build(out: Path, use_local_slugs: bool = True, prefix: str | None = None) ->
     html = fill((SITE / "slides.html").read_text(encoding="utf-8"), values)
     check_publishable("slides.html", html, words)
 
-    if prefix:  # keep the page out of search engines too
+    if prefix:
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex, nofollow">', 1)
     if out.exists():
         shutil.rmtree(out)
@@ -239,20 +239,28 @@ def build(out: Path, use_local_slugs: bool = True, prefix: str | None = None) ->
             shutil.copy(image, site / "assets" / name)
     if (ROOT / "assets/hunt-graph.jpg").is_file():
         shutil.copy(ROOT / "assets/hunt-graph.jpg", site / "assets/hunt-graph.jpg")
-    if (ROOT / "assets/ui").is_dir():
-        shutil.copytree(ROOT / "assets/ui", site / "assets/ui", dirs_exist_ok=True)
+    if (ROOT / "documentations/assets/bb-huge-mark.webp").is_file():
+        shutil.copy(ROOT / "documentations/assets/bb-huge-mark.webp", site / "assets/bb-huge-mark.webp")
+    if (ROOT / "documentations/assets/favicon.ico").is_file():
+        shutil.copy(ROOT / "documentations/assets/favicon.ico", site / "assets/favicon.ico")
+    if (ROOT / "documentations/assets/target-leads.jpg").is_file():
+        shutil.copy(ROOT / "documentations/assets/target-leads.jpg", site / "assets/target-leads.jpg")
+    if (ROOT / "documentations/assets/bb-huge-cadence.gif").is_file():
+        shutil.copy(ROOT / "documentations/assets/bb-huge-cadence.gif", site / "assets/bb-huge-cadence.gif")
+    if (ROOT / "documentations/assets/ui").is_dir():
+        shutil.copytree(ROOT / "documentations/assets/ui", site / "assets/ui", dirs_exist_ok=True)
     if prefix:
         (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><title>404</title><p>404</p>', encoding="utf-8")
     else:
-        (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><a href="./">Back to the talk</a>', encoding="utf-8")
+        (out / "404.html").write_text('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./"><a href="./">Back to the slides</a>', encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     return site / "index.html"
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--out", default=str(ROOT / "_site"))
-    parser.add_argument("--prefix", default=None, help="serve the talk from /<prefix>/ and 404 everywhere else (CI passes a secret)")
+    parser.add_argument("--out", default=str(ROOT / "_site/slides"))
+    parser.add_argument("--prefix", default=None, help="optional unguessable prefix path")
     parser.add_argument("--no-local-slugs", action="store_true", help="skip the programs/ blocklist (CI has no programs/)")
     args = parser.parse_args()
     page = build(Path(args.out), use_local_slugs=not args.no_local_slugs, prefix=args.prefix or None)
