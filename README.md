@@ -57,10 +57,10 @@ end-to-end — clone, dependencies, the `.env`/`DEV_KEY` wizard, platform
 tokens, the `doctor` self-check, the portal, and your first program:
 
 ````text
-Set up bb-huge end-to-end on this machine.
+Set up bb-huge pro end-to-end on this machine.
 
 1. If this repo isn't already cloned, run:
-   git clone https://github.com/ShulkwiSEC/bb-huge.git && cd bb-huge
+   git clone https://github.com/ShulkwiSEC/bb-huge-pro.git && cd bb-huge
 2. Run `./setup.sh` and walk me through it interactively: it installs the
    Python deps (via uv or a venv) and the .opencode orchestration harness,
    links the `bb-huge` CLI into ~/.local/bin, creates .env from .env.example
@@ -69,7 +69,7 @@ Set up bb-huge end-to-end on this machine.
 3. When it lists bug-bounty platforms (HackerOne, Bugcrowd, Intigriti,
    Hackenproof, YesWeHack, Inspectiv, Postimages/Imgur/YourImageShare for
    PoC media), ask me which ones I have accounts for and collect those
-   tokens — all of them are optional, skip the rest.
+   tokens — all of them are optional; skip the rest.
 4. Let it run the `doctor` self-diagnostic at the end and fix anything it
    flags. If it offers the FalkorDB knowledge stack (needs docker/socat/
    systemd), ask me whether to install it.
