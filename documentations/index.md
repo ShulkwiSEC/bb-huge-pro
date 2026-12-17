@@ -1,6 +1,6 @@
 ---
 title: Home
-description: BB-Huge Pro — a self-hosted bug bounty workbench for hunters and AI security engineers, combining a typed Knowledge Graph (v9) with exploit-chain inference, a multi-agent Harness, 24-stage recon, and a Practice Lab.
+description: BB-Huge Pro — a self-hosted bug bounty workbench for hunters and AI security engineers, backed by verified operational telemetry across 84 programs, 1.06M+ endpoints, typed Knowledge Graph v9, and a multi-agent Harness.
 hide:
   - navigation
   - toc
@@ -13,36 +13,57 @@ tags:
 
 ### Engineering AI agents that find, chain, and prove real bugs.
 
-**BB-Huge Pro** is the self-hosted bug bounty workbench built for **hunters** and **AI security engineers** — combining a **typed Knowledge Graph (v9)** that infers cross-host exploit chains, a **multi-agent Harness** with 423 on-demand skills, a **24-stage zero-token recon engine**, **121 portal MCP tools**, and a measurable **Practice Lab** *(the Pro edition — distinct from public [ShulkwiSEC/bb-huge](https://github.com/ShulkwiSEC/bb-huge/))*.
+**BB-Huge Pro** is the self-hosted bug bounty workbench built for **hunters** and **AI security engineers** — combining a **typed Knowledge Graph (v9)** with exploit-chain inference, a **multi-agent Harness**, **24-stage deterministic recon**, **121 portal MCP tools**, and a **Practice Lab** *(the Pro edition — distinct from public [ShulkwiSEC/bb-huge](https://github.com/ShulkwiSEC/bb-huge/))*.
 
 [Quick Start via Claude :material-rocket-launch:](#quick-start-via-claude){ .md-button .md-button--primary }
 [Real Hunt Cases :material-bug-check:](guide/case-studies.md){ .md-button }
 [Knowledge Graph :material-graph-outline:](guide/knowledge-graph.md){ .md-button }
 [Open Slides :material-presentation-play:](slides/){ .md-button }
 
-![70-minute BB-Huge Pro hunting cadence: automated recon, JS subagent, API analyzer, specialist swarm, dual-session verification, confirmed PoC](assets/bb-huge-cadence.gif)
+## Battlefield telemetry (live workbench numbers)
 
 <div class="grid cards" markdown>
 
--   :material-graph-outline:{ .lg .middle } **52 Typed Predicates**
+-   :material-radar:{ .lg .middle } **1,063,392 Endpoints · 11,063 Assets**
 
     ---
 
-    Strict Hunt Graph v9 ontology (`BANNED_PREDICATES`), bi-temporal edges, `graph_infer.py` exploit chains, and 3-layer FalkorDB GraphRAG.
+    Mapped across **84 programs** and **2,218 recon jobs** (`22,004` recon entries) with zero LLM tokens burned on discovery.
 
--   :material-account-group:{ .lg .middle } **423 Skills · 121 MCP Tools**
-
-    ---
-
-    Lead Referee + 16+ vuln specialists + `combinator-hunter` sharing one typed portal workspace (`bb_leads`, `bb_graph_query`, `bb_attach_http_pair`).
-
--   :material-flask-outline:{ .lg .middle } **8/8 Gym · 0/58 FP**
+-   :material-filter-variant:{ .lg .middle } **2,270 → 122 → 34 Funnel**
 
     ---
 
-    Content-proof recon eliminates catch-all noise; `bb_gym.py` grades runs `70%` offense / `30%` lifecycle across `488` automated tests.
+    Real signal-to-bug discipline: **2,270** raw observations narrowed to **122** hypotheses and **34** logged findings (`291` proof artifacts, `37` test identities).
+
+-   :material-bug-check:{ .lg .middle } **14 Confirmed · 2 Reported**
+
+    ---
+
+    Full unfiltered breakdown of `34` findings: **3 Critical · 8 High · 19 Medium · 4 Low** (`11` in review, `1` duplicate, `6` N/A).
+
+-   :material-shield-check:{ .lg .middle } **525 / 763 Active Stages Blocked**
+
+    ---
+
+    Across **882 evaluated runs** (`23` programs), code-enforced `tool_policy.py` stopped **68.8%** of disallowed active probes before traffic left the box.
+
+-   :material-flask-outline:{ .lg .middle } **8/8 Gym Caught · 0/58 False Alarms**
+
+    ---
+
+    Content-proof detection eliminated all **58/58** wildcard catch-all false positives, verified across **488** automated tests and **49** evaluation runs.
+
+-   :material-graph-outline:{ .lg .middle } **1,690 KB Sources · 545 Graph Reviews**
+
+    ---
+
+    Typed Hunt Graph v9 (**52** predicates), **423** on-demand skills, **121** MCP tools, and **110** human-in-the-loop Operator Inbox handoffs.
 
 </div>
+
+!!! note "Where these numbers come from (zero simulated stats)"
+    Every figure above is an exact aggregate count from our live workbench database (`bb_huge.db`, including duplicates and N/A closures with nothing hidden) and the committed operational evaluation dataset (`site/data/evaluation.json`, measured `2026-10-07` → `2026-11-24`). No client target names are disclosed.
 
 ---
 
@@ -74,11 +95,11 @@ Switch tabs to inspect the live Sigma.js Hunt Graph, real business-logic capture
 
     [:octicons-arrow-right-24: Explore the Web App Tour](guide/web-app.md)
 
-=== "Confirmed Findings (33)"
+=== "Confirmed Findings (34)"
 
-    ![BB-Huge Pro Findings Registry tracking 33 findings with CWE, CVSS, and proof tags](assets/ui/findings.webp)
+    ![BB-Huge Pro Findings Registry tracking confirmed findings with CWE, CVSS, and proof tags](assets/ui/findings.webp)
 
-    Verified bug classes tracked with paired HTTP diffs and standalone PoC scripts (`2` Critical · `8` High · `13` Confirmed): **CWE-89 SQLi** (CVSS 8.8), **CWE-306 Unauth CMS File Write** (CVSS 8.2), **OAuth Redirect Theft + Session Fixation**, **Anon-Minted JWT Auth Bypass**, **Stencil Path Traversal**, and **Dangling Unbounce Takeover**.
+    Verified bug classes tracked with paired HTTP diffs and standalone PoC scripts (**14** Confirmed · **2** Reported · **3** Critical · **8** High): **CWE-89 SQLi** (CVSS 8.8), **CWE-306 Unauth CMS File Write** (CVSS 8.2), **OAuth Redirect Theft + Session Fixation**, **Anon-Minted JWT Auth Bypass**, **Stencil Path Traversal**, and **Dangling Unbounce Takeover**.
 
     [:octicons-arrow-right-24: Inspect verified findings](guide/case-studies.md#confirmed-findings-portfolio-in-production)
 
@@ -122,7 +143,7 @@ flowchart LR
 
         ---
 
-        Cross-host ATO chains, business-logic cookie flips, confirmed portal findings, and the 70-minute hunt cadence.
+        Cross-host ATO chains, business-logic cookie flips, confirmed portal findings, and real hunt traces.
 
         [:octicons-arrow-right-24: Open Case Studies](guide/case-studies.md)
 
