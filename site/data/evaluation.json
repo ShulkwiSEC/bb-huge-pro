@@ -41,15 +41,15 @@
  },
  "controls": {
   "negative_control": {
-   "requests": 58,
-   "status_code_detector_flags": 58,
+   "requests": 60,
+   "status_code_detector_flags": 60,
    "content_proof_flags": 0
   },
   "positive_control": {
    "seeded": 8,
    "found": 8,
    "extra": [],
-   "requests": 59
+   "requests": 61
   }
  },
  "tests": {

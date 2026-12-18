@@ -38,7 +38,7 @@ tags:
     | Capability | Battlefield Scale | Control / Verification |
     |---|---|---|
     | **Deterministic Reconnaissance** | **1,063,392** endpoints · **11,063** assets · **84** programs | **2,218** recon jobs (`22,004` entries) · **0 LLM tokens** |
-    | **Content-Proof Signal Filtering** | **0 / 58** false alarms on wildcard catch-alls | vs **58 / 58** false positives on status-code scanners |
+    | **Content-Proof Signal Filtering** | **0 / 60** false alarms on wildcard catch-alls | vs **60 / 60** false positives on status-code scanners |
     | **Signal-to-Finding Discipline** | **2,270** obs → **122** hypotheses → **34** findings | **14** confirmed · **2** reported · `11` open · `1` dup · `6` N/A |
     | **Knowledge Graph & Inference** | **52** typed predicates · **545** GraphRAG reviews | **1,690** KB sources · **423** skills · **121** MCP tools |
     | **Policy & Scope Guardrail** | **525 / 763** (`68.8%`) disallowed active stages blocked | Measured across **882** evaluated runs (**23** programs) |

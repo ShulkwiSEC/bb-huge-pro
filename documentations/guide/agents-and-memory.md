@@ -61,7 +61,7 @@ python3 scripts/bb_train.py --status
 python3 scripts/bb_train.py --run
 ```
 
-- **Local deliberately-vulnerable range (`gym/range/app.py`):** Machine-graded against `seeded.json` (`8/8` positive-control bugs caught, `0/58` false positives on negative-control trap routes).
+- **Local deliberately-vulnerable range (`gym/range/app.py`):** Machine-graded against `seeded.json` (`8/8` positive-control bugs caught, `0/60` false positives on negative-control trap routes).
 - **Measurable harness iteration:** Every skill edit or rule tweak is scored quantitatively (`gym/training-log.jsonl`) before running on real bounty targets.
 
 *Deep engineering docs: [The Referee (Core Idea)](../referee.md) · [Persona Roster](../system/21-opencode-persona-roster.md) · [Tool-Driven Lanes](../system/24-tool-driven-lanes.md) · [Training & Evaluation Gym](../system/18-training-gym.md).*

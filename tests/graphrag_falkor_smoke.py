@@ -111,7 +111,7 @@ def main():
             assert client.post(settings, data={**fields, "falkor_password": ""}).status_code == 303
             manual = client.post(settings, data={"csrf": csrf, "action": "sync_projection"}, follow_redirects=True)
             assert b"Published 1 approved graphs to FalkorDB." in manual.data
-            assert b"Last sync published 1 approved graphs to FalkorDB." in client.get(settings).data
+            assert b"Last sync published 1 approved graphs to FalkorDB." in client.get(settings + "?section=storage").data
 
             assert graph.ro_query("MATCH (n:BuilderDocument) RETURN count(n)").result_set == [[1]]
 
