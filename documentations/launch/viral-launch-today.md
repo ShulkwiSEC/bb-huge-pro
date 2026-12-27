@@ -74,77 +74,85 @@ Docs & real case studies: https://shulkwisec.github.io/bb-huge-pro/guide/case-st
 
 ---
 
-### 2. X / Twitter Viral Thread (7 Posts)
+### 2. X / Twitter Viral Thread (8 Posts, Verified <= 270 Chars Each)
 
-Post as a single thread. Attach the exact local media listed under each post so X's algorithm boosts dwell time and bookmarks.
+Post as a single thread (every post is verified under X's strict 280-char non-Premium limit, counting URLs as 23 chars). Attach the local media listed under each post.
 
-**Post 1** *(Attach `assets/images/bb-huge-cadence.gif` or `assets/videos/bb-huge.mp4`)*
+**Post 1 (270/280)** *(Attach `assets/images/bb-huge-cadence.gif` or `assets/videos/bb-huge.mp4`)*
 ```text
-I open-sourced BB-Huge Pro (MIT) — a self-hosted AI bug bounty workbench that enforces program rules, chains cross-host exploits via Knowledge Graph v9, and remembers every hunt.
+I open-sourced BB-Huge Pro (MIT): a self-hosted AI bug bounty workbench that enforces program rules, chains cross-host exploits via Knowledge Graph v9, and remembers every hunt.
 
-Measured across 84 programs & 1.06M+ endpoints:
-- 525/763 disallowed active stages blocked automatically
-- 0/60 false alarms on wildcard catch-alls
-- 34 real findings (up to CVSS 9.8 Pre-Auth RCE & CVSS 8.8 SQLi)
-
-Here is how it works under the hood (thread):
+84 programs · 1.06M+ endpoints:
+• 525/763 disallowed stages blocked
+• 0/60 catch-all FPs 🧵
 ```
 
-**Post 2** *(Attach `assets/images/social-preview.jpg`)*
+**Post 2 (266/280)** *(Attach `assets/images/social-preview.jpg`)*
 ```text
-1/ Why plain AI agents get hunters banned:
+1/ Plain AI agents get hunters banned fast.
 
-Give an agent a terminal and a target, and sooner or later it runs nuclei or a port scan on a program that bans automated scanners.
+Give an agent a terminal and it eventually runs nuclei or a port scan where automation is banned.
 
-BB-Huge Pro parses the program policy before sending active traffic. No explicit permission = stage skipped. Rate limits are enforced. Every output row passes through ScopeGuard.
+BB-Huge Pro parses the policy first. No permission = stage skipped. Rate limits enforced. Every row checked by ScopeGuard.
 ```
 
-**Post 3** *(Attach `assets/images/hunt-graph.jpg`)*
+**Post 3 (253/280)** *(Attach `assets/images/hunt-graph.jpg`)*
 ```text
-2/ Single scanners miss chains because each piece looks low severity on its own.
+2/ Single scanners miss chains because each bug looks low severity alone.
 
-BB-Huge Pro stores observed facts in a typed Knowledge Graph (52 predicates + 3-layer FalkorDB GraphRAG).
-
-An unauthenticated UUID leak on api.* and a recovery endpoint on account.* get linked automatically into an Account Takeover chain, then handed to a specialist agent to verify with isolated Attacker/Victim sessions.
+BB-Huge Pro uses a typed Knowledge Graph (52 predicates + 3-layer FalkorDB GraphRAG) to link a UUID leak on api.* to account recovery on account.* into an Account Takeover chain.
 ```
 
-**Post 4** *(Attach `assets/images/target-leads.jpg`)*
+**Post 4 (259/280)** *(Attach `assets/images/target-leads.jpg`)*
 ```text
 3/ Zero AI slop in triage:
 
-- 24 deterministic recon stages run with 0 LLM tokens and SHA-256 crash checkpoints
-- Hits require content proof (real OpenAPI doc, real .git/HEAD, magic bytes) — 0/60 false positives on catch-all hosts
-- Output is ranked Leads with raw evidence and a next step. Nothing becomes a report without a human.
+• 24 deterministic recon stages (0 LLM tokens, SHA-256 crash checkpoints)
+• Content proof required (real OpenAPI doc, .git/HEAD, magic bytes) — 0/60 catch-all FPs
+• Output is ranked Leads with proof. A human promotes every finding.
 ```
 
-**Post 5**
+**Post 5 (263/280)**
 ```text
-4/ Works with the agent you already use:
+4/ Real findings surfaced & verified in the workbench:
 
-- 121 MCP tools (OpenCode, Claude Code, Codex, Gemini CLI)
-- 423 security skills loaded on demand by a router
-- Referee orchestrator that coordinates 16+ specialist hunters via portal claims so agents never duplicate work
-- Built-in Practice Lab (gym/) with seeded vulnerable targets (8/8 caught in evals)
+• Pre-Auth RCE (CVSS 9.8)
+• Auth & Anon SQLi (CVSS 8.8)
+• Unauth CMS File Write (CVSS 8.2)
+• OAuth Redirect Theft + Session Fixation
+• Payment sandbox cookie flip (business logic)
+
+34 tracked findings total.
 ```
 
-**Post 6**
+**Post 6 (259/280)**
 ```text
-5/ Two editions, both 100% local & MIT open source:
+5/ Works with the agent you already use:
 
-- BB-Huge Pro (full Knowledge Graph v9, FalkorDB GraphRAG, 24-stage recon, 121 MCP tools, Practice Lab):
-  https://github.com/ShulkwiSEC/bb-huge-pro
-
-- BB-Huge Public (lightweight starter hub + 350+ skills across Web, Mobile, Binary & Source):
-  https://github.com/ShulkwiSEC/bb-huge
-
-Docs & real case studies: https://shulkwisec.github.io/bb-huge-pro/
+• 121 MCP tools (OpenCode, Claude Code, Codex, Gemini CLI)
+• 423 security skills loaded on demand
+• Referee orchestrator + 16+ specialist hunters with portal claims
+• Local Practice Lab (gym/) — 8/8 seeded bugs caught
 ```
 
-**Post 7**
+**Post 7 (251/280 on X)**
 ```text
-6/ You can even paste one prompt into Claude Code and let it clone, run ./setup.sh, configure your local portal, and verify everything with `doctor`.
+6/ Two editions, both 100% local & MIT open source:
 
-If you hunt with AI agents: what is the weirdest scope or automation rule a program has written that your tools got wrong? Drop it below and we will add it to the policy gate.
+BB-Huge Pro (Knowledge Graph v9, FalkorDB, 24-stage recon, 121 MCP tools):
+https://github.com/ShulkwiSEC/bb-huge-pro
+
+BB-Huge Public (starter hub + 350+ skills):
+https://github.com/ShulkwiSEC/bb-huge
+
+Docs: https://shulkwisec.github.io/bb-huge-pro/
+```
+
+**Post 8 (268/280)**
+```text
+7/ Paste one prompt into Claude Code to clone, run ./setup.sh, set up your local portal, and verify with `doctor`.
+
+Hunters using AI agents: what's the weirdest scope or automation rule a program wrote that broke your tools? Drop it below and we'll add it to the gate.
 ```
 
 ---
