@@ -8,43 +8,43 @@
 
 <p>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro/stargazers">
-    <img src="https://img.shields.io/github/stars/ShulkwiSEC/bb-huge-pro?style=for-the-badge&logo=github&color=f59e0b&labelColor=161b22" alt="GitHub Stars" />
+    <img src="https://flat.badgen.net/github/stars/ShulkwiSEC/bb-huge-pro?icon=github&color=f59e0b&labelColor=161b22&scale=1.15" alt="GitHub Stars" />
   </a>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro/network/members">
-    <img src="https://img.shields.io/github/forks/ShulkwiSEC/bb-huge-pro?style=for-the-badge&logo=git&color=3b82f6&labelColor=161b22" alt="GitHub Forks" />
+    <img src="https://flat.badgen.net/github/forks/ShulkwiSEC/bb-huge-pro?icon=github&color=3b82f6&labelColor=161b22&scale=1.15" alt="GitHub Forks" />
   </a>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro/releases/latest">
-    <img src="https://img.shields.io/github/v/release/ShulkwiSEC/bb-huge-pro?style=for-the-badge&logo=githubactions&color=7c6aff&labelColor=161b22" alt="Latest Release" />
+    <img src="https://flat.badgen.net/github/release/ShulkwiSEC/bb-huge-pro?color=7c6aff&labelColor=161b22&scale=1.15" alt="Latest Release" />
   </a>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/ShulkwiSEC/bb-huge-pro/ci.yml?style=for-the-badge&label=CI&logo=githubactions&labelColor=161b22" alt="CI Status" />
+    <img src="https://flat.badgen.net/github/checks/ShulkwiSEC/bb-huge-pro?label=CI&color=10b981&labelColor=161b22&scale=1.15" alt="CI Status" />
   </a>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro">
-    <img src="https://hits.sh/github.com/ShulkwiSEC/bb-huge-pro.svg?style=for-the-badge&label=Views&color=ec4899&labelColor=161b22" alt="Repository Views" />
+    <img src="https://hits.sh/github.com/ShulkwiSEC/bb-huge-pro.svg?style=flat-square&label=Views&color=ec4899&labelColor=161b22" alt="Repository Views" height="23" />
   </a>
   <a href="LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge&logo=opensourceinitiative&logoColor=white&labelColor=161b22" alt="MIT License" />
+    <img src="https://flat.badgen.net/github/license/ShulkwiSEC/bb-huge-pro?color=10b981&labelColor=161b22&scale=1.15" alt="MIT License" />
   </a>
 </p>
 
 <p>
   <a href="https://www.python.org/">
-    <img src="https://img.shields.io/badge/Python-3.12%2B-0d1117?style=for-the-badge&logo=python&logoColor=3776AB&labelColor=161b22" alt="Python 3.12+" />
+    <img src="https://flat.badgen.net/badge/Python/3.12%2B/3776AB?labelColor=161b22&scale=1.15" alt="Python 3.12+" />
   </a>
   <a href="documentations/reference/mcp-tools.md">
-    <img src="https://img.shields.io/badge/MCP_Tools-121-7c6aff?style=for-the-badge&logo=anthropic&logoColor=white&labelColor=161b22" alt="121 MCP Tools" />
+    <img src="https://flat.badgen.net/badge/MCP%20Tools/121/7c6aff?labelColor=161b22&scale=1.15" alt="121 MCP Tools" />
   </a>
   <a href="documentations/guide/agents-and-memory.md">
-    <img src="https://img.shields.io/badge/Security_Skills-423-06d6a0?style=for-the-badge&logo=gnubash&logoColor=06d6a0&labelColor=161b22" alt="423 Security Skills" />
+    <img src="https://flat.badgen.net/badge/Security%20Skills/423/06d6a0?labelColor=161b22&scale=1.15" alt="423 Security Skills" />
   </a>
   <a href="https://discord.gg/M4Wd5DAZMw">
-    <img src="https://img.shields.io/badge/Discord-Join_Hunters-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=161b22" alt="Join Discord" />
+    <img src="https://flat.badgen.net/badge/Discord/Join%20Hunters/5865F2?icon=discord&labelColor=161b22&scale=1.15" alt="Join Discord" />
   </a>
   <a href="https://shulkwisec.github.io/bb-huge-pro/">
-    <img src="https://img.shields.io/badge/Docs-Full_Guide-3b82f6?style=for-the-badge&logo=readthedocs&logoColor=white&labelColor=161b22" alt="Full Documentation" />
+    <img src="https://flat.badgen.net/badge/Docs/Full%20Guide/3b82f6?labelColor=161b22&scale=1.15" alt="Full Documentation" />
   </a>
   <a href="https://shulkwisec.github.io/bb-huge-pro/slides/">
-    <img src="https://img.shields.io/badge/Slides-Interactive_Deck-f43f5e?style=for-the-badge&logo=revealdotjs&logoColor=white&labelColor=161b22" alt="Interactive Slides" />
+    <img src="https://flat.badgen.net/badge/Slides/Interactive%20Deck/f43f5e?labelColor=161b22&scale=1.15" alt="Interactive Slides" />
   </a>
 </p>
 
@@ -214,9 +214,9 @@ Track live star velocity, ecosystem momentum, and analytics for the entire **BB-
 
 <a href="https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=ShulkwiSEC/bb-huge,ShulkwiSEC/bb-huge-pro&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=ShulkwiSEC/bb-huge,ShulkwiSEC/bb-huge-pro&type=Date" />
-    <img alt="BB-Huge & BB-Huge Pro Star History Chart" src="https://api.star-history.com/svg?repos=ShulkwiSEC/bb-huge,ShulkwiSEC/bb-huge-pro&type=Date" width="820" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=shulkwisec%2Fbb-huge%2Cshulkwisec%2Fbb-huge-pro&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=shulkwisec%2Fbb-huge%2Cshulkwisec%2Fbb-huge-pro&type=Date" />
+    <img alt="BB-Huge & BB-Huge Pro Star History Chart" src="https://api.star-history.com/svg?repos=shulkwisec%2Fbb-huge%2Cshulkwisec%2Fbb-huge-pro&type=Date" width="820" />
   </picture>
 </a>
 
@@ -224,19 +224,19 @@ Track live star velocity, ecosystem momentum, and analytics for the entire **BB-
 
 <p>
   <a href="https://ossinsight.io/analyze/ShulkwiSEC/bb-huge-pro">
-    <img src="https://img.shields.io/badge/OSSInsight-Live_Analytics-7c6aff?style=for-the-badge&logo=github&logoColor=white&labelColor=161b22" alt="OSSInsight Analytics" />
+    <img src="https://flat.badgen.net/badge/OSSInsight/Live%20Analytics/7c6aff?labelColor=161b22&scale=1.15" alt="OSSInsight Analytics" />
   </a>
   <a href="https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date">
-    <img src="https://img.shields.io/badge/Star_History-Track_Growth-f59e0b?style=for-the-badge&logo=chartdotjs&logoColor=white&labelColor=161b22" alt="Star History" />
+    <img src="https://flat.badgen.net/badge/Star%20History/Track%20Growth/f59e0b?labelColor=161b22&scale=1.15" alt="Star History" />
   </a>
   <a href="https://trendshift.io/">
-    <img src="https://img.shields.io/badge/Trendshift-GitHub_Momentum-06d6a0?style=for-the-badge&logo=firefoxbrowser&logoColor=white&labelColor=161b22" alt="Trendshift" />
+    <img src="https://flat.badgen.net/badge/Trendshift/GitHub%20Momentum/06d6a0?labelColor=161b22&scale=1.15" alt="Trendshift" />
   </a>
   <a href="https://github.com/trending/python?since=daily">
-    <img src="https://img.shields.io/badge/GitHub_Trending-Python_Daily-3b82f6?style=for-the-badge&logo=github&logoColor=white&labelColor=161b22" alt="GitHub Trending Python" />
+    <img src="https://flat.badgen.net/badge/GitHub%20Trending/Python%20Daily/3b82f6?icon=github&labelColor=161b22&scale=1.15" alt="GitHub Trending Python" />
   </a>
   <a href="https://github.com/ShulkwiSEC/bb-huge-pro/pulse">
-    <img src="https://img.shields.io/badge/GitHub_Pulse-Repo_Activity-ec4899?style=for-the-badge&logo=github&logoColor=white&labelColor=161b22" alt="GitHub Pulse" />
+    <img src="https://flat.badgen.net/badge/GitHub%20Pulse/Repo%20Activity/ec4899?icon=github&labelColor=161b22&scale=1.15" alt="GitHub Pulse" />
   </a>
 </p>
 
@@ -252,7 +252,7 @@ If **BB-Huge Pro** saved you time, kept your agent inside scope, or helped you s
 2. **Join the community** — [bb-huge Discord Server](https://discord.gg/M4Wd5DAZMw) & [GitHub Discussions](https://github.com/ShulkwiSEC/bb-huge-pro/discussions).
 3. **Add the badge** to your profile, blog, or write-ups:
    ```markdown
-   [![Hunted with bb-huge](https://img.shields.io/badge/hunted%20with-bb--huge-7c6aff)](https://github.com/ShulkwiSEC/bb-huge-pro)
+   [![Hunted with bb-huge](https://flat.badgen.net/badge/hunted%20with/bb-huge/7c6aff?labelColor=161b22)](https://github.com/ShulkwiSEC/bb-huge-pro)
    ```
 4. **Contribute** — pick up a [`good first issue`](https://github.com/ShulkwiSEC/bb-huge-pro/labels/good%20first%20issue), add a [new recon stage](CONTRIBUTING.md#add-a-recon-stage), or add a [new bounty platform](documentations/system/17-adding-a-platform.md).
 
@@ -278,13 +278,13 @@ If **BB-Huge Pro** saved you time, kept your agent inside scope, or helped you s
 
 <p>
   <a href="https://github.com/ShulkwiSEC">
-    <img src="https://img.shields.io/badge/Powered_By-ShulkwiSEC-7c6aff?style=for-the-badge&logo=github&logoColor=white&labelColor=161b22" alt="ShulkwiSEC" />
+    <img src="https://flat.badgen.net/badge/Powered%20By/ShulkwiSEC/7c6aff?icon=github&labelColor=161b22&scale=1.15" alt="ShulkwiSEC" />
   </a>
   <a href="https://w4llz.me">
-    <img src="https://img.shields.io/badge/Team-w4llz-f43f5e?style=for-the-badge&logo=hackthebox&logoColor=f43f5e&labelColor=161b22" alt="w4llz-labs" />
+    <img src="https://flat.badgen.net/badge/Team/w4llz/f43f5e?labelColor=161b22&scale=1.15" alt="w4llz-labs" />
   </a>
   <a href="https://twitter.com/intent/tweet?text=Check%20out%20BB-Huge%20Pro%20%E2%80%94%20self-hosted%20AI%20bug%20bounty%20workbench%20with%20Knowledge%20Graph%20v9%20exploit-chain%20inference%2C%20policy-gated%2024-stage%20recon%2C%20121%20MCP%20tools%20%26%20423%20security%20skills%20(MIT)%3A%20https%3A%2F%2Fgithub.com%2FShulkwiSEC%2Fbb-huge-pro%20%23bugbounty%20%23AppSec%20%23MCP">
-    <img src="https://img.shields.io/badge/Share_on-X-000000?style=for-the-badge&logo=x&logoColor=white&labelColor=161b22" alt="Share on X" />
+    <img src="https://flat.badgen.net/badge/Share%20on/X/000000?labelColor=161b22&scale=1.15" alt="Share on X" />
   </a>
 </p>
 

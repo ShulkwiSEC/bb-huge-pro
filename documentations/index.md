@@ -214,7 +214,7 @@ Set up BB-Huge Pro end-to-end on this machine:
 
 Track live adoption across both **[ShulkwiSEC/bb-huge](https://github.com/ShulkwiSEC/bb-huge)** (Public) and **[ShulkwiSEC/bb-huge-pro](https://github.com/ShulkwiSEC/bb-huge-pro)** (Pro):
 
-[![BB-Huge & BB-Huge Pro Star History](https://api.star-history.com/svg?repos=ShulkwiSEC/bb-huge,ShulkwiSEC/bb-huge-pro&type=Date&theme=dark)](https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date)
+[![BB-Huge & BB-Huge Pro Star History](https://api.star-history.com/svg?repos=shulkwisec%2Fbb-huge%2Cshulkwisec%2Fbb-huge-pro&type=Date&theme=dark)](https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date)
 
 [Star on GitHub :material-star:](https://github.com/ShulkwiSEC/bb-huge-pro){ .md-button .md-button--primary }
 [OSSInsight Analytics](https://ossinsight.io/analyze/ShulkwiSEC/bb-huge-pro){ .md-button }
