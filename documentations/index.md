@@ -207,3 +207,16 @@ Set up BB-Huge Pro end-to-end on this machine:
 [All 24 Recon Stages](reference/recon-stages.md){ .md-button }
 [Topic Explorer & Tags](tags.md){ .md-button }
 [Presentation Slides](slides/){ .md-button }
+
+---
+
+## Star History & GitHub Trends
+
+Track live adoption across both **[ShulkwiSEC/bb-huge](https://github.com/ShulkwiSEC/bb-huge)** (Public) and **[ShulkwiSEC/bb-huge-pro](https://github.com/ShulkwiSEC/bb-huge-pro)** (Pro):
+
+[![BB-Huge & BB-Huge Pro Star History](https://api.star-history.com/svg?repos=ShulkwiSEC/bb-huge,ShulkwiSEC/bb-huge-pro&type=Date&theme=dark)](https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date)
+
+[Star on GitHub :material-star:](https://github.com/ShulkwiSEC/bb-huge-pro){ .md-button .md-button--primary }
+[OSSInsight Analytics](https://ossinsight.io/analyze/ShulkwiSEC/bb-huge-pro){ .md-button }
+[Star History](https://star-history.com/#ShulkwiSEC/bb-huge&ShulkwiSEC/bb-huge-pro&Date){ .md-button }
+[Join Discord](https://discord.gg/M4Wd5DAZMw){ .md-button }

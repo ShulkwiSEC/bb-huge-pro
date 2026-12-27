@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+title: "BB-Huge Pro"
+message: "If you use BB-Huge Pro in security research, bug bounty operations, or AI agent benchmarks, please cite it as below."
+type: software
+authors:
+  - alias: "ShulkwiSEC"
+    website: "https://github.com/ShulkwiSEC"
+repository-code: "https://github.com/ShulkwiSEC/bb-huge-pro"
+url: "https://shulkwisec.github.io/bb-huge-pro/"
+abstract: "Self-hosted bug bounty workbench for hunters and AI security engineers featuring a typed Knowledge Graph (v9) with exploit-chain inference, 3-layer FalkorDB GraphRAG, policy-gated 24-stage deterministic recon, a multi-agent Referee Harness (423 security skills), 121 MCP tools, dual-session identity verification, and a Practice Lab."
+keywords:
+  - bug-bounty
+  - ai-agents
+  - mcp
+  - model-context-protocol
+  - knowledge-graph
+  - graphrag
+  - cybersecurity
+  - offensive-security
+  - vulnerability-research
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-21"
